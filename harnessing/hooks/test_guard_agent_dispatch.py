@@ -14,6 +14,7 @@ Every test that touches "the machine" points HOME/USERPROFILE (or Path.home()
 via mock) at a temporary directory first. Nothing here ever writes to the real
 ~/.claude.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -50,6 +51,27 @@ def agent_input(session_id="sess-1", description="Faber: issue 98 distributors",
             "subagent_type": subagent_type,
         },
     })
+
+
+@contextlib.contextmanager
+def definition_dir(**agents: str):
+    """A throwaway project holding .claude/agents/<name>.md definitions, yielded
+    as a cwd. Each keyword is an agent name and the model its frontmatter
+    declares; pass an empty string for a definition that declares none.
+    """
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        d = tmp / ".claude" / "agents"
+        d.mkdir(parents=True)
+        for name, model in agents.items():
+            model_line = f"model: {model}\n" if model else ""
+            (d / f"{name}.md").write_text(
+                f"---\nname: {name}\ndescription: a test definition\n{model_line}---\n\nBody.\n",
+                encoding="utf-8",
+            )
+        yield str(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def run_hook(stdin_text: str, register_dir: Path) -> subprocess.CompletedProcess:
@@ -116,9 +138,12 @@ class TestDecide(unittest.TestCase):
         self.assertIsNone(reason)
 
     def test_role_agent_type_supplies_the_model(self):
-        """A dispatch through the role agent type carries its model in the
-        definition, so the call does not have to repeat it."""
-        decision, reason = guard.decide("Faber", {"subagent_type": "faber"}, [])
+        """A dispatch through an agent type whose definition carries a model does
+        not have to repeat it on the call. Read from a temporary project rather
+        than from the machine's real ~/.claude, so the test says the same thing
+        on a machine where nothing is installed."""
+        with definition_dir(faber="sonnet") as cwd:
+            decision, reason = guard.decide("Faber", {"subagent_type": "faber"}, [], cwd)
         self.assertIsNone(decision)
 
     def test_generic_agent_type_without_model_still_denies(self):
@@ -126,8 +151,15 @@ class TestDecide(unittest.TestCase):
         self.assertEqual(decision, "deny")
         self.assertIn("subagent_type", reason)
 
-    def test_gaudi_without_model_allows(self):
+    def test_gaudi_without_model_denies(self):
+        """Gaudi runs on the top of the range and says so, in its definition or on
+        the call. A bare "Gaudi: ..." with neither reaches the top by omission,
+        which is exactly what the check refuses."""
         decision, reason = guard.decide("Gaudi", {}, [])
+        self.assertEqual(decision, "deny")
+
+    def test_gaudi_with_explicit_model_allows(self):
+        decision, reason = guard.decide("Gaudi", {"model": "opus"}, [])
         self.assertIsNone(decision)
 
     def test_second_dispatch_same_role_asks(self):
@@ -157,7 +189,7 @@ class TestDecide(unittest.TestCase):
 
     def test_second_gaudi_dispatch_asks(self):
         prior = [{"role": "Gaudi", "description": "design the migration", "timestamp": "2026-09-15T10:00:00+00:00"}]
-        decision, reason = guard.decide("Gaudi", {}, prior)
+        decision, reason = guard.decide("Gaudi", {"model": "opus"}, prior)
         self.assertEqual(decision, "ask")
         self.assertIn("design the migration", reason)
 
@@ -165,6 +197,97 @@ class TestDecide(unittest.TestCase):
         prior = [{"role": "Testarossa", "description": "verify slice 5", "timestamp": "2026-09-15T10:00:00+00:00"}]
         decision, reason = guard.decide("Testarossa", {"model": "sonnet"}, prior)
         self.assertEqual(decision, "ask")
+
+
+class TestModelDetermination(unittest.TestCase):
+    """The check that covers every dispatch, not only the four roles. The unnamed
+    catch-all is where the bill lands: `general-purpose` was 32% of a week's usage
+    on this machine while the whole named crew was 4%."""
+
+    def test_explicit_model_determines(self):
+        self.assertTrue(guard.determines_model({"model": "sonnet"}, ""))
+
+    def test_explicit_inherit_does_not_determine(self):
+        """`inherit` is not a missing value, it is a request for the lead's model."""
+        self.assertFalse(guard.determines_model({"model": "inherit"}, ""))
+        self.assertFalse(guard.determines_model({"model": "  INHERIT  "}, ""))
+
+    def test_blank_model_does_not_determine(self):
+        self.assertFalse(guard.determines_model({"model": "   "}, ""))
+        self.assertFalse(guard.determines_model({}, ""))
+
+    def test_definition_supplies_the_model(self):
+        with definition_dir(scribe="haiku") as cwd:
+            self.assertTrue(guard.determines_model({"subagent_type": "scribe"}, cwd))
+
+    def test_definition_declaring_inherit_does_not_determine(self):
+        """106 of the 163 plugin definitions installed on this machine say this,
+        so a fan-out of personas runs every one on the lead's model."""
+        with definition_dir(reviewer="inherit") as cwd:
+            self.assertFalse(guard.determines_model({"subagent_type": "reviewer"}, cwd))
+
+    def test_definition_without_a_model_line_does_not_determine(self):
+        with definition_dir(silent="") as cwd:
+            self.assertFalse(guard.determines_model({"subagent_type": "silent"}, cwd))
+
+    def test_call_overrides_a_definition_that_inherits(self):
+        with definition_dir(reviewer="inherit") as cwd:
+            self.assertTrue(guard.determines_model(
+                {"subagent_type": "reviewer", "model": "sonnet"}, cwd))
+
+    def test_plugin_scoped_type_is_looked_up_by_its_bare_name(self):
+        with definition_dir(**{"ce-security-reviewer": "sonnet"}) as cwd:
+            self.assertTrue(guard.determines_model(
+                {"subagent_type": "compound-engineering:ce-security-reviewer"}, cwd))
+
+    def test_builtin_type_has_no_definition(self):
+        self.assertIsNone(guard.declared_model("general-purpose", ""))
+        self.assertIsNone(guard.declared_model("Explore", ""))
+
+    def test_a_name_that_is_not_a_name_is_refused_rather_than_resolved(self):
+        self.assertIsNone(guard.declared_model("../../etc/passwd", ""))
+        self.assertIsNone(guard.declared_model("", ""))
+
+    def test_frontmatter_parsing(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            no_fm = tmp / "plain.md"
+            no_fm.write_text("model: sonnet\n", encoding="utf-8")
+            self.assertIsNone(guard._frontmatter_model(no_fm),
+                              "a model line outside frontmatter is not frontmatter")
+
+            quoted = tmp / "quoted.md"
+            quoted.write_text('---\nname: q\nmodel: "haiku"\n---\nbody\n', encoding="utf-8")
+            self.assertEqual(guard._frontmatter_model(quoted), "haiku")
+
+            after = tmp / "after.md"
+            after.write_text("---\nname: a\n---\n\nmodel: opus\n", encoding="utf-8")
+            self.assertIsNone(guard._frontmatter_model(after),
+                              "the body is not the frontmatter")
+
+            self.assertIsNone(guard._frontmatter_model(tmp / "missing.md"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_unnamed_dispatch_without_model_denies(self):
+        decision, reason = guard.decide(None, {"subagent_type": "general-purpose"}, [])
+        self.assertEqual(decision, "deny")
+        self.assertIn("general-purpose", reason)
+        self.assertIn("model", reason)
+
+    def test_unnamed_dispatch_with_model_allows(self):
+        decision, reason = guard.decide(None, {"subagent_type": "general-purpose", "model": "sonnet"}, [])
+        self.assertIsNone(decision)
+
+    def test_fork_inherits_by_definition_and_is_exempt(self):
+        decision, reason = guard.decide(None, {"subagent_type": "fork"}, [])
+        self.assertIsNone(decision)
+
+    def test_reason_names_the_inherit_case_differently(self):
+        _, inherited = guard.decide(None, {"subagent_type": "ce-x", "model": "inherit"}, [])
+        _, omitted = guard.decide(None, {"subagent_type": "ce-x"}, [])
+        self.assertIn("inherit", inherited)
+        self.assertIn("determines no model", omitted)
 
 
 class TestRegisterIO(unittest.TestCase):
@@ -266,12 +389,26 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(entries[0]["role"], "Faber")
         self.assertEqual(entries[0]["subagent_type"], "faber")
 
-    def test_unrecognised_role_is_allowed_untouched(self):
+    def test_unrecognised_role_without_a_model_is_denied(self):
+        """The hole this check was added to close: no role, no model, so it ran on
+        the lead's model and nothing said a word."""
         result = run_hook(agent_input(description="code-reviewer: look at this diff",
                                        prompt="You are a meticulous code reviewer.",
                                        model=None), self.tmp)
         self.assertEqual(result.returncode, 0)
+        out = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+
+    def test_unrecognised_role_with_a_model_is_allowed_and_not_recorded(self):
+        """It is allowed because it says what it costs, and it is not written to
+        the register because the register is an account of roles, and this is not
+        one."""
+        result = run_hook(agent_input(description="code-reviewer: look at this diff",
+                                       prompt="You are a meticulous code reviewer.",
+                                       model="sonnet"), self.tmp)
+        self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.strip(), "")
+        self.assertEqual(guard.load_register(self.tmp / "sess-1.jsonl"), [])
 
     def test_malformed_stdin_fails_open(self):
         result = subprocess.run(

@@ -191,6 +191,20 @@ on the call and carrying it on the role itself both satisfy that, and the second
 better where the tooling allows it, because a role that owns its model cannot be
 dispatched onto the wrong one by someone who forgot.
 
+**Nothing reaches the top of the range by omission, and that covers every dispatch
+rather than only the four roles.** The unnamed ones are where the bill actually lands.
+An agent type with no model of its own inherits the lead's, and the lead runs on the top
+of the range, so the anonymous catch-all is the most expensive agent on the machine
+while looking like no decision at all. `inherit` is not an answer either, wherever it is
+written: it is not a missing value, it is an explicit request for the lead's model. A
+fork is the one exception, because a fork is the lead continuing itself and inheriting
+is what it is for.
+
+[Why: measured on one machine on 2026-09-21, the unnamed catch-all was 32% of a week's
+usage while the whole named crew was 4%, and 106 of the 163 agent definitions installed
+there declared `inherit`. Checking only the roles left the one door with no fence on it,
+and every dispatch that mattered walked through it.]
+
 Written by model tier and not by version name, because a pinned version name is stale
 within months.
 

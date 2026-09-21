@@ -29,17 +29,32 @@ Contract, verified against https://code.claude.com/docs/en/hooks (fetched
 
 Two independent checks, deliberately different strengths:
 
-  1. Model (denies). Faber, MarcoPolo and Testarossa must run on the working
-     model, and the dispatch has to say so somewhere. There are two ways to say
-     it and they are equally good: an explicit `model` argument on the call, or
-     dispatching through that role's agent type (`subagent_type: "faber"`),
-     whose definition in ~/.claude/agents/ carries the model already. Neither
+  1. Model (denies). No dispatch inherits the lead's model by omission, and the
+     call has to say so somewhere. There are two ways to say it and they are
+     equally good: an explicit `model` argument on the call, or an agent type
+     whose definition on disk carries a model in its frontmatter. Neither
      present is refused outright, with the reason saying what to add. Gaudi is
-     the one role allowed to run with no override, on the top of the range. This
-     is not a check on which model was passed, only that one is determined: the
-     doctrine names roles by tier, not by pinned version, and a hardcoded model
-     name here would go stale the same way a hardcoded version name would in the
-     doctrine.
+     the one role that runs on the top of the range, and it says so in its own
+     definition rather than by inheriting. This is not a check on which model
+     was passed, only that one is determined: the doctrine names roles by tier,
+     not by pinned version, and a hardcoded model name here would go stale the
+     same way a hardcoded version name would in the doctrine.
+
+     The check covers every dispatch, not only the four roles, because the
+     unnamed ones are where the bill actually lands. Measured on this machine on
+     2026-09-21: `general-purpose` was 32% of the week's usage while the whole
+     named crew was 4%, for the plain reason that an agent type with no model of
+     its own inherits the lead's, and the lead runs on the top of the range.
+     Checking only the roles left the one door with no fence on it.
+
+     `model: inherit` counts as undetermined, wherever it is written. It is not
+     a missing value, it is an explicit request for the lead's model, which is
+     the outcome the doctrine refuses for everything but Gaudi. It is worth
+     knowing how common that is: of the 163 plugin agent definitions installed
+     here, 106 declare `inherit`, so a review that fans out several personas
+     runs all of them on the top of the range unless the call says otherwise.
+     `fork` is exempt, because a fork is the lead continuing itself and
+     inheriting is its definition rather than an oversight.
 
   2. Reuse (asks), for the roles whose reuse is the default. A per-session,
      append-only register under
@@ -103,6 +118,21 @@ _REASON_DESCRIPTION_SHOWN = 150
 
 REGISTER_DIR = Path.home() / ".claude" / "harnessing" / "agent-dispatch-register"
 
+# A fork is the lead continuing itself in another window, so inheriting the model
+# is what it is for. Everything else states its model or gets refused.
+MODEL_CHECK_EXEMPT_TYPES = {"fork"}
+# Types Claude Code ships itself, which have no file in any agents/ directory.
+# Listed so a lookup for one can skip the plugin-tree walk, never to grant an
+# exemption: a built-in with no model of its own is exactly what this denies.
+BUILTIN_TYPES_WITHOUT_DEFINITION = {
+    "general-purpose", "explore", "plan", "claude", "statusline-setup",
+    "output-style-setup", "fork",
+}
+# Written in a definition or passed on a call, this asks for the lead's model.
+# That is the outcome the check exists to prevent, so it is not a model.
+_INHERIT = "inherit"
+_FRONTMATTER_SCAN_LINES = 20
+
 
 def extract_role(description: str, prompt: str, subagent_type: str = "") -> str | None:
     """Read the role from the agent type first, then the description, then the
@@ -126,6 +156,82 @@ def extract_role(description: str, prompt: str, subagent_type: str = "") -> str 
         if m:
             return _CANON[m.group(1).lower()]
     return None
+
+
+def _frontmatter_model(path: Path) -> str | None:
+    """The `model:` line of a definition's frontmatter, or None.
+
+    Reads the opening lines rather than the file: frontmatter is at the top and
+    an agent definition's body can be long.
+    """
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            head = [next(f, "") for _ in range(_FRONTMATTER_SCAN_LINES)]
+    except OSError:
+        return None
+    if not head or head[0].strip() != "---":
+        return None
+    for line in head[1:]:
+        if line.strip() == "---":
+            break
+        if line.lower().startswith("model:"):
+            value = line.split(":", 1)[1].strip().strip("\"'")
+            return value or None
+    return None
+
+
+def declared_model(agent_type: str, cwd: str) -> str | None:
+    """The model the agent type's own definition declares, or None if it has no
+    definition on disk or the definition is silent.
+
+    Cheap lookups first, and the plugin tree last and lazily: that tree is a few
+    thousand entries here, and walking it on every dispatch would put half a
+    second in front of work that is usually allowed. A built-in type has no
+    definition by construction, so it never triggers the walk. A name that has
+    since become a built-in only costs a walk that finds nothing.
+    """
+    name = (agent_type or "").strip()
+    if not name:
+        return None
+    if ":" in name:  # plugin-scoped, e.g. "compound-engineering:ce-security-reviewer"
+        name = name.split(":", 1)[1]
+    if name.lower() in BUILTIN_TYPES_WITHOUT_DEFINITION:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", name):
+        return None  # never build a path out of something unvetted
+
+    for directory in (Path(cwd) / ".claude" / "agents" if cwd else None,
+                      Path.home() / ".claude" / "agents"):
+        if directory is None:
+            continue
+        candidate = directory / f"{name}.md"
+        try:
+            if candidate.is_file():
+                return _frontmatter_model(candidate)
+        except OSError:
+            continue
+
+    plugins = Path.home() / ".claude" / "plugins"
+    try:
+        for candidate in plugins.rglob(f"{name}.md"):  # lazy: stops at the first hit
+            if candidate.parent.name == "agents":
+                return _frontmatter_model(candidate)
+    except OSError:
+        return None
+    return None
+
+
+def determines_model(tool_input: dict, cwd: str) -> bool:
+    """Whether this dispatch says which model it runs on, anywhere.
+
+    `inherit` is not an answer. It names the lead's model, which is the outcome
+    the check exists to prevent.
+    """
+    model = tool_input.get("model")
+    if isinstance(model, str) and model.strip() and model.strip().lower() != _INHERIT:
+        return True
+    from_definition = declared_model(tool_input.get("subagent_type") or "", cwd)
+    return bool(from_definition) and from_definition.strip().lower() != _INHERIT
 
 
 def register_path(session_id: str) -> Path:
@@ -180,6 +286,23 @@ def build_deny_reason(role: str) -> str:
     )
 
 
+def build_unnamed_deny_reason(agent_type: str, model: object) -> str:
+    named = f'"{agent_type}"' if agent_type else "this agent type"
+    said_inherit = isinstance(model, str) and model.strip().lower() == _INHERIT
+    problem = (
+        f'{named} was dispatched with model "inherit", which is the lead\'s model.'
+        if said_inherit else
+        f'{named} determines no model, so it inherits the lead\'s.'
+    )
+    return (
+        f'{problem} The top of the range is reserved for Gaudi, and nothing reaches it '
+        f'by omission. Add an explicit model argument (e.g. model: "sonnet"), or dispatch '
+        f'through a role that carries one: faber to build, marcopolo to find something '
+        f'out, testarossa to verify. If this genuinely needs the top of the range, say so '
+        f'by passing it, so the bill has a name on it.'
+    )
+
+
 def build_ask_reason(role: str, prior_entries: list[dict]) -> str:
     matches = [e for e in prior_entries if e.get("role") == role]
     last = matches[-1]
@@ -194,14 +317,13 @@ def build_ask_reason(role: str, prior_entries: list[dict]) -> str:
     )
 
 
-def decide(role: str, tool_input: dict, prior_entries: list[dict]) -> tuple[str | None, str | None]:
+def decide(role: str | None, tool_input: dict, prior_entries: list[dict], cwd: str = "") -> tuple[str | None, str | None]:
     """Return (permissionDecision, reason). (None, None) means allow, silently."""
-    if role in WORKING_MODEL_ROLES:
-        model = tool_input.get("model")
-        agent_type = tool_input.get("subagent_type") or ""
-        from_definition = agent_type.strip().lower() in _ROLE_AGENT_TYPES
-        if not from_definition and (not isinstance(model, str) or not model.strip()):
+    agent_type = (tool_input.get("subagent_type") or "").strip()
+    if agent_type.lower() not in MODEL_CHECK_EXEMPT_TYPES and not determines_model(tool_input, cwd):
+        if role in WORKING_MODEL_ROLES:
             return "deny", build_deny_reason(role)
+        return "deny", build_unnamed_deny_reason(agent_type, tool_input.get("model"))
 
     if role in REUSE_DEFAULT_ROLES and any(e.get("role") == role for e in prior_entries):
         return "ask", build_ask_reason(role, prior_entries)
@@ -237,18 +359,19 @@ def main() -> int:
         prompt = tool_input.get("prompt") or ""
 
         role = extract_role(description, prompt, tool_input.get("subagent_type") or "")
-        if role is None:
-            return 0  # no recognisable role: not this hook's business
 
         session_id = payload.get("session_id") or ""
         path = register_path(session_id)
-        prior_entries = load_register(path)
+        prior_entries = load_register(path) if role else []
 
-        decision, reason = decide(role, tool_input, prior_entries)
+        decision, reason = decide(role, tool_input, prior_entries, payload.get("cwd") or "")
 
         if decision == "deny":
             emit("deny", reason)
             return 0
+
+        if role is None:
+            return 0  # allowed, and it is not a role, so there is nothing to record
 
         entry = {
             "role": role,

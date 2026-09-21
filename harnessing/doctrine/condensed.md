@@ -49,6 +49,9 @@ who owns which stage. The full text is in `doctrine/universal.md`.
   building, `Testarossa` verification. `Gaudi` on the top of the range, the rest on
   the working model, machine-enforced: the dispatch names the model or the role
   carries it, never inherited from the lead.
+- That covers **every** dispatch, named or not, and the unnamed catch-all above all,
+  because that is where the bill lands. `inherit` is not a model, it is the lead's.
+  Only a fork is exempt.
 - Judgment, synthesis and architecture are not delegated. A wide sweep is, because its
   cost is context.
 - An agent never re-delegates.
