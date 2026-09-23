@@ -64,6 +64,7 @@ who owns which stage. The full text is in `doctrine/universal.md`.
   50%, hallucinates past 70%.
 - Small and located goes inline. Batch small fixes into one dispatch.
 - Close a slice, take a fresh session. Leave nothing running that eats context.
+- Kill only the process you started, by its id. Never by name: the machine is shared.
 
 ## Writing things down
 - A finding gets written when it appears.

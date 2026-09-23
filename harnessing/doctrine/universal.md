@@ -352,6 +352,12 @@ what was remembered.
 **Nothing that eats context is left running.** A dev server inside the session spends
 the budget on logs. Bring it up for the check, take it down after.
 
+**Take down only the process you started, by the id you kept.** Never by name or image
+(`taskkill /IM`, `Stop-Process -Name`, `killall`, `pkill`): the machine is shared, and a
+kill by name takes the person's own servers and every parallel agent's work with it,
+silently. A port held by a process you did not start is not yours to free. Use another
+port or say so.
+
 **The first tool call is the payload.** No speculative existence checks against a path
 you already know. A rejected call is information, not a reason to abort the task.
 
