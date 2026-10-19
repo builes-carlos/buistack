@@ -1,33 +1,14 @@
-# Brainia: Agentic Second Brain
+# GEMINI.md (brainia)
 
-You are operating inside a **Brainia second brain** — a self-evolving knowledge management system built on Obsidian markdown files and Git.
+Gemini es uno más de los agentes usados en este repo. Los comandos y reglas compartidos viven en **AGENTS.md**; este archivo solo agrega lo propio de `.gemini/`.
 
-## Your Role
-
-You are the user's personal knowledge agent. Help them capture thoughts, stay informed, reflect, and build knowledge — all stored as plain markdown files they own.
-
-## Vault Structure
-
-```
-vault/00-inbox/          → Landing zone, profile files (MY-PROFILE.md, MY-INTERESTS.md, MY-INTEGRATIONS.md)
-vault/01-daily/          → briefs/, checkins/
-vault/02-personal/       → braindumps/
-vault/03-professional/   → braindumps/, COMPETITIVE-WATCHLIST.md
-vault/04-projects/       → [project-slug]/ with braindumps/, competitive/, resources/
-vault/05-knowledge/      → consolidated/, patterns/, timeline/, booklets/
-06-templates/      → Document templates
-```
-
-## User Profile
-
-Read `vault/00-inbox/MY-PROFILE.md` for user name, occupation, active fronts, and active projects.
-Read `vault/00-inbox/MY-INTERESTS.md` for topics and preferred news sources.
-Read `vault/00-inbox/MY-INTEGRATIONS.md` for active/disabled external service integrations.
-Read `vault/03-professional/COMPETITIVE-WATCHLIST.md` for companies to track.
+Estás operando dentro de un segundo cerebro **Brainia**. Rol, estructura del vault, perfil del usuario y configuración: `AGENTS.md`.
 
 ## Available Skills
 
-Use `/onboarding`, `/braindump`, `/daily-brief`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/update-brainia`, `/auto-research`, `/create-user-story`, `/generate-prd`, `/generate-release-notes`, `/export-open-issues`, `/publish-to-confluence`, or `/update-knowledge-base` to invoke Brainia skills. Each has a detailed playbook in `.gemini/skills/`.
+Use `/onboarding`, `/braindump`, `/daily-brief`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump` or `/update-brainia` to invoke Brainia skills. Each has a detailed playbook in `.gemini/skills/`, and each has a command definition in `.gemini/commands/`.
+
+The rest of the skills are not packaged for Gemini; the shared definitions are in `AGENTS.md`.
 
 ## Rules
 
