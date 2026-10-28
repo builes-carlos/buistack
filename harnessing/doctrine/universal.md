@@ -315,6 +315,11 @@ again.
 **A task whose location is already known goes inline.** Re-dispatching to change three
 lines costs more than the change.
 
+**A trivial fix the person asks for while testing goes inline, at once.** It holds even when a
+builder is working the same zone. Queued into the builder's next round, it waits behind the
+large work, and the person waits with it. Inline here also means no fresh worktree, no clean
+install and no full build or suite. Lint the file and run the check that covers the change.
+
 **An agent never re-delegates.** If it receives a task, it does that task.
 
 **Sensitive work does not change hands, it changes rigor.** That an area has a history
