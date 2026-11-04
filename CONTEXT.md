@@ -40,8 +40,7 @@ delivers on its own. What each one is, and how to install it, is in
   because one is absent.
 - **The repo is public, and nothing private enters it.** No user configuration, no
   instance content, no private names, in any blob, commit message or tag of any ref.
-  The gate scans all of history with a list supplied by the environment, never stored
-  here ([scripts/check_no_leaks.py](scripts/check_no_leaks.py)).
+  Nothing here enforces it: it is kept by what is committed, not by a check.
 - **Context has a published budget.** Word caps on the doctrine files and on the total
   of skill names and descriptions across all modules are enforced by the gate. A word
   added to any module's skill description spends the shared budget.

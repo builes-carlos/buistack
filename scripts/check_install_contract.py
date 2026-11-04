@@ -14,8 +14,7 @@ every module in MODULES, against a fake Claude home each time:
      idempotence *stated*, which is what the contract requires, not merely
      achieved silently.
 
-Root-level because it reaches across modules, the same reason
-scripts/check_no_leaks.py lives here rather than inside one module.
+Root-level because it reaches across modules, not inside one of them.
 
 Never touches the real machine: every invocation below gets its own
 tempfile.mkdtemp() as HOME/USERPROFILE and its own private working directory,
