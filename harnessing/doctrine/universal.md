@@ -167,7 +167,7 @@ document described about 5% of the code and was blind to the 95% where the risk 
 
 ## The crew
 
-Role names are not decoration. They are what makes one dispatch too many visible. With
+Role names are not decoration: they make one dispatch too many visible. With
 anonymous dispatches every new agent looks legitimate, and the waste only appears when
 you add up the bill.
 
@@ -177,45 +177,36 @@ you add up the bill.
 | `MarcoPolo` | Exploration and reconnaissance | one per question, as many as there are questions. It ends when the finding is written | the working model |
 | `Faber` | Building. The craftsman: in Latin, the one who makes. Runs its own gates before handing anything over | one per zone, `Faber1`, `Faber2`. It ends when the slice closes | the working model |
 | `Testarossa` | Verification against the requirement, never against the implementation | `Testarossa1`, and `Testarossa2` when the review has to happen in fresh context | the working model |
-| `Janus` | CI and branch plumbing. The god of doors and passages, who looks both ways: at what comes in through the checks, and at what is left behind in branches and worktrees | one per slice. It ends when the slice closes | the working model |
-
-**`Janus` holds the passage, not the go.** Reading the checks on open PRs, diagnosing a failed run, fixing a flaky test, bringing the integration branch up to date with its upstream and clearing merged worktrees lasts the whole slice and fills the lead's context with logs and git output it never needed. What `Janus` does not hold is whatever needs the person's own go: pushing, opening or merging a PR, and anything that touches production stay with the lead, inline, because a subagent's sandbox refuses a relayed consent.
-
-[Why: 2026-11-04, one slice with three PRs. The lead did every CI read, branch merge and worktree cleanup itself, and its context filled with that until the person noticed and asked for an agent in charge of it.]
-
-**A `Janus` is reused like a `Faber`, and its slice is a batch of PRs.** It lives from the first PR of a batch until the last one is merged and its worktrees are cleared. Every CI read, merge of the integration branch and cleanup inside that batch goes to the same `Janus` by message, never to a fresh dispatch: a new one re-reads the repository from zero and pays again for what the first already knew. It ends when the batch ends, or for the same reasons any agent does (the zone changed, it is going in circles, it hung, what it holds is finished work). A new batch of PRs is a new `Janus`.
-
-[Why: the same day, the lead launched three separate `Janus` dispatches for one batch, a smoke test, a worktree review and a CI watch. The person asked for a criterion to reuse it instead.]
+| `Janus` | CI and branch plumbing; see `harnessing/agents/janus.md` | one per batch of PRs | the working model |
 
 **`Gaudi` runs on the top of the range.** It is the only one that does not run on the
-working model, and the reason is economic rather than ceremonial: what it produces is
-design decisions, and a bad one is paid for in build passes, not in reasoning tokens.
+working model, and the reason is economic: what it produces is
+design decisions, and a bad one is paid for in build passes, not reasoning tokens.
 
 **The other four run on the working model, and a dispatch cannot silently skip it.**
 Reconnaissance, carpentry and verification do not improve by moving up a tier, and they
-are the ones dispatched many times over, so that is where the bill multiplies. This is
+are dispatched many times over, which is where the bill multiplies. This is
 no longer a rule to remember: a `Faber`, `MarcoPolo`, `Testarossa` or `Janus` dispatch that
-leaves the model to inheritance is refused before it runs, not caught after. Naming it
-on the call and carrying it on the role itself both satisfy that, and the second is
-better where the tooling allows it, because a role that owns its model cannot be
+leaves the model to inheritance is refused before it runs. Naming it
+on the call or carrying it on the role both satisfy that; the second is
+better where the tooling allows, because a role that owns its model cannot be
 dispatched onto the wrong one by someone who forgot.
 
 **Nothing reaches the top of the range by omission, and that covers every dispatch
-rather than only the five roles.** The unnamed ones are where the bill actually lands.
+rather than only the five roles.** The unnamed ones are where the bill lands.
 An agent type with no model of its own inherits the lead's, and the lead runs on the top
 of the range, so the anonymous catch-all is the most expensive agent on the machine
 while looking like no decision at all. `inherit` is not an answer either, wherever it is
 written: it is not a missing value, it is an explicit request for the lead's model. A
-fork is the one exception, because a fork is the lead continuing itself and inheriting
-is what it is for.
+fork is the one exception: it is the lead continuing itself, and inheriting is what it
+is for.
 
 [Why: measured on one machine on 2026-09-21, the unnamed catch-all was 32% of a week's
 usage while the whole named crew was 4%, and 106 of the 163 agent definitions installed
 there declared `inherit`. Checking only the roles left the one door with no fence on it,
 and every dispatch that mattered walked through it.]
 
-Written by model tier and not by version name, because a pinned version name is stale
-within months.
+Written by model tier, not version name: a pinned name is stale within months.
 
 ### An agent lives a slice, never a task
 

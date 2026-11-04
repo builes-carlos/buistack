@@ -1,7 +1,7 @@
 # Doctrine, condensed
 
-Injected at session start. It is the subset that gets violated most, plus the map of
-who owns which stage. The full text is in `doctrine/universal.md`.
+Injected at session start: the subset violated most, plus the map of who owns which
+stage. The full text is in `doctrine/universal.md`.
 
 ## Authorization
 - A go is single use and narrow. Delivered and verified, stop and report.
@@ -46,11 +46,11 @@ who owns which stage. The full text is in `doctrine/universal.md`.
 - The criterion is usefulness, never a token count. Mid stretch, the one that knows the
   zone beats a fresh one.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`
-  building, `Testarossa` verification, `Janus` CI and branch plumbing. `Gaudi` on the top of the range, the rest on
-  the working model, machine-enforced: the dispatch names the model or the role
-  carries it, never inherited from the lead.
-- That covers **every** dispatch, named or not, and the unnamed catch-all above all,
-  because that is where the bill lands. `inherit` is not a model, it is the lead's.
+  building, `Testarossa` verification, `Janus` CI/branches. `Gaudi` on the top of the
+  range, the rest on the working model, machine-enforced: the dispatch names the model
+  or the role carries it, never inherited from the lead.
+- That covers **every** dispatch, named or not, above all the unnamed catch-all, where
+  the bill lands. `inherit` is not a model, it is the lead's.
   Only a fork is exempt.
 - Judgment, synthesis and architecture are not delegated. A wide sweep is, because its
   cost is context.
