@@ -18,6 +18,14 @@ forced a history rewrite here once already.
 **Every annotated tag message.** Nothing was reading these at all.
 
 The output never says which string matched, because this output is public.
+
+Configuring it. `FORBIDDEN_STRINGS` is one comma-separated list, matched as plain
+substrings and case-insensitively (a Windows path differs from itself only in case). In
+CI it is a repository secret of that exact name, which gate.yml passes through `env:`;
+create it under Settings > Secrets and variables > Actions. Locally, export it for one
+command and write it to no file in this repository. A string that is too generic
+matches innocent text (a bare `sk-` hits `task-slug`), so list `sk-ant-` rather than
+`sk-`.
 """
 
 import os
@@ -83,27 +91,33 @@ def main() -> int:
     if not names:
         print("FORBIDDEN_STRINGS is not set, so there is nothing to check against.")
         print("Set it if this repository must never mention certain names or paths.")
+        print("In CI it is the repository secret FORBIDDEN_STRINGS; see this file's docstring.")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # Green with nothing checked is invisible in a run list, so surface it.
+            print("::warning title=Leak check is not configured::FORBIDDEN_STRINGS is "
+                  "empty, so this run scanned nothing.")
         return 0
 
+    names = [n.lower() for n in names]
     bad = set()
 
     blobs = every_blob()
     texts = blob_texts(blobs)
     for sha, path in blobs:
-        text = texts.get(sha, "")
+        text = texts.get(sha, "").lower()
         for n in names:
             if n in text:
                 bad.add(f"a forbidden string is in {path} (blob {sha[:8]}, "
                         f"reachable in history whether or not the file exists today)")
                 break
 
-    messages = run(["git", "log", "--all", "--format=%s%n%b"])
+    messages = run(["git", "log", "--all", "--format=%s%n%b"]).lower()
     for n in names:
         if n in messages:
             bad.add("a forbidden string is in a commit message")
             break
 
-    tags = run(["git", "for-each-ref", "--format=%(refname:short)%0a%(contents)", "refs/tags"])
+    tags = run(["git", "for-each-ref", "--format=%(refname:short)%0a%(contents)", "refs/tags"]).lower()
     for n in names:
         if n in tags:
             bad.add("a forbidden string is in an annotated tag message")
