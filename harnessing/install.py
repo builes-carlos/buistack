@@ -16,8 +16,8 @@ Four independent operations, each safe to re-run:
                         Claude Code only, Codex and Gemini have no equivalent
                         skill mechanism in this stack, they get the doctrine
                         pointer instead (operation 2).
-  1b. Role agents:      copies the four crew roles into ~/.claude/agents/ as agent
-                        types, so `Gaudi`, `MarcoPolo`, `Faber` and `Testarossa` are
+  1b. Role agents:      copies the five crew roles into ~/.claude/agents/ as agent
+                        types, so `Gaudi`, `MarcoPolo`, `Faber`, `Testarossa` and `Janus` are
                         names the harness itself knows rather than strings living
                         inside a prompt. Two things follow from that and neither is
                         cosmetic: the model each role runs on comes from its
@@ -36,7 +36,7 @@ Four independent operations, each safe to re-run:
                         opened in. A PreToolUse hook matching the Agent tool
                         enforces the two dispatch rules doctrine text alone
                         wasn't enough for: it denies an Agent call for Faber,
-                        MarcoPolo or Testarossa that omits an explicit working
+                        MarcoPolo, Testarossa or Janus that omits an explicit working
                         model, and it asks (rather than silently allowing or
                         blocking) when a role already dispatched this session is
                         dispatched again.
@@ -91,9 +91,9 @@ AGENT_HOME_MARKERS = {
 }
 
 SKILL_NAMES = ["harnessing-init", "harnessing-audit", "office-hours"]
-# The four crew roles, as agent types. Lowercase because that is what a
+# The five crew roles, as agent types. Lowercase because that is what a
 # `subagent_type` argument carries; the doctrine names them capitalised.
-ROLE_AGENT_NAMES = ["gaudi", "marcopolo", "faber", "testarossa"]
+ROLE_AGENT_NAMES = ["gaudi", "marcopolo", "faber", "testarossa", "janus"]
 
 
 @dataclass

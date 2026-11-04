@@ -177,15 +177,20 @@ you add up the bill.
 | `MarcoPolo` | Exploration and reconnaissance | one per question, as many as there are questions. It ends when the finding is written | the working model |
 | `Faber` | Building. The craftsman: in Latin, the one who makes. Runs its own gates before handing anything over | one per zone, `Faber1`, `Faber2`. It ends when the slice closes | the working model |
 | `Testarossa` | Verification against the requirement, never against the implementation | `Testarossa1`, and `Testarossa2` when the review has to happen in fresh context | the working model |
+| `Janus` | CI and branch plumbing. The god of doors and passages, who looks both ways: at what comes in through the checks, and at what is left behind in branches and worktrees | one per slice. It ends when the slice closes | the working model |
+
+**`Janus` holds the passage, not the go.** Reading the checks on open PRs, diagnosing a failed run, fixing a flaky test, bringing the integration branch up to date with its upstream and clearing merged worktrees lasts the whole slice and fills the lead's context with logs and git output it never needed. What `Janus` does not hold is whatever needs the person's own go: pushing, opening or merging a PR, and anything that touches production stay with the lead, inline, because a subagent's sandbox refuses a relayed consent.
+
+[Why: 2026-11-04, one slice with three PRs. The lead did every CI read, branch merge and worktree cleanup itself, and its context filled with that until the person noticed and asked for an agent in charge of it.]
 
 **`Gaudi` runs on the top of the range.** It is the only one that does not run on the
 working model, and the reason is economic rather than ceremonial: what it produces is
 design decisions, and a bad one is paid for in build passes, not in reasoning tokens.
 
-**The other three run on the working model, and a dispatch cannot silently skip it.**
+**The other four run on the working model, and a dispatch cannot silently skip it.**
 Reconnaissance, carpentry and verification do not improve by moving up a tier, and they
 are the ones dispatched many times over, so that is where the bill multiplies. This is
-no longer a rule to remember: a `Faber`, `MarcoPolo` or `Testarossa` dispatch that
+no longer a rule to remember: a `Faber`, `MarcoPolo`, `Testarossa` or `Janus` dispatch that
 leaves the model to inheritance is refused before it runs, not caught after. Naming it
 on the call and carrying it on the role itself both satisfy that, and the second is
 better where the tooling allows it, because a role that owns its model cannot be

@@ -186,9 +186,9 @@ harnessing/
                       but never fixes, a stale doctrine pointer block, since
                       only a person knows which directory it belongs at) and
                       PreToolUse on the Agent tool (denies a
-                      Faber/MarcoPolo/Testarossa dispatch that leaves the model
+                      Faber/MarcoPolo/Testarossa/Janus dispatch that leaves the model
                       to inheritance, asks before a same-session role repeat)
-  agents/             the four crew roles as agent types, copied into
+  agents/             the five crew roles as agent types, copied into
                       ~/.claude/agents/. The role stops being a string inside a
                       prompt: the model comes from the definition, and usage is
                       attributed per role instead of landing in one anonymous

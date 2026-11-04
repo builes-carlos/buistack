@@ -93,11 +93,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROLE_NAMES = ("Gaudi", "MarcoPolo", "Faber", "Testarossa")
-WORKING_MODEL_ROLES = ("Faber", "MarcoPolo", "Testarossa")
+ROLE_NAMES = ("Gaudi", "MarcoPolo", "Faber", "Testarossa", "Janus")
+WORKING_MODEL_ROLES = ("Faber", "MarcoPolo", "Testarossa", "Janus")
 # The roles whose reuse is the default, and so the only ones a second dispatch is
 # worth asking about. MarcoPolo is absent on purpose: see the module docstring.
-REUSE_DEFAULT_ROLES = ("Gaudi", "Faber", "Testarossa")
+REUSE_DEFAULT_ROLES = ("Gaudi", "Faber", "Testarossa", "Janus")
 
 _CANON = {name.lower(): name for name in ROLE_NAMES}
 _ROLE_ALTERNATION = "|".join(ROLE_NAMES)

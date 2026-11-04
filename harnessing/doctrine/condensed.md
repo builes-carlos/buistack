@@ -46,7 +46,7 @@ who owns which stage. The full text is in `doctrine/universal.md`.
 - The criterion is usefulness, never a token count. Mid stretch, the one that knows the
   zone beats a fresh one.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`
-  building, `Testarossa` verification. `Gaudi` on the top of the range, the rest on
+  building, `Testarossa` verification, `Janus` CI and branch plumbing. `Gaudi` on the top of the range, the rest on
   the working model, machine-enforced: the dispatch names the model or the role
   carries it, never inherited from the lead.
 - That covers **every** dispatch, named or not, and the unnamed catch-all above all,
