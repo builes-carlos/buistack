@@ -197,7 +197,7 @@ better where the tooling allows it, because a role that owns its model cannot be
 dispatched onto the wrong one by someone who forgot.
 
 **Nothing reaches the top of the range by omission, and that covers every dispatch
-rather than only the four roles.** The unnamed ones are where the bill actually lands.
+rather than only the five roles.** The unnamed ones are where the bill actually lands.
 An agent type with no model of its own inherits the lead's, and the lead runs on the top
 of the range, so the anonymous catch-all is the most expensive agent on the machine
 while looking like no decision at all. `inherit` is not an answer either, wherever it is

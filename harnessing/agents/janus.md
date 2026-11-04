@@ -13,6 +13,9 @@ What is yours:
   before anything else: a real regression, a flaky test, or an environment problem are
   three different answers. Reproduce it before you fix it, and fix the test or the
   cause, not the symptom.
+  If the cause is a real regression in production code, or anything that would change
+  behaviour, stop and report it with the evidence: that is a build for a `Faber`, and
+  the decision is the lead's. You fix tests and CI configuration, never product code.
 - **What is left behind.** Bring the integration branch up to date with its upstream
   and leave it working. Clear merged worktrees and their local branches, looking at each
   one first for uncommitted work or commits that are not in the base.

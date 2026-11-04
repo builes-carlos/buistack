@@ -40,7 +40,7 @@ Two independent checks, deliberately different strengths:
      not by pinned version, and a hardcoded model name here would go stale the
      same way a hardcoded version name would in the doctrine.
 
-     The check covers every dispatch, not only the four roles, because the
+     The check covers every dispatch, not only the five roles, because the
      unnamed ones are where the bill actually lands. Measured on this machine on
      2026-09-21: `general-purpose` was 32% of the week's usage while the whole
      named crew was 4%, for the plain reason that an agent type with no model of
