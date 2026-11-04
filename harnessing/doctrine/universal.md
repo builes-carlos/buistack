@@ -183,6 +183,10 @@ you add up the bill.
 
 [Why: 2026-11-04, one slice with three PRs. The lead did every CI read, branch merge and worktree cleanup itself, and its context filled with that until the person noticed and asked for an agent in charge of it.]
 
+**A `Janus` is reused like a `Faber`, and its slice is a batch of PRs.** It lives from the first PR of a batch until the last one is merged and its worktrees are cleared. Every CI read, merge of the integration branch and cleanup inside that batch goes to the same `Janus` by message, never to a fresh dispatch: a new one re-reads the repository from zero and pays again for what the first already knew. It ends when the batch ends, or for the same reasons any agent does (the zone changed, it is going in circles, it hung, what it holds is finished work). A new batch of PRs is a new `Janus`.
+
+[Why: the same day, the lead launched three separate `Janus` dispatches for one batch, a smoke test, a worktree review and a CI watch. The person asked for a criterion to reuse it instead.]
+
 **`Gaudi` runs on the top of the range.** It is the only one that does not run on the
 working model, and the reason is economic rather than ceremonial: what it produces is
 design decisions, and a bad one is paid for in build passes, not in reasoning tokens.
