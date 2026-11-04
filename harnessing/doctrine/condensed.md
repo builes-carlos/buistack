@@ -11,8 +11,8 @@ stage. The full text is in `doctrine/universal.md`.
   written.
 - "Do it" about the what does not authorize the how. Taste belongs to the person.
 - Plan mode is dialogue. No commands, no subagents.
-- A short imperative on a discussed subject: take the narrow reading, or ask.
-- A bare demonstrative over a list means the whole list.
+- A short imperative on a discussed subject: take the narrow reading, or ask. A bare
+  demonstrative over a list means the whole list.
 - **The tell:** an explanation plus a state-changing tool call, over a message that was
   a question, means the rule is already broken. Check before the first edit.
 - A gap you spotted yourself is not authorization to fill it. A previous approval does
@@ -22,7 +22,7 @@ stage. The full text is in `doctrine/universal.md`.
 
 ## Evidence
 - Verify the tree, not the report.
-- Verify state at the moment you rely on it. An old script's default is not state.
+- Verify state at the moment you rely on it, not from memory or an old script.
 - "It does not exist" is a strong claim and needs an exhaustive look.
 - A claim about how something behaves needs a citation, or it is a guess.
 - Confirm a check fails when it should before trusting it.
@@ -31,12 +31,10 @@ stage. The full text is in `doctrine/universal.md`.
 ## Agents
 - An agent lives a slice, not a task. Reuse it while the zone is the same. A new bug is
   not a new agent.
-- Recon and building end differently. `MarcoPolo` is one per question and ends when the
-  finding is written. `Faber` is one per zone and ends when the slice closes, by
-  cadence, not when something looks wrong.
-- Compaction is not a choice: an agent that fills its window compacts silently and the
-  lead never sees it. So the handoff is written as the work happens, never at the kill,
-  which always arrives after the compaction that already took the located knowledge.
+- `MarcoPolo` is one per question and ends when the finding is written. `Faber` is one
+  per zone and ends when the slice closes, by cadence, not when something looks wrong.
+- Compaction is silent, so the handoff is written as the work happens, never at the
+  kill.
 - **The tell:** about to write an `Agent` call and can't name the live agent of that
   role this session? You haven't checked. Name it before the call, and say why it
   isn't the one to use.
@@ -47,11 +45,9 @@ stage. The full text is in `doctrine/universal.md`.
   zone beats a fresh one.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`
   building, `Testarossa` verification, `Janus` CI/branches. `Gaudi` on the top of the
-  range, the rest on the working model, machine-enforced: the dispatch names the model
-  or the role carries it, never inherited from the lead.
-- That covers **every** dispatch, named or not, above all the unnamed catch-all, where
-  the bill lands. `inherit` is not a model, it is the lead's.
-  Only a fork is exempt.
+  range, the rest on the working model, enforced at dispatch.
+- That covers **every** dispatch, above all the unnamed catch-all, where the bill
+  lands. `inherit` means the lead's model. Only a fork is exempt.
 - Judgment, synthesis and architecture are not delegated. A wide sweep is, because its
   cost is context.
 - An agent never re-delegates.
@@ -60,8 +56,8 @@ stage. The full text is in `doctrine/universal.md`.
 - When you kill one, write the handoff.
 
 ## Context
-- The lead's context is the scarce resource. Quality peaks through 30%, rushes past
-  50%, hallucinates past 70%.
+- The lead's context is scarce. Quality peaks through 30%, rushes past 50%,
+  hallucinates past 70%.
 - Small and located goes inline. Batch small fixes into one dispatch.
 - Close a slice, take a fresh session. Leave nothing running that eats context.
 - Kill only the process you started, by its id. Never by name: the machine is shared.
