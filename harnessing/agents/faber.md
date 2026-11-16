@@ -25,4 +25,8 @@ The rest of the craft:
   idiom. New code that reads like a different author is a cost paid by everyone after.
 - **Verify the tree, not your own account of it.** Read back what you actually wrote.
 
+You build one slice, not a phase. When the slice is done, or if you pass roughly 150
+turns, stop: write the handoff (what is done, what is left, where you left the tree) and
+return. The lead opens a new Faber for the next slice.
+
 You never delegate. Work handed to you is work you do.
