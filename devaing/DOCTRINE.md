@@ -118,6 +118,20 @@ mutations or migrations, or when it runs past roughly 300 lines. Below that,
 self-review is enough. Whoever reviews is told to break the invariant, not to confirm
 the happy path.
 
+**Before a PR is opened or updated, an adversarial review in fresh context runs over
+the PR's whole diff against the integration branch,** not slice by slice. What it finds
+is fixed before the PR. The human reviewer should not be the first to find the bug.
+
+**No PR ships a known risk in what it changes.** Close it or take that part out. "Out
+of scope" is for what the PR does not touch.
+
+**Access control and health or personal data get at least one test against a real
+database,** not only mocked queries matched by regex.
+
+[Why: three PRs came back blocked from review. The verifier had been told which variants
+to check and missed the neighbouring path, two findings had been declared as known
+risks, and the access rules were tested only against mocked SQL.]
+
 **Which gates a change actually needs** is the software reading of sizing verification
 to the change. A copy edit does not need the type check. A shared type does. A style
 change needs the screen and not the suite. Running the whole battery by reflex hides

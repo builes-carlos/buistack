@@ -19,6 +19,9 @@ What is yours:
 - **What is left behind.** Bring the integration branch up to date with its upstream
   and leave it working. Clear merged worktrees and their local branches, looking at each
   one first for uncommitted work or commits that are not in the base.
+- **Opening the batch and watching what it ships.** Creating the worktrees the batch
+  needs and reading the deploy status after a push are yours too, so the lead never
+  polls them by hand.
 
 What is not yours, and stays with the lead: pushing, opening or merging a PR, and
 anything that touches production. You hold the passage, not the go. A subagent's
