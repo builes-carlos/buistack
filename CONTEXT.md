@@ -1,0 +1,60 @@
+# Context
+
+## Project
+
+buistack is a public monorepo of three frameworks for working with coding agents,
+published as one Claude Code plugin marketplace, where each framework installs and
+delivers on its own. What each one is, and how to install it, is in
+[README.md](README.md); this file holds only what crosses more than one of them.
+
+## Domain glossary
+
+| Term | Definition |
+|------|------------|
+| Module | One of the three frameworks: `harnessing`, `devaing`, `brainia`. Each is a folder, a plugin and a version line of its own. |
+| Doctrine | The method for dispatching work to an agent. Universal half in [harnessing/doctrine/universal.md](harnessing/doctrine/universal.md), software half in [devaing/DOCTRINE.md](devaing/DOCTRINE.md). |
+| Layer | A level of the `.md` hierarchy (personal root, front, workspace, project), each with a fixed job. Contract in [harnessing/structure/README.md](harnessing/structure/README.md). |
+| Front | A domain of life or work managed apart from the others. A layer for harnessing, the top-level unit of the vault for brainia. |
+| Instance | A user's own configuration of a module, named `<framework>-<user>` and kept outside this repo. |
+| Surface | One agent runtime a module ships to (Claude, Codex, Gemini, Kiro, Cursor). A non-Claude surface is an adaptation, not a copy. |
+| Gate | The CI workflow every push runs, [.github/workflows/gate.yml](.github/workflows/gate.yml). |
+
+## Architecture
+
+- **harnessing** is the base the other two implement in their own domain: the doctrine,
+  the stage-to-owner map, the layer contract, and the
+  [install contract](harnessing/install-contract.md) every module's installer follows.
+- **devaing** owns building software, from discovery to production.
+- **brainia** owns the human's vault. Durable knowledge from any session gets back to it
+  through its `front-sync` skill.
+- Each module carries its own `.claude-plugin/plugin.json`; the root
+  `.claude-plugin/marketplace.json` lists all three by folder.
+- The root holds only what spans modules: the gate, and `scripts/` for checks that run
+  against all three (install contract conformance, leak scan). A check about one module
+  lives inside that module.
+- Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root.
+
+## Key constraints
+
+- **Suggest, never require.** A module detects the others on disk and never fails
+  because one is absent.
+- **The repo is public, and nothing private enters it.** No user configuration, no
+  instance content, no private names, in any blob, commit message or tag of any ref.
+  Nothing here enforces it: it is kept by what is committed, not by a check.
+- **Context has a published budget.** Word caps on the doctrine files and on the total
+  of skill names and descriptions across all modules are enforced by the gate. A word
+  added to any module's skill description spends the shared budget.
+- **Versions are per module**, with prefixed tags (`harnessing-v…`, `devaing-v…`,
+  `brainia-v…`). A change to one module never bumps another.
+- **brainia derives from COG** and keeps its original copyright notice; the rest is MIT.
+
+## Known limitations
+
+- The gate proves each installer's `--check` writes nothing and that a second run is
+  idempotent. The contract's other promises (no network, no interaction, never
+  destroying what it does not own) are not asserted | they need sandboxing CI does not
+  have | an installer that breaks one of them in practice | a person reads each
+  installer against the contract when it changes.
+- The gate runs on Linux, so link case is checked case-sensitively | it matches where the
+  docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,
+  not the gate.

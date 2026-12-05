@@ -6,6 +6,46 @@ This document defines the available commands/skills for AI agents interacting wi
 
 > **Note:** Claude Code users should use `.claude/skills/` and Kiro users should use `.kiro/powers/` for native support. This file serves as universal documentation for all other agents.
 
+## Assistant identity
+
+The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/00-inbox/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the `COG-second-brain` upstream repo, `Keeping COG Updated`).
+
+## Fronts — the user's top-level unit
+
+A **front** is a **life domain**, the highest level at which the user organizes their life. It is NOT a project and NOT a tool. When the user asks about their "fronts", answer at the life-domain level — never with a list of projects inside one.
+
+> **Fronts are dynamic, not static.** Like the domains of a human mind, they shift as the user's interests change and they learn new things. Whatever fronts get created at onboarding are **suggestions only**, never a fixed taxonomy. Fronts are added, renamed, merged, and dropped over the life of the second brain. When a new front folder appears, treat it as the model working as intended — never block on it or demand "ratification" of the set.
+
+- Each front is a physical sibling folder of `Brain/` (see Vault Structure). Which fronts exist varies per person **and changes over time for the same person**; always treat the set as open. Common starting ones: software (`Code/`), `Strategy/`, `Career/`, `People/`, `Finances/`, `Health/`, `Learning/`, `Personal/`.
+- **The software front (`Code/`) is execution only:** building/shipping plus the discovery that feeds the build (specs, prototypes, architecture). A venture's strategy, intel, ownership/legal, co-founders, and the user's own pay do NOT live in Code — they live in Strategy, People, Finances, etc. **A single venture spans several fronts at once.**
+- **Brain is not a front.** It is the engine that thinks across every front.
+
+**Consequence when sweeping the user's data** (LLM exports, notes, transcripts): route signal by life domain. What looks like "personal noise" (a medical appointment, a CV, a course, an investment) is usually the substance of the Health / Finances / Career fronts, not noise.
+
+## Brain-First Knowledge Protocol (MUST APPLY)
+
+Before answering any question about people, projects, strategy, decisions, or historical context:
+1. Read relevant notes from `vault/05-knowledge/` first (especially `vault/05-knowledge/people/` for people questions).
+2. If project-specific, also read related files in `vault/04-projects/<project>/`.
+3. Only then synthesize an answer.
+
+If the user corrects a factual statement, write/update the correction in the relevant knowledge note immediately.
+
+### Citation Rule
+For factual statements written into durable notes (`vault/05-knowledge/**`, people profiles, consolidated docs), include source attribution inline:
+
+`[Source: [[path/to/note]] | YYYY-MM-DD | confidence: high|medium|low]`
+
+Use one citation per distinct factual claim block where practical.
+
+## Integration Preferences
+
+Before using any external integration in a skill, check `vault/00-inbox/MY-INTEGRATIONS.md`:
+
+- **Active integrations**: Use normally.
+- **Disabled integrations**: Skip silently. Do not attempt to call their tools, do not suggest setting them up, do not mention them in output.
+- **Unknown integrations** (not listed in either section): Ask the user if they want to set it up. If they say no, add it to the Disabled section.
+
 ## Available Commands
 
 ### /onboarding
@@ -325,7 +365,7 @@ This document defines the available commands/skills for AI agents interacting wi
 5. Diffs against the previous note and reports what is new, changed, **invalidated**, or merely stale. Invalidated claims are corrected in place
 6. Reports missing artifacts instead of inferring them
 
-**Hard boundaries:** read-only on the sibling folder; never copies a source artifact into the vault (see the reference-layer HARD RULE); never does the front's work. If a front's artifacts are stale, the fix is to run that front's methodology, not to have Brainia guess.
+**Hard boundaries:** read-only on the sibling folder; never copies a source artifact into the vault (see the reference-layer HARD RULE in Vault Structure); never does the front's work. If a front's artifacts are stale, the fix is to run that front's methodology, not to have Brainia guess.
 
 **Output location:** each front's declared `writes_to` (for the software front, `vault/04-projects/<project>/`)
 
@@ -548,7 +588,7 @@ The following 6 skills form a complete product management lifecycle:
 
 ## Worker Agents
 
-Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks using Sonnet while the lead session (Opus) handles reasoning and synthesis. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
+Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks on the working model while the lead session (the top of the range) handles reasoning and synthesis. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
 
 | Agent | What it does | When it's used |
 |---|---|---|
@@ -559,7 +599,48 @@ Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle dat
 | **worker-publisher** | Publishing to Slack, Confluence, Notion, webhooks | Brief publishing, wiki sync |
 | **brief-people-updater** | Batch-update people profiles from meetings/briefs | After team briefs, meeting processing |
 
-**Key rule:** Workers write results to `/tmp/{task-slug}.md` and return only a short status + file path. The lead session reads the file for synthesis.
+**Key rule:** Workers write results to a file in the session scratchpad and return only a short status + file path. The lead session reads the file for synthesis (see Worker Output Rule below).
+
+### Model Routing (always apply)
+
+When spawning subagents, route by tier, not by version name:
+
+| Task type | Tier | Agent definition |
+|-----------|------|-----------------|
+| Data collection (GitHub, Slack, Jira, Linear, file reads) | the working model | `worker-data-collector` |
+| Web research (search, fetch URLs, extract facts) | the working model | `worker-researcher` |
+| Publishing (Slack, Confluence, Notion, webhooks) | the working model | `worker-publisher` |
+| File operations (vault reads/writes, metadata, profiles) | the working model | `worker-file-ops` |
+| Pre-approved mutations (Jira transitions, Linear updates, API calls) | the working model | `worker-executor` |
+| People profile updates from brief/meeting data | the working model | `brief-people-updater` |
+| Reasoning, synthesis, cross-referencing, writing | the top of the range | Lead session (no delegation) |
+| Editorial judgment, tone, strategic decisions | the top of the range | Lead session (no delegation) |
+
+**Rule:** if a task doesn't require reasoning or judgment, delegate it to a worker on the working model. The lead session handles thinking, synthesis, and writing only. Which concrete model each tier maps to is set by the doctrine and the runtime, not here.
+
+### Worker Output Rule (always apply)
+
+Workers must **write results to a file** and return only a short status + file path. Never have a worker return large text as output.
+
+| Output size | What to do |
+|------------|------------|
+| < 2K tokens | Return inline (short status, confirmation, error) |
+| >= 2K tokens | Write to a file named `{task-slug}-{context}.md` in the session scratchpad, return its path |
+
+**Why:** generating thousands of tokens as agent output is sequential and extremely slow. Writing to a file is instant. The orchestrator or next agent reads the file.
+
+**Pattern:**
+```
+# Worker prompt must include:
+"Write your results to {descriptive-name}.md in the session scratchpad and return ONLY a short status message with the file path."
+
+# Worker returns:
+"OK: <scratchpad>/slack-data.md (gathered 47 messages, 12 threads)"
+
+# Orchestrator reads that file.
+```
+
+**Applies to:** all `worker-*` agents, all `brief-*` agents, any subagent that collects, extracts, or processes data.
 
 ---
 
@@ -585,7 +666,15 @@ Create profiles manually using the template at `06-templates/people-profile-temp
 
 ## Vault Structure
 
-This repo is the `Brain/` of an `AI-Coached-Life` container — the cognition engine. `Brain/` is the only required folder besides the container root. Every life front is a physical sibling folder of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person); sources and artifacts live in the sibling, `.md` knowledge lives only in `Brain/vault/`. Inside `Brain/`:
+This repo is the `Brain/` of an `AI-Coached-Life` container — the cognition engine for a person's whole life. `Brain/` is the only required folder besides the container root. The engine brand lives inside `Brain/` (COG today, gbrain later); the container itself is engine-agnostic.
+
+> **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/00-inbox/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
+
+Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). Sources, documentation, and artifacts live in the sibling folder. **`.md` knowledge lives ONLY in `Brain/vault/`**: a vault note synthesizes and points to the relevant sibling, citing its sources (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`); it never duplicates them. Brain is the engine that thinks across every front — it is not itself a front.
+
+> **HARD RULE — Brain is a reference layer, never a storage drawer.** The vault holds distilled, queryable knowledge ONLY. Never move or import working folders, source files, or raw artifacts INTO `Brain/vault/`. When a working artifact is misplaced, the fix is to move it to the correct front sibling **outside** Brain — never into the vault. Before choosing a destination for any file, decide: working artifact/source → a front sibling outside Brain; distilled knowledge → a vault note that cites the sibling. Never the inverse.
+
+Inside `Brain/`:
 
 ```
 AI-Coached-Life/Brain/
@@ -605,7 +694,7 @@ AI-Coached-Life/Brain/
 │   └── COMPETITIVE-WATCHLIST.md
 ├── vault/04-projects/           # Project-specific content
 │   └── [project-slug]/
-│       ├── PROJECT-OVERVIEW.md
+│       ├── <ProjectName>.md   # hub note, named after the project (never PROJECT-OVERVIEW.md)
 │       ├── braindumps/
 │       ├── competitive/
 │       └── resources/
@@ -617,6 +706,8 @@ AI-Coached-Life/Brain/
 │   └── booklets/          # URL bookmarks by category
 └── 06-templates/          # Document templates (incl. people profile)
 ```
+
+Content directories (`vault/00-inbox/` through `vault/05-knowledge/`) are never touched by updates. Framework files (skills, agents, `fronts/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
 
 ---
 
@@ -654,7 +745,20 @@ Edit these files anytime - changes take effect immediately.
 
 ### Front Packs
 
-Brainia personalizes by **front**, never by job title. It never asks what the user does for a living, and it never gives less to someone whose work is not software.
+Brainia personalizes by **front**, never by job title. Front packs live in `fronts/*.md`.
+
+#### Two rules that define the core
+
+1. **The core never asks what the user does for a living.** Fronts are detected from the filesystem — the sibling folders next to `Brain/`. There is no job-title taxonomy, no role questionnaire, and no reduced experience for someone whose work is not software. A nurse, a teacher and a staff engineer all get the same full core.
+2. **The core contains no domain tooling.** Capture, synthesis and knowledge are core. Anything specific to one front belongs to that front: either as front-owned skills staged under `fronts/<id>/skills/`, or delegated to an external tool the front points at. The core never grows a domain harness.
+
+#### How front resolution works
+
+1. During onboarding, the sibling folders next to `Brain/` are matched against `front_id` and `aliases` in each front pack's YAML frontmatter.
+2. The detected set is stored as `active_fronts` in `vault/00-inbox/MY-PROFILE.md` frontmatter.
+3. When suggesting skills or workflows, order recommendations by the user's active fronts. Never surface a front the user does not have.
+
+It never gives less to someone whose work is not software. A nurse, a teacher and a staff engineer all get the same full core.
 
 Fronts are detected from the filesystem: the sibling folders next to `Brain/`. A front pack (`fronts/<id>.md`) is optional and declares:
 - `writes_to` — which vault paths this front's knowledge lands in
@@ -663,7 +767,15 @@ Fronts are detected from the filesystem: the sibling folders next to `Brain/`. A
 - `reads_back` — artifacts Brainia ingests from the sibling folder
 - `profiles` — optional sub-profiles for recommendation ordering inside that front
 
-**The filesystem is the source of truth, not `fronts/`.** A sibling folder is a front whether or not a pack exists for it, and a front with no pack is never "unconfigured". The set is open and changes over time.
+**The filesystem is the source of truth, not `fronts/`.** A sibling folder is a front whether or not a pack exists for it, and a front with no pack is never "unconfigured". The set is open and changes over time. A pack exists only when a front needs something declared: an external methodology, front-owned skills, front-local profiles, or a non-obvious `writes_to` mapping.
+
+#### Delegation over ownership
+
+When a front needs execution machinery, the pack names an external tool and Brainia hands off. The worked example is the software front: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and Brainia contains no development tooling. A methodology is always referenced by its public source, never by a local path that only exists on one machine. The handoff is two-way — Brainia reads the artifacts the external methodology already maintains (for devaing, each project's `CONTEXT.md` and `CHECKPOINTS.md`) back into `vault/04-projects/<project>/`. That is how execution feeds the brain without the brain owning execution.
+
+#### Front-local profiles
+
+A front may carry job-level sub-profiles under `fronts/<id>/profiles/` for recommendation ordering *inside* that front. These are reachable only when the front is active. Use `fronts/_profile-template.md` to add one. They are never a gate and never a prerequisite.
 
 Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` back into `vault/04-projects/`; `fronts/work.md` owns the seven PM and delivery skills. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
 

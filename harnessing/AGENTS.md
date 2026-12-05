@@ -1,0 +1,38 @@
+# AGENTS.md (harnessing)
+
+Tool-agnostic. Any agent working in this module reads this file. Detail for everything below is in `README.md`; this is the front door.
+
+## What this module is
+
+The discipline of working with agents, independent of what is built with them. It governs how work is dispatched to an agent: roles, when a fresh agent is worth its read-the-world cost, when review needs a clean context, how much rigor a change needs. It also owns the `.md` hierarchy (what each layer may hold) and the install contract every buistack module follows. devaing and brainia implement it in their own domain; none requires the others.
+
+## Where things live
+
+- `doctrine/universal.md`: the full doctrine, read on demand. `doctrine/condensed.md`: the short version injected at session start by the hook.
+- `structure/README.md`: the layer contract for `.md` files. `structure/templates/`: templates per layer (`root-personal.md`, `workspace.md`, `front.md`, and `project/` with `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `CONTEXT.md`, `docs-features.md`). New instruction files are written from these.
+- `agents/`: the four crew roles (`faber`, `gaudi`, `marcopolo`, `testarossa`) as agent definitions.
+- `hooks/`: `inject_doctrine.py` (SessionStart) and `guard_agent_dispatch.py` (PreToolUse on the Agent tool).
+- `skills/`: `harnessing-init`, `harnessing-audit`, `office-hours`.
+- `profile/_template.md`: lets an instance declare itself.
+- `install-contract.md`: what any module's install step must guarantee (idempotent, a `--check` that writes nothing, no network, non-interactive, per-item reporting).
+- `scripts/context_weight.py`: measures the context a project pays before its first tool call.
+- `SOURCES.md`: provenance of borrowed material.
+
+## Commands
+
+Run from `harnessing/` in the clone:
+
+```bash
+python install.py --check    # what is missing or out of date; writes nothing
+python install.py            # idempotent bootstrap: skills (as links into this clone), doctrine pointer, hooks
+python hooks/test_guard_agent_dispatch.py   # stdlib unittest for hooks and installer; never touches the real ~/.claude
+python scripts/context_weight.py [project ...]
+```
+
+`install.py` detects which agents are on the machine (`~/.claude`, `~/.codex`, `~/.gemini`) and writes only to those. It never overwrites a file it does not own a marked block in, and prints what it wrote, skipped and why. Most people run the `harnessing-init` skill instead of calling it directly; `harnessing-audit` checks structure and install later. Skills install as links, so `git pull` is the update, and `--check` reports a dangling link distinctly from "not installed".
+
+## Project-specific gotchas
+
+- Doctrine files, and the total words announced by installed skills, have caps enforced in CI (`.github/workflows/gate.yml` at the repo root). Adding words to doctrine or to a skill description is a decision about what it costs every session.
+- Roles in `agents/` carry their model tier in the definition; the dispatch guard denies a dispatch that leaves the model to inheritance. Change tiers in the definition, not in a prompt.
+- Modules suggest each other and never require each other: detect on disk, never fail a run because another module is absent.

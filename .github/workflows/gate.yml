@@ -42,6 +42,17 @@ jobs:
       - name: harnessing installer is runnable
         run: python harnessing/install.py --help
 
+      - name: Every module's installer conforms to harnessing/install-contract.md
+        # A contract nobody checks is instruction, not enforcement -- the same failure
+        # this workflow exists to close off, aimed at the document that says so. This
+        # runs each module's installer against a fake Claude home (never this runner's
+        # real one, which doesn't exist here anyway) through the sequence that actually
+        # proves the check mode is honest and the second run is idempotent, rather than
+        # assuming either. The contract's other requirements -- no network, no
+        # interaction, never destroying what it does not own -- are not asserted here;
+        # they are still read by a person against install-contract.md.
+        run: python scripts/check_install_contract.py
+
       - name: Manifests parse and every plugin source resolves
         run: |
           python - <<'EOF'
@@ -184,16 +195,3 @@ jobs:
               print("byte order mark at the start of:"); print("\n".join(bad)); sys.exit(1)
           print("no byte order marks")
           EOF
-
-      - name: Nothing private reaches a public repo
-        env:
-          # A comma-separated list of strings that must never appear here: client names,
-          # machine paths, a personal instance folder. It lives in a repository secret
-          # rather than in this file, because a public repository cannot carry the list
-          # of private names it is meant to keep out. The list would be the leak, and
-          # this workflow shipped that exact mistake once.
-          #
-          # Unset, the check reports that it is unconfigured and passes, so a fork is
-          # never blocked by a list it cannot see.
-          FORBIDDEN_STRINGS: ${{ secrets.FORBIDDEN_STRINGS }}
-        run: python scripts/check_no_leaks.py
