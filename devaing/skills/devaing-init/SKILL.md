@@ -23,6 +23,8 @@ Compare each extracted item against `CONTEXT.md`'s `## Known limitations` and `#
 
 Store the orphaned list as `<orphaned-pendings>` (empty if none, or if none of the three files exist).
 
+**Items found in `CLAUDE.local.md` never go into `CONTEXT.md` on their own.** That file holds what the project's collaborators must not read (and, when no vault is installed, the project's private knowledge), while `CONTEXT.md` is committed. Keep those items out of `<orphaned-pendings>`: store them as `<local-pendings>` and show them to the user at the end of the run, one line each, saying they stay where they are unless the user moves one. Never copy their text into a committed file yourself.
+
 **What happens to `<orphaned-pendings>` depends on the path taken below:**
 - Paths that write CONTEXT.md fresh (Step 1b, RE-scan-3, Step 7): fold `<orphaned-pendings>` directly into that write's `## Known limitations` / `## Next phase backlog` sections. Do not lose them.
 - Path where CONTEXT.md is already populated and devaing is already initialized (Step C): do not silently proceed if `<orphaned-pendings>` is non-empty — see the added sub-step inside Step C below.
