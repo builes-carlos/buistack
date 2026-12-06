@@ -3,6 +3,30 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.0.1] - 2026-12-06
+
+### One rule for where a project's private knowledge lives, shared with harnessing
+
+- **Vault Structure names the `CLAUDE.local.md` side.** What the agent must have loaded in every
+  session of a project (credentials, account names, standing directives) stays in that
+  project's `CLAUDE.local.md`, gitignored when the folder is a repo. A directive that rests on
+  something sensitive about someone is written without the reason. The project's knowledge itself is in the vault.
+- **Sessions find the vault through the container.** One line in the container root's
+  `AGENTS.md`, with a `CLAUDE.md` shell, names the vault and where each project's knowledge is.
+  Claude Code loads it from every parent folder, so no project needs its own pointer.
+  A project with no row in `map.md` gets one from a session opened in the instance.
+- **Sources with sensitive data stay where they are**, and a person's profile stays in
+  `fronts/people/`, linked from the project instead of repeated.
+- **State is split by kind.** `map.md` and Vault Structure read a project's technical state
+  from the `CONTEXT.md` of its repo; the state of its business lives in its hub note.
+- **It cites harnessing instead of being a second rule.** harnessing's layer contract now
+  states the split in full (`structure/README.md`, "Where a project's private knowledge lives"),
+  with a branch for when no vault exists. Vault Structure is the vault's side of it.
+
+No skill, path or layout changes. One manual step for a `5.0.0` instance: add the vault line
+to the container root's `AGENTS.md`, with a `CLAUDE.md` shell next to it, if it is not there. Only the
+`map.md` scaffold changed wording, and an instance's own `map.md` is content, never updated.
+
 ## [5.0.0] - 2026-12-05
 
 ### The vault is organised by project, and the framework stops copying project state

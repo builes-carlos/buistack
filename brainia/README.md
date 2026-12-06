@@ -40,7 +40,7 @@ AI-Coached-Life/        # your whole life, AI-coached   (required)
 └── ...                 # whatever fronts your life has
 ```
 
-`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them. A project is a unit apart from the fronts: it owns everything of its own, business included, and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project. The brand of the brain (it runs on the **COG** engine today, **gbrain** later) lives inside `Brain/`; the container itself is engine-agnostic.
+`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them; instructions for agents stay with the project they instruct. A project is a unit apart from the fronts: it owns everything of its own, business included, and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project. The brand of the brain (it runs on the **COG** engine today, **gbrain** later) lives inside `Brain/`; the container itself is engine-agnostic.
 
 **Name it whatever you want.** `Brain/` above is just the clearest name for the role. Yours can be `my-brain/`, `segundo-cerebro/`, your own name, anything. Brainia finds the brain by its contents, never by its folder name, so nothing breaks if you rename it later.
 

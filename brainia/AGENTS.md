@@ -671,11 +671,16 @@ This repo is the `Brain/` of an `AI-Coached-Life` container — the cognition en
 
 > **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/me/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
 
-Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). **`.md` knowledge lives ONLY in `Brain/vault/`.** The boundary between the vault and the sibling folders goes by type and by reader, not by "distilled versus raw":
+Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). **`.md` knowledge lives ONLY in `Brain/vault/`.** Instructions for agents (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`) are not knowledge and live outside the vault, at the folder they instruct. The boundary between the vault and the sibling folders goes by type and by reader, not by "distilled versus raw":
 
-- **Private `.md` knowledge goes in the vault:** notes, research, office-hours verdicts, negotiation, drafts, working notes. When it belongs to a project it goes in that project's own folder, `vault/projects/<slug>/`.
-- **Sources and artifacts stay in the sibling folder:** PDFs, decks, datasets, exports, code. A vault note cites them (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`) instead of duplicating them.
+- **Private `.md` knowledge goes in the vault:** notes, research, verdicts (from `office-hours`, when installed), negotiation, drafts, working notes. When it belongs to a project it goes in that project's own folder, `vault/projects/<slug>/`.
+- **Sources and artifacts stay in the sibling folder:** PDFs, decks, datasets, exports, records, code. A vault note cites them (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`) instead of duplicating them. A source holding third parties' sensitive data (patient records, for instance) stays there too, and no note or instruction file quotes that data.
 - **What a project commits in its own repo for its collaborators stays in that repo:** `CONTEXT.md`, `docs/`, `adr/`. Brainia reads those live, where they are, and never copies the technical state of a project into the vault.
+- **What the agent must have loaded in every session of a project stays in that project's `CLAUDE.local.md`** (gitignored when the folder is a repo): credentials, account names and standing directives. A directive may rest on something sensitive about someone: write the directive without the reason (do not assign work to this person for now), and the reason is not written down anywhere new, vault included. `CLAUDE.local.md` is a Claude Code file; for agents with no local instruction file that loads on its own, this tier is a known gap. The project's knowledge itself is in the vault.
+- **Sessions find the vault through the container.** One line in the `AGENTS.md` at the container root names this instance's vault and says that each project's knowledge is in `vault/projects/<slug>/`, with the slug in `vault/map.md`. Next to it goes a `CLAUDE.md` shell that imports it with `@AGENTS.md` (the `@` is what loads it), because Claude Code reads `CLAUDE.md`, not `AGENTS.md`, and loads it from every parent folder: every Claude Code session in every project then reads the line, and no project needs a pointer of its own. Onboarding does not write these files and a session opened in this instance cannot (see Write boundary): the user adds them once, by hand or from a session opened at the container root. A project outside the container is not under that line; it carries it itself, in `CLAUDE.local.md` if the folder is a repo (the vault's path is personal, and committed files are read by collaborators), in `AGENTS.md` if it is not. An agent that stops reading at its repo root and does not load `CLAUDE.local.md` has no place that is both loaded and uncommitted, the same known gap as above. A project with no row in `map.md` gets one from a session opened in this instance, since that is where the vault is written from (see Write boundary).
+- **A person's profile lives in `vault/fronts/people/`.** A project's notes record that person's role in the project and link to the profile instead of repeating it.
+
+This is the vault's side of a rule the whole stack shares. If harnessing is installed, its layer contract states it in full (`structure/README.md`, "Where a project's private knowledge lives"), including what a project does when no vault exists.
 
 Brain is the engine that thinks across every front — it is not itself a front.
 
@@ -688,7 +693,7 @@ Brain is the engine that thinks across every front — it is not itself a front.
 3. It touches several projects → `vault/cross/`
 4. You cannot tell → `vault/inbox/`
 
-A project's folder is flat: the type and the date go in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`, `prd-`), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state; the state of a project is read from its `CONTEXT.md` when needed.
+A project's folder is flat: the type and the date go in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`, `prd-`), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
 
 Inside `Brain/`:
 
@@ -824,7 +829,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.0.0). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.0.1). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`
