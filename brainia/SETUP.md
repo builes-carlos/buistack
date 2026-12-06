@@ -145,7 +145,7 @@ If you use an AI assistant with layered instruction files (e.g. Claude Code's `C
 |-------|------|-------|
 | Personal | `~/.claude/CLAUDE.md` (global) | Rules about *you*, true in every project: authorization, commit/push policy, communication style, security defaults. |
 | Workspace | `AI-Coached-Life/CLAUDE.md` (container) | Rules specific to this container: its structure, who you are to work with. |
-| Engine | `Brain/CLAUDE.md` (this repo) | COG framework only: model routing, worker rules, brain-first protocol, vault structure. |
+| Engine | `Brain/CLAUDE.md` (this repo) | COG framework only: the six workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
 
 **Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The COG `CLAUDE.md` is intentionally free of personal/workspace policy.
 

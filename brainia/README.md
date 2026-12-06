@@ -128,9 +128,9 @@ Every other front (`health`, `finances`, `people`, `learning`, `career`, `strate
 
 ### Worker Agents (Specialist Sessions)
 
-Six agents specialized by the kind of I/O they do, inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns. They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](../harnessing/)'s to declare**, and this table does not restate it.
+Six agents specialized by the kind of I/O they do, inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns. They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](https://github.com/builes-carlos/buistack/tree/main/harnessing)'s to declare**, and this table does not restate it.
 
-All six run on the working model. They move data, and moving data does not get better by paying for a larger model.
+All six run on the working model and the lead on the top of the range (harnessing's tier terms). They are task workers, outside harnessing's five crew roles; harnessing's dispatch rules apply to them as to any sub-agent (judgment stays with the lead, state-changing work runs only when pre-approved).
 
 | Agent | What it does |
 |---|---|
@@ -141,7 +141,7 @@ All six run on the working model. They move data, and moving data does not get b
 | **worker-publisher** | Publishing to Slack, Confluence, Notion |
 | **brief-people-updater** | Batch-update people profiles from meetings/briefs |
 
-> Workers write results to `/tmp/` files and return only a status + path. The lead reads the file for synthesis. This eliminates slow token generation in agent output.
+> Workers write results to a file in the session scratchpad and return only a status + path. The lead reads the file for synthesis. This eliminates slow token generation in agent output.
 
 ### People CRM (Knowledge-Based Team Profiles)
 
@@ -196,7 +196,7 @@ graph TD
 |---|---|---|
 | **Self-Evolving** — Learns your patterns, auto-organizes content, builds frameworks | **Self-Healing** — Rename files or restructure; cross-references update automatically | **Verification-First** — Sources required, 7-day freshness, confidence levels on all analysis |
 | **Privacy-First** — Local `.md` files, strict domain separation, no external servers | **Multi-Device** — iCloud sync to iPhone/iPad/Mac; Git for version history | **Obsidian Tasks** — `📅 YYYY-MM-DD` emoji format works with Tasks plugin dashboards |
-| **Garry Tan Inspired** — gstack specialist sessions + gbrain knowledge patterns | **Multi-Agent** — Claude Code, Cursor, Kiro, Gemini CLI, Codex, or any agent that reads markdown | **Worker Agents** — the working model handles I/O, the lead does the thinking |
+| **Garry Tan Inspired**: gstack specialist sessions + gbrain knowledge patterns | **Multi-Agent**: Claude Code, Cursor, Kiro, Gemini CLI, Codex, or any agent that reads markdown | **Worker Agents**: workers handle I/O, the lead does the thinking |
 
 ## Your Vault
 
@@ -299,7 +299,7 @@ Bugs in Brainia belong in this repo's issues. For the COG engine underneath, use
 Built with [Claude Code](https://claude.ai/code), [Cursor](https://cursor.com/), [Kiro](https://kiro.dev/), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenAI Codex](https://github.com/openai/codex), and [Obsidian](https://obsidian.md/).
 
 **Key inspirations:**
-- [**Garry Tan's gstack**](https://github.com/garrytan/gstack) — specialist sessions, clear operating gears, repo-local skill distribution. Brainia's worker agent architecture and model routing borrow directly from gstack's explicit mode separation.
+- [**Garry Tan's gstack**](https://github.com/garrytan/gstack): specialist sessions, clear operating gears, repo-local skill distribution. Brainia's worker agent architecture borrows directly from gstack's explicit mode separation.
 - [**Garry Tan's gbrain**](https://github.com/garrytan/gbrain) — Compiled Truth + Timeline pattern, tiered enrichment for people profiles, brain-first lookup protocol. Brainia's people CRM and knowledge-first approach are adapted from gbrain's design.
 - **Zettelkasten** — atomic, interlinked notes as the foundation of knowledge
 - **Building a Second Brain (Tiago Forte)** — PARA organization, progressive summarization

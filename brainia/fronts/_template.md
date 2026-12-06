@@ -26,7 +26,7 @@ integrations: []
 | `aliases` | Container sibling folder names that map to this front. |
 | `sibling` | The container-relative folder this front owns (e.g. `Code/`). |
 | `writes_to` | Vault paths this front's knowledge lands in. |
-| `methodology` | External tool this front delegates execution to, or `none`. |
+| `methodology` | External tool this front delegates execution to, or `none`. This is the front's one declaration of delegation: harnessing's front layer file (`structure/templates/front.md`) is not written alongside it, or only points here. Without brainia, that template is the declaration. |
 | `reads_back` | Artifacts `front-sync` reports on, read-only, in the sibling folder. Brainia reads them live and never copies them into the vault. |
 | `mines_durable` | Artifacts `front-sync` mines for durable findings (gotchas, litigated decisions) instead of state. Optional; empty means this front has nothing beyond the state report. |
 | `skills` | Front-owned skills staged under `fronts/<id>/skills/`. Empty for most fronts. |

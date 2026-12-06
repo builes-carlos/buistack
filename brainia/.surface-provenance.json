@@ -13,7 +13,7 @@
   },
   ".gemini/commands/onboarding.toml": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
+    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
   },
   ".gemini/commands/update-brainia.toml": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
@@ -41,7 +41,7 @@
   },
   ".gemini/skills/onboarding.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
+    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
   },
   ".gemini/skills/update-brainia.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
@@ -69,7 +69,7 @@
   },
   ".kiro/powers/brainia-onboarding/POWER.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
+    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
   },
   ".kiro/powers/brainia-update/POWER.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",

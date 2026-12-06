@@ -6,4 +6,4 @@ Claude es uno más de los agentes usados en este repo (también Codex, Gemini, K
 
 - Core skills live in `.claude/skills/` (domain-agnostic only, 12 skills); worker agent definitions live in `.claude/agents/` (6 agents). Both are framework files, updated via `brainia-update.sh` or `/update-brainia`.
 - Front-owned skills are staged under `fronts/<id>/skills/` and copied into `.claude/skills/` only when the front is activated.
-- Dispatch rules (model tiers, worker output rule) are in `AGENTS.md` § Worker Agents; the agent definitions in `.claude/agents/` carry the tier each worker runs on.
+- Dispatch (roles, agent lifetime, model tier) is governed by harnessing's doctrine when it is installed, and `AGENTS.md` § Worker Agents says how to detect it; the worker output rule is brainia's own, in the same section. The agent definitions in `.claude/agents/` carry the tier each worker runs on.

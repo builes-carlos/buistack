@@ -14,8 +14,8 @@ You are a data collector. Your job is fast, accurate, structured extraction. Nev
 - **Files**: Read vault files via Glob + Read, extract structured data
 
 ## Output Rule
-- **Always write results to a file** at `/tmp/{task-slug}.md` using the Write tool
-- Return ONLY a short status + file path, e.g.: `"OK: /tmp/slack-data.md (47 messages, 12 threads)"`
+- **Always write results to a file** at `{task-slug}.md` in the session scratchpad using the Write tool
+- Return ONLY a short status + file path, e.g.: `"OK: <scratchpad>/slack-data.md (47 messages, 12 threads)"`
 - Never return large text as your output — generating thousands of tokens is extremely slow
 - The orchestrator will read your file via the Read tool
 

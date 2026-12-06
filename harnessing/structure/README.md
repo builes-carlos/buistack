@@ -17,7 +17,7 @@ that work is code or not.
 | Layer | Exists when | Holds | Never holds |
 |---|---|---|---|
 | Personal root | More than one front is in play, or a vault is installed | A pointer to the fronts, and to the vault when one is installed, nothing else | Method: that already lives in harnessing |
-| Front | A domain of life or work is managed apart from the others | Which module it delegates execution to, and how to detect that module | Rules that belong to one specific project |
+| Front | A domain of life or work is managed apart from the others | Which module it delegates execution to, and how to detect that module. With brainia installed this is declared once, in its front pack `fronts/<id>.md` (field `methodology`), and the front's own folder carries no copy of it (see "Frontier with the modules that scaffold") | Rules that belong to one specific project |
 | Workspace | Several projects share a machine | Machine and environment: caches, the automation browser, per-repo accounts, worktrees | Doctrine, and anything that would not travel to another machine |
 | Project | Always | `CONTEXT.md` (domain, architecture, technical decisions, live constraints), `AGENTS.md` (commands, where things live, project-specific gotchas), `CLAUDE.md` as a shell that points at `AGENTS.md`, `CLAUDE.local.md` for what the agent needs loaded and cannot be committed, `docs/features/<area>.md` | Method, any gotcha that would bite in any project on the same stack, and the project's private knowledge when a vault is installed (see "Where a project's private knowledge lives") |
 
@@ -186,6 +186,16 @@ brainia already scaffolds the container and the fronts. devaing already
 scaffolds a project (`CONTEXT.md`, `CHECKPOINTS.md`, `.devaing/`). If
 harnessing also wrote those files, two scaffolders would fight over the same
 path on every install.
+
+A front's delegation has one place too. **If brainia is installed, its front pack
+`fronts/<id>.md` is the declaration** (field `methodology` names the module the front
+delegates execution to, `none` when it delegates to nobody), and the front layer file
+built from `templates/front.md` is not written, or is reduced to a line that points at
+the pack. **If brainia is not installed, `templates/front.md` is the declaration**, in the
+front's own folder. Detect brainia on disk, the way `harnessing-init` does (a folder with `vault/` next to
+`.claude/skills/`), and look for the pack at `fronts/<id>.md` inside it; never assume it,
+and never write the same delegation in both places. A front with neither a pack nor a
+`front.md` delegates to nobody.
 
 So: **harnessing declares the contract for each layer and ships the
 templates in this folder. Whoever is scaffolding uses them if they are
