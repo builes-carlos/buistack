@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.0.1",
+  "version": "5.1.0",
   "description": "Self-evolving second brain with 12 core AI agent skills, 6 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",
@@ -134,7 +134,7 @@
       "Multi-device sync via iCloud (iPhone, iPad, Mac)",
       "Git version control for tracking thinking evolution",
       "Agent-surface validator for manifest/docs consistency",
-      "Worker agent architecture with model routing (Sonnet workers, Opus lead)",
+      "Six worker agents for vault I/O; dispatch and model tier defer to harnessing when installed",
       "People CRM with tiered enrichment and evidence-based profiles"
     ],
     "requirements": {

@@ -22,6 +22,19 @@ A **front** is a **life domain**, the highest level at which the user organizes 
 
 **Consequence when sweeping the user's data** (LLM exports, notes, transcripts): route signal by life domain. What looks like "personal noise" (a medical appointment, a CV, a course, an investment) is usually the substance of the Health / Finances / Career fronts, not noise. If the signal belongs to a known project (one listed in `vault/map.md`), it goes to the project before the front.
 
+## From idea to memory
+
+How work that is not code moves through Brainia. The order is the usual one, but capture and consolidation run continuously, alongside the other steps, not after them.
+
+1. **Evaluate the idea:** `office-hours`, if installed.
+2. **Understand the domain:** `grill-me`, if installed.
+3. **Research a market or an expansion:** `/auto-research`.
+4. **Capture:** `/braindump`, `/meeting-transcript`, `/url-dump`.
+5. **Consolidate what was learned:** `/knowledge-consolidation` and `/weekly-checkin`.
+6. **Execute:** whatever the front's pack declares in `methodology` (`fronts/<id>.md`): an external tool for a front that has one, nothing for a business without software.
+
+A step whose skill is not installed is skipped, which is information, not an error. Everything lands in the vault by the routing rule in Vault Structure. When harnessing is installed, its README holds the full map of stages and owners.
+
 ## Brain-First Knowledge Protocol (MUST APPLY)
 
 Before answering any question about people, projects, strategy, decisions, or historical context:
@@ -589,7 +602,7 @@ The following 6 skills form a complete product management lifecycle:
 
 ## Worker Agents
 
-Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks on the working model while the lead session (the top of the range) handles reasoning and synthesis. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
+Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks while the lead session handles reasoning and synthesis. All six run on the working model and the lead runs on the top of the range (harnessing's tier terms, never version names). They are task workers, outside harnessing's five crew roles (`Gaudi`, `MarcoPolo`, `Faber`, `Testarossa`, `Janus`), which stay for building, verifying and reconnaissance. Harnessing's dispatch rules apply to them as to any sub-agent: judgment stays with the lead, and state-changing work (`worker-executor`, `worker-publisher`) runs only when pre-approved. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
 
 | Agent | What it does | When it's used |
 |---|---|---|
@@ -600,24 +613,15 @@ Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle dat
 | **worker-publisher** | Publishing to Slack, Confluence, Notion, webhooks | Brief publishing, wiki sync |
 | **brief-people-updater** | Batch-update people profiles from meetings/briefs | After team briefs, meeting processing |
 
-**Key rule:** Workers write results to a file in the session scratchpad and return only a short status + file path. The lead session reads the file for synthesis (see Worker Output Rule below).
+**Key rule:** Workers write results to a file in the session scratchpad (the agent's temporary folder for the session, or any temporary folder for an agent that has none) and return only a short status + file path. The lead session reads the file for synthesis (see Worker Output Rule below).
 
-### Model Routing (always apply)
+### Dispatch
 
-When spawning subagents, route by tier, not by version name:
+How agents get dispatched (roles, when a fresh agent is worth its cost, how long one lives, which model tier runs what) is harnessing's to declare. **When harnessing is present, its doctrine governs all of it.** Detect it, never assume it. It is present when either holds: a loaded instruction file carries the `<!-- harnessing:start -->` block, or the doctrine was injected at the start of the session. On Claude Code, an installed `harnessing-init` skill (`~/.claude/skills/harnessing-init/`) is one more signal. Each worker definition in `.claude/agents/` carries its tier in its YAML (the concrete model name the runtime needs), so the tier is changed there, never in a prompt.
 
-| Task type | Tier | Agent definition |
-|-----------|------|-----------------|
-| Data collection (GitHub, Slack, Jira, Linear, file reads) | the working model | `worker-data-collector` |
-| Web research (search, fetch URLs, extract facts) | the working model | `worker-researcher` |
-| Publishing (Slack, Confluence, Notion, webhooks) | the working model | `worker-publisher` |
-| File operations (vault reads/writes, metadata, profiles) | the working model | `worker-file-ops` |
-| Pre-approved mutations (Jira transitions, Linear updates, API calls) | the working model | `worker-executor` |
-| People profile updates from brief/meeting data | the working model | `brief-people-updater` |
-| Reasoning, synthesis, cross-referencing, writing | the top of the range | Lead session (no delegation) |
-| Editorial judgment, tone, strategic decisions | the top of the range | Lead session (no delegation) |
+**Without harnessing**, the default is: the lead, on the top of the range, does the thinking, synthesis and writing; the workers, on the working model, move data.
 
-**Rule:** if a task doesn't require reasoning or judgment, delegate it to a worker on the working model. The lead session handles thinking, synthesis, and writing only. Which concrete model each tier maps to is set by the doctrine and the runtime, not here.
+**Sub-agents a skill defines inline.** Some skills' team modes describe analyst sub-agents of their own instead of naming a worker. Give each one a model at dispatch rather than letting it inherit the lead's: with harnessing, its tier rule covers those dispatches too; without it, the working model, with the final synthesis kept by the lead.
 
 ### Worker Output Rule (always apply)
 
@@ -753,7 +757,7 @@ For Claude Code the boundary has teeth. `hooks/guard-vault-writes.py` is a `PreT
 
 The command tries `python3` and falls back to `python`, so it works where only one of them exists. It loads only for sessions opened in that instance. The hook is tested in the framework repo (`python -m unittest discover -s hooks`, run from the `brainia/` folder).
 
-**A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere.
+**A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere. That includes team mode: its workers write their results to the session scratchpad, so in a brain session with the hook on a skill runs solo.
 
 **Bash, Codex and Gemini are instruction only.** A hook on Edit and Write cannot see a shell redirect (`echo > ../Code/x` passes), and Codex and Gemini do not run Claude Code hooks. For them the boundary is this paragraph and nothing else, a known gap.
 
@@ -829,7 +833,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.0.1). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.1.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`

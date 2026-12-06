@@ -90,13 +90,13 @@ measured rather than estimated.
 
 | What | Words | When it loads |
 |---|---|---|
-| `doctrine/condensed.md` | ~620 | Every session, injected by the hook |
+| `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
 | Every installed skill's name and description | ~150 harnessing alone, ~810 with all three | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~2,600 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,400 | Only while building software |
 
-**The standing cost is about 770 words with harnessing alone and about 1,430 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 5,400.
+**The standing cost is about 950 words with harnessing alone and about 1,610 with all
+three installed.** The ceiling, if an agent reads every pointer, is around 5,600.
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
@@ -117,7 +117,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 924 words against a cap of 1,000. That is 76
+The announced budget currently sits at 926 words against a cap of 1,000. That is 74
 words of headroom on purpose: adding a skill to the stack should require a decision
 about what it costs everyone, not just the person adding it.
 
@@ -158,7 +158,7 @@ vault's `map.md`, `vault/inbox/` for one that is not a project yet, and
 | Stage | Owner | Provenance |
 |---|---|---|
 | Pre-gate: evaluate a business idea | `office-hours` | own file, gstack provenance, lives in harnessing |
-| Domain discovery | `grill-me`, invoked by `devaing-phase-def` | Pocock |
+| Domain discovery | `grill-me`, invoked by `devaing-phase-def` (it also runs on its own, see below) | Pocock |
 | Phase, epics, prototype, backlog | `devaing-phase-def` (uses `prototype`, `triage`) | own |
 | In-flight scope adjustment | `devaing-phase-revise` | own |
 | Slice specification | the lead, software doctrine lives in devaing | own |
@@ -174,6 +174,34 @@ vault's `map.md`, `vault/inbox/` for one that is not a project yet, and
 
 Utilities without a stage, and that is fine because they never compete for
 one: `write-a-skill`, `find-skills`, `caveman`, `zoom-out`.
+
+### Work that is not code
+
+The table above is the path of a project that ships software. A project that does not
+(a business, a practice, a research question) follows this one. The first two stages are
+the same; what differs is who runs after them and what execution means. The rows are
+in the usual order, but capture and consolidation run continuously, alongside the other
+stages, not after them.
+
+| Stage | Owner | Provenance |
+|---|---|---|
+| Evaluate the idea | `office-hours` | own, lives in harnessing |
+| Understand the domain | `grill-me`, invocable on its own, not only through `devaing-phase-def` | Pocock, external |
+| Research a market or an expansion | `auto-research` | brainia |
+| Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
+| Consolidate what was learned | `knowledge-consolidation`, `weekly-checkin` | brainia |
+| Execute | whatever the front declares: `devaing` for code, nobody for a business with no software | the front's declaration (see `structure/README.md`) |
+| Durable memory | the capture and consolidation skills above, which write straight into the vault by the placement rule; `front-sync` only brings back what a front's external tool wrote elsewhere, such as a code project | brainia |
+
+Each stage's output lands by the rule in `structure/README.md` ("Where a project's private
+knowledge lives"): `vault/projects/<slug>/` when a vault is installed, the project's
+own ignored notes when it is not. A stage whose owning module is absent reads as "no owner
+installed", which is information the agent reports, never an error that stops the work.
+
+`grill-me` is not part of buistack, so detect it instead of assuming it: it is listed
+among the session's skills, or `~/.claude/skills/grill-me/SKILL.md` exists. Without it, the
+agent runs the interview itself, one question at a time, each question with its
+recommended answer, until the domain's terms and decisions are settled.
 
 ## Structure of this folder
 

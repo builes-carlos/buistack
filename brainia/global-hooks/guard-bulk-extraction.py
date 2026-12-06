@@ -2,11 +2,11 @@
 """
 PreToolUse guard: blocks the Read tool on raw LLM-export artifacts.
 
-Rationale (Model Routing): the lead session plans and synthesizes; bulk
+Rationale (`AGENTS.md`, "Worker Agents"): the lead session plans and synthesizes; bulk
 data collection is delegated to workers that extract via a script and
 write findings to a file. Pulling a 76MB export or a 1,500-line chat log
 straight into a reasoning context is exactly the context-rot waste the
-routing rule prevents. Text instructions alone did not hold, so this is
+delegation rule prevents. Text instructions alone did not hold, so this is
 the hard enforcement layer.
 
 Installed into ~/.claude by global-hooks/install.py, so it applies in every
@@ -19,7 +19,7 @@ Blocks Read when the target path is an LLM-memory export:
 
 On match: deny with a message steering to worker-data-collector. The
 worker must extract with a python/Bash script that WRITES findings to
-/tmp (never Read the raw file), then the lead reads the small findings.
+the session scratchpad (never Read the raw file), then the lead reads the small findings.
 
 Allow-by-silence: anything that doesn't match prints nothing and exits 0,
 so every other Read proceeds untouched.
@@ -47,9 +47,9 @@ def main() -> int:
 
     reason = (
         "Blocked: raw LLM-export reads must not enter a reasoning session "
-        "(Model Routing). Delegate to the worker-data-collector agent: it "
+        "(AGENTS.md, Worker Agents). Delegate to the worker-data-collector agent: it "
         "extracts with a python/Bash script that WRITES the signal to "
-        "/tmp/{slug}-findings.md and returns only the path. Then Read that "
+        "{slug}-findings.md in the session scratchpad and returns only the path. Then Read that "
         "small findings file and synthesize. Do not Read the raw export here."
     )
     print(json.dumps({

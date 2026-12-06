@@ -1,7 +1,7 @@
 # Doctrine, condensed
 
-Injected at session start: the subset violated most, plus the map of who owns which
-stage. The full text is in `doctrine/universal.md`.
+Injected at session start: the rules violated most, plus who owns which stage.
+Full text: `doctrine/universal.md`.
 
 ## Authorization
 - A go is single use and narrow. Delivered and verified, stop and report.
@@ -78,10 +78,11 @@ stage. The full text is in `doctrine/universal.md`.
 - No em dashes, no empty openers, no filler, no closing restatement.
 
 ## Who owns which stage
-- Is this worth building: `office-hours`.
-- Discovery, phases, epics, backlog, building, tests, shipping, project state:
-  `devaing`.
-- Durable memory back to the vault: `brainia`, via `front-sync`.
-- How anything gets dispatched to an agent: this doctrine, always loaded.
+- Worth building: `office-hours`.
+- Domain: `grill-me`, alone or inside `devaing`.
+- Research, capture, consolidate: `brainia`.
+- Execute: the front's declaration. Code is `devaing`.
+- Durable memory: `brainia` writes the vault; `front-sync` brings back what front tools wrote.
+- Dispatch: this doctrine.
 
-A module that is absent is information, not an error.
+A stage with no module installed has no owner: information, not an error.

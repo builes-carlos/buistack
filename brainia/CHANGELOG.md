@@ -3,6 +3,38 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.1.0] - 2026-12-06
+
+### brainia defers dispatch to harnessing's doctrine, and a front's delegation has one place
+
+A minor release: the worker output path moves and the machine-global guard hook changes its
+message, so an existing machine has one step to take (below). Nothing breaks for an instance.
+
+- **Worker Agents no longer carries its own routing table.** The "Model Routing" table is
+  gone. When harnessing is installed, its doctrine governs which agent is dispatched, how
+  long it lives and which model tier it runs on; `AGENTS.md` says how to detect it and what the
+  default is without it. The six workers are described as task workers on the working model,
+  outside harnessing's crew roles, under harnessing's dispatch rules like any sub-agent. What
+  stays is brainia's own: what each worker does, and the Worker Output Rule. Analyst
+  sub-agents that a skill's team mode defines inline get a model at dispatch instead of
+  inheriting the lead's.
+- **The worker output path is the session scratchpad.** The six worker definitions, `front-sync`,
+  the worker template and `guard-bulk-extraction.py` write to the session scratchpad instead of
+  `/tmp`, as `AGENTS.md` already said, and `AGENTS.md` now defines the term once.
+  `CONTRIBUTING.md` no longer carries a model rule by version name.
+- **From idea to memory.** `AGENTS.md` gains a short passage that walks the path of work
+  that is not code, from evaluating the idea to the vault, so brainia answers it alone.
+- **A front's delegation is declared once.** With brainia installed, the front pack
+  `fronts/<id>.md` (field `methodology`) is the declaration; harnessing's front layer file is
+  not written alongside it, or only points at it. Without brainia, harnessing's template is
+  the declaration. `fronts/_template.md` says so, and the onboarding skill points at the
+  pack instead of restating how to detect a front's tool.
+
+Updating: `brainia-update.sh` / `/update-brainia` brings the skills, agents and `AGENTS.md`.
+The machine-global guard hook is installed by copy, so an existing machine needs
+`python global-hooks/install.py` run again to get the new hook message. No path or layout
+changes.
+
 ## [5.0.1] - 2026-12-06
 
 ### One rule for where a project's private knowledge lives, shared with harnessing

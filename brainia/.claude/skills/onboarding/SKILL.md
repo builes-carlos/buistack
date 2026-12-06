@@ -143,7 +143,7 @@ Fronts are detected from the **filesystem**, never from a job interview. **Never
    ```
 5. Store the confirmed list as `active_fronts` in the MY-PROFILE.md frontmatter.
 6. For each active front whose pack declares `skills`: those live in `fronts/<id>/skills/` and are copied into `.claude/skills/` on activation. Offer it, never activate unasked, and never activate skills belonging to an inactive front.
-7. For each active front whose pack declares a `methodology`: check whether the external tool is present and report what you found. **Do not install it.** Example — the software front delegates to devaing, detected by `devaing-*` directories in `~/.claude/skills/`. If it is missing, say where it lives and how to install it, then move on.
+7. For each active front whose pack declares a `methodology`: check whether the external tool is present and report what you found. **Do not install it.** The pack is the one declaration of how to detect it. Example: the software front delegates to devaing, detected as `fronts/code.md` declares. If it is missing, say where it lives and how to install it, then move on.
 8. If a pack declares `profiles`, those order recommendations *inside* that front only. Do not surface them during onboarding and never require one.
 9. If any active front declares a non-empty `reads_back`, tell the user that `/front-sync` gives a read-only report of which projects have those artifacts and how old they are (state itself is read live from the repo, never copied into the vault), and offer to run it once now. Do not run it unasked.
 
@@ -417,7 +417,7 @@ These are the core skills. They work the same for everyone, whatever your fronts
 [For each active front, one short block:]
 - **[Front display name]** — [what Brainia does for this front]
   - [If the pack declares `skills`: list them and note they were activated into `.claude/skills/`]
-  - [If the pack declares a `methodology`: name the external tool, its entry command, and whether it was detected. Example: the software front hands off to devaing — start with `/devaing-director`.]
+  - [If the pack declares a `methodology`: name the external tool, its entry command, and whether it was detected. Example: the software front hands off to devaing, so start with `/devaing-director`.]
 
 [Fronts with no pack, or a pack that declares neither, are still listed. They simply have no extra tooling, which is normal.]
 

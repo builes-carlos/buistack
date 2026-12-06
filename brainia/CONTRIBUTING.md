@@ -47,7 +47,7 @@ We welcome ideas for new features or improvements:
 #### Making Changes
 
 1. **Worker Agents**: New agents should be added to `.claude/agents/` with this format:
-   - YAML frontmatter with `name`, `description`, and `model` (use `sonnet` for I/O tasks, `opus` only if reasoning is required)
+   - YAML frontmatter with `name`, `description`, and `model` (the working model for I/O workers, in harnessing's tier terms; the YAML carries the concrete model name the runtime needs. Reasoning stays with the lead, not a worker)
    - Clear capability list and output rule
    - Add the file to `FRAMEWORK_FILES` in `brainia-update.sh`
    - Document in `AGENTS.md` under "Worker Agents"
@@ -185,7 +185,7 @@ You are a [role]. Your job is [single responsibility].
 - **Source**: What it can access
 
 ## Output Rule
-- Always write results to `/tmp/{task-slug}.md`
+- Always write results to `{task-slug}.md` in the session scratchpad
 - Return ONLY a short status + file path
 
 ## Rules
