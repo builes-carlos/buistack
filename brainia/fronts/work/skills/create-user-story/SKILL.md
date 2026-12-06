@@ -14,7 +14,7 @@ integrations: [linear, github, jira]
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — use parallel agents to check for duplicates across all active trackers simultaneously, then create the story
 - If `agent_mode: solo` — check duplicates and create the story sequentially in the main conversation
 
@@ -22,13 +22,13 @@ integrations: [linear, github, jira]
 
 ## Pre-Flight Check
 
-1. **Read `vault/00-inbox/MY-INTEGRATIONS.md`** to determine which project trackers are active:
+1. **Read `vault/me/MY-INTEGRATIONS.md`** to determine which project trackers are active:
    - **Linear** — use Linear MCP tools
    - **GitHub** — use `gh` CLI
    - **Jira** — use `jira` CLI or Jira API via WebFetch
-   - If NO tracker is active, save the story as a markdown file in `vault/04-projects/[project]/stories/` and inform the user
+   - If NO tracker is active, save the story as a markdown file in `vault/projects/[project]/` and inform the user
 
-2. **Read `vault/00-inbox/MY-PROFILE.md`** to get:
+2. **Read `vault/me/MY-PROFILE.md`** to get:
    - Active projects (to determine which project/repo/board to target)
    - User's name (for story author attribution)
 
@@ -202,7 +202,7 @@ Use WebFetch to POST to Jira REST API or use jira CLI:
 ```
 
 #### Vault Fallback (no tracker active)
-Save to `vault/04-projects/[project]/stories/story-YYYY-MM-DD-[slug].md`
+Save to `vault/projects/[project]/story-YYYY-MM-DD-[slug].md` (the project is listed in `vault/map.md`; if it is not a known project yet, the routing rule puts it in `vault/inbox/`)
 
 ### Phase 6: Confirm and Link
 
@@ -216,7 +216,7 @@ Save to `vault/04-projects/[project]/stories/story-YYYY-MM-DD-[slug].md`
 
 2. If the user indicated this is related to another issue (Phase 3, option c), create a link/relation between them.
 
-3. Also save a local copy to `vault/04-projects/[project]/stories/` for vault reference.
+3. Also save a local copy to `vault/projects/[project]/` for vault reference.
 
 ---
 
@@ -224,7 +224,7 @@ Save to `vault/04-projects/[project]/stories/story-YYYY-MM-DD-[slug].md`
 
 | Scenario | Behavior |
 |----------|----------|
-| No tracker active | Save as markdown in `vault/04-projects/[project]/stories/` |
+| No tracker active | Save as markdown in `vault/projects/[project]/` |
 | Tracker API fails | Save locally, warn user, suggest manual creation with the formatted content |
 | Duplicate check fails | Warn user that duplicate check was skipped, proceed with creation after confirmation |
 | User doesn't specify project | List active projects from MY-PROFILE.md and ask which one |

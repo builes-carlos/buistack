@@ -59,6 +59,6 @@ Show:
 ```
 
 ## Safety Guarantees
-- Content folders (`vault/00-inbox/`, `vault/01-daily/`, `vault/02-personal/`, `vault/03-professional/`, `vault/04-projects/`, `vault/05-knowledge/`, `06-templates/`) are NEVER modified
+- Content folders (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `06-templates/`) are NEVER modified
 - Uses `git checkout` for surgical file replacement — no merge, no rebase, zero conflict risk
 - The update script itself is a framework file and self-updates

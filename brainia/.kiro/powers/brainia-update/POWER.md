@@ -64,6 +64,6 @@ Users can also update without an AI agent:
 ```
 
 ## Safety
-- Content folders (`vault/00-inbox/`, `vault/01-daily/`, `vault/02-personal/`, etc.) are NEVER touched
+- Content folders (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`) are NEVER touched
 - Uses surgical `git checkout` — no merge conflicts possible
 - Backs up customized files before overwriting

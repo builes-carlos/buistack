@@ -17,7 +17,7 @@ Transform raw thoughts into strategic intelligence through quick capture, system
 
 ## Pre-Flight Check
 
-1. Check for `vault/00-inbox/MY-PROFILE.md`
+1. Check for `vault/me/MY-PROFILE.md`
 2. If NOT found: Suggest running onboarding first or proceed with defaults
 3. If found: Read profile for user's name, active projects, and competitive watchlist
 
@@ -72,10 +72,12 @@ Create structured braindump file with:
 
 ## Output Locations
 
-- **Personal:** `vault/02-personal/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Professional:** `vault/03-professional/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Project:** `vault/04-projects/[project-slug]/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Mixed:** `vault/00-inbox/braindump-YYYY-MM-DD-HHMM-<slug>.md`
+The one routing rule decides the folder. File name: `braindump-YYYY-MM-DD-HHMM-<slug>.md`.
+
+- **Project listed in `vault/map.md`:** `vault/projects/[project-slug]/`
+- **Life domain:** `vault/fronts/[front]/`
+- **Several projects:** `vault/cross/`
+- **Unknown:** `vault/inbox/`
 
 ## Confidence Levels
 

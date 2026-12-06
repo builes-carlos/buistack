@@ -17,7 +17,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 
 ## Pre-Flight Check
 
-1. Check for `vault/00-inbox/MY-PROFILE.md` and `vault/00-inbox/MY-INTERESTS.md`
+1. Check for `vault/me/MY-PROFILE.md` and `vault/me/MY-INTERESTS.md`
 2. If NOT found: Suggest onboarding or generate general brief
 3. If found: Read interests, profile, and competitive watchlist
 
@@ -71,7 +71,7 @@ Generate comprehensive brief with:
 
 ## Output Location
 
-`vault/01-daily/briefs/daily-brief-YYYY-MM-DD.md`
+`vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md`
 
 ## Special Cases
 

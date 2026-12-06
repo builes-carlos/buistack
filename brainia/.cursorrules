@@ -21,13 +21,13 @@ Brainia exposes 17 skills via `.claude/skills/*/SKILL.md`. Each skill has a `nam
 ## Brain-First Protocol
 
 Before answering questions about people, projects, strategy, or decisions:
-1. Read relevant notes from `vault/05-knowledge/` first
-2. If project-specific, read `vault/04-projects/<project>/`
+1. Read relevant notes from `vault/cross/` and `vault/fronts/` first
+2. If project-specific, read `vault/projects/<project>/` (the slug is in `vault/map.md`)
 3. Then synthesize an answer
 
 ## Integration Preferences
 
-Check `vault/00-inbox/MY-INTEGRATIONS.md` before using any external integration:
+Check `vault/me/MY-INTEGRATIONS.md` before using any external integration:
 - Active: use normally
 - Disabled: skip silently
 - Unknown: ask the user
@@ -35,12 +35,13 @@ Check `vault/00-inbox/MY-INTEGRATIONS.md` before using any external integration:
 ## Vault Structure
 
 ```
-vault/00-inbox/          — Profiles, interests, integrations
-vault/01-daily/          — Briefs and check-ins
-vault/02-personal/       — Personal braindumps (private)
-vault/03-professional/   — Professional braindumps and strategy
-vault/04-projects/       — Per-project tracking
-vault/05-knowledge/      — Consolidated insights, people CRM, patterns
+vault/me/                — Profile, interests, integrations, mentorship
+vault/me/daily/          — Briefs and check-ins
+vault/inbox/             — What cannot be classified yet
+vault/projects/<slug>/   — One flat folder per project (listed in vault/map.md)
+vault/cross/             — What touches several projects (consolidated, patterns, stacks)
+vault/fronts/<front>/    — Loose topics per life domain; people CRM in fronts/people/
+vault/map.md             — Projects: slug, working folders, relationship, vault path
 06-templates/      — Document templates
 ```
 

@@ -4,8 +4,8 @@
 Transform URLs into structured knowledge entries with automatic content extraction, insights, and categorization.
 
 ## Pre-Flight
-1. Read `vault/00-inbox/MY-PROFILE.md` for interests, projects, agent_mode
-2. Read `vault/00-inbox/MY-INTERESTS.md` for relevance assessment
+1. Read `vault/me/MY-PROFILE.md` for interests, projects, agent_mode
+2. Read `vault/me/MY-INTERESTS.md` for relevance assessment
 
 ## Steps
 
@@ -38,9 +38,10 @@ Generate:
 - **Related** links to existing vault content
 
 ### 5. Save
-**Standard** → `vault/05-knowledge/booklets/[category]/[title-slug]-YYYY-MM-DD.md`
-**Project-specific** → `vault/04-projects/[project-slug]/resources/[title-slug].md`
-**Unclear** → `vault/00-inbox/[title-slug].md`
+Pick the folder with the routing rule (project in `vault/map.md` → `vault/projects/<slug>/`, life domain → `vault/fronts/<front>/`, several projects → `vault/cross/`, unknown → `vault/inbox/`):
+**Standard (life domain)** → `vault/fronts/[front]/booklets/[category]/[title-slug]-YYYY-MM-DD.md` (default front: `learning`)
+**Project-specific** → `vault/projects/[project-slug]/url-[title-slug]-YYYY-MM-DD.md`
+**Unclear** → `vault/inbox/url-[title-slug]-YYYY-MM-DD.md`
 
 File format:
 ```yaml

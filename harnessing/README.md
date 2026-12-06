@@ -145,11 +145,15 @@ user's behalf: that decision belongs to the user.
 
 ## The stage-to-owner map
 
-`office-hours` is a pre-gate, not a stage in the loop: it runs once, before a
+`office-hours` is a pre-gate, not a stage in the loop: it usually runs once, before a
 project exists, and nothing downstream depends on it. It lives here rather
-than inside brainia's business front because it gates the whole stack, not
+than inside brainia because it gates the whole stack, not
 just brainia's domain, and because someone who adopts harnessing plus devaing
-without brainia should still see it.
+without brainia should still see it. Where its verdict lands is in
+`structure/README.md`: `vault/projects/<slug>/` for an idea already in the
+vault's `map.md`, `vault/inbox/` for one that is not a project yet, and
+`<harnessing instance>/reviews/` when brainia is absent or its vault has no
+`vault/projects/`.
 
 | Stage | Owner | Provenance |
 |---|---|---|

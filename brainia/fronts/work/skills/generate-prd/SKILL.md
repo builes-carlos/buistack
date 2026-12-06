@@ -14,7 +14,7 @@ integrations: [confluence, notion, hackmd]
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — use parallel agents to gather context from multiple sources (existing PRDs, related issues, competitive research) while drafting
 - If `agent_mode: solo` — gather context and draft sequentially in the main conversation
 
@@ -22,13 +22,13 @@ integrations: [confluence, notion, hackmd]
 
 ## Pre-Flight Check
 
-1. **Read `vault/00-inbox/MY-INTEGRATIONS.md`** to determine publishing options:
+1. **Read `vault/me/MY-INTEGRATIONS.md`** to determine publishing options:
    - **Confluence** — can publish PRD to team wiki
    - **Notion** — can publish PRD to Notion workspace
    - **HackMD** — can publish PRD as shared markdown doc
    - If none active, PRD stays in the vault only (still fully useful)
 
-2. **Read `vault/00-inbox/MY-PROFILE.md`** for:
+2. **Read `vault/me/MY-PROFILE.md`** for:
    - Active projects
    - User's name and role (for PRD author field)
 
@@ -66,8 +66,8 @@ Launch context-gathering agents using the Task tool with `run_in_background: tru
 ```
 Scan the vault for existing PRDs and related documents.
 
-1. Glob for PRDs: vault/04-projects/*/PRDs/*.md
-2. Glob for related project files: vault/04-projects/[project]/**/*.md
+1. Glob for PRDs: vault/projects/*/prd-*.md
+2. Glob for related project files: vault/projects/[project]/*.md
 3. Read recent PRDs to understand the user's preferred format and level of detail
 4. Look for any existing docs related to the feature being specified
 
@@ -78,7 +78,7 @@ Return: relevant existing content, user's PRD style preferences, and any related
 ```
 Gather related issues and feature requests from active trackers.
 
-Check vault/00-inbox/MY-INTEGRATIONS.md for active trackers, then:
+Check vault/me/MY-INTEGRATIONS.md for active trackers, then:
 
 If Linear is active:
 1. Use ToolSearch to load Linear tools
@@ -302,11 +302,11 @@ d) Publish to [active wiki platform] (requires your approval)
 
 ### Phase 5: Save to Vault
 
-Save the PRD to: `vault/04-projects/[project]/PRDs/prd-[feature-slug]-YYYY-MM-DD.md`
+Save the PRD to: `vault/projects/[project]/prd-[feature-slug]-YYYY-MM-DD.md` (the project is listed in `vault/map.md`; if it is not a known project yet, the routing rule puts it in `vault/inbox/`)
 
-Create the directory structure if it doesn't exist:
+Create the folder if it doesn't exist:
 ```bash
-mkdir -p "vault/04-projects/[project]/PRDs"
+mkdir -p "vault/projects/[project]"
 ```
 
 ### Phase 6: Publish (Optional, requires approval)

@@ -4,12 +4,11 @@
 Comprehensive weekly review integrating insights across all domains with pattern recognition.
 
 ## Pre-Flight
-1. Read `vault/00-inbox/MY-PROFILE.md` for name, role, projects, agent_mode
+1. Read `vault/me/MY-PROFILE.md` for name, role, projects, agent_mode
 2. Scan recent content from the past week:
-   - `vault/02-personal/braindumps/` (personal domain)
-   - `vault/03-professional/braindumps/` (professional domain)
-   - `vault/04-projects/*/braindumps/` (each active project)
-   - `vault/01-daily/briefs/` (daily briefs from this week)
+   - `vault/projects/*/` (each project listed in `vault/map.md`) and `vault/fronts/*/` (each life domain): reading only one of them reports "nothing new" without an error
+   - `vault/cross/` and `vault/inbox/` (several projects, unsorted)
+   - `vault/me/daily/briefs/` (daily briefs from this week)
 
 ## Steps
 
@@ -42,7 +41,7 @@ Help set priorities for next week:
 - Carry-over items from this week
 
 ### 6. Generate Check-in
-Save to `vault/01-daily/checkins/weekly-checkin-YYYY-MM-DD.md` with:
+Save to `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md` with:
 ```yaml
 type: weekly-checkin
 created: YYYY-MM-DD

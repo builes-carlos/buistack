@@ -95,7 +95,7 @@ For users who prefer a non-AI update, mention the update script:
 ```
 
 ## Important Notes
-- **Content folders are NEVER touched**: `vault/00-inbox/`, `vault/01-daily/`, `vault/02-personal/`, `vault/03-professional/`, `vault/04-projects/`, `vault/05-knowledge/`, `06-templates/` contain user data and are always ignored
+- **Content folders are NEVER touched**: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `06-templates/` contain user data and are always ignored
 - **The .gitignore is designed** so content folders are excluded from upstream tracking (only `.gitkeep` files are tracked)
 - **The update script updates itself** — `brainia-update.sh` is in the framework file list
 - **No merge conflicts possible** — this uses `git checkout` for surgical file replacement, not `git merge` or `git rebase`

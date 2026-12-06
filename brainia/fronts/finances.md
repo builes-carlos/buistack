@@ -3,7 +3,7 @@ front_id: finances
 display_name: Finances
 aliases: [Finances]
 sibling: Finances/
-writes_to: [vault/02-personal/]
+writes_to: [vault/fronts/finances/]
 methodology: none
 reads_back: []
 skills: []

@@ -3,7 +3,7 @@ front_id: career
 display_name: Career
 aliases: [Career]
 sibling: Career/
-writes_to: [vault/03-professional/]
+writes_to: [vault/fronts/career/]
 methodology: none
 reads_back: []
 skills: []

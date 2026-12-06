@@ -3,7 +3,7 @@ front_id: biz
 display_name: Biz
 aliases: [Biz]
 sibling: Biz/
-writes_to: [vault/03-professional/]
+writes_to: [vault/fronts/biz/]
 methodology: none
 reads_back: []
 skills: []
@@ -13,10 +13,11 @@ integrations: []
 
 # Front Pack: Biz
 
-Business ventures owned by the user: strategy, ownership, ideas, and non-code operational
-material. Execution of any given venture's software lives in the `code` front instead — this
-front tracks the venture itself, not its build.
+Loose business themes that belong to no project: ideas, market notes, non-code operational
+material. A venture is a project: it owns its business side (strategy, ownership, partners) in
+`vault/projects/<slug>/`, and its software is built from the `code` front. This front holds only
+what has no project yet.
 
 ## Notes
 
-No external methodology. Brainia synthesizes venture notes directly into the vault.
+No external methodology. Brainia synthesizes business notes directly into the vault.

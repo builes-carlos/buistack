@@ -18,7 +18,7 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — delegate content extraction, analysis, and categorization to a sub-agent while handling user interaction directly. The sub-agent fetches URL content, generates insights, and returns structured results for filing.
 - If `agent_mode: solo` (default) — handle everything directly in the conversation. No delegation.
 
@@ -26,7 +26,7 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 
 **Before executing, check for user profile:**
 
-1. Look for `vault/00-inbox/MY-PROFILE.md` in the vault
+1. Look for `vault/me/MY-PROFILE.md` in the vault
 2. If NOT found:
    ```
    Welcome to COG! It looks like this is your first time.
@@ -38,7 +38,7 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 3. If found:
    - Read the profile to get user's interests and projects
    - Use interests to help with auto-categorization
-   - Check for existing booklet categories in `vault/05-knowledge/booklets/`
+   - Check for existing booklet categories in `vault/fronts/*/booklets/`
 
 ## Process Flow
 
@@ -84,7 +84,7 @@ Extract from the page:
 - **To Review:** Unsure, save for later categorization
 
 **Custom Categories:**
-- Check `vault/05-knowledge/booklets/` for existing custom categories
+- Check `vault/fronts/*/booklets/` for existing custom categories
 - Offer to create new category if needed
 
 **Auto-suggestion:** Based on content analysis, suggest the most likely category but let user confirm or change.
@@ -193,10 +193,11 @@ confidence: "[high|medium|low]"
 *Processed by COG URL Curator*
 ```
 
-Save to appropriate location:
-- **Standard:** `vault/05-knowledge/booklets/[category-slug]/[title-slug]-YYYY-MM-DD.md`
-- **Project-specific:** `vault/04-projects/[project-slug]/resources/[title-slug]-YYYY-MM-DD.md`
-- **Mixed/Unclear:** `vault/00-inbox/url-[title-slug]-YYYY-MM-DD.md`
+Save to the folder the one routing rule picks: if the URL belongs to a project listed in `vault/map.md`, it goes to `vault/projects/<slug>/`; if it belongs to a life domain, to `vault/fronts/<front>/`; if it touches several projects, to `vault/cross/`; if you cannot tell, to `vault/inbox/`.
+- **Standard (a life domain):** `vault/fronts/[front]/booklets/[category-slug]/[title-slug]-YYYY-MM-DD.md`. The front follows the URL's category; with no better match, use `vault/fronts/learning/`
+- **Project-specific:** `vault/projects/[project-slug]/url-[title-slug]-YYYY-MM-DD.md`
+- **Several projects:** `vault/cross/url-[title-slug]-YYYY-MM-DD.md`
+- **Unknown/Unclear:** `vault/inbox/url-[title-slug]-YYYY-MM-DD.md`
 
 ### 6. Tool/Resource Special Handling
 
@@ -277,10 +278,10 @@ Summary:
 
 ## Booklet Structure
 
-URLs are organized into "booklets" (category folders):
+URLs about a life domain are organized into "booklets" (category folders) inside that front's folder. `learning` is the default front:
 
 ```
-vault/05-knowledge/
+vault/fronts/learning/
 └── booklets/
     ├── articles/
     │   ├── _index.md (category overview - auto-created)

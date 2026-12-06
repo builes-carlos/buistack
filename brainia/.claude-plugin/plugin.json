@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "Self-evolving second brain with 12 core AI agent skills, 6 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",
@@ -109,7 +109,7 @@
     {
       "name": "front-sync",
       "path": ".claude/skills/front-sync/SKILL.md",
-      "description": "Distill the artifacts an active front declares in reads_back into vault notes, correcting claims the source now contradicts"
+      "description": "Report, read-only, which projects have the artifacts an active front declares in reads_back, and promote durable findings to vault/cross/"
     },
     {
       "name": "scout",
@@ -159,12 +159,13 @@
       ".gemini/commands": "7 Gemini CLI commands (core workflows)",
       ".gemini/skills": "Detailed Gemini command playbooks",
       "AGENTS.md": "Universal command surface for Codex and other agents",
-      "00-inbox": "Temporary processing area with profile and interests files",
-      "01-daily": "Daily briefs and check-ins",
-      "02-personal": "Personal domain (strict privacy)",
-      "03-professional": "Professional domain with competitive watchlist",
-      "04-projects": "Project-specific tracking",
-      "05-knowledge": "Consolidated insights and patterns"
+      "hooks": "Hooks the instance registers (guard-vault-writes.py keeps sessions inside vault/)",
+      "vault/me": "Profile, interests, integrations, daily briefs and check-ins, mentorship",
+      "vault/inbox": "Landing zone for what cannot be classified yet",
+      "vault/projects": "One flat folder per project listed in map.md",
+      "vault/cross": "What touches several projects: consolidated insights, patterns, stacks",
+      "vault/fronts": "Loose topics per life domain, people CRM in fronts/people",
+      "vault/map.md": "Projects: slug, working folders, relationship, vault path"
     },
     "skillArchitecture": {
       "type": "agent-skills",

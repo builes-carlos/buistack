@@ -3,7 +3,7 @@ front_id: people
 display_name: People
 aliases: [People]
 sibling: People/
-writes_to: [vault/05-knowledge/]
+writes_to: [vault/fronts/people/]
 methodology: none
 reads_back: []
 skills: []
@@ -14,7 +14,7 @@ integrations: []
 # Front Pack: People
 
 The user's personal CRM: relationships, contacts, and interactions across every other front.
-Progressive, evidence-based profiles land in `vault/05-knowledge/people/`.
+Progressive, evidence-based profiles land in `vault/fronts/people/`.
 
 ## Notes
 

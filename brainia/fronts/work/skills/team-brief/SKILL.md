@@ -15,7 +15,7 @@ integrations: [github, linear, slack, posthog, hackmd]
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — use the full parallel agent execution strategy below (6 agents)
 - If `agent_mode: solo` — run data collection sequentially in the main conversation. Skip Phase 3.5 (Linear sync-back) and Phase 3.7 (HackMD publish) to keep it fast.
 
@@ -412,7 +412,7 @@ This is the most critical phase. The orchestrator must:
 
 9. **Generate the brief** following the Content Structure below, with insights FIRST and details LAST. **Use the Voice & Tone guidelines** — write like a teammate, not a dashboard.
 
-10. **Save** to `[CUSTOMIZE: path/to/briefs/]daily-brief-YYYY-MM-DD.md` with proper metadata
+10. **Save** to `[CUSTOMIZE: path/to/briefs/]daily-brief-YYYY-MM-DD.md` with proper metadata. Unless the user configured a path, the default folder comes from the one routing rule: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, anything unknown to `vault/inbox/`
 
 11. **Present** a concise summary to the user
 

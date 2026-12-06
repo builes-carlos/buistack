@@ -87,11 +87,11 @@ Onboarding will ask you:
 **Takes 2 minutes. Everything is stored as markdown files you can edit.**
 
 Onboarding creates:
-- `vault/00-inbox/MY-PROFILE.md` - Your info, active fronts, and projects
-- `vault/00-inbox/MY-INTERESTS.md` - Topics for daily briefs
-- `vault/00-inbox/MY-INTEGRATIONS.md` - Active/disabled external service integrations
-- `vault/03-professional/COMPETITIVE-WATCHLIST.md` - Tracking list (if any)
-- Project folders in `vault/04-projects/`
+- `vault/me/MY-PROFILE.md` - Your info, active fronts, and projects
+- `vault/me/MY-INTERESTS.md` - Topics for daily briefs
+- `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
+- `vault/me/COMPETITIVE-WATCHLIST.md` - Tracking list (if any)
+- Project folders in `vault/projects/`, each with a row in `vault/map.md`
 
 **Front-based personalization:** Brainia detects your fronts from the sibling folders next to `Brain/` and orders skill and integration recommendations by your active fronts. See `fronts/*.md` for the available front packs.
 
@@ -104,7 +104,7 @@ Share any thoughts on your mind. The system will:
 - Capture your raw thoughts
 - Analyze themes and patterns
 - Extract action items
-- Save to appropriate domain folder
+- Save to the folder the routing rule picks (project, life domain, `cross/` or `inbox/`)
 
 **Get your first daily brief:**
 Ask Claude: "Give me my daily brief"
@@ -189,21 +189,21 @@ AI-Coached-Life/Brain/         # the second brain folder
 │   ├── commands/              # 7 Gemini CLI commands (core workflows)
 │   └── skills/                # Detailed Gemini command playbooks
 ├── CLAUDE.md                  # Framework instructions (front packs, integrations)
-├── vault/00-inbox/                  # Profiles, interests, integrations (created by onboarding)
-├── vault/01-daily/                  # Daily briefs and check-ins
-│   ├── briefs/
-│   └── checkins/
-├── vault/02-personal/               # Personal domain (private)
-│   └── braindumps/
-├── vault/03-professional/           # Professional domain
-│   └── braindumps/
-├── vault/04-projects/               # Project-specific (created by onboarding)
-├── vault/05-knowledge/              # Consolidated insights
-│   ├── consolidated/
-│   ├── patterns/
-│   ├── people/                # People CRM profiles
-│   ├── booklets/              # URL bookmarks
+├── hooks/                     # Hooks the instance registers (guard-vault-writes.py)
+├── vault/me/                        # Profile, interests, integrations, mentorship (created by onboarding)
+│   ├── daily/                       # Daily briefs and check-ins
+│   │   ├── briefs/
+│   │   └── checkins/
+│   ├── mentorship/
 │   └── timeline/
+├── vault/inbox/                     # What cannot be classified yet
+├── vault/projects/                  # One flat folder per project (created by onboarding)
+├── vault/cross/                     # What touches several projects
+│   ├── consolidated/
+│   └── patterns/
+├── vault/fronts/                    # Loose topics per life domain, one folder per front id
+│   └── people/                      # People CRM profiles
+├── vault/map.md                     # Projects: slug, working folders, relationship, vault path
 └── 06-templates/              # Markdown templates (incl. people profile)
 ```
 
@@ -268,7 +268,7 @@ Now your braindumps sync across all Apple devices!
 ### Customizing Your Interests
 
 **Option 1: Edit directly**
-Open `vault/00-inbox/MY-INTERESTS.md` and edit the topics and sources.
+Open `vault/me/MY-INTERESTS.md` and edit the topics and sources.
 
 **Option 2: Re-run onboarding**
 In Claude Code, ask: "Run onboarding" and select "Update interests"
@@ -281,10 +281,10 @@ In Claude Code, ask: "Run onboarding" → "Add new projects"
 **Option 2: Manual**
 Create project folder manually:
 ```bash
-mkdir -p vault/04-projects/my-new-project/{braindumps,competitive,content,planning,resources}
+mkdir -p vault/projects/my-new-project
 ```
 
-Then create `vault/04-projects/my-new-project/PROJECT-OVERVIEW.md`:
+Then create the hub note `vault/projects/my-new-project/My New Project.md`, named after the project (the project folder is flat: braindumps, research and the rest go in it with the type and date in the file name), and add a row for it to `vault/map.md`:
 ```markdown
 ---
 type: project-overview
@@ -306,7 +306,7 @@ status: active
 - [ ] Action 2
 ```
 
-Update `vault/00-inbox/MY-PROFILE.md` to include the new project in your active projects list.
+Update `vault/me/MY-PROFILE.md` to include the new project in your active projects list.
 
 ## Customizing Skills
 
@@ -526,12 +526,12 @@ git add -A && git commit -m "Update COG framework to v$(cat BRAINIA-VERSION)"
 
 | Updated (framework files) | Never touched (your content) |
 |---|---|
-| Skills (`.claude/skills/`, `.kiro/powers/`, `.gemini/`) | `vault/00-inbox/` (profiles, notes) |
-| Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/01-daily/` (briefs, checkins) |
-| Scripts (`brainia-update.sh`) | `vault/02-personal/` (braindumps) |
-| Config (`.gitignore`, `.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/03-professional/` (braindumps) |
-| Version (`BRAINIA-VERSION`) | `vault/04-projects/` (project files) |
-| | `vault/05-knowledge/` (consolidated) |
+| Skills (`.claude/skills/`, `.kiro/powers/`, `.gemini/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
+| Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
+| Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
+| Config (`.gitignore`, `.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
+| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
+| | `vault/map.md` (your project map) |
 | | `06-templates/` (your templates) |
 
 ### Checking Your Version

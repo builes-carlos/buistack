@@ -8,7 +8,7 @@ This document defines the available commands/skills for AI agents interacting wi
 
 ## Assistant identity
 
-The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/00-inbox/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the `COG-second-brain` upstream repo, `Keeping COG Updated`).
+The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the `COG-second-brain` upstream repo, `Keeping COG Updated`).
 
 ## Fronts — the user's top-level unit
 
@@ -17,22 +17,22 @@ A **front** is a **life domain**, the highest level at which the user organizes 
 > **Fronts are dynamic, not static.** Like the domains of a human mind, they shift as the user's interests change and they learn new things. Whatever fronts get created at onboarding are **suggestions only**, never a fixed taxonomy. Fronts are added, renamed, merged, and dropped over the life of the second brain. When a new front folder appears, treat it as the model working as intended — never block on it or demand "ratification" of the set.
 
 - Each front is a physical sibling folder of `Brain/` (see Vault Structure). Which fronts exist varies per person **and changes over time for the same person**; always treat the set as open. Common starting ones: software (`Code/`), `Strategy/`, `Career/`, `People/`, `Finances/`, `Health/`, `Learning/`, `Personal/`.
-- **The software front (`Code/`) is execution only:** building/shipping plus the discovery that feeds the build (specs, prototypes, architecture). A venture's strategy, intel, ownership/legal, co-founders, and the user's own pay do NOT live in Code — they live in Strategy, People, Finances, etc. **A single venture spans several fronts at once.**
+- **A project is a unit apart from the fronts.** It owns everything of its own, business included (partners, equity, strategy, the user's own pay), and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project. The software front (`Code/`) covers building and shipping plus the discovery that feeds the build; the project's private knowledge is not in the folder, it is in its vault folder.
 - **Brain is not a front.** It is the engine that thinks across every front.
 
-**Consequence when sweeping the user's data** (LLM exports, notes, transcripts): route signal by life domain. What looks like "personal noise" (a medical appointment, a CV, a course, an investment) is usually the substance of the Health / Finances / Career fronts, not noise.
+**Consequence when sweeping the user's data** (LLM exports, notes, transcripts): route signal by life domain. What looks like "personal noise" (a medical appointment, a CV, a course, an investment) is usually the substance of the Health / Finances / Career fronts, not noise. If the signal belongs to a known project (one listed in `vault/map.md`), it goes to the project before the front.
 
 ## Brain-First Knowledge Protocol (MUST APPLY)
 
 Before answering any question about people, projects, strategy, decisions, or historical context:
-1. Read relevant notes from `vault/05-knowledge/` first (especially `vault/05-knowledge/people/` for people questions).
-2. If project-specific, also read related files in `vault/04-projects/<project>/`.
+1. Read relevant notes from `vault/cross/` and `vault/fronts/` first (especially `vault/fronts/people/` for people questions).
+2. If project-specific, also read related files in `vault/projects/<project>/` (the slug is in `vault/map.md`).
 3. Only then synthesize an answer.
 
 If the user corrects a factual statement, write/update the correction in the relevant knowledge note immediately.
 
 ### Citation Rule
-For factual statements written into durable notes (`vault/05-knowledge/**`, people profiles, consolidated docs), include source attribution inline:
+For factual statements written into durable notes (anything under `vault/projects/`, `vault/fronts/` or `vault/cross/`, people profiles, consolidated docs), include source attribution inline:
 
 `[Source: [[path/to/note]] | YYYY-MM-DD | confidence: high|medium|low]`
 
@@ -40,7 +40,7 @@ Use one citation per distinct factual claim block where practical.
 
 ## Integration Preferences
 
-Before using any external integration in a skill, check `vault/00-inbox/MY-INTEGRATIONS.md`:
+Before using any external integration in a skill, check `vault/me/MY-INTEGRATIONS.md`:
 
 - **Active integrations**: Use normally.
 - **Disabled integrations**: Skip silently. Do not attempt to call their tools, do not suggest setting them up, do not mention them in output.
@@ -69,10 +69,10 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 5. Confirms extracted info before creating files
 6. Resolves fronts from the filesystem: matches the sibling folders next to `Brain/` against `front_id` and `aliases` in `fronts/*.md`. A sibling with no pack is still a front
 7. Discovers integrations — presents whatever the active fronts declare, asks which tools the user already uses
-8. Creates `vault/00-inbox/MY-PROFILE.md` with active_fronts, agent_mode, and preferences
-9. Creates `vault/00-inbox/MY-INTERESTS.md` with topics for daily briefs
-10. Creates `vault/00-inbox/MY-INTEGRATIONS.md` with active/disabled integrations
-11. Optionally creates project structures in `vault/04-projects/` and `vault/03-professional/COMPETITIVE-WATCHLIST.md` (only if mentioned)
+8. Creates `vault/me/MY-PROFILE.md` with active_fronts, agent_mode, and preferences
+9. Creates `vault/me/MY-INTERESTS.md` with topics for daily briefs
+10. Creates `vault/me/MY-INTEGRATIONS.md` with active/disabled integrations
+11. Optionally creates project structures in `vault/projects/` (with a row in `vault/map.md`) and `vault/me/COMPETITIVE-WATCHLIST.md` (only if mentioned)
 12. Generates a welcome guide with the core skills plus one block per active front
 
 **Agent modes:**
@@ -105,13 +105,13 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 3. Extracts themes, questions, decisions, and action items
 4. Generates strategic insights and pattern recognition
 5. Auto-extracts competitive intelligence if watchlist exists
-6. Saves structured output to appropriate domain folder
+6. Saves structured output to the folder the routing rule picks
 
-**Output locations:**
-- Personal: `vault/02-personal/braindumps/`
-- Professional: `vault/03-professional/braindumps/`
-- Project: `vault/04-projects/[project-slug]/braindumps/`
-- Mixed: `vault/00-inbox/`
+**Output locations** (the one routing rule):
+- Project listed in `vault/map.md`: `vault/projects/[project-slug]/`
+- Life domain: `vault/fronts/[front]/`
+- Several projects: `vault/cross/`
+- Unknown: `vault/inbox/`
 
 ---
 
@@ -130,14 +130,14 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 **Purpose:** Find verified, relevant news for personalized daily briefings with strict verification standards and strategic relevance analysis tailored to user's specific interests and projects.
 
 **What it does:**
-1. Reads user interests from `vault/00-inbox/MY-INTERESTS.md`
+1. Reads user interests from `vault/me/MY-INTERESTS.md`
 2. Searches for news within last 7 days only
 3. Verifies sources with credibility assessment (Tier 1/2/3)
 4. Analyzes strategic relevance to user's role and projects
 5. Identifies opportunities and threats
 6. Generates comprehensive briefing with sources
 
-**Output location:** `vault/01-daily/briefs/daily-brief-YYYY-MM-DD.md`
+**Output location:** `vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md`
 
 **Key features:**
 - All news must be from last 7 days (mandatory)
@@ -169,7 +169,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 5. Helps set priorities for next week
 6. Generates structured check-in document
 
-**Output location:** `vault/01-daily/checkins/weekly-checkin-YYYY-MM-DD.md`
+**Output location:** `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`
 
 **Covers:**
 - Overall week assessment and rating
@@ -204,10 +204,10 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 7. Marks processed braindumps as consolidated
 
 **Output locations:**
-- Frameworks: `vault/05-knowledge/consolidated/[framework-name]-framework.md`
-- Patterns: `vault/05-knowledge/patterns/pattern-[name].md`
-- Timeline: `vault/05-knowledge/timeline/[topic]-evolution-YYYY-MM.md`
-- Reports: `vault/05-knowledge/consolidated/consolidation-YYYY-MM-DD.md`
+- Frameworks: `vault/cross/consolidated/[framework-name]-framework.md`
+- Patterns: `vault/cross/patterns/pattern-[name].md`
+- Timeline: `vault/me/timeline/[topic]-evolution-YYYY-MM.md`
+- Reports: `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`
 
 ---
 
@@ -243,10 +243,11 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 - News & Updates
 - Project-Specific
 
-**Output locations:**
-- Standard: `vault/05-knowledge/booklets/[category]/[title-slug]-YYYY-MM-DD.md`
-- Project-specific: `vault/04-projects/[project-slug]/resources/`
-- Unclear: `vault/00-inbox/`
+**Output locations** (the one routing rule):
+- Life domain: `vault/fronts/[front]/booklets/[category]/[title-slug]-YYYY-MM-DD.md` (default front: `learning`)
+- Project listed in `vault/map.md`: `vault/projects/[project-slug]/`
+- Several projects: `vault/cross/`
+- Unclear: `vault/inbox/`
 
 ---
 
@@ -273,7 +274,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 4. Writes initiative status updates and issue/project sync-backs into Linear where appropriate
 5. Produces a concise brief with a Linear sync report
 
-**Output location:** `vault/03-professional/team-briefs/team-brief-YYYY-MM-DD.md`
+**Output location:** `team-brief-YYYY-MM-DD.md` in the folder the routing rule picks (a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`)
 
 ---
 
@@ -296,7 +297,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 3. Highlights stakeholder concerns, alignment, and follow-up needs
 4. Formats the result into a reusable meeting note
 
-**Output location:** `vault/03-professional/meetings/meeting-transcript-YYYY-MM-DD-[slug].md`
+**Output location:** `meeting-YYYY-MM-DD-[slug].md` in the folder the routing rule picks (a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`)
 
 ---
 
@@ -319,7 +320,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 3. Surfaces trends, risks, opportunities, and recommended actions
 4. Produces an executive-ready synthesis with confidence levels and open questions
 
-**Output location:** `vault/03-professional/analysis/comprehensive-analysis-YYYY-MM-DD.md`
+**Output location:** `comprehensive-analysis-YYYY-MM-DD.md` in `vault/cross/` (it spans several projects and domains), or in the folder the routing rule picks when it covers a single project or domain
 
 ---
 
@@ -350,24 +351,24 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 
 ### /front-sync
 
-**Description:** Distill the artifacts an active front declares in `reads_back` into vault notes, and correct any claim the source now contradicts.
+**Description:** Report, read-only, which projects have the artifacts an active front declares in `reads_back`, and mine `mines_durable` artifacts for durable findings, promoting stack and universal ones into `vault/cross/`.
 
 **Triggers:**
 - `/front-sync` (all active fronts) or `/front-sync <front_id>`
-- "sync my fronts", "pull in my project state", "what changed in my projects"
-- Before answering a question that depends on current front state when the last sync is stale
+- "sync my fronts", "which projects have a CONTEXT.md", "what durable findings came out of my projects"
+- Before answering a question that depends on a project's state, to see whether its `CONTEXT.md` can be trusted (the state itself is read live from the repo)
 
 **What it does:**
-1. Reads `active_fronts` from `vault/00-inbox/MY-PROFILE.md`
-2. For each active front, reads its pack's `reads_back`, `sibling` and `writes_to` declarations. Filenames are never hardcoded; the pack is the contract
+1. Reads `active_fronts` from `vault/me/MY-PROFILE.md`
+2. For each active front, reads its pack's `sibling`, `reads_back` and `mines_durable` declarations. Filenames are never hardcoded; the pack is the contract
 3. Locates the declared artifacts in the sibling folder, one set per unit of work (the software front has one per project)
-4. Writes a **distilled** note per unit at `writes_to`, with a source citation and real date per factual claim
-5. Diffs against the previous note and reports what is new, changed, **invalidated**, or merely stale. Invalidated claims are corrected in place
-6. Reports missing artifacts instead of inferring them
+4. Reports, per unit, which declared artifacts are present, old or missing. It writes nothing for this part: technical state is read live from the repo and never copied into the vault
+5. Mines each front's `mines_durable` artifacts for durable findings (gotchas, stack traps, litigated decisions) that pass an admission filter, and proposes a scope for each: project, stack or universal
+6. Writes only promotions, into `vault/cross/`: stack findings to `vault/cross/stacks/<slug>.md` after the user confirms, universal ones as a proposal marked pending approval in `vault/cross/consolidated/engineering-principles-framework.md`. A project-level finding stays where it already lives
 
-**Hard boundaries:** read-only on the sibling folder; never copies a source artifact into the vault (see the reference-layer HARD RULE in Vault Structure); never does the front's work. If a front's artifacts are stale, the fix is to run that front's methodology, not to have Brainia guess.
+**Hard boundaries:** read-only on the sibling folder; never copies a source artifact into the vault (see the Vault Structure rules); never does the front's work; never writes a doctrine. If a front's artifacts are stale, the fix is to run that front's methodology, not to have Brainia guess.
 
-**Output location:** each front's declared `writes_to` (for the software front, `vault/04-projects/<project>/`)
+**Output location:** none for the state report. Promotions go to `vault/cross/stacks/` and `vault/cross/consolidated/`
 
 ---
 
@@ -401,7 +402,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 ./brainia-update.sh --force   # Update all without prompting
 ```
 
-**Safety:** Content folders (`vault/00-inbox/`, `vault/01-daily/`, `vault/02-personal/`, etc.) are NEVER touched. Only framework files (skills, docs, scripts) are updated.
+**Safety:** Content folders (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`) are NEVER touched. Only framework files (skills, docs, scripts) are updated.
 
 ---
 
@@ -426,7 +427,7 @@ Before using any external integration in a skill, check `vault/00-inbox/MY-INTEG
 5. Synthesizes all threads into a unified strategic analysis with scenarios, options, and recommendations
 6. Saves to vault with executive summary
 
-**Output location:** `vault/05-knowledge/research/YYYY-MM-DD-[slug].md`
+**Output location:** `research-YYYY-MM-DD-[slug].md` in the folder the routing rule picks (a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`)
 
 **Key features:**
 - No hallucinated sources — every claim traces to real web search results
@@ -460,11 +461,11 @@ The following 6 skills form a complete product management lifecycle:
 
 **What it does:**
 1. Accepts problem statement and solution from user
-2. Checks active integrations (Linear, GitHub, Jira) in `vault/00-inbox/MY-INTEGRATIONS.md`
+2. Checks active integrations (Linear, GitHub, Jira) in `vault/me/MY-INTEGRATIONS.md`
 3. Searches for potential duplicate issues in the active tracker
 4. If duplicates found, stops and shows candidates
 5. If no duplicates, creates story with user story format and acceptance criteria
-6. Saves a copy to `vault/04-projects/[project]/stories/`
+6. Saves a copy to `vault/projects/[project]/`
 
 **Output:** Issue created in active tracker + local copy in vault
 
@@ -484,13 +485,13 @@ The following 6 skills form a complete product management lifecycle:
 
 **What it does:**
 1. Collects problem statement, goals, user context from user
-2. Reads existing project context from `vault/04-projects/` and `vault/05-knowledge/`
+2. Reads existing project context from `vault/projects/[project]/` and `vault/cross/`
 3. Drafts PRD with standard sections (Problem, Goals, Non-goals, User workflows, Functional requirements, Iterations, Dependencies, Risks, Success metrics)
-4. Saves to `vault/04-projects/[project]/PRDs/PRD-[slug].md`
+4. Saves to `vault/projects/[project]/prd-[slug]-YYYY-MM-DD.md`
 5. Presents summary and asks for explicit approval before any publishing
 6. Only publishes to Confluence/Notion if user explicitly approves
 
-**Output location:** `vault/04-projects/[project]/PRDs/PRD-[slug].md`
+**Output location:** `vault/projects/[project]/prd-[slug]-YYYY-MM-DD.md`
 
 ---
 
@@ -511,10 +512,10 @@ The following 6 skills form a complete product management lifecycle:
 2. Fetches all completed issues/PRs in the release
 3. Categorizes into Enhancements, Technical Improvements, Bug Fixes
 4. Generates formatted release notes markdown
-5. Saves to `vault/04-projects/[project]/releases/`
+5. Saves to `vault/projects/[project]/`
 6. Optionally publishes to Confluence with approval
 
-**Output location:** `vault/04-projects/[project]/releases/release-notes-[version]-YYYY-MM-DD.md`
+**Output location:** `vault/projects/[project]/release-notes-[version]-YYYY-MM-DD.md`
 
 ---
 
@@ -537,7 +538,7 @@ The following 6 skills form a complete product management lifecycle:
 4. Identifies stale issues, unassigned work, and priority imbalances
 5. Saves structured report to vault
 
-**Output location:** `vault/04-projects/[project]/audits/open-issues-YYYY-MM-DD.md`
+**Output location:** `vault/projects/[project]/audit-open-issues-YYYY-MM-DD.md`
 
 ---
 
@@ -559,7 +560,7 @@ The following 6 skills form a complete product management lifecycle:
 4. Creates new page or updates existing page
 5. Returns published page URL
 
-**Requires:** Confluence integration active in `vault/00-inbox/MY-INTEGRATIONS.md`
+**Requires:** Confluence integration active in `vault/me/MY-INTEGRATIONS.md`
 
 ---
 
@@ -573,16 +574,16 @@ The following 6 skills form a complete product management lifecycle:
 - "update KB"
 - "sync knowledge base"
 
-**Purpose:** Keep your product knowledge base in `vault/05-knowledge/` current by incorporating release data, feature updates, and project changes.
+**Purpose:** Keep your product knowledge base in `vault/projects/[project]/` current by incorporating release data, feature updates, and project changes.
 
 **What it does:**
-1. Reads current knowledge base files from `vault/05-knowledge/`
+1. Reads the project's current knowledge base files, `vault/projects/[project]/kb-*.md`
 2. Accepts feature updates and/or release version as input
-3. Cross-references with project PRDs and release notes in `vault/04-projects/`
+3. Cross-references with project PRDs and release notes in `vault/projects/[project]/`
 4. Updates knowledge base with factual, thorough changes
 5. Optionally syncs to external wiki (Confluence/Notion) with approval
 
-**Output location:** `vault/05-knowledge/consolidated/product-knowledge-base.md`
+**Output location:** `vault/projects/[project]/kb-<domain>-<topic-slug>.md`
 
 ---
 
@@ -646,7 +647,7 @@ Workers must **write results to a file** and return only a short status + file p
 
 ## People CRM
 
-Brainia tracks the people you work with using progressive, evidence-based profiles stored in `vault/05-knowledge/people/`.
+Brainia tracks the people you work with using progressive, evidence-based profiles stored in `vault/fronts/people/`.
 
 **Profile structure:** Each person has a two-layer file:
 1. **Compiled Truth** (top) — current best understanding, updated as evidence changes
@@ -668,11 +669,26 @@ Create profiles manually using the template at `06-templates/people-profile-temp
 
 This repo is the `Brain/` of an `AI-Coached-Life` container — the cognition engine for a person's whole life. `Brain/` is the only required folder besides the container root. The engine brand lives inside `Brain/` (COG today, gbrain later); the container itself is engine-agnostic.
 
-> **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/00-inbox/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
+> **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/me/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
 
-Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). Sources, documentation, and artifacts live in the sibling folder. **`.md` knowledge lives ONLY in `Brain/vault/`**: a vault note synthesizes and points to the relevant sibling, citing its sources (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`); it never duplicates them. Brain is the engine that thinks across every front — it is not itself a front.
+Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). **`.md` knowledge lives ONLY in `Brain/vault/`.** The boundary between the vault and the sibling folders goes by type and by reader, not by "distilled versus raw":
 
-> **HARD RULE — Brain is a reference layer, never a storage drawer.** The vault holds distilled, queryable knowledge ONLY. Never move or import working folders, source files, or raw artifacts INTO `Brain/vault/`. When a working artifact is misplaced, the fix is to move it to the correct front sibling **outside** Brain — never into the vault. Before choosing a destination for any file, decide: working artifact/source → a front sibling outside Brain; distilled knowledge → a vault note that cites the sibling. Never the inverse.
+- **Private `.md` knowledge goes in the vault:** notes, research, office-hours verdicts, negotiation, drafts, working notes. When it belongs to a project it goes in that project's own folder, `vault/projects/<slug>/`.
+- **Sources and artifacts stay in the sibling folder:** PDFs, decks, datasets, exports, code. A vault note cites them (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`) instead of duplicating them.
+- **What a project commits in its own repo for its collaborators stays in that repo:** `CONTEXT.md`, `docs/`, `adr/`. Brainia reads those live, where they are, and never copies the technical state of a project into the vault.
+
+Brain is the engine that thinks across every front — it is not itself a front.
+
+> **HARD RULE — never move working folders or raw sources into the vault.** The vault takes `.md` knowledge, including the primary material of a project (verdicts, research, negotiation, working notes), but never a working folder, a source file or a raw artifact. When a working artifact is misplaced, the fix is to move it to the correct front sibling **outside** Brain — never into the vault. Before choosing a destination for any file, decide: working artifact/source → a front sibling outside Brain; private `.md` knowledge → the vault; what collaborators read in a repo → that repo.
+
+**One routing rule decides where a new note lands**, and every skill that picks a destination uses it:
+
+1. It belongs to a project listed in `vault/map.md` → `vault/projects/<slug>/`
+2. It belongs to a life domain → `vault/fronts/<front>/`, with the same id as the front's pack
+3. It touches several projects → `vault/cross/`
+4. You cannot tell → `vault/inbox/`
+
+A project's folder is flat: the type and the date go in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`, `prd-`), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state; the state of a project is read from its `CONTEXT.md` when needed.
 
 Inside `Brain/`:
 
@@ -680,34 +696,61 @@ Inside `Brain/`:
 AI-Coached-Life/Brain/
 ├── .claude/agents/        # Worker agent definitions (6)
 ├── fronts/                # Front packs, optional per front (+ front-owned skills and profiles)
-├── vault/00-inbox/              # Landing zone, profile files
-│   ├── MY-PROFILE.md      # User profile with role pack (created by onboarding)
-│   ├── MY-INTERESTS.md    # User interests (created by onboarding)
-│   └── MY-INTEGRATIONS.md # Active/disabled integrations (created by onboarding)
-├── vault/01-daily/              # Daily content
-│   ├── briefs/            # Daily intelligence briefs
-│   └── checkins/          # Weekly check-ins
-├── vault/02-personal/           # Personal domain
-│   └── braindumps/        # Personal braindumps
-├── vault/03-professional/       # Professional domain
-│   ├── braindumps/        # Work-related braindumps
-│   └── COMPETITIVE-WATCHLIST.md
-├── vault/04-projects/           # Project-specific content
-│   └── [project-slug]/
-│       ├── <ProjectName>.md   # hub note, named after the project (never PROJECT-OVERVIEW.md)
-│       ├── braindumps/
-│       ├── competitive/
-│       └── resources/
-├── vault/05-knowledge/          # Consolidated knowledge
-│   ├── consolidated/      # Frameworks and reports
-│   ├── patterns/          # Identified patterns
-│   ├── people/            # People CRM profiles
-│   ├── timeline/          # Thinking evolution
-│   └── booklets/          # URL bookmarks by category
+├── hooks/                 # Framework hooks the instance registers (guard-vault-writes.py)
+├── vault/
+│   ├── me/                # What is the user's and nobody else's
+│   │   ├── MY-PROFILE.md      # User profile with role pack (created by onboarding)
+│   │   ├── MY-INTERESTS.md    # User interests (created by onboarding)
+│   │   ├── MY-INTEGRATIONS.md # Active/disabled integrations (created by onboarding)
+│   │   ├── COMPETITIVE-WATCHLIST.md
+│   │   ├── daily/
+│   │   │   ├── briefs/        # Daily intelligence briefs
+│   │   │   └── checkins/      # Weekly check-ins
+│   │   ├── mentorship/        # Mentor charter and mentorship notes
+│   │   └── timeline/          # Thinking evolution
+│   ├── inbox/             # Landing zone for what cannot be classified yet
+│   ├── projects/          # One flat folder per project listed in map.md
+│   │   └── [project-slug]/
+│   │       └── <ProjectName>.md   # hub note, named after the project
+│   ├── cross/             # What touches two or more projects
+│   │   ├── consolidated/      # Frameworks and reports
+│   │   ├── patterns/          # Identified patterns
+│   │   └── stacks/            # Stack findings promoted by front-sync
+│   ├── fronts/            # Loose topics of a life domain, one folder per front id
+│   │   ├── people/            # People CRM profiles
+│   │   └── <front>/           # Created with the first topic, never in advance
+│   └── map.md             # Projects: slug, working folders, relationship, vault path
 └── 06-templates/          # Document templates (incl. people profile)
 ```
 
-Content directories (`vault/00-inbox/` through `vault/05-knowledge/`) are never touched by updates. Framework files (skills, agents, `fronts/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
+Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/` and `vault/map.md`) are never touched by updates. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
+
+### Write boundary
+
+A session opened in a brainia instance writes only inside that instance's `vault/`. Sessions opened in a project write that project's repo as always, and its own folder `vault/projects/<slug>/`, which they reach through the slug in `vault/map.md`.
+
+For Claude Code the boundary has teeth. `hooks/guard-vault-writes.py` is a `PreToolUse` hook that denies Edit, Write, MultiEdit and NotebookEdit when the target path resolves outside the `vault/` of the repo it is installed in (relative paths are resolved against the session cwd; `..` and symlinks are resolved first). It ships with the framework and `brainia-update.sh` brings it into the instance, but the instance registers it itself, in its own `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/hooks/guard-vault-writes.py\" 2>/dev/null || python \"$CLAUDE_PROJECT_DIR/hooks/guard-vault-writes.py\"" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The command tries `python3` and falls back to `python`, so it works where only one of them exists. It loads only for sessions opened in that instance. The hook is tested in the framework repo (`python -m unittest discover -s hooks`, run from the `brainia/` folder).
+
+**A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere.
+
+**Bash, Codex and Gemini are instruction only.** A hook on Edit and Write cannot see a shell redirect (`echo > ../Code/x` passes), and Codex and Gemini do not run Claude Code hooks. For them the boundary is this paragraph and nothing else, a known gap.
 
 ---
 
@@ -723,7 +766,7 @@ Content directories (`vault/00-inbox/` through `vault/05-knowledge/`) are never 
 8. **Process a meeting?** Use `/meeting-transcript` with the recording
 9. **Deep review?** Use `/comprehensive-analysis` for a 7-day pass
 10. **Strategic research?** Use `/auto-research` with your question
-11. **Project state gone stale?** Run `/front-sync` to pull each front's own artifacts back in
+11. **Is a project's `CONTEXT.md` missing or old?** Run `/front-sync` for a read-only report (project state itself is read live from the repo)
 
 Those are the core commands and they work for everyone. Anything beyond them belongs to a front:
 
@@ -736,10 +779,10 @@ Those are the core commands and they work for everyone. Anything beyond them bel
 ## Configuration
 
 All configuration is stored as readable markdown files:
-- `vault/00-inbox/MY-PROFILE.md` - Profile, role pack, agent mode, and active projects
-- `vault/00-inbox/MY-INTERESTS.md` - Topics for news curation
-- `vault/00-inbox/MY-INTEGRATIONS.md` - Active/disabled external service integrations
-- `vault/03-professional/COMPETITIVE-WATCHLIST.md` - Companies/people to track
+- `vault/me/MY-PROFILE.md` - Profile, role pack, agent mode, and active projects
+- `vault/me/MY-INTERESTS.md` - Topics for news curation
+- `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
+- `vault/me/COMPETITIVE-WATCHLIST.md` - Companies/people to track
 
 Edit these files anytime - changes take effect immediately.
 
@@ -755,7 +798,7 @@ Brainia personalizes by **front**, never by job title. Front packs live in `fron
 #### How front resolution works
 
 1. During onboarding, the sibling folders next to `Brain/` are matched against `front_id` and `aliases` in each front pack's YAML frontmatter.
-2. The detected set is stored as `active_fronts` in `vault/00-inbox/MY-PROFILE.md` frontmatter.
+2. The detected set is stored as `active_fronts` in `vault/me/MY-PROFILE.md` frontmatter.
 3. When suggesting skills or workflows, order recommendations by the user's active fronts. Never surface a front the user does not have.
 
 It never gives less to someone whose work is not software. A nurse, a teacher and a staff engineer all get the same full core.
@@ -764,24 +807,24 @@ Fronts are detected from the filesystem: the sibling folders next to `Brain/`. A
 - `writes_to` — which vault paths this front's knowledge lands in
 - `skills` — front-owned skills under `fronts/<id>/skills/`, copied into `.claude/skills/` only on activation
 - `methodology` — an external tool this front delegates execution to, plus how to detect it
-- `reads_back` — artifacts Brainia ingests from the sibling folder
+- `reads_back` — artifacts Brainia reads live from the sibling folder and reports on with `front-sync`, never copying them into the vault
 - `profiles` — optional sub-profiles for recommendation ordering inside that front
 
 **The filesystem is the source of truth, not `fronts/`.** A sibling folder is a front whether or not a pack exists for it, and a front with no pack is never "unconfigured". The set is open and changes over time. A pack exists only when a front needs something declared: an external methodology, front-owned skills, front-local profiles, or a non-obvious `writes_to` mapping.
 
 #### Delegation over ownership
 
-When a front needs execution machinery, the pack names an external tool and Brainia hands off. The worked example is the software front: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and Brainia contains no development tooling. A methodology is always referenced by its public source, never by a local path that only exists on one machine. The handoff is two-way — Brainia reads the artifacts the external methodology already maintains (for devaing, each project's `CONTEXT.md` and `CHECKPOINTS.md`) back into `vault/04-projects/<project>/`. That is how execution feeds the brain without the brain owning execution.
+When a front needs execution machinery, the pack names an external tool and Brainia hands off. The worked example is the software front: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and Brainia contains no development tooling. A methodology is always referenced by its public source, never by a local path that only exists on one machine. The handoff is two-way — Brainia reads the artifacts the external methodology already maintains (for devaing, each project's `CONTEXT.md` and `CHECKPOINTS.md`) at the moment it needs them, from the project's folder, and does not copy them into the vault. That is how execution feeds the brain without the brain owning execution.
 
 #### Front-local profiles
 
 A front may carry job-level sub-profiles under `fronts/<id>/profiles/` for recommendation ordering *inside* that front. These are reachable only when the front is active. Use `fronts/_profile-template.md` to add one. They are never a gate and never a prerequisite.
 
-Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` back into `vault/04-projects/`; `fronts/work.md` owns the seven PM and delivery skills. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
+Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live from the project's folder; `fronts/work.md` owns the seven PM and delivery skills. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 4.0.0). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.0.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`

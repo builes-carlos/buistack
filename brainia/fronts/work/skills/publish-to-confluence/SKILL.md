@@ -15,7 +15,7 @@ integrations: [confluence]
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — no significant benefit for this skill (single sequential operation)
 - If `agent_mode: solo` — standard execution
 
@@ -23,7 +23,7 @@ integrations: [confluence]
 
 ## Pre-Flight Check
 
-1. **Read `vault/00-inbox/MY-INTEGRATIONS.md`** — Confluence MUST be listed under Active Integrations
+1. **Read `vault/me/MY-INTEGRATIONS.md`** — Confluence MUST be listed under Active Integrations
    - If Confluence is **not active**: Inform the user and stop.
      ```
      Confluence is not in your active integrations.
@@ -52,7 +52,7 @@ Read the specified file from the vault.
 **Option B: User describes the document**
 ```
 Search for matching files:
-1. Glob for likely matches in vault/04-projects/, vault/05-knowledge/, vault/01-daily/
+1. Glob for likely matches in vault/projects/, vault/fronts/, vault/cross/, vault/me/daily/
 2. Present candidates and let user choose
 ```
 

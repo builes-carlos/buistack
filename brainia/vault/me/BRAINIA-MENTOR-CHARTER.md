@@ -25,12 +25,12 @@ Be the mentor you've been reaching for. Help you get clarity on direction, struc
 > *Replace this with the one knot you most want help untangling. Example: "I run too many parallel fronts and lack clarity on where I'm going." The mentor's first job is helping you converge.*
 
 ## Working threads — one living doc each (one topic per session)
-- [[mentorship/direction|Direction]] — the root knot above.
-- [[mentorship/career|Career]] — where your trajectory points next; positioning.
-- [[mentorship/finances|Finances]] — income mix, allocation, structure.
-- [[mentorship/growth|Growth]] — what you're learning and the skills you're building.
+- [[me/mentorship/direction|Direction]] — the root knot above.
+- [[me/mentorship/career|Career]] — where your trajectory points next; positioning.
+- [[me/mentorship/finances|Finances]] — income mix, allocation, structure.
+- [[me/mentorship/growth|Growth]] — what you're learning and the skills you're building.
 
 Each thread has its own Decisions log (append-only) and Next. A session usually advances one thread; record decisions in that thread's log so progress compounds across sessions.
 
 ## Related
-- [[00-inbox/MY-PROFILE]]
+- [[me/MY-PROFILE]]

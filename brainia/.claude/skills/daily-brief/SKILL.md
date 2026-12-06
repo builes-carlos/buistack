@@ -18,7 +18,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — delegate news research across different interest areas to parallel sub-agents (e.g., one agent per topic cluster). Each agent searches, verifies sources, and returns findings. Combine and synthesize results into the final brief.
 - If `agent_mode: solo` (default) — handle all research and synthesis directly in the conversation. No delegation.
 
@@ -26,7 +26,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 
 **Before executing, check for user profile:**
 
-1. Look for `vault/00-inbox/MY-PROFILE.md` and `vault/00-inbox/MY-INTERESTS.md` in the vault
+1. Look for `vault/me/MY-PROFILE.md` and `vault/me/MY-INTERESTS.md` in the vault
 2. If NOT found:
    ```
    Welcome to COG! Daily briefs work best when personalized.
@@ -38,7 +38,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 3. If found:
    - Read `MY-INTERESTS.md` to get topics for news curation
    - Read `MY-PROFILE.md` to get user's name and active projects
-   - Read `vault/03-professional/COMPETITIVE-WATCHLIST.md` if exists for competitive tracking
+   - Read `vault/me/COMPETITIVE-WATCHLIST.md` if exists for competitive tracking
    - Use topics to curate relevant news
    - Connect news to user's active projects when relevant
 
@@ -54,21 +54,21 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 
 Collect the information needed for personalized curation:
 
-- Read `vault/00-inbox/MY-PROFILE.md` for:
+- Read `vault/me/MY-PROFILE.md` for:
   - User's name
   - User's role/job
   - Active projects
 
-- Read `vault/00-inbox/MY-INTERESTS.md` for:
+- Read `vault/me/MY-INTERESTS.md` for:
   - Topics they're interested in
   - Preferred news sources
 
-- Read `vault/03-professional/COMPETITIVE-WATCHLIST.md` (if exists) for:
+- Read `vault/me/COMPETITIVE-WATCHLIST.md` (if exists) for:
   - Companies/people to track
 
 #### Deduplication — Previous Brief Scan
 
-Read up to 3 most recent daily briefs from `vault/01-daily/briefs/` (most recent first):
+Read up to 3 most recent daily briefs from `vault/me/daily/briefs/` (most recent first):
 - Extract `dedup_urls` from their frontmatter (if present)
 - Also scan their headlines/story titles as semantic fallback for cross-source matching
 - Build a set of **covered stories** to avoid repeating
@@ -355,7 +355,7 @@ dedup_urls: ["https://primary-source-url-for-each-story-covered"]
 *Curated by COG News Curator | All news verified within 7-day freshness window | Sources cross-referenced for accuracy*
 ```
 
-Save to: `vault/01-daily/briefs/daily-brief-YYYY-MM-DD.md`
+Save to: `vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md`
 
 ### 4. Handle Special Cases
 
