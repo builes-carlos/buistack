@@ -3,7 +3,7 @@ front_id: work
 display_name: Work
 aliases: [Work]
 sibling: Work/
-writes_to: [vault/03-professional/]
+writes_to: [vault/projects/]
 methodology: none
 reads_back: []
 skills: [create-user-story, generate-prd, generate-release-notes, export-open-issues, update-knowledge-base, publish-to-confluence, team-brief]

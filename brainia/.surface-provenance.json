@@ -1,86 +1,86 @@
 {
   ".gemini/commands/braindump.toml": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "5345443fb1e3431e24f0e4d8edeb01ec3e2ff154f4bcf4acebace47e3b0229e9"
+    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
   },
   ".gemini/commands/daily-brief.toml": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "153d9903f310a6623efd9f8479f84510e0c9d15b7ecc7445180e561b94a91527"
+    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
   },
   ".gemini/commands/knowledge-consolidation.toml": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "9d8f95c4bbbf60d04e8e168ec07016482c24076844cb4387eea59018697e41b6"
+    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
   },
   ".gemini/commands/onboarding.toml": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "a871b640d987891c419384911572e62260656a8bbb4aea1596cadd8608173f12"
+    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
   },
   ".gemini/commands/update-brainia.toml": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "c3069597763ee0dcd529073443294b79bcc2c8d3f24ab2d2984f8ceec0f722de"
+    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
   },
   ".gemini/commands/url-dump.toml": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "2b84ae78b0bc39738c61853fb962db90e3d68e8b9973ca2509da2705a5c7df7b"
+    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
   },
   ".gemini/commands/weekly-checkin.toml": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "6c911a7f7f6db85fb2d704ac15c0afe1305d179a0b07717d32a05bdcb6c01561"
+    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
   },
   ".gemini/skills/braindump.md": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "5345443fb1e3431e24f0e4d8edeb01ec3e2ff154f4bcf4acebace47e3b0229e9"
+    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
   },
   ".gemini/skills/daily-brief.md": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "153d9903f310a6623efd9f8479f84510e0c9d15b7ecc7445180e561b94a91527"
+    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
   },
   ".gemini/skills/knowledge-consolidation.md": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "9d8f95c4bbbf60d04e8e168ec07016482c24076844cb4387eea59018697e41b6"
+    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
   },
   ".gemini/skills/onboarding.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "a871b640d987891c419384911572e62260656a8bbb4aea1596cadd8608173f12"
+    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
   },
   ".gemini/skills/update-brainia.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "c3069597763ee0dcd529073443294b79bcc2c8d3f24ab2d2984f8ceec0f722de"
+    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
   },
   ".gemini/skills/url-dump.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "2b84ae78b0bc39738c61853fb962db90e3d68e8b9973ca2509da2705a5c7df7b"
+    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
   },
   ".gemini/skills/weekly-checkin.md": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "6c911a7f7f6db85fb2d704ac15c0afe1305d179a0b07717d32a05bdcb6c01561"
+    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
   },
   ".kiro/powers/brainia-braindump/POWER.md": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "5345443fb1e3431e24f0e4d8edeb01ec3e2ff154f4bcf4acebace47e3b0229e9"
+    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
   },
   ".kiro/powers/brainia-daily-brief/POWER.md": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "153d9903f310a6623efd9f8479f84510e0c9d15b7ecc7445180e561b94a91527"
+    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
   },
   ".kiro/powers/brainia-knowledge-consolidation/POWER.md": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "9d8f95c4bbbf60d04e8e168ec07016482c24076844cb4387eea59018697e41b6"
+    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
   },
   ".kiro/powers/brainia-onboarding/POWER.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "a871b640d987891c419384911572e62260656a8bbb4aea1596cadd8608173f12"
+    "source_sha256": "518b910305181a2e9637152232e384c60c625c2801efff0525038452580c91be"
   },
   ".kiro/powers/brainia-update/POWER.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "c3069597763ee0dcd529073443294b79bcc2c8d3f24ab2d2984f8ceec0f722de"
+    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
   },
   ".kiro/powers/brainia-url-dump/POWER.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "2b84ae78b0bc39738c61853fb962db90e3d68e8b9973ca2509da2705a5c7df7b"
+    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
   },
   ".kiro/powers/brainia-weekly-checkin/POWER.md": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "6c911a7f7f6db85fb2d704ac15c0afe1305d179a0b07717d32a05bdcb6c01561"
+    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
   }
 }

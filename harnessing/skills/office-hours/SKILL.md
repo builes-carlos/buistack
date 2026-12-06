@@ -149,13 +149,19 @@ End every session with:
 
 ## Where the verdict lands
 
-This runs before a project exists, so there is no project doc to write the
-verdict into. Check for brainia before closing:
+This usually runs before a project exists, so there is rarely a project doc
+to write the verdict into; an idea that is already a project is the exception,
+handled below. Check for brainia before closing:
 
 - **If brainia is installed** (a sibling folder with a `vault/` directory
-  next to `.claude/skills/`): write the verdict to the vault through the
-  business front, alongside brainia's other durable artifacts.
-- **If brainia is not installed**: write the verdict to
+  next to `.claude/skills/`) **and `vault/projects/` exists on disk**
+  (look, never assume): if the idea is of a project already listed in the
+  vault's `map.md`, write the verdict to `vault/projects/<slug>/`. If it is
+  not a project yet, write it to `vault/inbox/`; it moves to
+  `projects/<slug>/` the day the project exists. A vault without
+  `vault/projects/` is on an older layout: use the branch below instead of
+  guessing a folder in it.
+- **If brainia is not installed** (or its vault has no `vault/projects/`): write the verdict to
   `<harnessing instance>/reviews/office-hours-<date>-<slug>.md`, where
   `<harnessing instance>` is whatever this machine's harnessing instance
   path is (see `structure/README.md`). Create the `reviews/` folder if it

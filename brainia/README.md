@@ -22,7 +22,7 @@ graph LR
     W -- reads & writes --> D
     B -- activates --> P[Front Packs]
     P -- hand off to --> X[External methodologies]
-    P -- read back into --> D
+    P -- reads live from --> X
     D --> E[Git]
     D --> F[iCloud]
 ```
@@ -40,7 +40,7 @@ AI-Coached-Life/        # your whole life, AI-coached   (required)
 └── ...                 # whatever fronts your life has
 ```
 
-`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them. The `Code/` front is execution only, so a venture's strategy, ownership, co-founders, and finances live in other fronts. The brand of the brain (it runs on the **COG** engine today, **gbrain** later) lives inside `Brain/`; the container itself is engine-agnostic.
+`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them. A project is a unit apart from the fronts: it owns everything of its own, business included, and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project. The brand of the brain (it runs on the **COG** engine today, **gbrain** later) lives inside `Brain/`; the container itself is engine-agnostic.
 
 **Name it whatever you want.** `Brain/` above is just the clearest name for the role. Yours can be `my-brain/`, `segundo-cerebro/`, your own name, anything. Brainia finds the brain by its contents, never by its folder name, so nothing breaks if you rename it later.
 
@@ -105,7 +105,7 @@ These twelve ship in the core and behave the same whatever your fronts are. Noth
 | **meeting-transcript** | Turn a recording into decisions, action items, and dynamics | "Process this meeting" |
 | **knowledge-consolidation** | Build frameworks from scattered notes | "Consolidate my knowledge" |
 | **auto-research** | Decompose a question into parallel research threads | "Research the future of X" |
-| **front-sync** | Pull each front's own artifacts back into the vault, correcting what stopped being true | "Sync my fronts" |
+| **front-sync** | Read-only report of which projects have their `CONTEXT.md`, plus durable findings promoted to `vault/cross/` | "Sync my fronts" |
 | **update-brainia** | Update framework files without touching your content | "Update COG" |
 
 ### Fronts — where domain work lives
@@ -115,13 +115,13 @@ A **front** is one area of your life, and it is a physical sibling folder of `Br
 A pack can do two things the core deliberately will not do for you:
 
 - **Own skills.** Staged under `fronts/<id>/skills/` and copied into `.claude/skills/` only when you activate that front. A front you do not have never installs anything.
-- **Delegate to an external methodology.** The pack names the tool, how to detect it, and which of its artifacts Brainia reads back into the vault.
+- **Delegate to an external methodology.** The pack names the tool, how to detect it, and which of its artifacts Brainia reads live, without copying them into the vault.
 
 Two packs ship with real content:
 
 | Front | What it does |
 |---|---|
-| **`fronts/code.md`** | Delegates to **[devaing](https://github.com/builes-carlos/buistack/tree/main/devaing)**, an external framework for building products with AI. Brainia does not plan, build, review, or ship code. It hands off to `/devaing-director` and stops. It reads each project's `CONTEXT.md` and `CHECKPOINTS.md` back into `vault/04-projects/`, which is how execution feeds the brain without the brain owning execution. |
+| **`fronts/code.md`** | Delegates to **[devaing](https://github.com/builes-carlos/buistack/tree/main/devaing)**, an external framework for building products with AI. Brainia does not plan, build, review, or ship code. It hands off to `/devaing-director` and stops. It reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live, where they are, and never copies them into the vault, which is how execution feeds the brain without the brain owning execution. |
 | **`fronts/work.md`** | Owns the PM and delivery skills that used to sit in the core: `create-user-story`, `generate-prd`, `generate-release-notes`, `export-open-issues`, `update-knowledge-base`, `publish-to-confluence`, `team-brief`. They install only if you activate the Work front. |
 
 Every other front (`health`, `finances`, `people`, `learning`, `career`, `strategy`, `biz`, `personal`) ships as a thin declaration with no tooling, which is the intended default rather than an omission. Write your own from `fronts/_template.md`.
@@ -145,13 +145,13 @@ All six run on the working model. They move data, and moving data does not get b
 
 ### People CRM (Knowledge-Based Team Profiles)
 
-Track the people you work with using progressive, evidence-based profiles in `vault/05-knowledge/people/`. Profiles auto-escalate via tiered enrichment:
+Track the people you work with using progressive, evidence-based profiles in `vault/fronts/people/`. Profiles auto-escalate via tiered enrichment:
 
 - **Tier 3 (Stub)** — 1 mention: name, role, one-line context
 - **Tier 2 (Moderate)** — 3+ mentions: executive snapshot, working style, strengths
 - **Tier 1 (Full)** — 8+ mentions or direct meeting: complete profile with all sections
 
-Every observation includes a source citation with confidence level. See `vault/05-knowledge/people/README.md` for details.
+Every observation includes a source citation with confidence level. See `vault/fronts/people/README.md` for details.
 
 ### Front-Local Profiles (Optional Recommendation Ordering)
 
@@ -214,13 +214,15 @@ AI-Coached-Life/Brain/       # the second brain (this repo)
 ├── .gemini/commands/        # Gemini CLI commands
 ├── AGENTS.md                # Universal agent docs
 ├── CLAUDE.md                # Framework instructions
-├── vault/00-inbox/                # Profiles, interests, integrations
-├── vault/01-daily/                # Briefs & check-ins
-├── vault/02-personal/             # Personal braindumps (private)
-├── vault/03-professional/         # Professional braindumps & strategy
-├── vault/04-projects/             # Per-project tracking
-├── vault/05-knowledge/            # Consolidated insights & patterns
+├── hooks/                   # Hooks the instance registers (guard-vault-writes.py)
+├── vault/me/                      # Profile, interests, integrations, mentorship
+├── vault/me/daily/                # Briefs & check-ins
+├── vault/inbox/                   # What cannot be classified yet
+├── vault/projects/                # One flat folder per project (listed in map.md)
+├── vault/cross/                   # What touches several projects
+├── vault/fronts/                  # Loose topics per life domain
 │   └── people/              # People CRM profiles
+├── vault/map.md                   # Projects: slug, working folders, relationship, vault path
 └── 06-templates/            # Document templates
 ```
 

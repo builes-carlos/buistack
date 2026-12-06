@@ -62,7 +62,7 @@ We welcome ideas for new features or improvements:
    - Copy `fronts/_template.md` to `fronts/<id>.md` and fill the frontmatter. `front_id` must match the filename.
    - A front pack is **optional**. The filesystem decides which fronts exist; a pack exists only to declare something (owned skills, an external methodology, `reads_back` artifacts, a non-obvious `writes_to`).
    - If the front owns skills, stage them under `fronts/<id>/skills/<name>/SKILL.md` and list them in `skills`. Never also place them in `.claude/skills/`; activation copies them there.
-   - If the front delegates, set `methodology` and document the tool in the pack body: where it lives, how to install it, how to detect it, and which artifacts `reads_back` should distill. `fronts/code.md` is the worked example.
+   - If the front delegates, set `methodology` and document the tool in the pack body: where it lives, how to install it, how to detect it, and which artifacts `reads_back` should list (`front-sync` reports on them read-only; nothing is copied into the vault). `fronts/code.md` is the worked example.
    - Front-local profiles go in `fronts/<id>/profiles/` from `fronts/_profile-template.md`. They order recommendations inside that front and are never a gate.
    - Declaration and disk must agree in both directions; the validator fails on an undeclared directory as well as on a declared file that is missing.
    - **Two rules a contribution must never break:** the core never asks what the user does for a living, and the core contains no domain tooling.

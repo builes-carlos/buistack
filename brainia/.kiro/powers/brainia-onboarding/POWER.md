@@ -30,7 +30,7 @@ Welcome new users and collect essential information to personalize their Brainia
 
 ### 1. Check for Existing Profile
 
-Look for `vault/00-inbox/MY-PROFILE.md` in the vault:
+Look for `vault/me/MY-PROFILE.md` in the vault:
 - If exists: Ask "What would you like to update? Just tell me what needs changing." (no numbered menus)
 - If not found: Proceed with full onboarding
 
@@ -71,33 +71,36 @@ Default to `solo` if user doesn't express a preference. Store as `agent_mode: so
 
 Create these markdown files:
 
-**`vault/00-inbox/MY-PROFILE.md`** - Basic profile with name, occupation (if shared), active fronts, active projects
-**`vault/00-inbox/MY-INTERESTS.md`** - Topics and preferred news sources
-**`vault/03-professional/COMPETITIVE-WATCHLIST.md`** - Only if they mentioned competitors
-**`vault/04-projects/[project-slug]/PROJECT-OVERVIEW.md`** - Only if they mentioned projects
+**`vault/me/MY-PROFILE.md`** - Basic profile with name, occupation (if shared), active fronts, active projects
+**`vault/me/MY-INTERESTS.md`** - Topics and preferred news sources
+**`vault/me/COMPETITIVE-WATCHLIST.md`** - Only if they mentioned competitors
+**`vault/projects/[project-slug]/[Project Name].md`** (hub note, named after the project) - Only if they mentioned projects (and add a row for each to `vault/map.md`)
 
 ### 7. Create Directory Structure
 
 ```
-vault/00-inbox/
-vault/01-daily/briefs/, checkins/
-vault/02-personal/braindumps/, development/, wellness/
-vault/03-professional/braindumps/, leadership/, strategy/, skills/
-vault/04-projects/[project-slug]/braindumps/, competitive/, content/, planning/, resources/
-vault/05-knowledge/consolidated/, patterns/, timeline/, booklets/
+vault/me/daily/briefs/, checkins/
+vault/me/mentorship/
+vault/inbox/
+vault/projects/[project-slug]/
+vault/cross/
+vault/fronts/people/
+vault/map.md
 06-templates/
 ```
 
+Never create the numbered folders of the pre-5.0 layout. `vault/fronts/<front>/` appears with the first topic for that front.
+
 ### 8. Generate Welcome Guide and Wrap Up
 
-Create `vault/00-inbox/WELCOME-TO-BRAINIA.md` with quick start instructions. Suggest a natural next action (braindump or daily brief) without presenting a numbered menu.
+Create `vault/inbox/WELCOME-TO-BRAINIA.md` with quick start instructions. Suggest a natural next action (braindump or daily brief) without presenting a numbered menu.
 
 Also mention that COG can be kept up to date: "When new COG versions are released, run `/update-brainia` or `./brainia-update.sh` to safely update skills and docs without touching your personal content."
 
 ## Success Criteria
 
-- MY-PROFILE.md created in vault/00-inbox/
-- MY-INTERESTS.md created in vault/00-inbox/
+- MY-PROFILE.md created in vault/me/
+- MY-INTERESTS.md created in vault/me/
 - Project directories created if applicable
 - Welcome guide created
 - User understands next steps

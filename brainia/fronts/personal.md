@@ -3,7 +3,7 @@ front_id: personal
 display_name: Personal
 aliases: [Personal]
 sibling: Personal/
-writes_to: [vault/02-personal/]
+writes_to: [vault/fronts/personal/]
 methodology: none
 reads_back: []
 skills: []

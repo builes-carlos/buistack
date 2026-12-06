@@ -59,7 +59,7 @@ Let's get you set up. Tell me a bit about yourself - your name, what you do, and
 
 ### 2. Check for Existing Profile
 
-Look for `vault/00-inbox/MY-PROFILE.md`. If it exists:
+Look for `vault/me/MY-PROFILE.md`. If it exists:
 ```
 I found an existing Brainia profile! What would you like to update? Just tell me what you'd like to change - your interests, projects, profile info, or anything else.
 ```
@@ -145,7 +145,7 @@ Fronts are detected from the **filesystem**, never from a job interview. **Never
 6. For each active front whose pack declares `skills`: those live in `fronts/<id>/skills/` and are copied into `.claude/skills/` on activation. Offer it, never activate unasked, and never activate skills belonging to an inactive front.
 7. For each active front whose pack declares a `methodology`: check whether the external tool is present and report what you found. **Do not install it.** Example — the software front delegates to devaing, detected by `devaing-*` directories in `~/.claude/skills/`. If it is missing, say where it lives and how to install it, then move on.
 8. If a pack declares `profiles`, those order recommendations *inside* that front only. Do not surface them during onboarding and never require one.
-9. If any active front declares a non-empty `reads_back`, tell the user that `/front-sync` pulls those artifacts into the vault, and offer to run it once now. Do not run it unasked.
+9. If any active front declares a non-empty `reads_back`, tell the user that `/front-sync` gives a read-only report of which projects have those artifacts and how old they are (state itself is read live from the repo, never copied into the vault), and offer to run it once now. Do not run it unasked.
 
 **There is no fallback branch.** No "custom" state, no reduced skill set, no consolation tier. Capture, synthesis and knowledge are core and work for everyone, whatever their fronts turn out to be.
 
@@ -169,7 +169,7 @@ After front resolution, set up the user's integration preferences:
    - Additional services they mention → add to **Active** section
    - Always add `ElevenLabs` to **Disabled** unless explicitly requested
 
-3. Generate `vault/00-inbox/MY-INTEGRATIONS.md`:
+3. Generate `vault/me/MY-INTEGRATIONS.md`:
    ```markdown
    ---
    type: integrations
@@ -204,7 +204,7 @@ After front resolution, set up the user's integration preferences:
 
 Create the following markdown files:
 
-#### `vault/00-inbox/MY-PROFILE.md`
+#### `vault/me/MY-PROFILE.md`
 ```markdown
 ---
 type: profile
@@ -230,15 +230,15 @@ tags: ["#profile", "#config", "#brainia"]
 
 ## Active Projects
 [If they mentioned projects:]
-- [[vault/04-projects/[slug]/PROJECT-OVERVIEW|Project Name 1]]
-- [[vault/04-projects/[slug]/PROJECT-OVERVIEW|Project Name 2]]
+- [[vault/projects/[slug]/[Project Name 1]|Project Name 1]]
+- [[vault/projects/[slug]/[Project Name 2]|Project Name 2]]
 
 [If no projects:]
 *No active projects yet. Add them anytime by editing this file or running onboarding again.*
 
 ## Related
 - [[MY-INTERESTS|My Interests & News Sources]]
-- [[vault/03-professional/COMPETITIVE-WATCHLIST|Competitive Watchlist]] *(if applicable)*
+- [[vault/me/COMPETITIVE-WATCHLIST|Competitive Watchlist]] *(if applicable)*
 
 ## Notes
 *Feel free to add notes here about your Brainia usage, preferences, or anything else.*
@@ -248,7 +248,7 @@ tags: ["#profile", "#config", "#brainia"]
 *Edit this file anytime to update your profile. Brainia reads it when you use skills.*
 ```
 
-#### `vault/00-inbox/MY-INTERESTS.md`
+#### `vault/me/MY-INTERESTS.md`
 ```markdown
 ---
 type: interests
@@ -285,7 +285,7 @@ tags: ["#interests", "#daily-brief", "#config"]
 *Update this file anytime as your interests evolve. Just edit and save—Brainia will pick up the changes.*
 ```
 
-#### `vault/03-professional/COMPETITIVE-WATCHLIST.md` (only if they mentioned companies/people to track)
+#### `vault/me/COMPETITIVE-WATCHLIST.md` (only if they mentioned companies/people to track)
 ```markdown
 ---
 type: competitive-intelligence
@@ -307,10 +307,14 @@ tags: ["#competitive", "#intelligence", "#tracking"]
 
 ---
 
-*When you mention these in braindumps, Brainia will automatically extract the intel to your project competitive folders.*
+*When you mention these in braindumps, Brainia will automatically extract the intel to that project's folder, as a `competitive-<company>.md` file.*
 ```
 
-#### For Each Project: `vault/04-projects/[project-slug]/PROJECT-OVERVIEW.md`
+#### For Each Project: `vault/projects/[project-slug]/[Project Name].md`
+
+This is the project's hub note, named after the project (`Flotti.md`, not a generic name), because Obsidian labels graph nodes by file name.
+
+Also add one row for the project to `vault/map.md` (slug, working folders, relationship, vault path `vault/projects/[project-slug]/`), because the routing rule looks projects up there.
 ```markdown
 ---
 type: project-overview
@@ -329,11 +333,8 @@ tags: ["#project", "#overview"]
 ## Current Status
 *What phase are you in? What's happening now?*
 
-## Project Resources
-- [[braindumps/|Project Braindumps]]
-- [[competitive/|Competitive Intelligence]]
-- [[content/|Content & Assets]]
-- [[planning/|Planning Documents]]
+## Project Files
+Everything about this project lives in this one folder, with the type and date in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`). There are no subfolders.
 
 ## Next Steps
 - [ ] [Action item 1]
@@ -349,42 +350,31 @@ Based on configuration, create personalized structure:
 
 **Base Structure (Always):**
 ```
-vault/00-inbox/
-vault/01-daily/
-  briefs/
-  checkins/
-vault/02-personal/
-  braindumps/
-  development/
-  wellness/
-vault/03-professional/
-  braindumps/
-  leadership/
-  strategy/
-  skills/
-vault/04-projects/
-vault/05-knowledge/
-  consolidated/
-  patterns/
-  timeline/
-  booklets/
+vault/me/
+  daily/
+    briefs/
+    checkins/
+  mentorship/
+vault/inbox/
+vault/projects/
+vault/cross/
+vault/fronts/
+  people/
+vault/map.md
 06-templates/
 ```
 
+Never create the numbered folders of the pre-5.0 layout. A folder `vault/fronts/<front_id>/` is created only when the first topic for that front arrives, with the same id as the front's pack. `vault/map.md` already exists in the scaffold: do not recreate it, only add rows to it.
+
 **Project-Specific (For each listed project):**
 ```
-vault/04-projects/[project-slug]/
-  PROJECT-OVERVIEW.md
-  braindumps/
-  competitive/
-  content/
-  planning/
-  resources/
+vault/projects/[project-slug]/
+  [Project Name].md   # hub note, named after the project
 ```
 
 ### 8. Create Welcome Guide
 
-Generate: `vault/00-inbox/WELCOME-TO-BRAINIA.md`
+Generate: `vault/inbox/WELCOME-TO-BRAINIA.md`
 
 ```markdown
 ---
@@ -404,7 +394,7 @@ I've created these documents to store your preferences:
 - **[[MY-PROFILE]]** - Your basic info, active fronts, and workflow preferences
 - **[[MY-INTERESTS]]** - Topics for your daily briefs
 - **[[MY-INTEGRATIONS]]** - Your active and disabled integrations
-- **[[vault/03-professional/COMPETITIVE-WATCHLIST]]** - Companies you're tracking *(if applicable)*
+- **[[vault/me/COMPETITIVE-WATCHLIST]]** - Companies you're tracking *(if applicable)*
 
 **You can edit these files anytime.** Brainia reads them when you use skills, so your changes take effect immediately.
 
@@ -440,7 +430,7 @@ These are the core skills. They work the same for everyone, whatever your fronts
 You can change these anytime by editing [[MY-INTEGRATIONS]].
 
 [If no integrations configured:]
-No integrations configured yet. Brainia works great standalone — add integrations anytime by editing `vault/00-inbox/MY-INTEGRATIONS.md`.
+No integrations configured yet. Brainia works great standalone — add integrations anytime by editing `vault/me/MY-INTEGRATIONS.md`.
 
 ## Quick Start
 
@@ -462,8 +452,8 @@ Every week, use the weekly-checkin skill to review your week's insights and patt
 
 [If they have projects]
 You're tracking these projects:
-- [[vault/04-projects/[slug]/PROJECT-OVERVIEW|Project 1]]
-- [[vault/04-projects/[slug]/PROJECT-OVERVIEW|Project 2]]
+- [[vault/projects/[slug]/[Project Name 1]|Project 1]]
+- [[vault/projects/[slug]/[Project Name 2]|Project 2]]
 
 When you use the braindump skill, select the project to automatically file your thoughts in the right place.
 
@@ -535,9 +525,9 @@ Then intelligently handle whatever they say - whether it's adding projects, chan
 ## Success Criteria
 
 Onboarding is successful when:
-1. `MY-PROFILE.md` created in `vault/00-inbox/` with `active_fronts` and `assistant_name` in frontmatter
-2. `MY-INTERESTS.md` created in `vault/00-inbox/`
-3. `MY-INTEGRATIONS.md` created in `vault/00-inbox/` with active/disabled sections
+1. `MY-PROFILE.md` created in `vault/me/` with `active_fronts` and `assistant_name` in frontmatter
+2. `MY-INTERESTS.md` created in `vault/me/`
+3. `MY-INTEGRATIONS.md` created in `vault/me/` with active/disabled sections
 4. Fronts resolved from the filesystem, confirmed with the user, and stored — including any front that has no pack file
 5. Project directories and overviews created (if applicable)
 6. `WELCOME-TO-BRAINIA.md` guide created, listing the core skills plus one block per active front
@@ -549,7 +539,7 @@ Onboarding is successful when:
 **If profile already exists:**
 - Don't overwrite, offer update mode instead
 - Preserve existing content, only append/modify requested sections
-- Archive old version to `vault/00-inbox/archive/MY-PROFILE-YYYY-MM-DD.md` if starting fresh
+- Archive old version to `vault/me/archive/MY-PROFILE-YYYY-MM-DD.md` if starting fresh
 
 **If directory creation fails:**
 - Report which directories couldn't be created
@@ -564,11 +554,11 @@ Onboarding is successful when:
 ## Privacy & Data
 
 All configuration data is stored as markdown files in:
-- `vault/00-inbox/MY-PROFILE.md` - Basic profile with active fronts
-- `vault/00-inbox/MY-INTERESTS.md` - Interest areas
-- `vault/00-inbox/MY-INTEGRATIONS.md` - Active/disabled external service integrations
-- `vault/03-professional/COMPETITIVE-WATCHLIST.md` - Competitive tracking
-- `vault/04-projects/[project]/PROJECT-OVERVIEW.md` - Project details
+- `vault/me/MY-PROFILE.md` - Basic profile with active fronts
+- `vault/me/MY-INTERESTS.md` - Interest areas
+- `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
+- `vault/me/COMPETITIVE-WATCHLIST.md` - Competitive tracking
+- `vault/projects/[project]/[Project Name].md` - Project hub note with details
 
 Benefits of markdown storage:
 - Human-readable and editable

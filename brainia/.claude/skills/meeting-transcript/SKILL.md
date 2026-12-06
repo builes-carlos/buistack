@@ -15,7 +15,7 @@ integrations: []
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — use the full parallel agent execution strategy below (3 agents)
 - If `agent_mode: solo` — process sequentially: extract content first, then analyze dynamics, then enrich with context.
 
@@ -77,7 +77,7 @@ Return: Contextual connections, related documents, strategic alignment notes.
 1. Collect results from all processing agents
 2. Assemble structured meeting summary following Content Structure template
 3. Add proper metadata (participants, duration, type, action item count)
-4. Save to appropriate domain meeting folder
+4. Save as `meeting-YYYY-MM-DD-<slug>.md` in the folder the one routing rule picks: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`
 5. Flag urgent action items for immediate attention
 
 ## Content Filtering Guidelines
@@ -171,19 +171,19 @@ status: [processed|needs-follow-up|action-required]
 - Focus on career development and personal growth
 - Maintain strict privacy for personal discussions
 - Extract learning and development opportunities
-- Save to `[CUSTOMIZE: path/to/personal/]meetings/`
+- Save to `vault/fronts/[front]/` (a life domain, by the routing rule)
 
 ### Professional Domain Meetings
 - Analyze leadership and team management aspects
 - Extract strategic business insights
 - Identify professional development opportunities
-- Save to `[CUSTOMIZE: path/to/professional/]meetings/`
+- Save to `vault/fronts/[front]/` (a life domain, by the routing rule)
 
 ### Project-Specific Meetings
 - Connect to project metrics and milestones
 - Analyze progress against project goals
 - Extract competitive and market intelligence
-- Save to `[CUSTOMIZE: path/to/projects/][project-name]/meetings/`
+- Save to `vault/projects/[project-slug]/` (the project is listed in `vault/map.md`); a meeting that touches several projects goes to `vault/cross/`
 
 ## Content Filtering Protocol
 

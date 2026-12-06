@@ -4,18 +4,16 @@
 Transform scattered insights from braindumps, briefs, and check-ins into coherent frameworks and knowledge documents.
 
 ## Pre-Flight
-1. Read `vault/00-inbox/MY-PROFILE.md` for context and agent_mode
-2. Identify last consolidation date (check `vault/05-knowledge/consolidated/` for most recent report)
+1. Read `vault/me/MY-PROFILE.md` for context and agent_mode
+2. Identify last consolidation date (check `vault/cross/consolidated/` for most recent report)
 
 ## Steps
 
 ### 1. Scan Vault
 Gather all unprocessed content since last consolidation:
-- `vault/02-personal/braindumps/`
-- `vault/03-professional/braindumps/`
-- `vault/04-projects/*/braindumps/`
-- `vault/01-daily/briefs/`
-- `vault/01-daily/checkins/`
+- `vault/projects/*/`, `vault/fronts/*/`, `vault/cross/` and `vault/inbox/` (braindumps and project documents, wherever the routing rule put them: project in `vault/map.md` → `projects/<slug>/`, life domain → `fronts/<front>/`, several projects → `cross/`, unknown → `inbox/`)
+- `vault/me/daily/briefs/`
+- `vault/me/daily/checkins/`
 
 ### 2. Pattern Recognition
 Apply multi-layer analysis:
@@ -33,7 +31,7 @@ For significant patterns, create or update frameworks:
 
 ### 4. Generate Outputs
 
-**Frameworks** → `vault/05-knowledge/consolidated/[framework-name]-framework.md`
+**Frameworks** → `vault/cross/consolidated/[framework-name]-framework.md`
 ```yaml
 type: framework
 created: YYYY-MM-DD
@@ -41,11 +39,11 @@ sources: [list of source braindumps]
 tags: ["#framework", "#knowledge"]
 ```
 
-**Patterns** → `vault/05-knowledge/patterns/pattern-[name].md`
+**Patterns** → `vault/cross/patterns/pattern-[name].md`
 
-**Timeline** → `vault/05-knowledge/timeline/[topic]-evolution-YYYY-MM.md`
+**Timeline** → `vault/me/timeline/[topic]-evolution-YYYY-MM.md`
 
-**Report** → `vault/05-knowledge/consolidated/consolidation-YYYY-MM-DD.md`
+**Report** → `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`
 
 ### 5. Mark Processed
 Add `consolidated: YYYY-MM-DD` to frontmatter of processed braindumps.

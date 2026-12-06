@@ -19,7 +19,7 @@ Transform scattered insights from braindumps, daily briefs, and check-ins into c
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — delegate scanning and pattern extraction to parallel sub-agents (e.g., one per domain: personal braindumps, professional braindumps, project-specific content, daily briefs). Each agent identifies themes and patterns, then a synthesis agent combines findings into frameworks.
 - If `agent_mode: solo` (default) — handle all scanning, pattern recognition, and framework building directly. No delegation.
 
@@ -37,19 +37,19 @@ Transform scattered insights from braindumps, daily briefs, and check-ins into c
 
 **Scan vault for unprocessed or partially processed content:**
 
-- All braindumps since last consolidation:
-  - `vault/02-personal/braindumps/`
-  - `vault/03-professional/braindumps/`
-  - `vault/04-projects/*/braindumps/`
-  - `vault/00-inbox/braindump-*.md` (mixed domain)
+- All braindumps since last consolidation, wherever the routing rule put them:
+  - `vault/projects/*/braindump-*.md`
+  - `vault/fronts/*/braindump-*.md`
+  - `vault/cross/braindump-*.md`
+  - `vault/inbox/braindump-*.md` (unclassified)
 
 - Daily briefs and check-ins:
-  - `vault/01-daily/briefs/`
-  - `vault/01-daily/checkins/`
+  - `vault/me/daily/briefs/`
+  - `vault/me/daily/checkins/`
 
-- Any meeting transcripts or project documents in:
-  - `vault/04-projects/*/planning/`
-  - `vault/04-projects/*/resources/`
+- Any meeting transcripts or project documents in `vault/projects/*/` (the project folders are flat: type and date are in the file name)
+
+**Routing rule (one rule, the same in every skill that picks a destination):** if the content belongs to a project listed in `vault/map.md`, it goes to `vault/projects/<slug>/`; if it belongs to a life domain, to `vault/fronts/<front>/`; if it touches several projects, to `vault/cross/`; if you cannot tell, to `vault/inbox/`. Consolidated frameworks, patterns and the consolidation report below touch several projects by nature, so they land in `vault/cross/`; apply the rule instead when a consolidation covers a single project or a single life domain.
 
 **Determine scope:**
 - Ask user: "What time period should I analyze? (last week, last month, last quarter, all time, or custom range?)"
@@ -283,7 +283,7 @@ tags: ["#framework", "#consolidated", "#[topic]"]
 *Consolidated from [X] sources | Confidence: [High/Medium/Low] | Status: [Stable/Working/Emerging]*
 ```
 
-Save to: `vault/05-knowledge/consolidated/[framework-name]-framework.md`
+Save to: `vault/cross/consolidated/[framework-name]-framework.md`
 
 #### Create New Frameworks
 
@@ -324,7 +324,7 @@ tags: ["#framework", "#consolidated", "#new", "#[topic]"]
 [Continue with Applications, Boundaries, Evolution sections...]
 ```
 
-Save to: `vault/05-knowledge/consolidated/[framework-name]-framework.md`
+Save to: `vault/cross/consolidated/[framework-name]-framework.md`
 
 #### Update Pattern Documentation
 
@@ -398,7 +398,7 @@ tags: ["#pattern", "#analysis"]
 *Pattern identified through consolidation of [X] sources*
 ```
 
-Save to: `vault/05-knowledge/patterns/pattern-[name].md`
+Save to: `vault/cross/patterns/pattern-[name].md`
 
 #### Create Timeline Entries
 
@@ -494,7 +494,7 @@ tags: ["#timeline", "#evolution", "#thinking"]
 *Timeline constructed from [X] source documents spanning [timeframe]*
 ```
 
-Save to: `vault/05-knowledge/timeline/[topic]-evolution-YYYY-MM.md`
+Save to: `vault/me/timeline/[topic]-evolution-YYYY-MM.md`
 
 ### 5. Generate Consolidation Report
 
@@ -577,7 +577,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 ## Frameworks Updated
 
 ### Framework 1: [Name]
-**Location:** [[vault/05-knowledge/consolidated/[filename]]]
+**Location:** [[vault/cross/consolidated/[filename]]]
 
 **What Changed:**
 - [Addition/modification 1]
@@ -601,7 +601,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 ## New Frameworks Created
 
 ### New Framework: [Name]
-**Location:** [[vault/05-knowledge/consolidated/[filename]]]
+**Location:** [[vault/cross/consolidated/[filename]]]
 
 **Created:** Based on [X] insights from [timeframe]
 
@@ -632,7 +632,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 
 **Implications:** [Why it matters]
 
-**Documentation:** [[vault/05-knowledge/patterns/[filename]]]
+**Documentation:** [[vault/cross/patterns/[filename]]]
 
 ### Pattern 2: [Name]
 [Same structure]
@@ -653,7 +653,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 **Impact:**
 [How this shift affects frameworks, decisions, actions]
 
-**Documentation:** [[vault/05-knowledge/timeline/[filename]]]
+**Documentation:** [[vault/me/timeline/[filename]]]
 
 ---
 
@@ -689,7 +689,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 
 **Superseded Content:**
 - Archived: [list of old framework versions or outdated insights]
-- Location: `vault/00-inbox/archive/`
+- Location: `vault/inbox/archive/`
 
 ---
 
@@ -742,7 +742,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 *Consolidation completed: [Date] | Processed [X] documents | Created/updated [X] frameworks*
 ```
 
-Save to: `vault/05-knowledge/consolidated/consolidation-YYYY-MM-DD.md`
+Save to: `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`
 
 ### 6. Cleanup and Archival
 
@@ -756,7 +756,7 @@ consolidated_date: "YYYY-MM-DD"
 
 **Archive outdated content:**
 Move superseded frameworks or insights to:
-`vault/00-inbox/archive/[filename]-archived-YYYY-MM-DD.md`
+`vault/inbox/archive/[filename]-archived-YYYY-MM-DD.md`
 
 Add note explaining why archived and what supersedes it.
 

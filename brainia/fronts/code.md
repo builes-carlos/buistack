@@ -3,7 +3,7 @@ front_id: code
 display_name: Code
 aliases: [Code]
 sibling: Code/
-writes_to: [vault/04-projects/]
+writes_to: [vault/projects/]
 methodology: devaing
 reads_back: [CONTEXT.md, CHECKPOINTS.md]
 mines_durable: [AGENTS.md, REFERENCE.md]
@@ -14,11 +14,13 @@ integrations: []
 
 # Front Pack: Code
 
-**Execution only.** The Code front covers building and shipping software, plus the discovery
-that directly feeds a build (specs, prototypes, architecture). It does not own the venture the
-software belongs to: strategy, market intel, ownership/legal, co-founders, and the user's own
-pay live in `strategy`, `biz`, `people`, `finances`, etc. A single venture routinely spans
-several fronts at once — Code is just the slice where code gets written.
+**The folder holds the code and what is technical and shared.** The Code front covers building
+and shipping software, plus the discovery that directly feeds a build (specs, prototypes,
+architecture). A project is more than its code: it owns everything of its own, business
+included (strategy, market intel, ownership/legal, co-founders, the user's own pay), and that
+private knowledge lives in the project's folder in the vault, `vault/projects/<slug>/`, not in
+this front and not in the repo. What the project commits for its collaborators (`CONTEXT.md`,
+`docs/`, `adr/`) stays in the repo.
 
 ## Methodology: devaing
 
@@ -63,9 +65,10 @@ Brainia action is to point at the devaing entry point above, not to attempt the 
 
 devaing already maintains, per project, `CONTEXT.md` (domain glossary, architecture, key
 constraints, known limitations, phases table) and `CHECKPOINTS.md` (objective health criteria).
-Brainia reads these two artifacts into `vault/04-projects/<project>/` — this is how execution
-feeds the brain without the brain ever owning execution: devaing does the building and keeps
-its own living truth, Brainia only distills what devaing already wrote down.
+Brainia reads these two artifacts live, in the project's folder, at the moment a question needs
+them. It does not copy them into the vault and writes no state note: devaing does the building
+and keeps its own living truth, and that truth has one home. `front-sync` only reports which
+projects have these files and how old they are.
 
 ## mines_durable: AGENTS.md and REFERENCE.md
 
@@ -73,10 +76,11 @@ CONTEXT.md and CHECKPOINTS.md say where a project stands. They are not where got
 traps, and litigated decisions end up in practice. Those get written to whatever machine-local
 `AGENTS.md` or `REFERENCE.md` the working session had open at the time, at any level of `Code/`:
 the workspace root (`Code/AGENTS.md`, `Code/REFERENCE.md`), or a single project's own. None of
-that is state, so `front-sync` never folds it into a project's current-state note. It mines these
-files on a separate pass for durable findings and routes each one by how far it generalizes; see
-`front-sync`'s Durable Knowledge process. The sibling root itself becomes a unit for this pass
-even though it holds no `CONTEXT.md` and is invisible to state sync.
+that is state, so `front-sync` never reports it as state. It mines these
+files on a separate pass for durable findings and promotes the ones that outgrow a single
+project to `vault/cross/`; a project-level finding stays in its own file. See `front-sync`'s
+Durable Knowledge process. The sibling root itself becomes a unit for this pass even though it
+holds no `CONTEXT.md` and is invisible to the state report.
 
 ## Profiles
 

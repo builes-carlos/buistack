@@ -4,9 +4,9 @@
 Generate a personalized news intelligence briefing with verified sources.
 
 ## Pre-Flight
-1. Read `vault/00-inbox/MY-INTERESTS.md` for topics and preferred sources
-2. Read `vault/00-inbox/MY-PROFILE.md` for role context and agent_mode
-3. Read `vault/03-professional/COMPETITIVE-WATCHLIST.md` for entities to track
+1. Read `vault/me/MY-INTERESTS.md` for topics and preferred sources
+2. Read `vault/me/MY-PROFILE.md` for role context and agent_mode
+3. Read `vault/me/COMPETITIVE-WATCHLIST.md` for entities to track
 4. If no interests file, suggest running `/onboarding` first
 
 ## Verification Standards (MANDATORY)
@@ -37,7 +37,7 @@ For each story:
 - Recommended actions
 
 ### 4. Generate Brief
-Save to `vault/01-daily/briefs/daily-brief-YYYY-MM-DD.md` with:
+Save to `vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md` with:
 ```yaml
 type: daily-brief
 created: YYYY-MM-DD

@@ -241,8 +241,23 @@ def container_notes(packs, container, explicit):
     # repo also ships a `vault/` scaffold, so a bare vault check would make the
     # framework checkout claim to be an instance and go back to asserting a false
     # `sibling=no`. An onboarded instance is the one with MY-PROFILE.md.
-    if (REPO_ROOT / "vault" / "00-inbox" / "MY-PROFILE.md").is_file():
+    #
+    # The canonical place is vault/me/ (framework 5.0.0). Through the 5.x line the
+    # pre-5.0 location (the numbered inbox folder) still counts as an instance, so updating
+    # the framework before moving the vault does not make a real instance look like
+    # a framework checkout. It is reported as a pending migration, never as "does
+    # not look like a container instance", which would be the false claim.
+    if (REPO_ROOT / "vault" / "me" / "MY-PROFILE.md").is_file():
         return [], True
+    if (REPO_ROOT / "vault" / "00-inbox" / "MY-PROFILE.md").is_file():
+        note = (
+            "note: pending migration. The profile is still at "
+            "vault/00-inbox/MY-PROFILE.md; brainia 5.x expects it at "
+            "vault/me/MY-PROFILE.md. This is an instance, so siblings are "
+            "checked as usual. Move the vault to the new layout (me/, inbox/, "
+            "projects/, fronts/, cross/, map.md) to clear this note."
+        )
+        return [note], True
 
     ok_packs = [p for p in packs.values() if "error" not in p]
     any_sibling = any(sibling_exists(p, container) for p in ok_packs)

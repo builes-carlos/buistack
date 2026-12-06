@@ -17,9 +17,9 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 
 ## Pre-Flight Check
 
-1. Check for `vault/00-inbox/MY-PROFILE.md`
+1. Check for `vault/me/MY-PROFILE.md`
 2. If found: Read interests and projects for auto-categorization
-3. Check existing categories in `vault/05-knowledge/booklets/`
+3. Check existing categories in `vault/fronts/*/booklets/`
 
 ## Process Flow
 
@@ -98,9 +98,12 @@ For tools and software, include:
 
 ## Output Locations
 
-- **Standard:** `vault/05-knowledge/booklets/[category-slug]/[title-slug]-YYYY-MM-DD.md`
-- **Project-specific:** `vault/04-projects/[project-slug]/resources/[title-slug]-YYYY-MM-DD.md`
-- **Unclear:** `vault/00-inbox/url-[title-slug]-YYYY-MM-DD.md`
+The one routing rule decides the folder:
+
+- **Life domain:** `vault/fronts/[front]/booklets/[category-slug]/[title-slug]-YYYY-MM-DD.md` (default front: `learning`)
+- **Project listed in `vault/map.md`:** `vault/projects/[project-slug]/url-[title-slug]-YYYY-MM-DD.md`
+- **Several projects:** `vault/cross/url-[title-slug]-YYYY-MM-DD.md`
+- **Unclear:** `vault/inbox/url-[title-slug]-YYYY-MM-DD.md`
 
 ## Batch Processing
 

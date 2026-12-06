@@ -12,6 +12,10 @@
 
 set -euo pipefail
 
+# Git Bash on Windows rewrites arguments like `origin/main:.claude/x` as paths, so every
+# dot-prefixed framework file was silently skipped. Harmless on Linux and macOS.
+export MSYS_NO_PATHCONV=1
+
 # ── Configuration ────────────────────────────────────────────────────
 # An instance can override the upstream it pulls framework files from by
 # creating a gitignored `.brainia-update.local` next to this script, e.g.:
@@ -103,7 +107,7 @@ FRAMEWORK_FILES=(
   ".claude/agents/brief-people-updater.md"
 
   # People CRM
-  "vault/05-knowledge/people/README.md"
+  "vault/fronts/people/README.md"
   "06-templates/people-profile-template.md"
 
   # Framework config
@@ -112,6 +116,9 @@ FRAMEWORK_FILES=(
   # Global guard hook (Claude Code; installed into ~/.claude via global-hooks/install.py)
   "global-hooks/guard-bulk-extraction.py"
   "global-hooks/install.py"
+
+  # Vault write guard (Claude Code; the instance registers it in its own .claude/settings.json)
+  "hooks/guard-vault-writes.py"
 
   # Kiro powers
   ".kiro/powers/brainia-onboarding/POWER.md"
@@ -182,7 +189,7 @@ How it works:
   3. Offers to update changed files (interactive mode) or updates all (--force)
   4. Warns if your working tree is already dirty before replacing framework files
   5. Runs the packaging validator after updates when available
-  6. Your content folders (00-inbox, 01-daily, etc.) are NEVER modified
+  6. Your content folders (me, inbox, projects, fronts, cross, map.md) are NEVER modified
 
 Safe to run anytime — your notes, profiles, and braindumps are never touched.
 EOF
@@ -274,6 +281,28 @@ run_validator() {
   fi
 }
 
+# ── Pending layout migration ─────────────────────────────────────────
+# Framework 5.x moved the vault from the numbered folders of the 4.x layout
+# to me/, inbox/, projects/, fronts/, cross/ and map.md. The update does NOT stop for
+# an instance that still has the old layout: stopping would leave it unable to receive
+# the fix. It finishes, and then says the migration is still owed.
+# Second argument: "preview" for --check and --dry-run (nothing has been updated yet),
+# anything else for runs that did or already had the update.
+warn_if_migration_pending() {
+  local version="$1" when="${2:-done}"
+  if [[ "$version" == 5.* && -f "vault/00-inbox/MY-PROFILE.md" && ! -f "vault/me/MY-PROFILE.md" ]]; then
+    echo ""
+    warn "${BOLD}Pending migration:${RESET} this instance still uses the pre-5.0 vault layout (vault/00-inbox/MY-PROFILE.md)."
+    if [[ "$when" == "preview" ]]; then
+      warn "Nothing was changed. Once the framework is updated, its skills will look for vault/me/, vault/inbox/, vault/projects/, vault/fronts/, vault/cross/ and vault/map.md."
+      warn "Plan to move the vault to the new layout right after the update, before running a Brainia skill: with the old layout a skill sends you to /onboarding, which would build the new tree on top of the old one."
+    else
+      warn "The framework is updated, but its skills now look for vault/me/, vault/inbox/, vault/projects/, vault/fronts/, vault/cross/ and vault/map.md."
+      warn "Move the vault to the new layout before running a Brainia skill: a skill run now sends you to /onboarding, which would build the new tree on top of the old one."
+    fi
+  fi
+}
+
 # ── Main logic ───────────────────────────────────────────────────────
 main() {
   local mode="interactive"
@@ -342,6 +371,7 @@ main() {
 
   if [[ $total -eq 0 ]]; then
     ok "Everything is up to date! (v${lv})"
+    warn_if_migration_pending "$uv"
     exit 0
   fi
 
@@ -360,6 +390,7 @@ main() {
     fi
     echo ""
     info "Run ${BOLD}./brainia-update.sh${RESET} to update, or ${BOLD}./brainia-update.sh --dry-run${RESET} to preview."
+    warn_if_migration_pending "$uv" preview
     exit 0
   fi
 
@@ -377,6 +408,7 @@ main() {
     fi
     echo ""
     info "Run ${BOLD}./brainia-update.sh --force${RESET} to apply all, or ${BOLD}./brainia-update.sh${RESET} for interactive mode."
+    warn_if_migration_pending "$uv" preview
     exit 0
   fi
 
@@ -395,6 +427,7 @@ main() {
     ok "Updated ${updated} file(s) to v${uv}"
     info "Backups saved as *.backup-YYYYMMDD-HHMMSS alongside originals"
     run_validator || true
+    warn_if_migration_pending "$uv"
     exit 0
   fi
 
@@ -476,6 +509,7 @@ main() {
     info "Review changes with ${BOLD}git diff${RESET}, then commit when ready:"
     echo "  git add -A && git commit -m \"Update COG framework to v${uv}\""
   fi
+  warn_if_migration_pending "$uv"
 }
 
 main "$@"

@@ -68,7 +68,7 @@ It follows the same rules: append-only, evidence-based, no judgments.
 Every factual claim must include a source:
 
 ```
-[Source: [[04-projects/true-platform/meetings/2026-04-01-standup]] | 2026-04-01 | confidence: high]
+[Source: [[projects/true-platform/meeting-2026-04-01-standup]] | 2026-04-01 | confidence: high]
 ```
 
 Confidence levels:

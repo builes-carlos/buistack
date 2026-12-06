@@ -3,6 +3,73 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.0.0] - 2026-12-05
+
+### The vault is organised by project, and the framework stops copying project state
+
+**Breaking.** The numbered vault folders are gone, so a `4.x` instance does not work as-is until
+its vault is moved to the new layout. Hence the major bump. The framework itself updates
+without it (see "Updating" below).
+
+### What changed
+
+- **New vault layout.** `me/` (profile, interests, integrations, daily briefs and check-ins,
+  mentorship, timeline), `inbox/`, `projects/<slug>/` (one flat folder per project, type and
+  date in the file name), `cross/` (consolidated, patterns, stacks), `fronts/<front>/` (loose
+  topics per life domain, with `fronts/people/`) and `map.md`. The scaffold in `vault/` ships
+  the new tree. `fronts/<front>/` folders are not pre-created: they appear with the first topic.
+- **One routing rule** in every skill that decides a destination: a project listed in
+  `vault/map.md` goes to `projects/<slug>/`, a life domain to `fronts/<front>/`, several
+  projects to `cross/`, anything unknown to `inbox/`. `weekly-checkin` reads `projects/*/` and
+  `fronts/*/` as well as `cross/` and `inbox/`.
+- **`map.md`** is a template with four columns: slug, working folders, relationship, vault
+  path. It carries no state; a project's state is read from its `CONTEXT.md`.
+- **A project is a unit apart from the fronts.** The rule that the software front is "execution
+  only" and that a venture "spans several fronts" is replaced: a project owns everything of its
+  own, business included, and its memory lives in `vault/projects/<slug>/`. The Vault Structure
+  rule keeps ".md knowledge lives ONLY in the vault" but draws the line by type and by reader:
+  private `.md` knowledge goes in the vault, sources and artifacts stay in the sibling folder,
+  and what a project commits for its collaborators (`CONTEXT.md`, `docs/`, `adr/`) stays in the
+  repo. The "reference layer, never a storage drawer" rule becomes "never move working folders
+  or raw sources into the vault".
+- **`front-sync` no longer copies state.** Part A (State Sync, which distilled `CONTEXT.md` into
+  a vault note) is retired and replaced by a read-only report of which projects have the
+  artifacts a front declares in `reads_back`. Part B writes only promotions to `vault/cross/`:
+  stack findings to `cross/stacks/<slug>.md`, universal ones as a proposal marked pending
+  approval in `cross/consolidated/engineering-principles-framework.md`. A project-level
+  finding stays in the project's own file. The software front reads `CONTEXT.md` and
+  `CHECKPOINTS.md` live instead of copying them.
+- **`hooks/guard-vault-writes.py`**, a `PreToolUse` hook that denies Edit, Write,
+  MultiEdit and NotebookEdit outside the `vault/` of the repo it is installed in. The instance registers it in
+  its own `.claude/settings.json` (see `AGENTS.md`, "Write boundary"). Bash, Codex and Gemini are
+  instruction only. It is tested in the framework repo: `python -m unittest discover -s hooks`.
+- **Project hub note** is named after the project (`vault/projects/<slug>/<Project Name>.md`). Onboarding no longer creates `PROJECT-OVERVIEW.md`, which contradicted the convention already in `AGENTS.md`. The `biz` front now holds only business themes that belong to no project.
+- **Front packs:** `writes_to` points at the new folders (`vault/fronts/<id>/`; `code` and `work`
+  write to `vault/projects/`).
+- **Skills and ports.** Every path in the core skills, the work front's skills, the agents, the
+  Gemini and Kiro ports, `.cursorrules` and the docs follows the new layout. The Gemini and Kiro
+  ports were reviewed one by one and re-stamped in `.surface-provenance.json`.
+
+### Updating
+
+- `scripts/front.py` accepts `vault/me/MY-PROFILE.md` as the profile and, through the whole 5.x
+  line, the old `vault/00-inbox/MY-PROFILE.md` too, printing a pending-migration note instead of
+  claiming the checkout is not an instance.
+- `brainia-update.sh` ships the new people README path and the new hook, and finishes with a
+  pending-migration warning when the upstream is 5.x and the instance still has the old layout.
+  It does not stop: stopping would leave the instance unable to receive the fix.
+- Run no Brainia skill between the update and the move of the vault. The skills look for the
+  profile in `vault/me/`; with the old layout they send you to `/onboarding`, which would build
+  the new tree on top of the old one.
+- `brainia-update.sh` exports `MSYS_NO_PATHCONV=1`: under Git Bash on Windows it used to skip every dot-prefixed framework file without a word.
+- `.gitignore` ignores `tmp/`.
+
+### Not in this release
+
+Instinct-style writing (a small always-loaded profile, dated facts, aliases) touches the same
+skills and would force the ports to be re-stamped again. It goes in `5.1`; `5.0.0` is paths and
+rules only.
+
 ## [4.0.0] - 2026-08-04
 
 ### Life fronts replace the job-title axis

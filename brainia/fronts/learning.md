@@ -3,7 +3,7 @@ front_id: learning
 display_name: Learning
 aliases: [Learning]
 sibling: Learning/
-writes_to: [vault/05-knowledge/]
+writes_to: [vault/fronts/learning/]
 methodology: none
 reads_back: []
 skills: []
@@ -14,7 +14,7 @@ integrations: []
 # Front Pack: Learning
 
 Courses, books, and deliberate study — anything the user is learning outside of shipping
-software. Distilled takeaways land in the knowledge base.
+software. Distilled takeaways land in `vault/fronts/learning/`.
 
 ## Notes
 

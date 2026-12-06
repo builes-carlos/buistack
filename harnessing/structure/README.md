@@ -96,15 +96,19 @@ is scaffolding at the time.
 
 ## Where an `office-hours` verdict lands
 
-`office-hours` runs before a project exists, so it cannot write into a
-project's own docs; there is no project yet to write into. Its verdict
-lands in one of two places, so a "not yet" verdict always has a home instead
-of evaporating with the conversation that produced it:
+`office-hours` usually runs before a project exists, so it does not write into
+a project's own docs; there is usually no project yet to write into. Its verdict
+lands in the vault or in `reviews/`, so a "not yet" verdict always has a home
+instead of evaporating with the conversation that produced it:
 
-- **If a vault is installed** (brainia present), the verdict goes to the
-  vault through the business front, alongside every other durable artifact
-  that front produces.
-- **If no vault is installed**, the verdict goes to
+- **If a vault is installed** (brainia present) **and `vault/projects/`
+  exists on disk** (look, never assume): if the idea is of a project already
+  listed in the vault's `map.md`, the verdict goes to `vault/projects/<slug>/`.
+  If it is not a project yet, it goes to `vault/inbox/` and moves to
+  `projects/<slug>/` the day the project exists. A vault without
+  `vault/projects/` is on an older layout: use the next branch instead of
+  guessing a folder in it.
+- **If no vault is installed** (or the vault has no `vault/projects/`), the verdict goes to
   `<harnessing instance>/reviews/office-hours-<date>-<slug>.md`, inside
   whichever harnessing instance the machine has. This keeps harnessing
   usable standalone: a module that only fires when another module happens

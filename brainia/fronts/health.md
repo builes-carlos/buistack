@@ -3,7 +3,7 @@ front_id: health
 display_name: Health
 aliases: [Health]
 sibling: Health/
-writes_to: [vault/02-personal/]
+writes_to: [vault/fronts/health/]
 methodology: none
 reads_back: []
 skills: []

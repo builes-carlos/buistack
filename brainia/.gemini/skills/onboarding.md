@@ -9,7 +9,7 @@ Ask open-ended questions, not option menus. Infer what you can. Never ask redund
 ## Steps
 
 ### 1. Check for Existing Profile
-- Look for `vault/00-inbox/MY-PROFILE.md`
+- Look for `vault/me/MY-PROFILE.md`
 - If exists: Ask "What would you like to update? Just tell me what needs changing."
 - If not: Proceed with setup below
 
@@ -36,7 +36,7 @@ During confirmation, ask:
 ### 6. Confirm and Create
 Show summary, wait for confirmation, then create:
 
-**`vault/00-inbox/MY-PROFILE.md`** with frontmatter:
+**`vault/me/MY-PROFILE.md`** with frontmatter:
 ```yaml
 type: profile
 created: YYYY-MM-DD
@@ -46,21 +46,20 @@ tags: ["#profile", "#config", "#brainia"]
 ```
 Include: Name, Occupation (if shared), Active Fronts, Profile Created date, Agent Mode setting, Active Projects (if any)
 
-**`vault/00-inbox/MY-INTERESTS.md`** with topics and preferred sources
+**`vault/me/MY-INTERESTS.md`** with topics and preferred sources
 
-**`vault/03-professional/COMPETITIVE-WATCHLIST.md`** (only if they mentioned competitors)
+**`vault/me/COMPETITIVE-WATCHLIST.md`** (only if they mentioned competitors)
 
-**`vault/04-projects/[project-slug]/PROJECT-OVERVIEW.md`** for each mentioned project
+**`vault/projects/[project-slug]/[Project Name].md`** (hub note, named after the project) for each mentioned project, plus a row for it in `vault/map.md` (slug, working folders, relationship, vault path)
 
 ### 7. Create Directory Structure
 ```
-vault/00-inbox/, vault/01-daily/briefs/ + checkins/, vault/02-personal/braindumps/ + development/ + wellness/
-vault/03-professional/braindumps/ + leadership/ + strategy/ + skills/
-vault/04-projects/, vault/05-knowledge/consolidated/ + patterns/ + timeline/ + booklets/, 06-templates/
+vault/me/ (daily/briefs/ + checkins/, mentorship/), vault/inbox/, vault/projects/, vault/cross/, vault/fronts/ (people/), vault/map.md, 06-templates/
 ```
+Never create the numbered folders of the pre-5.0 layout. `vault/fronts/<front>/` appears with the first topic for that front.
 
 ### 8. Create Welcome Guide
-Generate `vault/00-inbox/WELCOME-TO-BRAINIA.md` with quick start instructions.
+Generate `vault/inbox/WELCOME-TO-BRAINIA.md` with quick start instructions.
 
 ### 9. Wrap Up
 Suggest a natural next action (braindump or daily brief). No numbered menus.

@@ -10,6 +10,7 @@ vault/.obsidian/community-plugins.json
 # Trash
 .trash/
 *.tmp
+tmp/
 
 # Front activation state (machine-local, never travels with the repo)
 fronts/.activated.json
@@ -26,20 +27,26 @@ Thumbs.db
 # If you are using the PUBLIC upstream repo directly (not a fork), uncomment
 # the lines below to keep your personal content out of git:
 #
-# vault/00-inbox/*
-# !vault/00-inbox/.gitkeep
-# vault/01-daily/*
-# !vault/01-daily/.gitkeep
-# vault/02-personal/*
-# !vault/02-personal/.gitkeep
-# vault/03-professional/*
-# !vault/03-professional/.gitkeep
-# vault/04-projects/*
-# !vault/04-projects/.gitkeep
-# vault/05-knowledge/*
-# !vault/05-knowledge/.gitkeep
+# vault/me/*
+# !vault/me/BRAINIA-MENTOR-CHARTER.md
+# !vault/me/mentorship/
+# vault/inbox/*
+# !vault/inbox/WELCOME-TO-BRAINIA.md
+# vault/projects/*
+# !vault/projects/.gitkeep
+# vault/cross/*
+# !vault/cross/.gitkeep
+# vault/fronts/*
+# !vault/fronts/people/
+# vault/fronts/people/*
+# !vault/fronts/people/README.md
 # 06-templates/*
 # !06-templates/.gitkeep
+# !06-templates/people-profile-template.md
+#
+# Every "!" line re-includes a file the framework ships, so uncommenting never
+# ignores one of them. vault/map.md is not listed: the framework ships it as a
+# template and your own rows go in the same file.
 
 # IDE
 .vscode/

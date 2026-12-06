@@ -3,7 +3,7 @@ front_id: strategy
 display_name: Strategy
 aliases: [Strategy]
 sibling: Strategy/
-writes_to: [vault/03-professional/]
+writes_to: [vault/fronts/strategy/]
 methodology: none
 reads_back: []
 skills: []

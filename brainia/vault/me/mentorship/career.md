@@ -21,7 +21,7 @@ Where does your trajectory point next? What role and identity to build over the 
 - What's your positioning narrative — what are you known for, and to whom?
 
 ## Inputs available
-> *Mentors, peers, or resources you can draw on. Link people from [[05-knowledge/people]] as you add them.*
+> *Mentors, peers, or resources you can draw on. Link people from [[fronts/people/README|People]] as you add them.*
 
 ## Decisions log (append-only)
 - *(none yet)*

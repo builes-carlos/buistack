@@ -18,7 +18,7 @@ Transform raw thoughts into strategic intelligence through quick capture, system
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — delegate research, analysis, and writing subtasks to specialist sub-agents (e.g., use Task tool to delegate deep analysis, competitive intel extraction, or pattern recognition to separate agents). Combine results before presenting to user.
 - If `agent_mode: solo` (default) — handle everything directly in the conversation. No delegation.
 
@@ -26,7 +26,7 @@ Transform raw thoughts into strategic intelligence through quick capture, system
 
 **Before executing, check for user profile:**
 
-1. Look for `vault/00-inbox/MY-PROFILE.md` in the vault
+1. Look for `vault/me/MY-PROFILE.md` in the vault
 2. If NOT found:
    ```
    Welcome to COG! It looks like this is your first time.
@@ -39,7 +39,7 @@ Transform raw thoughts into strategic intelligence through quick capture, system
    - Read the profile to get user's name and active projects
    - If user has active projects listed, offer them as domain options
    - Use user's name for friendly communication
-   - Read `vault/03-professional/COMPETITIVE-WATCHLIST.md` if it exists for competitive intelligence detection
+   - Read `vault/me/COMPETITIVE-WATCHLIST.md` if it exists for competitive intelligence detection
 
 **Get current timestamp (REQUIRED before generating any files):**
 
@@ -210,17 +210,17 @@ confidence: "[high|medium|low]"
 *Processed by COG Brain Dump Analyst*
 ```
 
-Save to appropriate location:
-- **Personal:** `vault/02-personal/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Professional:** `vault/03-professional/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Project:** `vault/04-projects/[project-slug]/braindumps/braindump-YYYY-MM-DD-HHMM-<slug>.md`
-- **Mixed:** `vault/00-inbox/braindump-YYYY-MM-DD-HHMM-<slug>.md`
+Save to the folder the one routing rule picks, as `braindump-YYYY-MM-DD-HHMM-<slug>.md`:
+- **Project** (listed in `vault/map.md`): `vault/projects/[project-slug]/`
+- **Life domain** (personal, professional, health, finances, ...): `vault/fronts/[front]/`, using the front's id
+- **Several projects:** `vault/cross/`
+- **Unknown or unclear:** `vault/inbox/`
 
 ### 5. Competitive Intelligence Extraction
 
 If competitive intelligence detected (mentions of companies/people from watchlist):
 
-Create/update: `vault/04-projects/[project]/competitive/[company-slug].md`
+Create/update: `vault/projects/[project]/competitive-[company-slug].md`
 
 ```markdown
 ---

@@ -17,7 +17,7 @@ Inspired by Karpathy's autoresearch — but for strategic thinking instead of ML
 
 ## Agent Mode Awareness
 
-**Check `agent_mode` in `vault/00-inbox/MY-PROFILE.md` frontmatter:**
+**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
 - If `agent_mode: team` — use the full parallel agent execution strategy (5-7 agents). This skill benefits massively from team mode.
 - If `agent_mode: solo` — run 2-3 sequential research passes with WebSearch/WebFetch, produce a lighter analysis without the full multi-thread structure.
 
@@ -55,8 +55,8 @@ Not all threads apply to every question. Pick the 5-7 most relevant. **Thread 7 
 
 **Before spawning agents:**
 1. Read relevant files from the vault for existing context:
-   - `vault/05-knowledge/` for existing frameworks and mental models
-   - `vault/04-projects/` for project-specific context if relevant
+   - `vault/cross/` and `vault/fronts/` for existing frameworks and mental models
+   - `vault/projects/<slug>/` for project-specific context if relevant (find the slug in `vault/map.md`)
    - Recent braindumps for the user's existing thinking on this topic
 2. State the decomposition to the user so they can course-correct before agents launch
 
@@ -184,9 +184,10 @@ Consolidated, deduplicated list of all sources across threads.
 
 ### Phase 4: Save & Deliver
 
-1. Save the full analysis to `vault/05-knowledge/research/YYYY-MM-DD-[slug].md`
-2. If the analysis is long (>3000 words), also create a brief 1-page summary at `vault/05-knowledge/research/YYYY-MM-DD-[slug]-summary.md`
-3. Present the Executive Summary + Recommended Actions to the user directly in chat
+1. Pick the destination folder with the one routing rule: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`
+2. Save the full analysis there as `research-YYYY-MM-DD-[slug].md`
+3. If the analysis is long (>3000 words), also create a brief 1-page summary next to it as `research-YYYY-MM-DD-[slug]-summary.md`
+4. Present the Executive Summary + Recommended Actions to the user directly in chat
 
 ---
 
@@ -224,11 +225,11 @@ Consolidated, deduplicated list of all sources across threads.
 - If a research thread returns low-quality results, note this in the synthesis rather than fabricating depth
 - If WebSearch/WebFetch fails for a thread, retry once with alternative search terms, then document the gap
 - The user may interrupt during Phase 2 to redirect or add threads
-- The skill can be run multiple times on related questions — reference previous research files from `vault/05-knowledge/research/`
+- The skill can be run multiple times on related questions — reference previous `research-*.md` files in the vault folders above
 
 ## Fallback Behavior
 
 This skill requires WebSearch and WebFetch tools. If these are unavailable:
-- Fall back to vault-only analysis using existing `vault/05-knowledge/` content
+- Fall back to vault-only analysis using existing content in `vault/projects/`, `vault/fronts/` and `vault/cross/`
 - Clearly state that no live web research was performed
 - Recommend the user run the skill again when web tools are available

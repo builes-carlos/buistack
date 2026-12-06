@@ -21,10 +21,10 @@ Transform scattered insights from braindumps, daily briefs, and check-ins into c
 ### 1. Data Gathering
 
 Scan vault for unprocessed content:
-- Braindumps: `vault/02-personal/`, `vault/03-professional/`, `vault/04-projects/*/`, `vault/00-inbox/`
-- Daily briefs: `vault/01-daily/briefs/`
-- Check-ins: `vault/01-daily/checkins/`
-- Project documents: `vault/04-projects/*/planning/`, `vault/04-projects/*/resources/`
+- Braindumps: `vault/projects/*/`, `vault/fronts/*/`, `vault/cross/`, `vault/inbox/` (where the routing rule put them: project in `vault/map.md` → `projects/<slug>/`, life domain → `fronts/<front>/`, several projects → `cross/`, unknown → `inbox/`)
+- Daily briefs: `vault/me/daily/briefs/`
+- Check-ins: `vault/me/daily/checkins/`
+- Project documents: `vault/projects/*/` (flat folders, type and date in the file name)
 
 Ask user: "What time period should I analyze? (last week, last month, last quarter, all time, custom?)"
 
@@ -70,16 +70,16 @@ Synthesize patterns into actionable frameworks:
 
 ## Output Locations
 
-- Frameworks: `vault/05-knowledge/consolidated/[framework-name]-framework.md`
-- Patterns: `vault/05-knowledge/patterns/pattern-[name].md`
-- Timeline: `vault/05-knowledge/timeline/[topic]-evolution-YYYY-MM.md`
-- Reports: `vault/05-knowledge/consolidated/consolidation-YYYY-MM-DD.md`
+- Frameworks: `vault/cross/consolidated/[framework-name]-framework.md`
+- Patterns: `vault/cross/patterns/pattern-[name].md`
+- Timeline: `vault/me/timeline/[topic]-evolution-YYYY-MM.md`
+- Reports: `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`
 
 ### 5. Cleanup and Archival
 
 - Mark processed braindumps: `status: "consolidated"`
 - Add consolidation reference: `consolidated_in: "[[consolidation-YYYY-MM-DD]]"`
-- Archive superseded content to `vault/00-inbox/archive/`
+- Archive superseded content to `vault/inbox/archive/`
 
 ## Framework Status Levels
 

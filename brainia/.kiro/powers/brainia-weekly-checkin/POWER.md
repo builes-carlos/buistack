@@ -17,7 +17,7 @@ Comprehensive weekly review and analysis integrating insights across all domains
 
 ## Pre-Flight Check
 
-1. Check for `vault/00-inbox/MY-PROFILE.md`
+1. Check for `vault/me/MY-PROFILE.md`
 2. If found: Use name for personalization, reference active projects
 
 ## Process Flow
@@ -25,9 +25,9 @@ Comprehensive weekly review and analysis integrating insights across all domains
 ### 1. Gather Context
 
 Scan recent files from the past week:
-- Daily briefs in `vault/01-daily/briefs/`
-- Braindumps in `vault/02-personal/`, `vault/03-professional/`, `vault/04-projects/*/braindumps/`
-- Previous check-ins in `vault/01-daily/checkins/`
+- Daily briefs in `vault/me/daily/briefs/`
+- Everything new in `vault/projects/*/` and `vault/fronts/*/` (reading only one reports "nothing new" without an error), plus `vault/cross/` and `vault/inbox/`
+- Previous check-ins in `vault/me/daily/checkins/`
 
 ### 2. Guided Reflection
 
@@ -73,7 +73,7 @@ Create structured document with:
 
 ## Output Location
 
-`vault/01-daily/checkins/weekly-checkin-YYYY-MM-DD.md`
+`vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`
 
 ## Conversational Guidelines
 
