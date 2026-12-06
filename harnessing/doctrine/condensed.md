@@ -52,7 +52,8 @@ stage. The full text is in `doctrine/universal.md`.
   cost is context.
 - An agent never re-delegates.
 - Sensitive work does not change hands, it changes rigor.
-- Whoever verifies did not build it, and is looking for the failure.
+- Whoever verifies did not build it, and looks for the failure. Give it the
+  requirement and the work, never where to look.
 - When you kill one, write the handoff.
 
 ## Context

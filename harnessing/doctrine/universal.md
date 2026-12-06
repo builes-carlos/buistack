@@ -268,7 +268,9 @@ verification line by line against what was produced.
 
 **Whoever built something is not a good judge of whether it is right.** Confirmation
 bias is the default. Verification against the original requirement comes from someone
-who did not build it, **looking for the failure, not for the confirmation.**
+who did not build it, **looking for the failure, not for the confirmation.** It gets
+the requirement and the work, never the lead's hypothesis or a list of where to look:
+a verifier told where to look finds only there.
 
 **The lead decides the topology, not the person.** The only thing needed from the
 person up front is the level of risk.
