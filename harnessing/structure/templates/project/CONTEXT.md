@@ -9,6 +9,12 @@ devaing already writes and maintains this file for projects it manages
 (see devaing-init and devaing-work). Use this template only for a project
 that does not use devaing, or as the shape to check an existing CONTEXT.md
 against during a harnessing-audit.
+
+This file holds only what the project's collaborators may read. The
+project's private knowledge (partners and ownership, the internal position
+toward a client, business decisions) never goes here: it goes to the vault
+when one is installed, and stays out of git in the project when not. See "Where a
+project's private knowledge lives" in harnessing/structure/README.md.
 -->
 
 # Context
