@@ -90,7 +90,7 @@ Before using any external integration in a skill, check `vault/me/MY-INTEGRATION
 
 **Agent modes:**
 - **Solo** (default): All skills handle everything directly in one conversation
-- **Team**: Skills delegate research, analysis, and writing to specialist sub-agents for deeper results (works best with Claude Code)
+- **Team**: Skills delegate research and analysis to named workers (see Worker Agents) for deeper results; the lead writes to the vault and does the synthesis (works best with Claude Code)
 
 **Design principle:** Never ask redundant questions. Never show numbered option menus. Infer what you can from context.
 
@@ -604,12 +604,13 @@ The following 6 skills form a complete product management lifecycle:
 
 ## Worker Agents
 
-Brainia includes 6 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks while the lead session handles reasoning and synthesis. All six run on the working model and the lead runs on the top of the range (harnessing's tier terms, never version names). They are task workers, outside harnessing's five crew roles (`Gaudi`, `MarcoPolo`, `Faber`, `Testarossa`, `Janus`), which stay for building, verifying and reconnaissance. Harnessing's dispatch rules apply to them as to any sub-agent: judgment stays with the lead, and state-changing work (`worker-executor`, `worker-publisher`) runs only when pre-approved. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
+Brainia includes 7 specialized worker agents (`.claude/agents/`) that handle data-heavy tasks and bounded intermediate analysis while the lead session handles reasoning and synthesis. All seven run on the working model and the lead runs on the top of the range (harnessing's tier terms, never version names). They are task workers, outside harnessing's five crew roles (`Gaudi`, `MarcoPolo`, `Faber`, `Testarossa`, `Janus`), which stay for building, verifying and reconnaissance. Harnessing's dispatch rules apply to them as to any sub-agent: the final judgment stays with the lead (a `worker-analyst` supplies bounded, evidence-tied assessments as input, never the conclusion), and state-changing work (`worker-executor`, `worker-publisher`) runs only when pre-approved. Inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns.
 
 | Agent | What it does | When it's used |
 |---|---|---|
 | **worker-data-collector** | Structured extraction from GitHub, Slack, Jira, Linear, or files | Team briefs, issue audits, data gathering |
 | **worker-researcher** | Web research with source citations and evidence | Auto-research threads, daily brief sourcing |
+| **worker-analyst** | Bounded, read-only analysis over named sources: assessments, patterns, scores and fit notes tied to evidence, as input for the lead's synthesis | Team-mode analysis in team briefs, comprehensive analysis, meeting transcripts, knowledge consolidation |
 | **worker-file-ops** | Vault reads/writes, metadata, profile updates | Knowledge consolidation, profile maintenance |
 | **worker-executor** | Pre-approved mutations (Jira transitions, Linear updates) | Team brief sync-back, issue management |
 | **worker-publisher** | Publishing to Slack, Confluence, Notion, webhooks | Brief publishing, wiki sync |
@@ -623,7 +624,7 @@ How agents get dispatched (roles, when a fresh agent is worth its cost, how long
 
 **Without harnessing**, the default is: the lead, on the top of the range, does the thinking, synthesis and writing; the workers, on the working model, move data.
 
-**Sub-agents a skill defines inline.** Some skills' team modes describe analyst sub-agents of their own instead of naming a worker. Give each one a model at dispatch rather than letting it inherit the lead's: with harnessing, its tier rule covers those dispatches too; without it, the working model, with the final synthesis kept by the lead.
+**Team modes dispatch named workers.** Every sub-agent a skill's team mode spawns is one of the workers above, passed as `subagent_type`, so its tier comes from its YAML and never from a prompt or from the lead's model. The assignment follows the work: pure data extraction goes to `worker-data-collector`, web search and source gathering to `worker-researcher`, and anything that assesses, scores, judges fit, finds patterns or recommends to `worker-analyst`. Mechanical file operations may go to `worker-file-ops`. Judgment that decides what the user sees stays with the lead: the final synthesis and the final deliverable, and every write to the vault, are the lead's. A worker's analysis is input to that synthesis, never the deliverable.
 
 ### Worker Output Rule (always apply)
 
@@ -705,7 +706,7 @@ Inside `Brain/`:
 
 ```
 AI-Coached-Life/Brain/
-├── .claude/agents/        # Worker agent definitions (6)
+├── .claude/agents/        # Worker agent definitions (7)
 ├── fronts/                # Front packs, optional per front (+ front-owned skills and profiles)
 ├── global-hooks/          # The machine-global guard hook (guard-bulk-extraction.py) and a shim to install.py
 ├── hooks/                 # Framework hooks the instance registers (guard-vault-writes.py)
@@ -837,7 +838,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.2.0). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.3.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`

@@ -19,7 +19,7 @@ Transform raw thoughts into strategic intelligence through quick capture, system
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate research, analysis, and writing subtasks to specialist sub-agents (e.g., use Task tool to delegate deep analysis, competitive intel extraction, or pattern recognition to separate agents). Combine results before presenting to user.
+- If `agent_mode: team`: delegate subtasks to named workers, never to untyped sub-agents (use Task tool with `subagent_type`): `worker-analyst` for deep analysis, competitive intel assessment, or pattern recognition over the braindump and the vault; `worker-researcher` for web research on competitors or topics it mentions. Each writes to a file in the session scratchpad and returns only a status and the path. Writing the note to the vault and combining the results before presenting to the user stay with the lead.
 - If `agent_mode: solo` (default) — handle everything directly in the conversation. No delegation.
 
 ## Pre-Flight Check

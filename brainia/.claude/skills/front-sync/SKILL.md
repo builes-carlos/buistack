@@ -34,7 +34,7 @@ Never copy a source artifact into the vault. Never move working files in. Part A
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team`, delegate the reading to a `worker-file-ops` or `worker-data-collector` sub-agent, one per front. Each worker writes its extraction to `front-sync-<front_id>.md` in the session scratchpad and returns only a status plus the path. The lead session reads those files and does the distillation and judgment.
+- If `agent_mode: team`, delegate the reading to a `worker-data-collector` sub-agent (`subagent_type: worker-data-collector`), one per front. Each worker writes its extraction to `front-sync-<front_id>.md` in the session scratchpad and returns only a status plus the path. The lead session reads those files and does the distillation and judgment.
 - If `agent_mode: solo` (default) — read and distill directly.
 
 Reading many artifacts is data collection, so it belongs to a worker (see `AGENTS.md`, "Worker Agents"). Deciding what is worth keeping is judgment, so it stays with the lead. This applies doubly to the durable-knowledge pass: a worker may read `mines_durable` artifacts and list candidate claims, but the admission filter, the scope proposal, and the dedup check are judgment calls the lead makes itself, never delegated.

@@ -32,25 +32,26 @@ Extract strategic insights from meeting recordings and notes with intelligent co
 1. Receive transcript content from user
 2. Detect content type (meeting vs braindump) and classify domain
 3. Split transcript into logical sections for parallel processing
+4. Write the transcript to a file in the session scratchpad (e.g. `meeting-transcript-source.md`); the agents receive its path, never the text
 
 ### Phase 2: Parallel Processing (Spawn 2-3 Agents Simultaneously)
-**Launch ALL agents in a single message using Task tool with `run_in_background: true`:**
+**Launch ALL agents in a single message using Task tool with `run_in_background: true`.** Each is a named worker (its model tier is in its YAML): extraction is a `worker-data-collector`, anything that scores or judges is a `worker-analyst`. Each writes its result to a file in the session scratchpad and returns only a status and the path. Assembly and the final summary stay with the lead.
 
-#### Agent 1: "content-extractor" (subagent_type: general-purpose)
+#### Agent 1: "content-extractor" (subagent_type: worker-data-collector)
 ```
-Extract structured content from the meeting transcript.
+Extract structured content from the meeting transcript at [SCRATCHPAD_TRANSCRIPT_PATH].
 
-1. Filter out side chats, technical difficulties, and irrelevant banter
-2. Identify and extract: decisions made (with rationale), action items (with owners/deadlines), strategic themes
-3. Capture key quotes and insights from participants
+1. Skip any content that matches the EXCLUDE list in the skill's Content Filtering Guidelines (side conversations, technical difficulties, incomplete thoughts, casual banter, interruptions, unclear statements); do not exclude anything else
+2. Identify and extract: decisions made (with rationale), action items (with owners/deadlines)
+3. Capture key quotes from participants
 4. Note unresolved issues and follow-up needs
 
-Return: Decisions list, action items list, strategic themes, key quotes, unresolved issues.
+Return: Decisions list, action items list, key quotes, unresolved issues.
 ```
 
-#### Agent 2: "dynamics-analyst" (subagent_type: general-purpose)
+#### Agent 2: "dynamics-analyst" (subagent_type: worker-analyst)
 ```
-Analyze team dynamics and meeting effectiveness.
+Analyze team dynamics and meeting effectiveness in the transcript at [SCRATCHPAD_TRANSCRIPT_PATH].
 
 1. Assess communication patterns and participation levels
 2. Identify leadership moments and collaboration quality
@@ -61,9 +62,9 @@ Analyze team dynamics and meeting effectiveness.
 Return: Team dynamics assessment, participation analysis, meeting effectiveness score.
 ```
 
-#### Agent 3: "context-enricher" (subagent_type: general-purpose)
+#### Agent 3: "context-enricher" (subagent_type: worker-analyst)
 ```
-Enrich meeting content with project/product context.
+Enrich meeting content with project/product context. The transcript is at [SCRATCHPAD_TRANSCRIPT_PATH].
 
 1. If project-related: read recent braindumps and notes for context
 2. Check if discussed topics relate to known issues/PRs on GitHub
@@ -75,7 +76,7 @@ Return: Contextual connections, related documents, strategic alignment notes.
 
 ### Phase 3: Assembly (Orchestrator)
 1. Collect results from all processing agents
-2. Assemble structured meeting summary following Content Structure template
+2. Assemble structured meeting summary following Content Structure template; the lead names the strategic themes itself, from the extracted decisions and quotes and the analysts' files
 3. Add proper metadata (participants, duration, type, action item count)
 4. Save as `meeting-YYYY-MM-DD-<slug>.md` in the folder the one routing rule picks: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`
 5. Flag urgent action items for immediate attention

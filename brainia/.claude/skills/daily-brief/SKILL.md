@@ -19,7 +19,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate news research across different interest areas to parallel sub-agents (e.g., one agent per topic cluster). Each agent searches, verifies sources, and returns findings. Combine and synthesize results into the final brief.
+- If `agent_mode: team`: delegate news research across different interest areas to parallel `worker-researcher` agents (e.g., one per topic cluster; use Task tool with `subagent_type: worker-researcher`). Each searches, verifies sources, and writes its findings to a file in the session scratchpad, returning only a status and the path. The lead combines and synthesizes the findings into the final brief.
 - If `agent_mode: solo` (default) — handle all research and synthesis directly in the conversation. No delegation.
 
 ## Pre-Flight Check

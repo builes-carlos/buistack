@@ -173,7 +173,7 @@ If you use an AI assistant with layered instruction files (e.g. Claude Code's `C
 |-------|------|-------|
 | Personal | `~/.claude/CLAUDE.md` (global) | Rules about *you*, true in every project: authorization, commit/push policy, communication style, security defaults. |
 | Workspace | `AI-Coached-Life/CLAUDE.md` (container) | Rules specific to this container: its structure, who you are to work with. |
-| Engine | `Brain/CLAUDE.md` (your instance) | COG framework only: the six workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
+| Engine | `Brain/CLAUDE.md` (your instance) | COG framework only: the seven workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
 
 **Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The COG `CLAUDE.md` is intentionally free of personal/workspace policy.
 
@@ -183,7 +183,7 @@ Inside `Brain/`, after running onboarding, you'll have this structure:
 AI-Coached-Life/Brain/         # the second brain folder
 ├── AGENTS.md                  # Universal agent documentation
 ├── .claude/
-│   ├── agents/                # 6 worker agent definitions
+│   ├── agents/                # 7 worker agent definitions
 │   └── skills/                # 12 core Claude Code skills
 │       ├── onboarding/
 │       ├── braindump/

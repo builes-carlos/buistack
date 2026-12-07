@@ -19,7 +19,7 @@ Lightweight URL/tool triage that sits between "ignore" and `/url-dump`. Evaluate
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate vault scanning and web fetching to parallel sub-agents (one for vault search, one for content fetch/analysis). Combine results for recommendation.
+- If `agent_mode: team`: delegate to two parallel named workers (use Task tool with `subagent_type`): a `worker-data-collector` for the vault search (it lists matching notes, no judgment) and a `worker-analyst` for the content fetch and relevance assessment. Each writes to a file in the session scratchpad and returns only a status and the path. The lead combines the results and makes the final save-or-skip recommendation.
 - If `agent_mode: solo` (default) — handle all scanning and analysis directly in the conversation. No delegation.
 
 ## Pre-Flight Check

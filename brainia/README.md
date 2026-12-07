@@ -17,7 +17,7 @@ Two rules make it different from other agentic second brains:
 graph LR
     A[You] -- natural language --> B[AI Agent]
     B -- runs --> C[12 Core Skills]
-    C -- delegates to --> W[6 Worker Agents]
+    C -- delegates to --> W[7 Worker Agents]
     C -- reads & writes --> D[.md Files]
     W -- reads & writes --> D
     B -- activates --> P[Front Packs]
@@ -93,7 +93,7 @@ Brainia ships a **full Claude Code surface** plus **core native surfaces** for K
 
 | Surface | Current support | Notes |
 |---|---|---|
-| Claude Code | 12 core skills + 6 worker agents + front packs | Full first-class surface |
+| Claude Code | 12 core skills + 7 worker agents + front packs | Full first-class surface |
 | Cursor | Plugin manifest + rules | `.cursor-plugin/plugin.json` + `.cursorrules` |
 | Kiro | 7 native powers | Core workflows today |
 | Gemini CLI | 7 native commands | Core workflows today |
@@ -142,14 +142,15 @@ Every other front (`health`, `finances`, `people`, `learning`, `career`, `strate
 
 ### Worker Agents (Specialist Sessions)
 
-Six agents specialized by the kind of I/O they do, inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns. They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](https://github.com/builes-carlos/buistack/tree/main/harnessing)'s to declare**, and this table does not restate it.
+Seven agents specialized by the kind of work they do (I/O and bounded intermediate analysis), inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns. They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](https://github.com/builes-carlos/buistack/tree/main/harnessing)'s to declare**, and this table does not restate it.
 
-All six run on the working model and the lead on the top of the range (harnessing's tier terms). They are task workers, outside harnessing's five crew roles; harnessing's dispatch rules apply to them as to any sub-agent (judgment stays with the lead, state-changing work runs only when pre-approved).
+All seven run on the working model and the lead on the top of the range (harnessing's tier terms). They are task workers, outside harnessing's five crew roles; harnessing's dispatch rules apply to them as to any sub-agent (the final judgment stays with the lead, state-changing work runs only when pre-approved).
 
 | Agent | What it does |
 |---|---|
 | **worker-data-collector** | Structured extraction from GitHub, Slack, Jira, Linear |
 | **worker-researcher** | Web research with source citations |
+| **worker-analyst** | Bounded read-only analysis over named sources, as input for the lead's synthesis |
 | **worker-file-ops** | Vault file operations, metadata, profiles |
 | **worker-executor** | Pre-approved mutations (Jira, Linear, APIs) |
 | **worker-publisher** | Publishing to Slack, Confluence, Notion |
@@ -219,7 +220,7 @@ Your instance is the `Brain/` of the container. Inside it:
 ```
 AI-Coached-Life/Brain/       # the second brain (your instance)
 ├── .claude/skills/          # core skills, domain-agnostic only (12)
-├── .claude/agents/          # Worker agent definitions (6)
+├── .claude/agents/          # Worker agent definitions (7)
 ├── fronts/                  # Front packs (optional per front)
 │   ├── _template.md         # write your own front
 │   ├── code.md              # delegates to devaing
