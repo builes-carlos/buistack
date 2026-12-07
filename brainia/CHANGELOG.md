@@ -3,6 +3,72 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.2.0] - 2026-12-06
+
+### brainia has its own installer, and installing is no longer the same verb as updating
+
+A minor release: one new script and one script that became a shim. Nothing an existing machine
+or instance has is lost, but an instance gets there in two update runs (below).
+
+- **`install.py` is the install verb.** It conforms to harnessing's install contract: no
+  network, no prompts, one line per item naming its state (`ok`, `written`, `updated`,
+  `absent`, `stale`, `obstructed`, `skipped`), a second run that says "no change" per item,
+  and `--check`, which writes nothing and exits non-zero while anything is incomplete. It
+  never touches what it does not own. Item 1 is the machine-global guard hook, as before,
+  now reported as two lines (the script and its registration in `~/.claude/settings.json`)
+  so drift in either shows. An invalid `settings.json` is `obstructed` and left as it is;
+  repairing a stale registration removes only the guard's own handler, never the other
+  handlers beside it. Item 2 is the instance, with `--instance <path>`: created by copying
+  the framework folder when the path is absent or empty, recognised by its contents
+  (`BRAINIA-VERSION` next to `brainia-update.sh`) and never by its name, reported `stale`
+  and left alone when it is at another version (an instance newer than the clone is told to
+  update the clone, not to run the updater), `obstructed` when the path holds something
+  else. A guard script already at the install path that this installer did not write is
+  `obstructed` too, and the registration is then not written. Without `--instance` the instance is `skipped`, and a missing `~/.claude` is
+  `skipped` too: neither makes the install incomplete.
+- **`brainia-update.sh` stays the update verb.** It still only syncs an instance's
+  framework files from an upstream, and never installs. Its file list gains `install.py`,
+  so instances receive it. **Its default upstream moves to buistack**: the default
+  `BRAINIA_REMOTE_URL` is now `https://github.com/builes-carlos/buistack.git` and the default
+  `BRAINIA_REMOTE_PATH_PREFIX` is `brainia/` (the remote name stays `upstream`), because brainia
+  now lives in that repository as a folder. An instance that relied on the old default, the
+  original flat COG repo, now needs a `.brainia-update.local` next to the script to keep
+  updating from there (`BRAINIA_REMOTE_URL="https://github.com/huytieu/COG-second-brain.git"` and
+  `BRAINIA_REMOTE_PATH_PREFIX=""`), or `git remote set-url upstream
+  https://github.com/builes-carlos/buistack.git` to move to the new default. SETUP.md documents
+  the file and its four `BRAINIA_*` variables. A remote that already exists keeps the URL it was
+  added with, and the script now warns when that differs from the one it would use.
+- **`global-hooks/install.py` is a shim** that runs `install.py` and forwards its arguments,
+  so `python global-hooks/install.py` keeps working. Its output is now `install.py`'s.
+- **The Quick Start creates the instance with the installer** instead of `cp -r`:
+  `python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>`, then
+  `git init` in it. The result is the same folder, minus the local state listed in the next
+  item. `git init` is now written into the steps because `brainia-update.sh` only runs inside
+  a git repository; `install.py` never runs git, and its stale-instance message says the same.
+  SETUP.md Step 1 now follows the same steps (it used to clone the whole repository as `Brain/`),
+  and README and SETUP no longer call the cloned repository the Brain.
+- **The instance copy has one structural rule.** `install.py` copies the folder it sits in, so it
+  must be the framework clone. If the `vault/` of that folder contains any file the framework does
+  not ship (the list is `VAULT_SKELETON` in `install.py`, equal to `git ls-files vault` in
+  `brainia/`, checked by a test), the instance item is `obstructed` and copies nothing. That covers
+  any note, the profile files, the pre-5.0 layout and new Obsidian settings alike. The copy itself
+  leaves out local state: `.git`, `.env*`, `.claude/settings.local.json`, `CLAUDE.local.md`,
+  `.brainia-update.local`, `fronts/.activated.json`, `__pycache__`, `.trash/`, `tmp/`, `*.tmp`,
+  `.DS_Store`, `Thumbs.db` and Obsidian's gitignored workspace, cache and plugin files. Nothing
+  wider than that is promised. The guard hook item works as before from any folder.
+- **The gate runs brainia's tests.** `python -m unittest discover -s hooks` (from `brainia/`)
+  now runs in CI, and covers the installer's states the contract harness does not reach.
+
+Updating: an existing instance runs `brainia-update.sh` / `/update-brainia` as usual, **twice**.
+The first run replaces the update script itself but still works from the old file list, so it
+delivers the `global-hooks/install.py` shim and not `install.py`; the second brings `install.py`
+(checked against a 5.1.0 instance and a local upstream). Until then the shim answers that the
+update must be run again. After that, `python install.py --check` from the instance
+says whether the machine's guard hook is current. An existing machine needs nothing: the hook
+script and its registration are unchanged since 5.1.0, so a machine that took the 5.1.0 step
+reports `ok`, and any other is repaired by running `python install.py` once. A new machine uses
+the Quick Start command above in place of `cp -r`. No path or layout changes.
+
 ## [5.1.0] - 2026-12-06
 
 ### brainia defers dispatch to harnessing's doctrine, and a front's delegation has one place

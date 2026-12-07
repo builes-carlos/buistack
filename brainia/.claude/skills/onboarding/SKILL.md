@@ -37,12 +37,15 @@ the container root, and any sibling `Code/` project opened directly — not only
 when Claude is opened at the container root:
 
 ```bash
-python global-hooks/install.py
+python install.py
 ```
 
-Idempotent and safe to re-run. It copies `global-hooks/guard-bulk-extraction.py`
-into `~/.claude/hooks/` and registers a `PreToolUse(Read)` hook in
-`~/.claude/settings.json` without touching unrelated settings. Skip on Kiro and
+Idempotent and safe to re-run; each part reports as `ok` (with "no change"), `written`,
+`updated`, or `stale`/`obstructed` when it needs the user. It copies
+`global-hooks/guard-bulk-extraction.py` into `~/.claude/hooks/` and registers a
+`PreToolUse(Read)` hook in `~/.claude/settings.json` without touching unrelated
+settings. If it reports `obstructed` (for example `settings.json` is not valid JSON),
+say so and carry on: the guard stays off until that is fixed. Skip on Kiro and
 Gemini — those surfaces don't use Claude Code's `settings.json` hooks.
 
 ### 1. Welcome Message

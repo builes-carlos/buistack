@@ -10,14 +10,23 @@ the Brain vertical, and any `Code/` project opened directly. Claude Code loads
 
 - `guard-bulk-extraction.py` — blocks raw reads of LLM-memory exports
   (`LLM memories/` paths, `conversations.json`); allow-by-silence otherwise.
-- `install.py` — copies the hook into `~/.claude/hooks/` and registers a
-  `PreToolUse(Read)` hook in `~/.claude/settings.json`. Idempotent; never
-  clobbers unrelated settings (env, permissions, other hooks).
+- `install.py`: a thin shim that runs the hook item of brainia's installer, `install.py`
+  one folder up, and forwards its arguments. Kept because existing machines and docs
+  call `python global-hooks/install.py`.
+
+The installer copies the hook into `~/.claude/hooks/` and registers a
+`PreToolUse(Read)` hook in `~/.claude/settings.json`. Idempotent; never
+clobbers unrelated settings (env, permissions, other hooks). It reports the script
+and the registration separately, each as absent, current, stale (the content or the
+registration drifted) or obstructed (for example, `settings.json` is not valid JSON,
+in which case it is left untouched). `--check` writes nothing and exits non-zero while
+either is incomplete.
 
 ## Init
 
-Brainia init runs `python global-hooks/install.py` on the Claude Code surface
-(see the `onboarding` skill). Re-run anytime to refresh.
+Brainia init runs `python install.py` on the Claude Code surface (see the
+`onboarding` skill), from the folder that holds it. Re-run anytime to refresh or to
+check: `python install.py --check`.
 
 ## Tradeoff
 

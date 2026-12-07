@@ -7,7 +7,9 @@ a spec to check an installer against, not an essay about installers.
 Scope: **installing this repo's own tooling onto a machine** (skills, hooks, config
 blocks). It does not cover syncing a module's own tracked files from an external
 upstream template — that is a different verb, and a module that does both must not let
-one wear the other's name (see brainia, out of scope this document, below).
+one wear the other's name. brainia does both and keeps them apart: `brainia/install.py`
+is the install verb this contract governs, and `brainia/brainia-update.sh` is the
+upstream-sync verb it does not (see brainia under "Status of each module", below).
 
 `harnessing/install.py` is the reference implementation. Every requirement below is
 drawn from what it already does, not invented for this document.
@@ -101,8 +103,21 @@ violation of anything above.
   ahead, which is the failure harnessing removed for its own skills by linking instead.
   Whether devaing should link too is a decision about that module, deliberately not
   taken here.
-- **brainia**: not assessed. It carries two scripts wearing similar names for two
-  different verbs (`brainia-update.sh` fetches from an external upstream;
-  `global-hooks/install.py` installs one hook onto the machine), and untangling which
-  of them this contract even applies to is its own decision, not a detail of whichever
-  slice happens to touch it first.
+- **brainia** (`install.py`): meets it. The two verbs are two scripts, kept apart.
+  `install.py` is the install verb: no network, no prompts, `--check` writes nothing,
+  every item reported in the state vocabulary, a second run saying "no change" per item.
+  It installs two things, both by value, so it reports the first four states and never
+  the link ones: the machine-global guard hook (script and registration, Claude Code
+  only, a completed `skipped` when `~/.claude` is absent), and, with
+  `--instance <path>`, a brainia instance, recognised by its contents and never by its
+  folder's name. An instance at another version is `stale` and is never overwritten:
+  bringing it forward is the other verb. A non-empty folder that is not an instance is
+  `obstructed`. It also refuses to copy when the `vault/` of its own folder holds any file the
+  framework does not ship (`obstructed`, nothing copied), and the copy leaves out local and
+  private state; `install.py` names the exact list. `brainia-update.sh` (and the `/update-brainia` skill) is that other
+  verb, the upstream sync: it fetches framework files from a remote into an instance, so
+  it is outside this contract by definition and is not held to it. `global-hooks/install.py`
+  is a shim that forwards to `install.py`, kept for machines and docs that call it. The
+  harness exercises it against a fake home and a temporary instance path; its unit tests
+  (`brainia/hooks/test_install.py`) cover an obstructed `settings.json`, an obstructed
+  and a stale instance, and `--check` writing nothing.

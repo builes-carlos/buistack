@@ -1,76 +1,31 @@
 #!/usr/bin/env python3
 """
-Install the bulk-extraction guard as a Claude Code GLOBAL hook.
+Compatibility shim. The guard hook is now item 1 of brainia's installer, `install.py`
+one folder up, which also reports each part's state (absent, current, stale,
+obstructed) and supports `--check`. This file only runs it, so existing machines and
+docs that call `python global-hooks/install.py` keep working.
 
-Copies guard-bulk-extraction.py into ~/.claude/hooks/ and registers a
-PreToolUse(Read) hook in ~/.claude/settings.json, so the guard applies in
-every Claude Code session on this machine regardless of which project is
-open — including individual Code/ projects opened directly, not just the
-container root.
-
-Idempotent: re-running refreshes the script and leaves exactly one guard
-entry. Never clobbers unrelated settings (permissions, env, other hooks).
-
-Run during Brainia init on the Claude Code surface only — Kiro and Gemini
-do not use Claude Code's settings.json hooks.
+Arguments pass through (`--check` works). No `--instance` is added: this entry point
+only ever installed the hook, and still does.
 """
-import json
-import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-HOOK_NAME = "guard-bulk-extraction.py"
-STATUS = "Guarding against raw bulk-export reads"
+INSTALLER = Path(__file__).resolve().parent.parent / "install.py"
 
 
 def main() -> int:
-    src = Path(__file__).resolve().parent / HOOK_NAME
-    if not src.is_file():
-        print(f"error: {src} not found", file=sys.stderr)
+    if not INSTALLER.is_file():
+        # Reachable on an instance between two updates: the first run after 5.1.0
+        # replaces the update script and this shim, the second one brings install.py.
+        print(f"error: {INSTALLER} not found; this shim only forwards to it. If this "
+              f"folder is a brainia instance, run ./brainia-update.sh once more: the first "
+              f"update after 5.1.0 brings this shim, the next brings install.py.",
+              file=sys.stderr)
         return 1
-
-    config = Path.home() / ".claude"
-    hooks_dir = config / "hooks"
-    hooks_dir.mkdir(parents=True, exist_ok=True)
-    dst = hooks_dir / HOOK_NAME
-    shutil.copyfile(src, dst)
-
-    command = f'python "{dst.as_posix()}"'
-
-    settings_path = config / "settings.json"
-    settings = {}
-    if settings_path.is_file():
-        try:
-            settings = json.loads(settings_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            print(f"error: {settings_path} is not valid JSON; not touching it",
-                  file=sys.stderr)
-            return 1
-
-    hooks = settings.setdefault("hooks", {})
-    pre = hooks.setdefault("PreToolUse", [])
-
-    def points_at_guard(matcher_block) -> bool:
-        return any(
-            HOOK_NAME in h.get("command", "")
-            for h in matcher_block.get("hooks", [])
-        )
-
-    # Idempotent: drop any prior guard entry, then add a single fresh one.
-    pre[:] = [m for m in pre if not points_at_guard(m)]
-    pre.append({
-        "matcher": "Read",
-        "hooks": [{
-            "type": "command",
-            "command": command,
-            "statusMessage": STATUS,
-        }],
-    })
-
-    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    print(f"installed: {dst}")
-    print(f"registered PreToolUse(Read) hook in {settings_path}")
-    return 0
+    print(f"note: global-hooks/install.py now forwards to {INSTALLER.name}; run that directly.")
+    return subprocess.call([sys.executable, str(INSTALLER)] + sys.argv[1:])
 
 
 if __name__ == "__main__":

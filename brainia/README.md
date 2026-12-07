@@ -33,7 +33,7 @@ This second brain is the **`Brain/`** of a larger container: your whole life, co
 
 ```
 AI-Coached-Life/        # your whole life, AI-coached   (required)
-├── Brain/              # the second brain — this repo   (required)
+├── Brain/              # the second brain: your instance, any name   (required)
 ├── Code/               # software front — building and shipping
 ├── Strategy/           # strategy front — ventures, intel, GTM
 ├── Health/             # health front
@@ -52,13 +52,27 @@ AI-Coached-Life/        # your whole life, AI-coached   (required)
 ```bash
 git clone https://github.com/builes-carlos/buistack.git
 mkdir AI-Coached-Life
-cp -r buistack/brainia AI-Coached-Life/brainia-<yourname>
+python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>
 cd AI-Coached-Life/brainia-<yourname>
+git init
 ```
+
+`git init` is part of the setup, not an extra: `brainia-update.sh` only runs inside a git
+repository, and the history of your own vault lives there too. `install.py` never runs git.
+The updater pulls from buistack's `brainia/` folder by default; to update from a fork or
+another repository, see `.brainia-update.local` in [SETUP.md](SETUP.md).
+
+`install.py` does two things and names every write. It creates your instance (a copy of
+the framework folder) and, on Claude Code, installs the machine-global guard hook into
+`~/.claude`. Re-run it any time: a second run reports "no change" per item, `--check`
+writes nothing and exits non-zero while something is incomplete, and it never overwrites an
+instance that already exists. Without `--instance` it installs the hook alone. Run it from the clone. If the `vault/` of the folder holding `install.py` contains any file the framework does not ship, the instance item is `obstructed` and copies nothing. The copy itself leaves out local state: `.git`, `.env*`, `.claude/settings.local.json`, `CLAUDE.local.md`, `.brainia-update.local`, `fronts/.activated.json`, `__pycache__`, `.trash/`, `tmp/`, `*.tmp`, `.DS_Store`, `Thumbs.db` and Obsidian's gitignored workspace, cache and plugin files. Nothing wider than that is promised.
 
 The copy is on purpose. `buistack/brainia` is the framework and it gets updated from
 upstream; your instance is where your own content lives, and it is named
-`brainia-<yourname>` so a glance tells the two apart.
+`brainia-<yourname>` so a glance tells the two apart. Two scripts, two verbs:
+`install.py` puts brainia on this machine, and `brainia-update.sh` (or `/update-brainia`,
+run from inside the instance) syncs an existing instance's framework files from upstream.
 
 **2. Run onboarding in your agent:**
 
@@ -200,10 +214,10 @@ graph TD
 
 ## Your Vault
 
-The cloned repo is your `Brain/` — inside it:
+Your instance is the `Brain/` of the container. Inside it:
 
 ```
-AI-Coached-Life/Brain/       # the second brain (this repo)
+AI-Coached-Life/Brain/       # the second brain (your instance)
 ├── .claude/skills/          # core skills, domain-agnostic only (12)
 ├── .claude/agents/          # Worker agent definitions (6)
 ├── fronts/                  # Front packs (optional per front)
@@ -235,7 +249,7 @@ COG separates **framework files** (skills, docs, scripts) from **your content** 
 | Method | Command |
 |---|---|
 | AI Agent (any) | "Update COG" or `/update-brainia` |
-| Shell script | `./brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force` |
+| Shell script | `./brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
 | Manual Git | `git fetch upstream main` then checkout specific files |
 
 Check your version: `cat BRAINIA-VERSION`  

@@ -21,6 +21,13 @@ tempfile.mkdtemp() as HOME/USERPROFILE and its own private working directory,
 cleaned up in a `finally` so a failed assertion still cleans up. Runs the
 same way locally as in CI.
 
+brainia's installer has an optional second item, `--instance <path>`, which copies
+a whole folder. The entry for it passes a path inside the same private working
+directory, so it exercises that item (absent, written, current, no change) without
+ever pointing at a real location. A tree guard backs that up, the way GUARDED_FILES
+does for harnessing: brainia's own folder is listed before and after, and any
+difference is fatal (see `GUARDED_TREES` and `_tree_listing`, compared at the end of `main`).
+
 The one trap worth naming explicitly: harnessing/install.py's doctrine-pointer
 operation writes into whatever directory it is given, defaulting to the
 process's cwd. Called carelessly -- cwd at the repo root, no --path -- it
@@ -55,6 +62,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # subprocess runs, compared again at the very end.
 GUARDED_FILES = [REPO_ROOT / "CLAUDE.md", REPO_ROOT / "AGENTS.md"]
 
+# Folders an installer must never write into. brainia's installer copies its own
+# folder somewhere; the failure to guard against is it copying into itself, or a
+# stray file landing next to its source.
+GUARDED_TREES = [REPO_ROOT / "brainia"]
+
 STATUS_RE = re.compile(r"\[\s*([a-zA-Z]+)\s*\]")
 
 
@@ -65,7 +77,7 @@ class Module:
     interpreter: str  # "python" or "bash" -- how this module's installer is run
     # Given this run's private working directory (never the repo root),
     # returns any extra argv the installer needs. harnessing needs --path;
-    # devaing needs nothing.
+    # brainia gets --instance inside it; devaing needs nothing.
     extra_args: Callable[[Path], list[str]] = field(default=lambda work_dir: [])
 
 
@@ -74,13 +86,18 @@ def _harnessing_extra_args(work_dir: Path) -> list[str]:
     return ["--path", str(work_dir)]
 
 
-# The declarative module list. Adding brainia once it is assessed against
-# install-contract.md is one entry here, nothing else -- its absence right
-# now is that assessment not having happened yet, not an error (the doctrine's
-# own line: a module that is absent is information).
+def _brainia_extra_args(work_dir: Path) -> list[str]:
+    # The instance lives inside this run's private working directory, which is
+    # removed afterwards. It does not exist yet on the first run, so step 1 sees
+    # it absent and step 2 creates it.
+    return ["--instance", str(work_dir / "brainia-instance")]
+
+
+# The declarative module list. A module joins it by one entry here, nothing else.
 MODULES: list[Module] = [
     Module("harnessing", REPO_ROOT / "harnessing" / "install.py", "python", _harnessing_extra_args),
     Module("devaing", REPO_ROOT / "devaing" / "install.sh", "bash"),
+    Module("brainia", REPO_ROOT / "brainia" / "install.py", "python", _brainia_extra_args),
 ]
 
 
@@ -96,6 +113,16 @@ def _interpreter_command(interpreter: str) -> list[str] | None:
 
 def _snapshot(paths: list[Path]) -> dict[Path, bytes | None]:
     return {p: (p.read_bytes() if p.is_file() else None) for p in paths}
+
+
+def _tree_listing(root: Path) -> list[str]:
+    """Every path under root with its size, sorted. Bytecode counts: a compiled file
+    appearing next to a source is exactly the kind of stray write this exists to see.
+    """
+    out = []
+    for p in sorted(root.rglob("*")):
+        out.append(f"{p.relative_to(root).as_posix()}:{p.stat().st_size if p.is_file() else 'dir'}")
+    return out
 
 
 def _run(module: Module, args: list[str], env: dict, work_dir: Path) -> subprocess.CompletedProcess:
@@ -181,12 +208,11 @@ def check_module(module: Module) -> list[str]:
 def main() -> int:
     print("Conformance harness for harnessing/install-contract.md")
     print(f"Modules assessed: {', '.join(m.name for m in MODULES)}")
-    print("(brainia joins this list once it is assessed against the contract; its absence "
-          "here is that, not an error)")
     print("bash-based modules assume `bash` is on PATH (Git Bash on Windows, native on "
           "Linux/macOS) -- a machine without it skips those modules rather than failing.\n")
 
     before = _snapshot(GUARDED_FILES)
+    trees_before = {t: _tree_listing(t) for t in GUARDED_TREES}
 
     all_failures: list[str] = []
     for module in MODULES:
@@ -204,6 +230,14 @@ def main() -> int:
             "An installer wrote into the real repo instead of a private temp directory. This "
             "is fatal on its own, regardless of every other result above."
         )
+
+    for tree, listing in trees_before.items():
+        if _tree_listing(tree) != listing:
+            all_failures.append(
+                f"HARNESS FAULT: {tree} changed during this run. An installer wrote into "
+                f"the real repo instead of a private temp directory. This is fatal on its "
+                f"own, regardless of every other result above."
+            )
 
     if all_failures:
         print("conformance failures:")

@@ -48,6 +48,15 @@ ls ~/.claude/skills/devaing-* -d 2>/dev/null
 Report what is found. **Never install either.** An absent module is
 information, not a gap this skill fixes.
 
+The one thing this skill does about an absent brainia is **suggest**: its report names
+the single command that would install it, and stops there. Never run it, never ask
+whether to. The contract between modules is "suggest, never require". When brainia is
+found, the report is exactly what it was before.
+
+```bash
+python <path to the buistack clone>/brainia/install.py --instance <container>/brainia-<yourname>
+```
+
 **Whether this is a re-run:**
 
 ```bash
@@ -111,7 +120,7 @@ Based on Step 1's detection, propose a concrete shape, not an open question:
 Here is what I found:
   - <N> agent(s) on this machine: <list>
   - devaing: <present at <path> | not found>
-  - brainia: <present at <path> | not found>
+  - brainia: <present at <path> | not found (to install: the command from Step 1)>
   - Existing layers: <list what Step 1 found, or "none">
 
 I'll set up harnessing at <proposed layer, e.g. "the workspace root,
@@ -212,7 +221,7 @@ Layers scaffolded: <list, or "none, everything already existed">
 Layers left untouched (already had content): <list, or "none">
 Agents configured: <list>
 devaing: <present, not touched | not found>
-brainia: <present, not touched | not found>
+brainia: <present, not touched | not found; to install, run <the command from Step 1>>
 SessionStart hook: registered / skipped (no y) / skipped (no ~/.claude)
 
 Instance folder is local only. Say the word if you want a private remote

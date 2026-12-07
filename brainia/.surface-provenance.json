@@ -13,11 +13,11 @@
   },
   ".gemini/commands/onboarding.toml": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
+    "source_sha256": "a00241fa1c657e46bb3b034216dd5c1156b150d006f948d1464270928d72c072"
   },
   ".gemini/commands/update-brainia.toml": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
+    "source_sha256": "6bdf79ada91ece21d645b0ad1a22b9ee54915f6fb99dcfbb36d124350a8cc17f"
   },
   ".gemini/commands/url-dump.toml": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
@@ -41,11 +41,11 @@
   },
   ".gemini/skills/onboarding.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
+    "source_sha256": "a00241fa1c657e46bb3b034216dd5c1156b150d006f948d1464270928d72c072"
   },
   ".gemini/skills/update-brainia.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
+    "source_sha256": "6bdf79ada91ece21d645b0ad1a22b9ee54915f6fb99dcfbb36d124350a8cc17f"
   },
   ".gemini/skills/url-dump.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
@@ -69,11 +69,11 @@
   },
   ".kiro/powers/brainia-onboarding/POWER.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
-    "source_sha256": "690718c4c64aad5f7eeb4d79d15954a9b6b644dc6a05ebf721046abcedc2623a"
+    "source_sha256": "a00241fa1c657e46bb3b034216dd5c1156b150d006f948d1464270928d72c072"
   },
   ".kiro/powers/brainia-update/POWER.md": {
     "ported_from": ".claude/skills/update-brainia/SKILL.md",
-    "source_sha256": "f54d766f77b7247454166c8f103d47f4fafb046d2acc1c1ea61161192d3a783e"
+    "source_sha256": "6bdf79ada91ece21d645b0ad1a22b9ee54915f6fb99dcfbb36d124350a8cc17f"
   },
   ".kiro/powers/brainia-url-dump/POWER.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",

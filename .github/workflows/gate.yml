@@ -93,6 +93,14 @@ jobs:
         # it was ported from, and this fails when a source moved on without a review.
         run: python brainia/scripts/check_surface_provenance.py
 
+      - name: brainia hook and installer tests
+        # The vault-write guard and brainia's installer carry the states the contract
+        # harness above does not reach: an obstructed settings.json, an obstructed or
+        # stale instance, a --check that must write nothing. Unit tests, run against a
+        # throwaway home, so they cost a few seconds and touch nothing real.
+        working-directory: brainia
+        run: python -m unittest discover -s hooks
+
       - name: Context footprint stays honest
         # A framework about the economy of context has to account for its own. These are
         # the numbers published in harnessing/README.md, checked so the claim cannot
