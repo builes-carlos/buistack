@@ -417,6 +417,8 @@ Before using any external integration in a skill, check `vault/me/MY-INTEGRATION
 
 **Safety:** Content folders (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`) are NEVER touched. Only framework files (skills, docs, scripts) are updated.
 
+**Updating is not installing.** `brainia-update.sh` syncs an existing instance's framework files from upstream. Putting brainia on a machine (creating an instance from a clone, installing the machine-global guard hook) is `python install.py`, which has no network step and never overwrites an instance: given one at another version, it reports it stale and points here. The updater only runs inside a git repository, so a new instance gets `git init` once, by hand: the installer never runs git.
+
 ---
 
 ### /auto-research
@@ -705,7 +707,9 @@ Inside `Brain/`:
 AI-Coached-Life/Brain/
 ├── .claude/agents/        # Worker agent definitions (6)
 ├── fronts/                # Front packs, optional per front (+ front-owned skills and profiles)
+├── global-hooks/          # The machine-global guard hook (guard-bulk-extraction.py) and a shim to install.py
 ├── hooks/                 # Framework hooks the instance registers (guard-vault-writes.py)
+├── install.py             # The install verb: guard hook into ~/.claude, and --instance to create an instance
 ├── vault/
 │   ├── me/                # What is the user's and nobody else's
 │   │   ├── MY-PROFILE.md      # User profile with role pack (created by onboarding)
@@ -755,7 +759,7 @@ For Claude Code the boundary has teeth. `hooks/guard-vault-writes.py` is a `PreT
 }
 ```
 
-The command tries `python3` and falls back to `python`, so it works where only one of them exists. It loads only for sessions opened in that instance. The hook is tested in the framework repo (`python -m unittest discover -s hooks`, run from the `brainia/` folder).
+The command tries `python3` and falls back to `python`, so it works where only one of them exists. It loads only for sessions opened in that instance. The hook is tested in the framework repo (`python -m unittest discover -s hooks`, run from the `brainia/` folder), and so is the installer.
 
 **A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere. That includes team mode: its workers write their results to the session scratchpad, so in a brain session with the hook on a skill runs solo.
 
@@ -833,7 +837,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.1.0). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.2.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`

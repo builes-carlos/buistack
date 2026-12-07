@@ -1,0 +1,489 @@
+"""Tests for install.py, the states the conformance harness does not reach.
+Run: python -m unittest discover -s hooks   (from brainia/)
+
+Every test runs the installer as a subprocess against a throwaway home and a
+throwaway working folder, so nothing here touches a real ~/.claude or the repo.
+Covered: an obstructed settings.json, an obstructed instance path, a stale
+instance, `--check` writing nothing, and the repairs and edge cases around them.
+"""
+import importlib.util
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+BRAINIA = pathlib.Path(__file__).resolve().parent.parent
+INSTALL = BRAINIA / "install.py"
+SHIM = BRAINIA / "global-hooks" / "install.py"
+HOOK_NAME = "guard-bulk-extraction.py"
+
+
+def listing(root):
+    """Every path under root with its bytes, for before/after comparison."""
+    root = pathlib.Path(root)
+    return {p.relative_to(root).as_posix(): (p.read_bytes() if p.is_file() else None)
+            for p in sorted(root.rglob("*"))}
+
+
+class InstallerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = pathlib.Path(self.tmp.name).resolve()
+        self.home = base / "home"
+        self.work = base / "work"
+        (self.home / ".claude").mkdir(parents=True)
+        self.work.mkdir()
+        self.settings = self.home / ".claude" / "settings.json"
+        self.hook = self.home / ".claude" / "hooks" / HOOK_NAME
+        self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
+
+    def run_install(self, *args, script=INSTALL):
+        return subprocess.run([sys.executable, str(script), *args], env=self.env,
+                              cwd=str(self.work), capture_output=True, text=True)
+
+    def line(self, proc, name):
+        """The status line for one item, e.g. `[obstructed] guard registration: ...`."""
+        for ln in proc.stdout.splitlines():
+            if f"] {name}:" in ln:
+                return ln
+        self.fail(f"no line for {name!r} in:\n{proc.stdout}")
+
+    def fake_instance(self, path, version="0.0.1"):
+        path.mkdir(parents=True)
+        (path / "BRAINIA-VERSION").write_text(version + "\n")
+        (path / "brainia-update.sh").write_text("#!/usr/bin/env bash\n")
+        (path / "vault").mkdir()
+        (path / "vault" / "note.md").write_text("my own content\n")
+        return path
+
+
+class ObstructedSettings(InstallerTest):
+    def test_invalid_json_is_obstructed_and_left_alone(self):
+        self.settings.write_text("{ not json", encoding="utf-8")
+        before = self.settings.read_bytes()
+        r = self.run_install()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("[obstructed] guard registration", self.line(r, "guard registration"))
+        self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_obstructed_registration_does_not_block_the_script_copy(self):
+        self.settings.write_text("[]", encoding="utf-8")
+        r = self.run_install()
+        self.assertIn("[written", self.line(r, "guard script"))
+        self.assertTrue(self.hook.is_file())
+        self.assertEqual(self.settings.read_text(encoding="utf-8"), "[]")
+
+    def test_wrong_shapes_are_obstructed(self):
+        for body in ({"hooks": []}, {"hooks": {"PreToolUse": {}}},
+                     {"hooks": {"PreToolUse": ["x"]}},
+                     {"hooks": {"PreToolUse": [{"hooks": "x"}]}}):
+            with self.subTest(body=body):
+                self.settings.write_text(json.dumps(body), encoding="utf-8")
+                before = self.settings.read_bytes()
+                r = self.run_install()
+                self.assertIn("[obstructed", self.line(r, "guard registration"))
+                self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_settings_that_is_a_folder_is_obstructed(self):
+        self.settings.mkdir()
+        r = self.run_install()
+        self.assertIn("[obstructed", self.line(r, "guard registration"))
+
+    def test_a_bom_is_not_invalid_json(self):
+        self.settings.write_bytes(b"\xef\xbb\xbf" + json.dumps({"env": {"A": "1"}}).encode())
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        data = json.loads(self.settings.read_bytes())
+        self.assertEqual(data["env"], {"A": "1"})
+        self.assertFalse(self.settings.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+
+class HookRepair(InstallerTest):
+    def test_unrelated_settings_survive_and_second_run_is_no_change(self):
+        other = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo hi"}]}
+        self.settings.write_text(json.dumps({
+            "permissions": {"allow": ["Read"]}, "hooks": {"PreToolUse": [other],
+                                                          "Stop": [{"hooks": []}]}}))
+        self.assertEqual(self.run_install().returncode, 0)
+        data = json.loads(self.settings.read_text())
+        self.assertEqual(data["permissions"], {"allow": ["Read"]})
+        self.assertEqual(data["hooks"]["Stop"], [{"hooks": []}])
+        self.assertEqual(data["hooks"]["PreToolUse"][0], other)
+        self.assertEqual(len(data["hooks"]["PreToolUse"]), 2)
+        again = self.run_install()
+        self.assertEqual(again.returncode, 0)
+        self.assertEqual(again.stdout.count("no change"), 2, again.stdout)
+
+    def test_stale_script_and_registration_are_reported_then_repaired(self):
+        self.hook.parent.mkdir()
+        self.hook.write_text("PreToolUse guard: blocks the Read tool on raw LLM-export artifacts. old copy\n")
+        sibling = {"type": "command", "command": "echo sibling"}
+        self.settings.write_text(json.dumps({"hooks": {"PreToolUse": [{
+            "matcher": "Edit",
+            "hooks": [sibling, {"type": "command", "command": f'python "elsewhere/{HOOK_NAME}"'}],
+        }]}}))
+        before = self.settings.read_bytes()
+        check = self.run_install("--check")
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("[stale", self.line(check, "guard script"))
+        self.assertIn("[stale", self.line(check, "guard registration"))
+        self.assertEqual(self.settings.read_bytes(), before)
+        self.assertEqual(self.hook.read_text(), "PreToolUse guard: blocks the Read tool on raw LLM-export artifacts. old copy\n")
+
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[updated", self.line(r, "guard script"))
+        self.assertIn("[updated", self.line(r, "guard registration"))
+        pre = json.loads(self.settings.read_text())["hooks"]["PreToolUse"]
+        self.assertEqual(pre[0], {"matcher": "Edit", "hooks": [sibling]})
+        self.assertEqual(pre[1]["matcher"], "Read")
+        self.assertEqual(len(pre), 2)
+        self.assertEqual(self.hook.read_bytes(), (BRAINIA / "global-hooks" / HOOK_NAME).read_bytes())
+
+    def test_a_script_we_did_not_write_is_obstructed_and_nothing_is_registered(self):
+        self.hook.parent.mkdir()
+        self.hook.write_text("somebody else's hook")
+        for args in (["--check"], []):
+            r = self.run_install(*args)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("[obstructed", self.line(r, "guard script"))
+            self.assertIn("[obstructed", self.line(r, "guard registration"))
+            self.assertEqual(self.hook.read_text(), "somebody else's hook")
+            self.assertFalse(self.settings.exists())
+
+    def test_a_folder_at_the_script_path_leaves_settings_unwritten(self):
+        self.hook.mkdir(parents=True)
+        r = self.run_install()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("[obstructed", self.line(r, "guard script"))
+        self.assertIn("[obstructed", self.line(r, "guard registration"))
+        self.assertFalse(self.settings.exists())
+
+    def test_no_claude_home_is_skipped_and_complete(self):
+        (self.home / ".claude").rmdir()
+        for args in ([], ["--check"]):
+            r = self.run_install(*args)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("[skipped", self.line(r, "guard hook"))
+        self.assertFalse((self.home / ".claude").exists())
+
+    def test_shim_forwards_args_and_exit_code(self):
+        r = self.run_install("--check", script=SHIM)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("[absent", self.line(r, "guard script"))
+        self.assertEqual(self.run_install(script=SHIM).returncode, 0)
+        self.assertEqual(self.run_install("--check", script=SHIM).returncode, 0)
+        self.assertTrue(self.hook.is_file())
+
+
+class CheckWritesNothing(InstallerTest):
+    def test_check_with_everything_missing_writes_nothing(self):
+        inst = self.work / "container" / "brainia-x"
+        home_before, work_before = listing(self.home), listing(self.work)
+        r = self.run_install("--check", "--instance", str(inst))
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(listing(self.home), home_before)
+        self.assertEqual(listing(self.work), work_before)
+        self.assertFalse(inst.parent.exists())
+
+    def test_check_never_repairs_a_stale_or_obstructed_item(self):
+        self.settings.write_text("{ broken")
+        self.hook.parent.mkdir()
+        self.hook.write_text("PreToolUse guard: blocks the Read tool on raw LLM-export artifacts. old\n")
+        inst = self.fake_instance(self.work / "inst")
+        home_before, work_before = listing(self.home), listing(self.work)
+        r = self.run_install("--check", "--instance", str(inst))
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(listing(self.home), home_before)
+        self.assertEqual(listing(self.work), work_before)
+
+
+class Instance(InstallerTest):
+    def test_not_requested_is_skipped_and_not_incomplete(self):
+        self.run_install()
+        r = self.run_install("--check")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[skipped", self.line(r, "instance"))
+
+    def test_created_then_current_with_no_generated_files(self):
+        inst = self.work / "container" / "brainia-x"
+        r = self.run_install("--instance", str(inst))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[written", self.line(r, "instance"))
+        self.assertEqual((inst / "BRAINIA-VERSION").read_bytes(), (BRAINIA / "BRAINIA-VERSION").read_bytes())
+        self.assertTrue((inst / "install.py").is_file())
+        self.assertFalse(list(inst.rglob("__pycache__")))
+        self.assertFalse([p for p in inst.parent.iterdir() if p != inst], "work folder left behind")
+        again = self.run_install("--instance", str(inst))
+        self.assertIn("[ok", self.line(again, "instance"))
+        self.assertIn("no change", self.line(again, "instance"))
+
+    def test_an_empty_folder_is_filled(self):
+        inst = self.work / "empty"
+        inst.mkdir()
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("[written", self.line(r, "instance"))
+        self.assertTrue((inst / "brainia-update.sh").is_file())
+
+    def test_identified_by_contents_not_by_name(self):
+        inst = self.fake_instance(self.work / "Brain", version=(BRAINIA / "BRAINIA-VERSION").read_text().strip())
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("[ok", self.line(r, "instance"))
+
+    def test_stale_instance_is_reported_and_never_overwritten(self):
+        inst = self.fake_instance(self.work / "brainia-old", version="0.0.1")
+        before = listing(inst)
+        for args in ([], ["--check"]):
+            r = self.run_install(*args, "--instance", str(inst))
+            self.assertEqual(r.returncode, 1, r.stdout)
+            ln = self.line(r, "instance")
+            self.assertIn("[stale", ln)
+            self.assertIn("brainia-update.sh", ln)
+            self.assertIn("/update-brainia", ln)
+            self.assertEqual(listing(inst), before)
+
+    def test_obstructed_instance_path_is_never_touched(self):
+        inst = self.work / "somebody-elses-folder"
+        inst.mkdir()
+        (inst / "thesis.md").write_text("not brainia\n")
+        (inst / "BRAINIA-VERSION").write_text("5.2.0\n")  # one marker alone is not an instance
+        before = listing(inst)
+        for args in ([], ["--check"]):
+            r = self.run_install(*args, "--instance", str(inst))
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("[obstructed", self.line(r, "instance"))
+            self.assertEqual(listing(inst), before)
+
+    def test_a_file_at_the_instance_path_is_obstructed(self):
+        inst = self.work / "afile"
+        inst.write_text("x")
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("[obstructed", self.line(r, "instance"))
+        self.assertEqual(inst.read_text(), "x")
+
+    def test_the_framework_folder_and_anything_inside_it_are_obstructed(self):
+        before = listing(BRAINIA)
+        for target in (BRAINIA, BRAINIA / "newplace"):
+            r = self.run_install("--instance", str(target))
+            self.assertIn("[obstructed", self.line(r, "instance"))
+        self.assertEqual(listing(BRAINIA), before)
+
+    def test_a_file_in_the_ancestry_is_obstructed_and_earlier_writes_are_still_named(self):
+        blocker = self.work / "afile"
+        blocker.write_text("x")
+        inst = blocker / "child" / "brainia-x"
+        for args in (["--check"], []):
+            r = self.run_install(*args, "--instance", str(inst))
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("[obstructed", self.line(r, "instance"))
+            self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("[written", self.line(r, "guard script"))  # named although the instance failed
+        self.assertTrue(self.hook.is_file())
+        self.assertEqual(blocker.read_text(), "x")
+
+    def test_missing_parent_folders_are_named_in_the_output(self):
+        inst = self.work / "container" / "brainia-x"
+        check = self.run_install("--check", "--instance", str(inst))
+        self.assertIn(str(inst.parent), self.line(check, "instance"))
+        r = self.run_install("--instance", str(inst))
+        self.assertIn(str(inst.parent), self.line(r, "instance"))
+        again = self.run_install("--instance", str(inst))
+        self.assertNotIn("creating", self.line(again, "instance"))
+
+    def test_a_failed_copy_is_reported_and_leaves_nothing_behind(self):
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("brainia_install_under_test", INSTALL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod  # the dataclass in install.py looks itself up here
+        self.addCleanup(sys.modules.pop, spec.name, None)
+        spec.loader.exec_module(mod)
+
+        def boom(dest):
+            raise OSError("disk full")
+        mod._copy_instance = boom
+        inst = self.work / "brainia-x"
+        steps = mod.install_instance(str(inst), check=False)
+        self.assertEqual(steps[0].status, "obstructed")
+        self.assertIn("disk full", steps[0].detail)
+        self.assertFalse(inst.exists())
+
+    def test_a_parent_of_the_clone_is_obstructed(self):
+        r = self.run_install("--instance", str(BRAINIA.parent))
+        self.assertIn("[obstructed", self.line(r, "instance"))
+
+
+def load_install():
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("brainia_install_under_test", INSTALL)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod  # the dataclass in install.py looks itself up here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FrameworkFolder(InstallerTest):
+    """A stand-in for the framework clone: install.py, the files that mark an instance,
+    and exactly the shipped vault skeleton. Tests then add to it."""
+
+    def make_folder(self, name="framework"):
+        mod = load_install()
+        folder = self.work / name
+        (folder / "global-hooks").mkdir(parents=True)
+        (folder / "install.py").write_bytes(INSTALL.read_bytes())
+        (folder / "global-hooks" / HOOK_NAME).write_bytes(
+            (BRAINIA / "global-hooks" / HOOK_NAME).read_bytes())
+        (folder / "BRAINIA-VERSION").write_bytes((BRAINIA / "BRAINIA-VERSION").read_bytes())
+        (folder / "brainia-update.sh").write_text("#!/usr/bin/env bash")
+        for rel in mod.VAULT_SKELETON:
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_text("shipped")
+        return folder
+
+    def put(self, folder, rel, body="private"):
+        target = folder / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body)
+        return target
+
+    def install_from(self, folder, dest, *args):
+        return self.run_install(*args, "--instance", str(dest), script=folder / "install.py")
+
+
+class VaultSkeleton(InstallerTest):
+    def test_the_declared_skeleton_is_what_git_ships(self):
+        mod = load_install()
+        try:
+            out = subprocess.run(["git", "ls-files", "vault"], cwd=str(BRAINIA),
+                                 capture_output=True, text=True)
+        except OSError:
+            self.skipTest("git is not available")
+        if out.returncode != 0 or not out.stdout.strip():
+            self.skipTest("not inside a git checkout of the framework")
+        self.assertEqual(set(out.stdout.split()), set(mod.VAULT_SKELETON))
+
+
+class RunFromAnInstance(FrameworkFolder):
+    """install.py copies the folder it sits in. The rule: if that folder's vault/ holds a
+    file the framework does not ship, it is an instance in use and nothing is copied."""
+
+    OWN_CONTENT = {
+        "inbox note": "vault/inbox/2026-01-01-a-note.md",
+        "profile": "vault/me/MY-PROFILE.md",
+        "interests": "vault/me/MY-INTERESTS.md",
+        "note beside the shipped charter": "vault/me/my-own-note.md",
+        "pre-5.0 layout": "vault/00-inbox/MY-PROFILE.md",
+        "a project": "vault/projects/someproject/hub.md",
+        "front note": "vault/fronts/health/log.md",
+        "new obsidian setting": "vault/.obsidian/hotkeys.json",
+    }
+
+    def test_a_clean_framework_folder_copies(self):
+        folder = self.make_folder()
+        dest = self.work / "copy"
+        r = self.install_from(folder, dest)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[written", self.line(r, "instance"))
+        self.assertTrue((dest / "vault" / "map.md").is_file())
+
+    def test_any_unshipped_vault_file_makes_the_instance_item_obstructed(self):
+        for label, rel in self.OWN_CONTENT.items():
+            with self.subTest(label=label):
+                folder = self.make_folder(f"fw-{label.replace(' ', '-')}")
+                self.put(folder, rel)
+                dest = self.work / f"copy-{label.replace(' ', '-')}"
+                before = listing(folder)
+                for args in (["--check"], []):
+                    r = self.install_from(folder, dest, *args)
+                    self.assertEqual(r.returncode, 1, r.stdout)
+                    ln = self.line(r, "instance")
+                    self.assertIn("[obstructed", ln)
+                    self.assertIn("framework clone", ln)
+                    self.assertIn(rel, ln)
+                    self.assertFalse(dest.exists())
+                    self.assertFalse(list(self.work.glob(".copy-*")))
+                self.assertEqual(listing(folder), before)
+
+    def test_obsidian_local_state_neither_refuses_nor_travels(self):
+        folder = self.make_folder()
+        for rel in ("vault/.obsidian/workspace.json", "vault/.obsidian/workspace-mobile.json",
+                    "vault/.obsidian/cache/x", "vault/.obsidian/plugins/p/main.js",
+                    "vault/.obsidian/community-plugins.json"):
+            self.put(folder, rel)
+        dest = self.work / "copy"
+        r = self.install_from(folder, dest)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertTrue((dest / "vault" / ".obsidian" / "app.json").is_file())
+        self.assertEqual(sorted(p.name for p in (dest / "vault" / ".obsidian").iterdir()),
+                         ["app.json", "appearance.json", "core-plugins.json", "graph.json"])
+
+    def test_local_and_private_state_is_left_out_of_the_copy(self):
+        folder = self.make_folder()
+        local = [".git/config", ".env", ".env.local", ".claude/settings.local.json",
+                 "CLAUDE.local.md", ".brainia-update.local", "fronts/.activated.json",
+                 "scripts/__pycache__/x.pyc", ".trash/old.md", "tmp/scratch", "notes.tmp",
+                 ".DS_Store", "Thumbs.db", "vault/.trash/gone.md"]
+        kept = [".claude/settings.json", "fronts/code.md", ".gitignore", "AGENTS.md"]
+        for rel in local + kept:
+            self.put(folder, rel)
+        dest = self.work / "copy"
+        r = self.install_from(folder, dest)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        for rel in local:
+            self.assertFalse((dest / rel).exists(), rel)
+        for rel in kept + ["install.py", "BRAINIA-VERSION"]:
+            self.assertTrue((dest / rel).is_file(), rel)
+
+    def test_the_hook_item_still_works_from_an_instance(self):
+        folder = self.make_folder()
+        self.put(folder, "vault/me/MY-PROFILE.md")
+        r = self.run_install(script=folder / "install.py")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[skipped", self.line(r, "instance"))
+        self.assertTrue(self.hook.is_file())
+        again = self.run_install("--check", script=folder / "install.py")
+        self.assertEqual(again.returncode, 0, again.stdout)
+
+    def test_the_real_framework_folder_is_not_taken_for_an_instance(self):
+        # Only meaningful where the checkout is clean; a local Obsidian file would refuse.
+        mod = load_install()
+        own = mod._unshipped_vault_files(BRAINIA)
+        if own:
+            self.skipTest(f"this checkout has local vault files: {own}")
+        r = self.run_install("--check", "--instance", str(self.work / "fresh"))
+        self.assertNotIn("holds vault content", r.stdout)
+
+    def test_a_failed_copy_is_reported_and_leaves_nothing_behind(self):
+        mod = load_install()
+
+        def boom(dest):
+            raise OSError("disk full")
+        mod._copy_instance = boom
+        inst = self.work / "brainia-x"
+        steps = mod.install_instance(str(inst), check=False)
+        self.assertEqual(steps[0].status, "obstructed")
+        self.assertIn("disk full", steps[0].detail)
+        self.assertFalse(inst.exists())
+
+
+class StaleMessage(InstallerTest):
+    def test_a_newer_instance_is_told_to_update_the_clone_not_to_run_the_updater(self):
+        inst = self.fake_instance(self.work / "ahead", version="99.0.0")
+        r = self.run_install("--instance", str(inst))
+        ln = self.line(r, "instance")
+        self.assertIn("[stale", ln)
+        self.assertIn("git pull", ln)
+        self.assertNotIn("run ./brainia-update.sh", ln)
+
+    def test_stale_instance_message_says_the_updater_needs_git(self):
+        inst = self.fake_instance(self.work / "old", version="0.0.1")
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("git init", self.line(r, "instance"))
+
+
+if __name__ == "__main__":
+    unittest.main()

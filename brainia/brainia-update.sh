@@ -17,14 +17,15 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 # ── Configuration ────────────────────────────────────────────────────
-# An instance can override the upstream it pulls framework files from by
-# creating a gitignored `.brainia-update.local` next to this script, e.g.:
-#   BRAINIA_REMOTE_NAME="brainia-upstream"
-#   BRAINIA_REMOTE_URL="https://github.com/builes-carlos/buistack.git"
-#   BRAINIA_REMOTE_PATH_PREFIX="brainia/"
+# The defaults below point at buistack, where brainia lives as the `brainia/` folder.
+# An instance can pull its framework files from somewhere else (a fork, another
+# repository, the original flat COG repo) by creating a gitignored
+# `.brainia-update.local` next to this script, e.g.:
+#   BRAINIA_REMOTE_NAME="upstream"
+#   BRAINIA_REMOTE_URL="https://github.com/huytieu/COG-second-brain.git"
+#   BRAINIA_REMOTE_PATH_PREFIX=""
 # This file is NOT in FRAMEWORK_FILES, so updates never reset an instance's
-# upstream. The defaults below point at the canonical COG repo, which is flat
-# (no path prefix needed).
+# upstream. An already-added remote keeps the URL it was added with: see ensure_remote.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "${SCRIPT_DIR}/.brainia-update.local" ] && source "${SCRIPT_DIR}/.brainia-update.local"
 
@@ -40,17 +41,18 @@ if [ ! -f "BRAINIA-VERSION" ]; then
 fi
 
 REMOTE_NAME="${BRAINIA_REMOTE_NAME:-upstream}"
-REMOTE_URL="${BRAINIA_REMOTE_URL:-https://github.com/huytieu/COG-second-brain.git}"
+REMOTE_URL="${BRAINIA_REMOTE_URL:-https://github.com/builes-carlos/buistack.git}"
 BRANCH="${BRAINIA_BRANCH:-main}"
 VERSION_FILE="BRAINIA-VERSION"
 VALIDATOR_SCRIPT="scripts/validate-agent-surface.sh"
 
-# When the remote is a monorepo (brainia living inside buistack rather than at
-# the remote's root), every FRAMEWORK_FILES path needs that subdirectory
-# prepended before it means anything in the remote's tree. Empty by default so
-# an instance still pointed at a flat repo (huytieu's original, or the old
-# standalone builes-carlos/brainia fork) is unaffected.
-REMOTE_PATH_PREFIX="${BRAINIA_REMOTE_PATH_PREFIX:-}"
+# brainia lives inside buistack rather than at the remote's root, so every
+# FRAMEWORK_FILES path needs that subdirectory prepended before it means anything in
+# the remote's tree. `brainia/` by default. An instance pointed at a flat repo (the
+# original COG repo, or the old standalone builes-carlos/brainia fork) sets it to the
+# empty string in `.brainia-update.local`, which is a different thing from leaving it
+# unset (`:-` would turn an empty value back into the default, `-` does not).
+REMOTE_PATH_PREFIX="${BRAINIA_REMOTE_PATH_PREFIX-brainia/}"
 
 # Resolve a local framework-relative path to its path in the remote's tree.
 remote_path() {
@@ -113,7 +115,10 @@ FRAMEWORK_FILES=(
   # Framework config
   "CLAUDE.md"
 
-  # Global guard hook (Claude Code; installed into ~/.claude via global-hooks/install.py)
+  # Machine installer (the install verb, not this script's: it copies nothing from an
+  # upstream). Item 1 puts the global guard hook into ~/.claude; global-hooks/install.py
+  # is a shim that runs it. Both ship so an instance carries them.
+  "install.py"
   "global-hooks/guard-bulk-extraction.py"
   "global-hooks/install.py"
 
@@ -172,8 +177,10 @@ usage() {
   cat <<'EOF'
 Brainia Upstream Update Script
 
-Updates framework files (skills, docs, scripts) from the official COG repo
-without touching your personal content (braindumps, profiles, notes).
+Updates framework files (skills, docs, scripts) from the official upstream
+(buistack, its brainia/ folder) without touching your personal content
+(braindumps, profiles, notes). To update from somewhere else, see
+.brainia-update.local in SETUP.md.
 
 Usage:
   ./brainia-update.sh            Interactive update (prompts per file)
@@ -200,6 +207,12 @@ ensure_remote() {
   if ! git remote get-url "$REMOTE_NAME" &>/dev/null; then
     info "Adding remote ${BOLD}${REMOTE_NAME}${RESET} → ${REMOTE_URL}"
     git remote add "$REMOTE_NAME" "$REMOTE_URL"
+  else
+    local have
+    have="$(git remote get-url "$REMOTE_NAME")"
+    if [[ "$have" != "$REMOTE_URL" ]]; then
+      warn "Remote ${BOLD}${REMOTE_NAME}${RESET} already points at ${have}, not at ${REMOTE_URL}. Keeping it. To move it: git remote set-url ${REMOTE_NAME} ${REMOTE_URL}"
+    fi
   fi
   info "Fetching latest from ${BOLD}${REMOTE_NAME}/${BRANCH}${RESET}..."
   git fetch "$REMOTE_NAME" "$BRANCH" --quiet

@@ -30,7 +30,7 @@ Compare each framework file against upstream:
 - Skills: `.claude/skills/*/SKILL.md`, `.kiro/powers/*/POWER.md`
 - Gemini: `.gemini/commands/*.toml`, `.gemini/skills/*.md`
 - Config: `.claude-plugin/plugin.json`, `marketplace-entry.json`, `.gitignore`
-- Scripts: `brainia-update.sh`, `BRAINIA-VERSION`
+- Scripts: `brainia-update.sh`, `install.py`, `global-hooks/install.py`, `BRAINIA-VERSION`
 
 ### 4. For Each Changed File
 Ask the user:

@@ -53,7 +53,7 @@ git diff HEAD..upstream/main -- <file>
 - Powers: `.kiro/powers/*/POWER.md`
 - Gemini: `.gemini/commands/*.toml`, `.gemini/skills/*.md`
 - Config: `.claude-plugin/plugin.json`, `marketplace-entry.json`, `.gitignore`
-- Scripts: `brainia-update.sh`
+- Scripts: `brainia-update.sh`, `install.py`, `global-hooks/install.py`
 - Version: `BRAINIA-VERSION`
 
 ### 5. Detect Customizations

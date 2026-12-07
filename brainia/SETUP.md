@@ -16,14 +16,42 @@ Complete step-by-step instructions for setting up your Brainia agentic second br
 
 ### Installation (2 Steps)
 
-**Step 1: Clone it as the `Brain/` of your life container**
+**Step 1: Create your instance from the clone, as the brain of your life container**
 
-Your second brain is the `Brain/` of an `AI-Coached-Life` container. `Brain/` is the only required folder besides the container root. Every life front is a physical sibling folder of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person).
+Your second brain is one folder of an `AI-Coached-Life` container: your instance, named `brainia-<yourname>` (any name works, it is found by its contents). It is the only required folder besides the container root. Every life front is a physical sibling folder of it (`Code/`, `Strategy/`, `Health/`, and so on; they vary per person).
 ```bash
+git clone https://github.com/builes-carlos/buistack.git
 mkdir AI-Coached-Life
-git clone https://github.com/builes-carlos/buistack.git AI-Coached-Life/Brain
-cd AI-Coached-Life/Brain
+python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>
+cd AI-Coached-Life/brainia-<yourname>
+git init
 ```
+
+`install.py` copies the framework folder to the instance (the copy is on purpose: the clone is the
+framework and gets updated from upstream, the instance is where your content lives) and, on Claude
+Code, installs the machine-global guard hook. It names every write, a second run reports "no
+change" per item, and `--check` writes nothing and exits non-zero while something is incomplete.
+Without `--instance` it installs the hook alone. Run it from the clone. If the `vault/` of the folder holding `install.py` contains any file the framework does not ship, the instance item is `obstructed` and copies nothing. The copy itself leaves out local state: `.git`, `.env*`, `.claude/settings.local.json`, `CLAUDE.local.md`, `.brainia-update.local`, `fronts/.activated.json`, `__pycache__`, `.trash/`, `tmp/`, `*.tmp`, `.DS_Store`, `Thumbs.db` and Obsidian's gitignored workspace, cache and plugin files. Nothing wider than that is promised.
+
+`git init` is part of this step: `brainia-update.sh` only runs inside a git repository, and the
+history of your own vault lives there too. `install.py` never runs git. Two scripts, two verbs:
+`install.py` installs, `brainia-update.sh` syncs an existing instance's framework files from
+upstream and never installs anything.
+
+**Where updates come from, and `.brainia-update.local`.** By default the updater fetches
+`main` of `https://github.com/builes-carlos/buistack.git` under remote name `upstream`, and reads
+the framework files from that repository's `brainia/` folder. To update from a fork, another
+repository or the original flat COG repo, create `.brainia-update.local` next to
+`brainia-update.sh` (gitignored, never copied by `install.py`, never overwritten by an update) with any
+of these four variables:
+```bash
+BRAINIA_REMOTE_NAME="upstream"
+BRAINIA_REMOTE_URL="https://github.com/<you>/<fork>.git"
+BRAINIA_REMOTE_PATH_PREFIX="brainia/"   # "" for a repository whose root is the framework itself
+BRAINIA_BRANCH="main"
+```
+A remote that already exists keeps the URL it was added with (the updater warns when it differs
+from `BRAINIA_REMOTE_URL`); move it with `git remote set-url <name> <url>`.
 
 **Step 2: Open your AI agent and run onboarding**
 
@@ -45,7 +73,7 @@ code .
 That's it! You now have a working second brain.
 
 **What just happened?**
-- The cloned folder is the `Brain/` of your `AI-Coached-Life` container — the second brain
+- Your instance is the `Brain/` of your `AI-Coached-Life` container, the second brain
 - Brainia now exposes a clear multi-agent support matrix:
   - `.claude/skills/` - 12 core Claude Code skills (domain-agnostic)
   - `.kiro/powers/` - 7 Kiro powers (core workflows)
@@ -130,7 +158,7 @@ Your second brain is the `Brain/` of an `AI-Coached-Life` container. `Brain/` is
 
 ```
 AI-Coached-Life/               # your whole life, AI-coached   (required)
-├── Brain/                     # the second brain — this repo   (required)
+├── Brain/                     # the second brain: your instance, any name   (required)
 ├── Code/                      # software front — building and shipping
 ├── Strategy/                  # strategy front — ventures, intel, GTM
 ├── Health/                    # health front
@@ -145,7 +173,7 @@ If you use an AI assistant with layered instruction files (e.g. Claude Code's `C
 |-------|------|-------|
 | Personal | `~/.claude/CLAUDE.md` (global) | Rules about *you*, true in every project: authorization, commit/push policy, communication style, security defaults. |
 | Workspace | `AI-Coached-Life/CLAUDE.md` (container) | Rules specific to this container: its structure, who you are to work with. |
-| Engine | `Brain/CLAUDE.md` (this repo) | COG framework only: the six workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
+| Engine | `Brain/CLAUDE.md` (your instance) | COG framework only: the six workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
 
 **Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The COG `CLAUDE.md` is intentionally free of personal/workspace policy.
 
@@ -211,7 +239,7 @@ AI-Coached-Life/Brain/         # the second brain folder
 
 ### Git Version Control
 
-Your second brain is already a Git repo (you cloned it). To track your changes:
+Your instance is a Git repo once you ran `git init` in it (Step 1). To track your changes:
 
 **Track your personal changes:**
 ```bash
@@ -221,10 +249,7 @@ git commit -m "Updated my braindumps and profiles"
 
 **Create your own GitHub backup:**
 ```bash
-# Remove the original remote
-git remote remove origin
-
-# Add your own GitHub repo
+# Add your own GitHub repo (the instance has no `origin` yet; keep the `upstream` remote the updater uses)
 git remote add origin https://github.com/yourusername/my-second-brain.git
 git push -u origin main
 ```
