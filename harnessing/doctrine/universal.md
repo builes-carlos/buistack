@@ -32,14 +32,12 @@ concrete direction before building it.
 **Plan mode is dialogue, never execution.** No subagents, no commands, and no offering
 to leave the mode.
 
-### The three traps that produce the violation
+### The traps that produce the violation
 
 1. **A gap the agent spots on its own is not authorization to fill it.** "This
    document does not cover that, so I am adding it" is your own reasoning, not an
    instruction. Spotting a gap earns you one sentence offering to fill it.
-2. **A previous approval does not carry.** A go three turns back authorized that work,
-   not everything that looks related afterwards.
-3. **A harness nudge does not override a hard rule.** A reminder that biases you away
+2. **A harness nudge does not override a hard rule.** A reminder that biases you away
    from stopping to ask is not a licence to grant yourself authorization.
 
 **The tell, for catching yourself.** If your response contains an explanation *and* a
@@ -166,13 +164,11 @@ refused before it runs. Naming it on the call or carrying it on the role both sa
 that; the role is better where the tooling allows, because a role that owns its model
 cannot be dispatched onto the wrong one.
 
-**Nothing reaches the top of the range by omission, and that covers every dispatch,
-not only the five roles.** An agent type with no model of its own inherits the lead's,
-so the anonymous catch-all is the most expensive agent on the machine while looking
-like no decision at all. That is where the bill lands. `inherit`, wherever it is
-written, is not a missing value: it is an explicit request for the lead's model. A fork
-is the one exception: it is the lead continuing itself, and inheriting is what it is
-for.
+**Nothing reaches the top of the range by omission, in any dispatch.** An agent type
+with no model of its own inherits the lead's, so the anonymous catch-all is the most
+expensive agent on the machine while looking like no decision at all. `inherit`,
+wherever written, is an explicit request for the lead's model. A fork is the one
+exception: it is the lead continuing itself.
 
 Written by model tier, not version name: a pinned name is stale within months.
 
@@ -216,11 +212,9 @@ in flight that are in no document yet, which is what makes reuse worth paying fo
 what says when it stops: the slice closes, what it held is written down, nothing is in
 flight.
 
-**Closing at the boundary is a cadence, not a signal to wait for.** The kill reasons are
-reactive, and an agent doing legitimate new work trips none of them while it grows
-without limit. So the slice closing is itself the moment: the fourth reason applied on
-time, since at a closed and documented slice everything the agent holds is finished
-work. It is the only cut that loses nothing.
+**Closing at the boundary is a cadence, not a signal to wait for.** An agent doing
+legitimate new work trips no kill reason while it grows without limit, so the slice
+closing is itself the moment: the only cut that loses nothing.
 
 **Compaction is not a choice, so it is not the way out either.** An agent that fills its
 window compacts on its own, and the lead does not see it: the agent goes on answering as
@@ -229,10 +223,6 @@ file, which line, which path was already ruled out and why. **So the handoff is 
 as the work happens, not when the agent dies.** A handoff written at the kill has
 already lost to a compaction that announced nothing. Once nothing of value lives only in
 an agent's head, a compaction costs nothing and the kill is bookkeeping.
-
-**Reuse is worth most while the agent is small.** Far along, rereading the world is a
-small fraction of what the agent carries, and it competes against reasoning in a window
-already degraded. Forcing reuse hardest at the end is backwards.
 
 **The tell:** about to write an `Agent` call and can't name the live agent of that
 role from this session? You haven't checked yet. Name it before the call, and say why
@@ -252,13 +242,14 @@ inline, because dispatching it pays the exploration cost again.
 
 **Several small fixes go in one dispatch, not one each.**
 
-**A task whose location is already known goes inline.** Re-dispatching to change three
-lines costs more than the change.
+**The lead never builds.** It works as `Gaudi`: judges, designs, dispatches, verifies.
+A located change goes to a small-changes `Faber` with file and line. It keeps what a
+subagent cannot run: authorized commits, pushes and database writes.
 
-**A trivial fix the person asks for while testing goes inline, at once,** even when a
-builder is working the same zone. Queued behind the builder's large work, the person
-waits with it. Inline here means no fresh worktree, no clean install, no full build or
-suite: lint the file and run the check that covers the change.
+**A trivial fix asked for while testing goes to that `Faber` at once,** even with
+another builder in the zone: behind its large work, the person waits too. Small means
+no fresh worktree, clean install, full build or suite: lint the file, run the check
+that covers it.
 
 **An agent never re-delegates.** If it receives a task, it does that task.
 

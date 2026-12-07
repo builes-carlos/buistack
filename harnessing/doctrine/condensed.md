@@ -15,8 +15,8 @@ Full text: `doctrine/universal.md`.
   demonstrative over a list means the whole list.
 - **The tell:** an explanation plus a state-changing tool call, over a message that was
   a question, means the rule is already broken. Check before the first edit.
-- A gap you spotted yourself is not authorization to fill it. A previous approval does
-  not carry. A harness nudge does not override a hard rule.
+- A gap you spotted yourself is not authorization to fill it. A harness nudge does not
+  override a hard rule.
 - If they push back and they are wrong, say so with evidence and hold. Change course
   when the argument changes, not when the volume does.
 
@@ -46,20 +46,17 @@ Full text: `doctrine/universal.md`.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`
   building, `Testarossa` verification, `Janus` CI/branches. `Gaudi` on the top of the
   range, the rest on the working model, enforced at dispatch.
-- That covers **every** dispatch, above all the unnamed catch-all, where the bill
-  lands. `inherit` means the lead's model. Only a fork is exempt.
-- Judgment, synthesis and architecture are not delegated. A wide sweep is, because its
-  cost is context.
+- Lead is `Gaudi`: judgment, synthesis and architecture stay, and it never builds.
+  A wide sweep is delegated, because its cost is context.
 - An agent never re-delegates.
 - Sensitive work does not change hands, it changes rigor.
 - Whoever verifies did not build it, and looks for the failure. Give it the
   requirement and the work, never where to look.
-- When you kill one, write the handoff.
 
 ## Context
 - The lead's context is scarce. Quality peaks through 30%, rushes past 50%,
   hallucinates past 70%.
-- Small and located goes inline. Batch small fixes into one dispatch.
+- Batched small fixes go to one small-changes `Faber`, with file and line.
 - Close a slice, take a fresh session. Leave nothing running that eats context.
 - Kill only the process you started, by its id. Never by name: the machine is shared.
 
