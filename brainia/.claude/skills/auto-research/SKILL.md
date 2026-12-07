@@ -62,12 +62,12 @@ Not all threads apply to every question. Pick the 5-7 most relevant. **Thread 7 
 
 ### Phase 2: Parallel Deep Research (Spawn 5-7 Agents Simultaneously)
 
-**CRITICAL: Launch ALL agents in a single message.** Use `run_in_background: true` for all agents.
+**CRITICAL: Launch ALL agents in a single message.** Use `run_in_background: true` for all agents. Every thread agent is a `worker-researcher` (`subagent_type: worker-researcher`; its model tier is in its YAML). A thread gathers sources and evidence only: it does not draw implications for the user. Each writes its findings to a file in the session scratchpad and returns only a status and the path; the lead reads the files and does all interpretation in Phase 3.
 
 Each agent gets a detailed prompt following this template:
 
 ```
-You are a strategic research analyst investigating a specific thread of a larger strategic question.
+You are a research gatherer investigating a specific thread of a larger strategic question. Find and report sources and evidence; the lead draws the conclusions.
 
 MAIN QUESTION: [user's original question]
 YOUR THREAD: [specific research thread]
@@ -78,10 +78,10 @@ RESEARCH METHODOLOGY:
 2. For each source found, WebFetch to read the full content and extract key arguments, data points, and frameworks
 3. Look for CONFLICTING viewpoints — don't just confirm one narrative
 4. Identify specific data points, statistics, and concrete examples
-5. Note the credibility and potential bias of each source
-6. FOR EMERGING TECH THREADS: Go beyond polished sources. Search GitHub repos (README, issues, discussions), Twitter/X threads from builders, Discord/forum discussions, conference talk summaries, arXiv preprints, and early blog posts. The goal is to surface concepts that are pre-mainstream but technically promising. For each concept found, assess: maturity level, technical approach, relevance to the user's use case, and what it would take to adopt/integrate.
+5. Record facts about each source, not a verdict on it: publisher, type of source, stated affiliation or funding, and publication date
+6. FOR EMERGING TECH THREADS: Go beyond polished sources. Search GitHub repos (README, issues, discussions), Twitter/X threads from builders, Discord/forum discussions, conference talk summaries, arXiv preprints, and early blog posts. The goal is to surface concepts that are pre-mainstream but technically promising. For each concept found, record: the stated facts about its maturity (release status, version, last activity date) and its technical approach, with the sources that show them. Relevance to the user's use case and what it would take to adopt are assessed by the lead in Phase 3.
 
-OUTPUT FORMAT (return ALL of this):
+OUTPUT FORMAT (write ALL of this to your scratchpad file; return only status and path):
 
 ## Thread: [thread name]
 
@@ -94,21 +94,15 @@ OUTPUT FORMAT (return ALL of this):
 ### Expert/Notable Perspectives
 - Named perspectives from credible voices
 
-### Implications for [user's context]
-- What this means specifically for the user's situation
-
-### Confidence Level
-- HIGH / MEDIUM / LOW with reasoning
-
 ### Sources
-- Numbered list of actual URLs consulted
+- Numbered list of actual URLs consulted, each with publisher, type of source, stated affiliation or funding, and publication date
 ```
 
 **Agent naming convention:** `research-[thread-slug]` (e.g., `research-market-forces`, `research-historical-precedent`)
 
 ### Phase 3: Synthesis (Orchestrator — after all agents complete)
 
-Once all agents return, synthesize into a single strategic analysis document:
+Once all agents return, read their scratchpad files and synthesize into a single strategic analysis document. The synthesis is where findings become meaning: the lead draws the implications for the user's context from the threads' findings, evidence and perspectives, and assigns the confidence levels itself (the document's overall confidence and each scenario's) from the recorded source facts (publisher, type, affiliation or funding, date) and from how far the sources agree. Threads do not rate their own confidence.
 
 #### Document Structure:
 

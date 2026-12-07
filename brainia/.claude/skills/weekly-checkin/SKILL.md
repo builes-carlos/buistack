@@ -19,7 +19,7 @@ Comprehensive weekly review and analysis integrating insights across all domains
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate domain-specific analysis to sub-agents (e.g., one for personal patterns, one for professional review, one per active project). Each agent scans relevant braindumps/briefs and returns insights. Combine into the weekly synthesis.
+- If `agent_mode: team`: delegate domain-specific analysis to `worker-analyst` agents (e.g., one for personal patterns, one for professional review, one per active project; use Task tool with `subagent_type: worker-analyst`). Each scans relevant braindumps/briefs and writes its insights to a file in the session scratchpad, returning only a status and the path. The lead combines them into the weekly synthesis.
 - If `agent_mode: solo` (default) — handle all scanning and analysis directly in the conversation. No delegation.
 
 ## Pre-Flight Check

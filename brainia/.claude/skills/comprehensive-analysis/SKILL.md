@@ -45,7 +45,9 @@ Same as the daily brief — direct, opinionated, teammate energy. But with more 
 
 **Launch ALL agents in parallel using the Task tool with `run_in_background: true`.**
 
-#### Agent 1: "github-deep-analyst" (subagent_type: general-purpose)
+Every agent below asks for assessments on top of the data, so each is a `worker-analyst` (read-only; its tier is in its YAML). Each writes its findings to a file in the session scratchpad and returns only a status and the path; the lead reads the files and does the synthesis in Phase 2.
+
+#### Agent 1: "github-deep-analyst" (subagent_type: worker-analyst)
 ```
 Deep GitHub analysis for [CUSTOMIZE: your-org/your-repo].
 Analysis period: last 7 days (from [7_DAYS_AGO] to [TODAY]).
@@ -81,7 +83,7 @@ F) **Technical Debt Signals**: Large PRs with no tests, PRs that touch >10 files
 Return structured data AND insights.
 ```
 
-#### Agent 2: "slack-deep-monitor" (subagent_type: general-purpose)
+#### Agent 2: "slack-deep-monitor" (subagent_type: worker-analyst)
 *Only spawn if Slack MCP is available*
 ```
 Deep Slack analysis for last 7 days across key channels.
@@ -111,7 +113,7 @@ F) **External Intel**: All links shared (articles, competitor news, tools) — c
 Return structured data AND insights.
 ```
 
-#### Agent 3: "linear-deep-tracker" (subagent_type: general-purpose)
+#### Agent 3: "linear-deep-tracker" (subagent_type: worker-analyst)
 *Only spawn if Linear MCP is available*
 ```
 Deep Linear analysis for last 7 days.
@@ -145,7 +147,7 @@ H) **Label/Project Distribution**: Where is effort being spent? Does it align wi
 Return structured data AND insights.
 ```
 
-#### Agent 4: "posthog-deep-analyst" (subagent_type: general-purpose)
+#### Agent 4: "posthog-deep-analyst" (subagent_type: worker-analyst)
 *Only spawn if PostHog MCP is available*
 
 > **WARNING: PostHog can return very large payloads.** This agent is intentionally heavy — it's the reason this skill takes longer than the daily brief. Scope queries carefully.
@@ -210,7 +212,7 @@ F) **Engagement Segments**: Power users vs casual vs churned. How big is each se
 Return structured data AND insights with trends.
 ```
 
-#### Agent 5: "meeting-deep-reviewer" (subagent_type: general-purpose)
+#### Agent 5: "meeting-deep-reviewer" (subagent_type: worker-analyst)
 ```
 Review ALL meeting notes from the last 7 days.
 Analysis period: [7_DAYS_AGO] to [TODAY].

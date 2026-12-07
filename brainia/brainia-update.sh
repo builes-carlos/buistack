@@ -103,6 +103,7 @@ FRAMEWORK_FILES=(
   # Worker agents
   ".claude/agents/worker-data-collector.md"
   ".claude/agents/worker-researcher.md"
+  ".claude/agents/worker-analyst.md"
   ".claude/agents/worker-file-ops.md"
   ".claude/agents/worker-executor.md"
   ".claude/agents/worker-publisher.md"

@@ -71,9 +71,9 @@ When `/daily-brief` is invoked, the orchestrator (main agent) should:
 4. Check for recent braindumps in `[CUSTOMIZE: path/to/braindumps/]` matching dates from `LOOKBACK_DATE` through today
 
 ### Phase 2: Parallel Data Collection (Spawn 6 Agents Simultaneously)
-**Launch ALL of these agents in a single message using the Task tool with `run_in_background: true`:**
+**Launch ALL of these agents in a single message using the Task tool with `run_in_background: true`.** Each is a named worker (its model tier is in its YAML). Every agent below is a `worker-analyst`: each prompt asks for more than raw extraction (assessments, summaries, unresolved items, verdicts). Each writes its result to a file in the session scratchpad and returns only a status and the path. The cross-reference synthesis in Phase 3 stays with the lead.
 
-#### Agent 1: "github-analyst" (subagent_type: general-purpose)
+#### Agent 1: "github-analyst" (subagent_type: worker-analyst)
 ```
 Query GitHub for dev team activity on [CUSTOMIZE: your-org/your-repo].
 Lookback start date: [INSERT LOOKBACK_DATE].
@@ -116,7 +116,7 @@ D) **PR Comment Themes**: Summarize the key topics being discussed in PR reviews
 Return structured data AND insights.
 ```
 
-#### Agent 2: "slack-monitor" (subagent_type: general-purpose)
+#### Agent 2: "slack-monitor" (subagent_type: worker-analyst)
 *Only spawn if Slack MCP is available*
 ```
 Check Slack [CUSTOMIZE: your-team-channel] channel for key discussions since [LOOKBACK_DATE].
@@ -153,7 +153,7 @@ Return structured output with clear separation between:
 6. Feature/Technical Topics Discussed (for cross-referencing with GitHub)
 ```
 
-#### Agent 3: "meeting-reviewer" (subagent_type: general-purpose)
+#### Agent 3: "meeting-reviewer" (subagent_type: worker-analyst)
 ```
 Check for meeting notes and standup notes since [LOOKBACK_DATE].
 Brief type: [Daily Brief / Week Start Brief (Monday)]
@@ -180,7 +180,7 @@ Return structured list of:
 4. Priorities and deadlines mentioned
 ```
 
-#### Agent 4: "linear-tracker" (subagent_type: general-purpose)
+#### Agent 4: "linear-tracker" (subagent_type: worker-analyst)
 *Only spawn if Linear MCP is available*
 ```
 Query Linear for work tracking data since [LOOKBACK_DATE].
@@ -274,7 +274,7 @@ Return structured data AND insights, including the initiative health map.
 IMPORTANT: Your total output should be under 5KB of text. Summarize, don't dump raw data.
 ```
 
-#### Agent 5: "braindump-reviewer" (subagent_type: general-purpose)
+#### Agent 5: "braindump-reviewer" (subagent_type: worker-analyst)
 ```
 Check for recent braindumps since [LOOKBACK_DATE].
 Brief type: [Daily Brief / Week Start Brief (Monday)]
@@ -300,7 +300,7 @@ Return structured list of:
 4. Connections to current engineering work (for cross-referencing with GitHub/Linear)
 ```
 
-#### Agent 6: "posthog-analyst" (subagent_type: general-purpose)
+#### Agent 6: "posthog-analyst" (subagent_type: worker-analyst)
 *Only spawn if PostHog MCP is available*
 ```
 Query PostHog for HIGH-LEVEL product metrics only.

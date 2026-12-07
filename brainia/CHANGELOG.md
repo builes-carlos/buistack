@@ -3,6 +3,49 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.3.0] - 2026-12-07
+
+### Every team-mode sub-agent is a named worker, and analysis has a worker of its own
+
+A minor release: one new worker definition and retyped team modes. Nothing an existing
+instance has is lost; its next update brings the new worker and the changed skills.
+
+- **`worker-analyst` is the seventh worker.** Bounded, intermediate analysis over
+  the sources a prompt names (vault files, `gh` read commands, read-only MCP queries, web),
+  read-only on its sources, with its own scratchpad file as its only write.
+  It produces assessments, patterns, connections, scores and fit notes, each tied to its
+  evidence and labelled as input for the lead's synthesis. It never writes to the vault,
+  never mutates an external system, never produces the final deliverable and never addresses
+  the user. It carries its model tier in its YAML like the other six, and writes to the
+  session scratchpad.
+- **Team modes no longer spawn untyped sub-agents.** Eleven skills described analyst
+  sub-agents of their own (most as `subagent_type: general-purpose`), which inherit the
+  lead's top-tier model and were never covered by a worker's YAML. Each now names a worker
+  by what the work is: pure extraction to `worker-data-collector`, web search and source
+  gathering to `worker-researcher`, anything that assesses, scores, judges fit, finds
+  patterns or recommends to `worker-analyst`. Affected: `comprehensive-analysis`,
+  `meeting-transcript`, `auto-research`, `braindump`, `daily-brief`,
+  `knowledge-consolidation`, `scout`, `url-dump`, `weekly-checkin`, `front-sync` and the
+  work front's `team-brief`.
+- **Synthesis and the deliverable stay with the lead.** In `auto-research` the thread
+  template drops "Implications for [user's context]" and keeps findings, evidence,
+  perspectives and sources (with recorded facts per source: publisher, type, affiliation or
+  funding, date); the implications and the confidence levels are drawn in the lead's Phase 3. In `knowledge-consolidation` the "synthesis agent" is gone: the lead
+  combines the per-domain pattern files. In `meeting-transcript` the lead hands the workers
+  the transcript as a file path in the scratchpad. `front-sync` reads through
+  `worker-data-collector` only, no longer `worker-file-ops`.
+- **`AGENTS.md` "Dispatch" is rewritten.** The paragraph on inline sub-agents, which told the
+  lead to give each one a model at dispatch, is replaced: team modes dispatch named workers,
+  judgment goes to `worker-analyst`, synthesis and every vault write stay with the lead.
+  Worker counts and tables are updated in `AGENTS.md`, `README.md`, `SETUP.md`, `CLAUDE.md`,
+  `.cursorrules`, both plugin manifests and `marketplace-entry.json`; `brainia-update.sh`
+  gains the new file.
+
+Updating: `brainia-update.sh` / `/update-brainia` brings the worker, the skills and
+`AGENTS.md`. No path or layout changes. The Gemini and Kiro ports of the changed skills carry
+no team-mode text (they only read `agent_mode`), so they were reviewed and re-stamped
+unchanged.
+
 ## [5.2.0] - 2026-12-06
 
 ### brainia has its own installer, and installing is no longer the same verb as updating

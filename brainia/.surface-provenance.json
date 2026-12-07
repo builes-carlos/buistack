@@ -1,15 +1,15 @@
 {
   ".gemini/commands/braindump.toml": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
+    "source_sha256": "8829e855327dce684c760379638f4a6dd35e71b61d935a738817a16b10b0f188"
   },
   ".gemini/commands/daily-brief.toml": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
+    "source_sha256": "24658820a0c8a50aa0b350ee0dcdd34256b61383c84dbd67b8eb30259064cccd"
   },
   ".gemini/commands/knowledge-consolidation.toml": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
+    "source_sha256": "8b622ae282d1a574732e27ebae7be7960275b5186106e76f3440d6df01a07002"
   },
   ".gemini/commands/onboarding.toml": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
@@ -21,23 +21,23 @@
   },
   ".gemini/commands/url-dump.toml": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
+    "source_sha256": "0d2c95b3f0fb3e692d9085e63be88c28713af90eab2073e59652bfcb2ac37ff3"
   },
   ".gemini/commands/weekly-checkin.toml": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
+    "source_sha256": "669b0015ca0f4f1b6aa7a929521f9b54aab9e31bfb2242add0e5e4884976a0c0"
   },
   ".gemini/skills/braindump.md": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
+    "source_sha256": "8829e855327dce684c760379638f4a6dd35e71b61d935a738817a16b10b0f188"
   },
   ".gemini/skills/daily-brief.md": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
+    "source_sha256": "24658820a0c8a50aa0b350ee0dcdd34256b61383c84dbd67b8eb30259064cccd"
   },
   ".gemini/skills/knowledge-consolidation.md": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
+    "source_sha256": "8b622ae282d1a574732e27ebae7be7960275b5186106e76f3440d6df01a07002"
   },
   ".gemini/skills/onboarding.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
@@ -49,23 +49,23 @@
   },
   ".gemini/skills/url-dump.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
+    "source_sha256": "0d2c95b3f0fb3e692d9085e63be88c28713af90eab2073e59652bfcb2ac37ff3"
   },
   ".gemini/skills/weekly-checkin.md": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
+    "source_sha256": "669b0015ca0f4f1b6aa7a929521f9b54aab9e31bfb2242add0e5e4884976a0c0"
   },
   ".kiro/powers/brainia-braindump/POWER.md": {
     "ported_from": ".claude/skills/braindump/SKILL.md",
-    "source_sha256": "34e67f2e29f3d9e9ba6cde89a60f7851497d5ebc8ff9ad58be7b470c710d6907"
+    "source_sha256": "8829e855327dce684c760379638f4a6dd35e71b61d935a738817a16b10b0f188"
   },
   ".kiro/powers/brainia-daily-brief/POWER.md": {
     "ported_from": ".claude/skills/daily-brief/SKILL.md",
-    "source_sha256": "a7da48352ee5f5058b2108b62b453c3b779547a222632f277747d90e3f70d12f"
+    "source_sha256": "24658820a0c8a50aa0b350ee0dcdd34256b61383c84dbd67b8eb30259064cccd"
   },
   ".kiro/powers/brainia-knowledge-consolidation/POWER.md": {
     "ported_from": ".claude/skills/knowledge-consolidation/SKILL.md",
-    "source_sha256": "1d30a72557d5c47b5e65848a95474d413b780fdf74c45b2084374273865bad66"
+    "source_sha256": "8b622ae282d1a574732e27ebae7be7960275b5186106e76f3440d6df01a07002"
   },
   ".kiro/powers/brainia-onboarding/POWER.md": {
     "ported_from": ".claude/skills/onboarding/SKILL.md",
@@ -77,10 +77,10 @@
   },
   ".kiro/powers/brainia-url-dump/POWER.md": {
     "ported_from": ".claude/skills/url-dump/SKILL.md",
-    "source_sha256": "c9fe4f4c18a892af6cc685d535ce3df09eaabcaeb0d79c6188ab025423eaa51c"
+    "source_sha256": "0d2c95b3f0fb3e692d9085e63be88c28713af90eab2073e59652bfcb2ac37ff3"
   },
   ".kiro/powers/brainia-weekly-checkin/POWER.md": {
     "ported_from": ".claude/skills/weekly-checkin/SKILL.md",
-    "source_sha256": "be4560fd7d8fe96a2a2001cf85cf50a057ece393a68b4f38954f587ac08ba4ae"
+    "source_sha256": "669b0015ca0f4f1b6aa7a929521f9b54aab9e31bfb2242add0e5e4884976a0c0"
   }
 }

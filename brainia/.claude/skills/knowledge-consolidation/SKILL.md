@@ -20,7 +20,7 @@ Transform scattered insights from braindumps, daily briefs, and check-ins into c
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate scanning and pattern extraction to parallel sub-agents (e.g., one per domain: personal braindumps, professional braindumps, project-specific content, daily briefs). Each agent identifies themes and patterns, then a synthesis agent combines findings into frameworks.
+- If `agent_mode: team`: delegate scanning and pattern extraction to parallel `worker-analyst` agents (e.g., one per domain: personal braindumps, professional braindumps, project-specific content, daily briefs; use Task tool with `subagent_type: worker-analyst`). Each identifies themes and patterns, writes them to a file in the session scratchpad, and returns only a status and the path. There is no synthesis agent: the lead combines the findings into frameworks and writes them to the vault.
 - If `agent_mode: solo` (default) — handle all scanning, pattern recognition, and framework building directly. No delegation.
 
 ## Pre-Flight Check

@@ -19,7 +19,7 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — delegate content extraction, analysis, and categorization to a sub-agent while handling user interaction directly. The sub-agent fetches URL content, generates insights, and returns structured results for filing.
+- If `agent_mode: team`: delegate content extraction, analysis, and categorization to a `worker-analyst` (use Task tool with `subagent_type: worker-analyst`) while handling user interaction directly. The worker fetches URL content, generates insights, and writes structured results to a file in the session scratchpad for filing, returning only a status and the path. Filing into the vault stays with the lead.
 - If `agent_mode: solo` (default) — handle everything directly in the conversation. No delegation.
 
 ## Pre-Flight Check

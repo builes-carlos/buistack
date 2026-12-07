@@ -1,8 +1,8 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.2.0",
-  "description": "Self-evolving second brain with 12 core AI agent skills, 6 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
+  "version": "5.3.0",
+  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",
     "url": "https://github.com/huytieu"
@@ -134,7 +134,7 @@
       "Multi-device sync via iCloud (iPhone, iPad, Mac)",
       "Git version control for tracking thinking evolution",
       "Agent-surface validator for manifest/docs consistency",
-      "Six worker agents for vault I/O; dispatch and model tier defer to harnessing when installed",
+      "Seven worker agents for vault I/O and bounded analysis; dispatch and model tier defer to harnessing when installed",
       "People CRM with tiered enrichment and evidence-based profiles"
     ],
     "requirements": {
@@ -153,7 +153,7 @@
     },
     "directoryStructure": {
       ".claude/skills": "12 Claude Code skills (core, domain-agnostic)",
-      ".claude/agents": "6 worker agent definitions for specialist sessions",
+      ".claude/agents": "7 worker agent definitions for specialist sessions",
       "fronts": "front packs for life-domain personalization, detected from sibling folders",
       ".kiro/powers": "7 Kiro powers (core workflows)",
       ".gemini/commands": "7 Gemini CLI commands (core workflows)",
@@ -170,7 +170,7 @@
     "skillArchitecture": {
       "type": "agent-skills",
       "skills": 12,
-      "workerAgents": 6,
+      "workerAgents": 7,
       "frontPacks": 10,
       "invocation": "model-invoked",
       "progressiveDisclosure": true,
