@@ -59,7 +59,8 @@ Full text: `doctrine/universal.md`.
 ## Context
 - The lead's context is scarce. Quality peaks through 30%, rushes past 50%,
   hallucinates past 70%.
-- Small and located goes inline. Batch small fixes into one dispatch.
+- The lead is `Gaudi` and never builds. Small and located goes to a small-changes
+  `Faber`, with file and line. Batch small fixes into one dispatch.
 - Close a slice, take a fresh session. Leave nothing running that eats context.
 - Kill only the process you started, by its id. Never by name: the machine is shared.
 

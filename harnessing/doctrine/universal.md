@@ -252,13 +252,17 @@ inline, because dispatching it pays the exploration cost again.
 
 **Several small fixes go in one dispatch, not one each.**
 
-**A task whose location is already known goes inline.** Re-dispatching to change three
-lines costs more than the change.
+**The lead never builds, however small the change.** The lead works as `Gaudi`: it
+judges, designs, decides the topology and verifies. A change whose location is already
+known goes to a `Faber` for small changes, briefed with the exact file and line so it
+skips the exploration. What stays with the lead are the operations a subagent cannot
+run: the commits, pushes and database writes the person authorized.
 
-**A trivial fix the person asks for while testing goes inline, at once,** even when a
-builder is working the same zone. Queued behind the builder's large work, the person
-waits with it. Inline here means no fresh worktree, no clean install, no full build or
-suite: lint the file and run the check that covers the change.
+**A trivial fix the person asks for while testing goes to the small-changes `Faber` at
+once,** even when another builder is working the same zone. Queued behind the
+builder's large work, the person waits with it. Small here means no fresh worktree, no
+clean install, no full build or suite: lint the file and run the check that covers the
+change.
 
 **An agent never re-delegates.** If it receives a task, it does that task.
 
