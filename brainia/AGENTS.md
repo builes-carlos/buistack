@@ -608,10 +608,10 @@ Brainia includes 7 specialized worker agents (`.claude/agents/`) that handle dat
 
 | Agent | What it does | When it's used |
 |---|---|---|
-| **worker-data-collector** | Structured extraction from GitHub, Slack, Jira, Linear, or files | Team briefs, issue audits, data gathering |
+| **worker-data-collector** | Structured extraction from GitHub, Slack, Jira, Linear, or files | Meeting content extraction, vault searches, front-sync reading |
 | **worker-researcher** | Web research with source citations and evidence | Auto-research threads, daily brief sourcing |
 | **worker-analyst** | Bounded, read-only analysis over named sources: assessments, patterns, scores and fit notes tied to evidence, as input for the lead's synthesis | Team-mode analysis in team briefs, comprehensive analysis, meeting transcripts, knowledge consolidation |
-| **worker-file-ops** | Vault reads/writes, metadata, profile updates | Knowledge consolidation, profile maintenance |
+| **worker-file-ops** | Vault reads/writes, metadata, profile updates | Profile maintenance, file moves |
 | **worker-executor** | Pre-approved mutations (Jira transitions, Linear updates) | Team brief sync-back, issue management |
 | **worker-publisher** | Publishing to Slack, Confluence, Notion, webhooks | Brief publishing, wiki sync |
 | **brief-people-updater** | Batch-update people profiles from meetings/briefs | After team briefs, meeting processing |
