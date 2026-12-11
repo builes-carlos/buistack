@@ -8,19 +8,23 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5).** Última actualización: sesión 1, cierre (ver "Cómo retomar").
+Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5).** Última actualización: sesión 1, después del cierre: brainia 5.4.1 está en `main` (pull request #15) y 5.4.2, solo de documentación y del chequeo de anclas, queda en la rama que sigue (ver "Cómo retomar").
 
 ## Cómo retomar
 
 Para la próxima sesión, sea en la nube o en un Claude Code local:
 
 - **Rama:** `main` contiene el trabajo de la sesión hasta el pull request de brainia
-  5.4.1; se confirma con `git log origin/main`. Partir de `main`
+  5.4.1 (pull request #15), y la rama de trabajo que sigue lleva 5.4.2; se confirma con
+  `git log origin/main`. Partir de `main`
   actualizado y abrir una rama propia para el trabajo nuevo. Al terminar, la revisión
   adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
 - **Siguiente paso:** el 2 del orden de trabajo, decidir el modelo del vault (P8, con P1,
   P9 y P12). Es una decisión del autor, no de código: plantearla y esperar respuesta antes
   de tocar brainia. P24 depende de ella.
+- **Tope de palabras de las skills:** el total de lo que anuncian las skills instaladas está
+  en 952 de 1000, así que cualquier descripción de skill nueva o más larga debe liberar
+  palabras antes.
 - **Antes de dar algo por hecho,** correr todo lo que corre el gate
   (`.github/workflows/gate.yml`), para que una sesión nueva no dependa de recordar cuál
   falta. Desde la raíz: `python3 devaing/scripts/gate/doc_lint.py`,
@@ -634,8 +638,9 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   link, en dos rondas; lo que siguen sin poder resolver solos quedó como P24.
 ### Sesión 1, después del cierre
 
-Lo que sigue se hizo en la misma sesión después de escribir "Cómo retomar", a raíz de dos
-revisiones externas.
+Lo que sigue se hizo en la misma sesión después de escribir "Cómo retomar", a raíz de revisiones
+externas: la segunda (tras el pull request #12), la tercera (tras el #14), la de la lista
+del actualizador (tras el #15) y la de las referencias a títulos (después de la 5.4.1).
 
 - **Segunda revisión externa.** Confirmó cerradas la del gate y la de las validaciones, y
   P23 abierta. Señaló tres nuevas, todas comprobadas: el recorte había quedado como
@@ -682,7 +687,7 @@ revisiones externas.
     script corre el validador con `bash`. También quedaron al día el comentario del gate,
     los mensajes del script que aún decían COG y dos pendientes de "Hallazgos".
   - Título de este documento y este registro: ajustados. P23 sigue abierta.
-- **P25, la lista del actualizador.** Un verificador comprobó que `FRAMEWORK_FILES` estaba
+- **Revisión tras el #15, P25, la lista del actualizador.** Un verificador comprobó que `FRAMEWORK_FILES` estaba
   incompleta y desactualizada (ver P25). Se corrigió con 5.4.1 sin subir versión, y se
   añadió `brainia/scripts/check_framework_files.py` al gate: falla si la lista nombra un
   archivo no rastreado o si un archivo rastreado no está ni en la lista ni en las
@@ -698,3 +703,10 @@ revisiones externas.
   el README decía que nada se sobrescribe sin aprobación, y describe ahora las dos vías
   (`--force` con copia `.backup-*`, interactivo con `y`, `n`, `d`, `b`); y este documento
   se contradecía en P25 y en lo de `06-templates/`.
+- **Revisión de referencias a títulos (5.4.2).** `docs/configuration.md` citaba el título
+  "Keeping COG Updated", que ya es "Keeping brainia Updated": corregido. `doc_lint.py` de
+  devaing comprobaba que un enlace llegara a un archivo, no que su `#ancla` existiera: ahora
+  falla si ninguna cabecera del archivo destino da esa ancla (reglas de GitHub), y se probó
+  con un enlace plantado, que falla, y con el árbol real, que pasa. La entrada 5.4.0 del
+  CHANGELOG afirmaba que la skill traía `docs/`; lleva ahora una corrección que remite a
+  5.4.1, sin reescribir la historia.

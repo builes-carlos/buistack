@@ -2,7 +2,8 @@
 """devaing gate: enforce markdown link and traceability invariants across a repo's docs.
 
 Runs one check unconditionally -- every relative markdown link must resolve to
-a real file on disk -- and three more when a config file turns them on: a
+a real file on disk, and a `#anchor` on a link to a markdown file must match a
+heading there (GitHub's slug rules) -- and three more when a config file turns them on: a
 child doc must link a matching parent doc (parent_links), a doc in one lane
 must link back into named source lanes (lane_traces), and a doc must carry a
 heading with at least one EARS-style acceptance statement (ears).
@@ -120,6 +121,45 @@ def clean_link_target(raw):
     if not text or text.startswith(SKIP_TARGET_PREFIXES):
         return None
     return text
+
+
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$", re.MULTILINE)
+MD_LINK_TEXT_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+
+
+def split_anchor(raw):
+    """The '#fragment' of a raw link target, or '' when there is none."""
+    text = raw.strip()
+    if text.startswith("<"):
+        close = text.find(">")
+        text = text[1:close] if close != -1 else text[1:]
+    else:
+        pieces = text.split()
+        text = pieces[0] if pieces else ""
+    if text.startswith(SKIP_TARGET_PREFIXES) or "#" not in text:
+        return ""
+    return text.split("#", 1)[1].strip()
+
+
+def github_slug(heading):
+    """A heading's anchor under GitHub's rules: inline markup dropped, lowercased,
+    everything but letters, digits, '_', '-' and spaces removed, spaces become '-'."""
+    text = MD_LINK_TEXT_RE.sub(r"\1", heading)
+    text = re.sub(r"[`*~]|<[^>]+>", "", text).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def heading_anchors(text):
+    """Every anchor a markdown file offers, with GitHub's -1, -2 suffix on repeats.
+    Headings inside fenced code blocks are not headings."""
+    seen = {}
+    anchors = set()
+    for m in HEADING_RE.finditer(FENCE_RE.sub("", text)):
+        slug = github_slug(m.group(1))
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        anchors.add(slug if n == 0 else f"{slug}-{n}")
+    return anchors
 
 
 def resolve_link(file_rel, target):
@@ -334,13 +374,22 @@ def check_broken_links(files, file_texts):
         stripped = strip_code_spans(file_texts[f])
         resolved_targets = []
         for match in LINK_RE.finditer(stripped):
-            target = clean_link_target(match.group(1))
+            raw = match.group(1)
+            target = clean_link_target(raw)
+            anchor = split_anchor(raw)
             if target is None:
+                # `(#heading)` points into this same file.
+                if anchor and raw.strip().startswith("#") and f.endswith(".md"):
+                    if anchor.lower() not in heading_anchors(file_texts[f]):
+                        errors.append(f"BROKEN ANCHOR   {f} -> #{anchor}")
                 continue
             candidate = resolve_link(f, target)
             if os.path.exists(candidate):
                 resolved_targets.append(candidate)
                 resolved_count += 1
+                if anchor and candidate.endswith(".md") and candidate in file_texts:
+                    if anchor.lower() not in heading_anchors(file_texts[candidate]):
+                        errors.append(f"BROKEN ANCHOR   {f} -> {target}#{anchor}")
             else:
                 errors.append(f"BROKEN LINK   {f} -> {target}")
         link_index[f] = resolved_targets

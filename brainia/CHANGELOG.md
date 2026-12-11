@@ -3,6 +3,16 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.4.2] - 2026-12-11
+
+### Documentation fixes
+
+- **`docs/configuration.md` cited a README heading that no longer exists** ("Keeping COG
+  Updated", now "Keeping brainia Updated"). It now names the old changelog entries instead.
+- **`devaing`'s `doc_lint.py` now checks `#anchors`.** A relative link to a markdown file, or
+  to a heading in the same file, fails when no heading there matches (GitHub's slug rules).
+- **The 5.4.0 entry** carries a correction where it said the update skill brought `docs/`.
+
 ## [5.4.1] - 2026-12-11
 
 ### update-brainia drives the update script instead of redoing it
@@ -91,7 +101,7 @@ starts cold, about 13,000 tokens before the first call. They are now about 700 w
   `docs/vault-structure.md`, `docs/workers.md` and `docs/configuration.md`, read when a task
   needs them. The per-command description was dropped: it already lives in each `SKILL.md`, and
   `docs/commands.md` keeps one line per command with where its output lands.
-- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance.
+- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance. (Correction, see 5.4.1: the skill did not work inside buistack and stopped when versions matched, so only the script did this.)
   An instance on an older version keeps its long `AGENTS.md` until it updates. This is a
   minor release so the version moves: the skill stops at "versions match", and on 5.3.0 it
   would have told an instance it was up to date and never brought the new pages.
