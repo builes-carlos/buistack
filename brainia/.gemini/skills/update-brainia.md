@@ -26,7 +26,7 @@ If versions match, tell the user everything is up to date. Done.
 
 ### 3. Identify Changed Framework Files
 Compare each framework file against upstream:
-- Core docs: `README.md`, `SETUP.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md`, `CONTRIBUTING.md`
+- Core docs: `README.md`, `SETUP.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, and `docs/*.md` (the pages `AGENTS.md` points to)
 - Skills: `.claude/skills/*/SKILL.md`, `.kiro/powers/*/POWER.md`
 - Gemini: `.gemini/commands/*.toml`, `.gemini/skills/*.md`
 - Config: `.claude-plugin/plugin.json`, `marketplace-entry.json`, `.gitignore`

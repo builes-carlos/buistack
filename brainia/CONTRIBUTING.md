@@ -50,10 +50,10 @@ We welcome ideas for new features or improvements:
    - YAML frontmatter with `name`, `description`, and `model` (the working model for I/O workers, in harnessing's tier terms; the YAML carries the concrete model name the runtime needs. Reasoning stays with the lead, not a worker)
    - Clear capability list and output rule
    - Add the file to `FRAMEWORK_FILES` in `brainia-update.sh`
-   - Document in `AGENTS.md` under "Worker Agents"
+   - Document in `docs/workers.md`
 2. **Skills**: New skills should be added in every surface that claims to support them:
    - `.claude/skills/[name]/SKILL.md` - Claude Code format (required; include `front` and `integrations` in frontmatter)
-   - `AGENTS.md` - Universal documentation (required)
+   - `docs/commands.md` - Universal documentation (required)
    - `.claude-plugin/plugin.json` - Packaged skill manifest (required)
    - `.kiro/powers/brainia-[name]/POWER.md` - Kiro format (if Kiro supports the skill)
    - `.gemini/commands/[name].toml` + `.gemini/skills/[name].md` - Gemini CLI format (if Gemini supports the skill)
@@ -193,13 +193,14 @@ You are a [role]. Your job is [single responsibility].
 - [domain-specific rules]
 ```
 
-### Universal Documentation (`AGENTS.md`)
+### Universal Documentation (`docs/commands.md`)
 
-Add new skills under "## Available Commands" with:
-- Command name and triggers
-- Description and purpose
-- What it does (numbered list)
-- Output locations
+Add new skills to the command table with:
+- Command name and when to use it (triggers)
+- Output location
+- Path of the procedure (`SKILL.md`)
+
+`AGENTS.md` and `CLAUDE.md` are always loaded and share a 770-word cap, so a skill adds one line to `docs/commands.md`, never prose to `AGENTS.md`.
 
 ### Template Files
 

@@ -2,13 +2,13 @@
 
 Gemini es uno más de los agentes usados en este repo. Los comandos y reglas compartidos viven en **AGENTS.md**; este archivo solo agrega lo propio de `.gemini/`.
 
-Estás operando dentro de un segundo cerebro **Brainia**. Rol, estructura del vault, perfil del usuario y configuración: `AGENTS.md`.
+Estás operando dentro de un segundo cerebro **Brainia**. Reglas siempre cargadas: `AGENTS.md`. Estructura del vault: `docs/vault-structure.md`; configuración: `docs/configuration.md`.
 
 ## Available Skills
 
 Use `/onboarding`, `/braindump`, `/daily-brief`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump` or `/update-brainia` to invoke Brainia skills. Each has a detailed playbook in `.gemini/skills/`, and each has a command definition in `.gemini/commands/`.
 
-The rest of the skills are not packaged for Gemini; the shared definitions are in `AGENTS.md`.
+The rest of the skills are not packaged for Gemini; the shared definitions are in `docs/commands.md`.
 
 ## Rules
 

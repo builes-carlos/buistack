@@ -10,7 +10,55 @@ was learned is written down".
 | [devaing](devaing/) | Building software: phases, epics, vertical slices, tests, the road to production | You are building something real and the second session always costs more than the first |
 | [brainia](brainia/) | The human's own operating system: a vault, life and work fronts, durable memory | You want what you learn to survive the session it happened in |
 
-## Start here
+## If you are an agent given this link
+
+Someone handed you this repository so you would set something up for them. Answer in
+their language. Do this, in order.
+
+1. **Find the need**, from what they said or with one question, and pick the module by it:
+
+   | They want | Module | What you need |
+   |---|---|---|
+   | To organize their work or life and keep what they learn | brainia | a shell; without one, step 3's second route |
+   | To build software | devaing | a shell, git and `gh` |
+   | Their agent to stop overdoing, forgetting or overspending | harnessing | a shell, and Claude Code, Codex or Gemini |
+
+   Take only what the need asks for; two needs, two modules. A module they do not need is
+   not installed. "Start here" below is advice for a person choosing alone, not for you.
+2. **Look before creating.** A brainia instance is any folder holding
+   `vault/me/MY-PROFILE.md`; if one exists, use it and never start a parallel one.
+   harnessing reports its own state with `python install.py --check`.
+3. **Pick the route your tools allow.**
+   - *With a shell and a filesystem:* clone this repository and run the module's
+     installer from its README (in Claude Code, the plugin marketplace works too).
+     Installers take effect after the agent restarts: tell the person, and continue in
+     the new session with the module's setup skill, `/harnessing-init`, `/devaing-init`,
+     or `/onboarding` inside a brainia instance.
+   - *With only a connector to a folder (a Drive, for instance):* nothing installs, and
+     a guided path for this is planned but does not exist yet. Until then, a tree of
+     `.md` files is what has worked. Do not copy brainia's `vault/` layout: that is the
+     full module and needs a shell. Write one file first to check the connector can create
+     files; if it cannot, give the person the text to paste instead. Ask how they work
+     (what they do, for whom, where their records live, what worries them), never to pick a
+     role from a list. Then write, inside the folder they gave you:
+     - `AGENTS.md` at the top: who they are, what applies everywhere, and the reading
+       order (this file, then the area's, then the project's).
+     - One subfolder per area of their life or work (`business/`, `personal-finances/`),
+       each with an `AGENTS.md` holding only what is true for that area.
+     - One subfolder per project inside its area, the same way.
+
+     A level never repeats the one above; the full rules are the layer contract in
+     [harnessing/structure/README.md](harnessing/structure/README.md). Data files
+     (spreadsheets, PDFs) stay where they are and a note points to them. Nothing loads the
+     top file on its own, so ask the person to add "read `<folder>/AGENTS.md` before
+     answering" to their assistant's instructions.
+4. **Keep to these** whatever the route: ask before installing anything or writing
+   outside a folder they named. Never put third parties' sensitive data (patients',
+   clients') in an instruction or note file, and name clients by alias; the person's own
+   data is theirs to decide. Nothing about them goes back into this repository, which is
+   public.
+
+## Start here, if you are a person
 
 If you only take one, take **harnessing**. It is the smallest, it needs nothing else,
 and it changes every session you have afterwards rather than only the ones about code.
@@ -63,13 +111,14 @@ The doctrine says instruction is not enforcement, so this repository runs a gate
 every push rather than asking anyone to remember: the documentation lint, skill
 integrity, that the installer runs, that every manifest resolves, that the agent
 surfaces stay in step and that each adaptation was reviewed after its source changed,
-a cap on how much context the doctrine and the skill descriptions can cost, no tracked
-binaries, no byte order marks, and nothing private in any blob or message anywhere in
-history.
+a cap on how much context the doctrine, brainia's always-loaded instructions and the
+skill descriptions can cost, no tracked binaries, and no byte order marks.
 
-Most of those exist because they caught something. The last one caught the worst of it:
-an early version of the gate carried the list of private names hardcoded, in a public
-repository.
+Most of those exist because they caught something. One thing is deliberately not on the
+list: that nothing private is in any blob or message in history. An earlier gate checked
+it, but the check needs the list of private names, and that list cannot live in a public
+repository. Without it the step only gave a false green, so it was removed. That rule is
+kept by what gets committed, not by a check.
 
 ## Versions
 

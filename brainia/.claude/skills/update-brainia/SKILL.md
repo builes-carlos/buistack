@@ -48,7 +48,7 @@ git diff HEAD..upstream/main -- <file>
 ```
 
 **Framework files** (safe to update — never contain user content):
-- Core docs: `README.md`, `SETUP.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md`, `CONTRIBUTING.md`
+- Core docs: `README.md`, `SETUP.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, and `docs/*.md` (the pages `AGENTS.md` points to)
 - Skills: `.claude/skills/*/SKILL.md`
 - Powers: `.kiro/powers/*/POWER.md`
 - Gemini: `.gemini/commands/*.toml`, `.gemini/skills/*.md`

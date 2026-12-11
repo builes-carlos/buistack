@@ -72,6 +72,10 @@ FRAMEWORK_FILES=(
   "BRAINIA-VERSION"
   "brainia-update.sh"
   "docs/AGENT-SUPPORT.md"
+  "docs/commands.md"
+  "docs/vault-structure.md"
+  "docs/workers.md"
+  "docs/configuration.md"
   ".github/MARKETPLACE.md"
   "scripts/validate-agent-surface.sh"
 

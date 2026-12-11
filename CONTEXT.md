@@ -30,9 +30,12 @@ delivers on its own. What each one is, and how to install it, is in
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
 - The root holds only what spans modules: the gate, and `scripts/` for checks that run
-  against all three (install contract conformance, leak scan). A check about one module
+  against all three (install contract conformance). A check about one module
   lives inside that module.
-- Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root.
+- Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root:
+  the root `README.md` is the entry for a person and for an agent given only the link
+  (its section "If you are an agent given this link" routes by need and by what the
+  agent's tools allow), so no session working inside a module pays for it.
 
 ## Key constraints
 
