@@ -19,8 +19,8 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   `#anchor` on a link to a markdown file in the scan, or on a same-file `(#x)` link, must match
   an ATX or setext heading or an explicit `id=` /
   `name=` in that file. The heading text is reduced the way GitHub renders it before slugging
-  (inline and reference links to their text, entities decoded, `*` and word-edge `_` emphasis
-  dropped, repeats suffixed -1, -2); YAML frontmatter is not a heading; percent-encoding is decoded, and headings inside ``` or ~~~ fences do
+  (inline and reference links to their text, real HTML tags dropped before entities are decoded, `*` and word-edge `_` emphasis
+  dropped, repeats suffixed -1, -2); a valid, closed YAML frontmatter block is not a heading (a leading `---` thematic break is); percent-encoding is decoded, and headings inside ``` or ~~~ fences do
   not count. Inline links, reference definitions (`[r]: target`, footnotes excluded) and
   `<a href>` are read. Not checked: anchors on non-markdown targets or files outside the
   scan, URLs, bare autolinks and other HTML.

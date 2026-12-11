@@ -41,7 +41,7 @@ Each target path must exist. When the target is a markdown file in the scan, or 
 link is a same-file `(#x)`, its `#anchor` must match one of: an ATX or setext heading
 (GitHub slug: inline and reference links reduced to their text, entities decoded,
 emphasis with * and word-edge _ dropped, lowercase, punctuation dropped, spaces to '-',
-repeats get -1, -2; YAML frontmatter is not a heading), or
+repeats get -1, -2; a leading YAML frontmatter block, valid and closed, is not a heading), or
 an explicit `id="..."` / `name="..."` in the file. Percent-encoded anchors are decoded
 first, and the comparison is case-insensitive. Headings inside ``` or ~~~ fences and
 code spans do not count, and links inside them are not read. Not checked: anchors on
@@ -161,26 +161,39 @@ def split_anchor(raw):
 
 REF_LINK_RE = re.compile(r"!?\[([^\]]*)\]\[[^\]]*\]")
 EMPH_UNDERSCORE_RE = re.compile(r"(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)")
-FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+YAML_LINE_RE = re.compile(r"^(?:\s*|\s*#.*|[A-Za-z_][\w .-]*:(?:\s.*)?|\s*-(?:\s.*)?|\s+\S.*)$")
+
+
+def strip_frontmatter(text):
+    """Drop a leading YAML frontmatter block, but only when it looks like one: it closes,
+    and every line inside is blank, a comment, `key: value`, a list item or an indented
+    continuation. A file that opens with a `---` thematic break and has another `---` later
+    is read as ordinary markdown."""
+    m = FRONTMATTER_RE.match(text)
+    if m and all(YAML_LINE_RE.match(line) for line in m.group(1).split("\n")):
+        return text[m.end():]
+    return text
 
 
 def github_slug(heading):
     """A heading's anchor the way GitHub derives it from the rendered text: inline and
     reference links reduced to their text, entities decoded, emphasis (* and word-edge _),
-    code backticks and HTML tags dropped, then lowercased, everything but letters, digits,
+    code backticks and real HTML tags dropped (before entities are decoded, so `&lt;tag&gt;` stays text), then lowercased, everything but letters, digits,
     '_', '-' and spaces removed, and spaces turned into '-'."""
     text = MD_LINK_TEXT_RE.sub(r"\1", heading)
     text = REF_LINK_RE.sub(r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)  # real tags first: a decoded &lt;tag&gt; stays text
     text = html.unescape(text)
     text = EMPH_UNDERSCORE_RE.sub(r"\1", text)
-    text = re.sub(r"[`*~]|<[^>]+>", "", text).strip().lower()
+    text = re.sub(r"[`*~]", "", text).strip().lower()
     return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
 
 
 def heading_anchors(text):
     """Every anchor a markdown file offers: ATX and setext headings (with GitHub's -1, -2
     suffix on repeats) and explicit id= / name= attributes. Fenced code is ignored."""
-    body = FENCE_RE.sub("", FRONTMATTER_RE.sub("", text, count=1))
+    body = FENCE_RE.sub("", strip_frontmatter(text))
     found = [(m.start(), m.group(1)) for m in HEADING_RE.finditer(body)]
     found += [(m.start(), m.group(1)) for m in SETEXT_RE.finditer(body)]
     seen = {}
@@ -555,7 +568,7 @@ def main():
         print_failure(
             errors,
             [
-                "Fix the flagged files -- resolve broken links, add the missing",
+                "Fix the flagged files -- resolve broken links and anchors, add the missing",
                 "parent/lane links, or add EARS acceptance criteria -- and re-run.",
             ],
         )
@@ -565,7 +578,7 @@ def main():
     if skipped:
         summary += f", {len(skipped)} opted out of rule checks"
     if compiled_config is None:
-        note = f"broken-link check only -- no {config_path}"
+        note = f"link and anchor check only -- no {config_path}"
     else:
         parts = []
         if compiled_config["parent_links"]:
