@@ -2,7 +2,7 @@
 """
 PreToolUse guard: blocks the Read tool on raw LLM-export artifacts.
 
-Rationale (`AGENTS.md`, "Worker Agents"): the lead session plans and synthesizes; bulk
+Rationale (`docs/workers.md`): the lead session plans and synthesizes; bulk
 data collection is delegated to workers that extract via a script and
 write findings to a file. Pulling a 76MB export or a 1,500-line chat log
 straight into a reasoning context is exactly the context-rot waste the
@@ -47,7 +47,7 @@ def main() -> int:
 
     reason = (
         "Blocked: raw LLM-export reads must not enter a reasoning session "
-        "(AGENTS.md, Worker Agents). Delegate to the worker-data-collector agent: it "
+        "(docs/workers.md). Delegate to the worker-data-collector agent: it "
         "extracts with a python/Bash script that WRITES the signal to "
         "{slug}-findings.md in the session scratchpad and returns only the path. Then Read that "
         "small findings file and synthesize. Do not Read the raw export here."

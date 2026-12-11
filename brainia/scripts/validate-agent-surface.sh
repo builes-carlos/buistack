@@ -116,10 +116,10 @@ while IFS=$'\t' read -r name path; do
     record_failure "Manifest path missing for $name → $path"
   fi
 
-  if grep -Fq "### /$name" AGENTS.md; then
-    ok "AGENTS.md documents /$name"
+  if grep -Fq "\`/$name\`" docs/commands.md; then
+    ok "docs/commands.md documents /$name"
   else
-    record_failure "AGENTS.md is missing /$name"
+    record_failure "docs/commands.md is missing /$name"
   fi
 done < "$manifest_tmp"
 

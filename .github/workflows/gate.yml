@@ -119,6 +119,17 @@ jobs:
               if n > cap:
                   bad.append(f"{f} is {n} words, over its published cap of {cap}")
 
+          # Brainia's always-loaded instruction files: loaded in every session of an
+          # instance whether or not any command runs, so they carry their own cap.
+          # Anything longer belongs in brainia/docs/, read when a task needs it.
+          brainia_cap = 770
+          brainia_words = sum(len(pathlib.Path(f).read_text(encoding="utf-8").split())
+                              for f in ("brainia/AGENTS.md", "brainia/CLAUDE.md"))
+          print(f"brainia/AGENTS.md + CLAUDE.md: {brainia_words} words (cap {brainia_cap})")
+          if brainia_words > brainia_cap:
+              bad.append(f"brainia/AGENTS.md + CLAUDE.md are {brainia_words} words, over "
+                         f"the cap of {brainia_cap}. Move the detail to brainia/docs/.")
+
           # Every installed skill's name and description sits in the system prompt of
           # every session, because that is how an agent knows the skill exists. It is
           # resident whether or not the skill ever fires, so it is part of the standing

@@ -29,7 +29,7 @@ This is the mechanism that lets Brainia learn what happened downstream **without
 
 > **The sibling folder is read-only, and the vault never receives its working files.**
 
-Never copy a source artifact into the vault. Never move working files in. Part A writes nothing. What Part B writes is a **distilled promotion that cites the source and points back at it**. If a sibling artifact is large, the note gets shorter, not the vault fatter. See the Vault Structure rules in `AGENTS.md`.
+Never copy a source artifact into the vault. Never move working files in. Part A writes nothing. What Part B writes is a **distilled promotion that cites the source and points back at it**. If a sibling artifact is large, the note gets shorter, not the vault fatter. See the Vault Structure rules in `docs/vault-structure.md`.
 
 ## Agent Mode Awareness
 
@@ -37,7 +37,7 @@ Never copy a source artifact into the vault. Never move working files in. Part A
 - If `agent_mode: team`, delegate the reading to a `worker-data-collector` sub-agent (`subagent_type: worker-data-collector`), one per front. Each worker writes its extraction to `front-sync-<front_id>.md` in the session scratchpad and returns only a status plus the path. The lead session reads those files and does the distillation and judgment.
 - If `agent_mode: solo` (default) — read and distill directly.
 
-Reading many artifacts is data collection, so it belongs to a worker (see `AGENTS.md`, "Worker Agents"). Deciding what is worth keeping is judgment, so it stays with the lead. This applies doubly to the durable-knowledge pass: a worker may read `mines_durable` artifacts and list candidate claims, but the admission filter, the scope proposal, and the dedup check are judgment calls the lead makes itself, never delegated.
+Reading many artifacts is data collection, so it belongs to a worker (see `docs/workers.md`). Deciding what is worth keeping is judgment, so it stays with the lead. This applies doubly to the durable-knowledge pass: a worker may read `mines_durable` artifacts and list candidate claims, but the admission filter, the scope proposal, and the dedup check are judgment calls the lead makes itself, never delegated.
 
 ## Pre-Flight Check
 

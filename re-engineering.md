@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras fijar el tope de contexto (D12).
+Estado: **diseño abierto; implementado solo el recorte de contexto (paso 9, D12).** Última actualización: sesión 1, tras el recorte de `AGENTS.md`.
 
 ## Por qué
 
@@ -63,7 +63,7 @@ Lo que enseña el caso:
 | D9 | Un negocio propio se modela como un proyecto plano en el vault, con un frente físico que guarda sus fuentes. No se añaden niveles dentro del proyecto por ahora | Es el patrón que brainia ya usa para el software, y el caso se mapeó sin doblarlo. Provisional hasta que un proyecto lo ponga a prueba |
 | D10 | **Otros proyectos se citan como inspiración, nunca como fuente, y no se reutilizan sus skills ni su código Python.** Lo que se tome de una idea se reescribe desde cero. Mientras quede texto o código derivado, se conservan los avisos de copyright y de licencia que lo cubren | Da a buistack identidad propia y evita arrastrar el estilo, las marcas y el contenido de otros productos. Ver la sección "Procedencia y reutilización" para el inventario y la advertencia de licencia |
 | D11 | **El criterio de diseño es el coste en contexto (tokens), no el alcance del producto.** No se busca monetizar ni cubrir más casos: se busca que lo que se carga siempre sea mínimo y que el resto se cargue solo cuando se necesita. Cada pieza nueva o heredada se mide contra eso | Es lo que el autor quiere optimizar. Y la medición mostró que el coste no está donde se suponía (ver "Coste en contexto") |
-| D12 | **Tope de 770 palabras para lo siempre cargado de una sesión de brainia:** `CLAUDE.md` y `AGENTS.md` de la instancia, sumados. Es la cifra de la doctrina condensada de harnessing y equivale a unos 1.000 tokens. No incluye las descripciones de skills, que ya tienen su propio tope compartido en el gate | Decidido por el autor. Hoy son unas 7.200 palabras, así que el tope exige mover casi todo a archivos que se cargan solo al necesitarlos. **Aún no está activo en el gate** (ver P22) |
+| D12 | **Tope de 770 palabras para lo siempre cargado de una sesión de brainia:** `CLAUDE.md` y `AGENTS.md` de la instancia, sumados. Es la cifra de la doctrina condensada de harnessing y equivale a unos 1.000 tokens. No incluye las descripciones de skills, que ya tienen su propio tope compartido en el gate | Decidido por el autor. Cumplido y **activo en el gate** (paso "Context footprint stays honest"): `AGENTS.md` y `CLAUDE.md` suman 703 palabras, frente a las 7.200 de antes. Ver P22 |
 
 ## Arquitectura objetivo
 
@@ -140,7 +140,7 @@ responda bien si se leyó el padre.
 | P19 | Tipos de nota para trabajo de negocio. La convención de nombres pide un prefijo de tipo y ninguno del núcleo encaja con "cómo funciona el negocio" (en la Prueba 1 se inventaron `proceso-`, `contexto-` y `analisis-`). La nota hub de proyecto solo ofrece "What is this project?" | Dos o tres tipos nuevos en el núcleo y una plantilla de hub que recoja procesos, restricciones y estado. Es el aterrizaje de la entrevista (P7) |
 | P20 | Las skills externas que devaing invoca si están instaladas (`grill-me` y otras de Pocock, agentes de Compound Engineering) y que `AGENTS.md` de brainia también nombra (`grill-me`). D10 prohíbe reutilizarlas, pero invocar una skill ajena que el usuario ya tiene no es copiarla. Sin embargo "no referenciar otros proyectos como fuente" podría incluir dejar de nombrarlas | Sin decidir. Opciones: mantener la invocación opcional con respaldo en línea (como hoy), o sustituirla por una entrevista propia sin mencionar nada externo. Decisión del autor |
 | P21 | Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. Resolver primero el origen y la licencia de `devaing/scripts/` |
-| P22 | Cómo cumplir D12. Hoy `AGENTS.md` tiene unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
+| P22 | **Resuelta en lo esencial** (ver "Resultado del recorte" en Coste en contexto). Cómo cumplir D12. Hoy `AGENTS.md` tiene unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
 
 ## Hallazgos de la lectura de brainia
 
@@ -365,6 +365,46 @@ comparar piezas, no para facturar.
 - Las propuestas de este documento (entidades, ficha de personas, tipos de nota)
   **añaden** contexto si no se acotan.
 
+### Resultado del recorte
+
+`AGENTS.md` (4.138 bytes) y `CLAUDE.md` (606) suman 4.744 bytes, unos **1.200 tokens por
+agente**, frente a 52.348 bytes y unos 13.000 antes: una reducción de alrededor del 91%.
+Medido con `context_weight.py` sobre una instancia nueva creada con `install.py --instance`
+y con `HOME` aislado. La instancia trae `docs/` porque el instalador copia la carpeta entera.
+
+Qué quedó siempre cargado: identidad, frente y proyecto, la regla de enrutado, la frontera
+de escritura, brain-first y citas, workers, integraciones, la lista de comandos y los
+punteros a lo que se lee a demanda. Qué pasó a `docs/` (se lee solo al necesitarlo):
+
+| Archivo | Contenido |
+|---|---|
+| `docs/commands.md` | Una línea por comando (cuándo usarlo, dónde cae la salida, ruta de su `SKILL.md`), el inicio rápido y "de la idea a la memoria". Es el índice para los agentes sin skills nativas |
+| `docs/vault-structure.md` | Frentes, estructura completa del vault, frontera de escritura con el hook, CRM de personas. Texto movido tal cual |
+| `docs/workers.md` | Agentes de trabajo, despacho y regla de salida. Texto movido tal cual |
+| `docs/configuration.md` | Identidad, integraciones, configuración, paquetes de frente, versión, formato de tareas, filosofía. Texto movido tal cual |
+
+**Qué se perdió o cambió, para que se vea:**
+- Se eliminó la descripción de cada comando de `AGENTS.md` (unas 3.000 palabras). Vive en
+  cada `SKILL.md`; el índice conserva la salida y la ruta. Un agente sin skills nativas
+  tiene ahora que abrir el `SKILL.md` para el procedimiento, que antes tenía resumido.
+- El detalle de las reglas ya no está siempre cargado: el agente lo lee si la tarea lo pide.
+  Es instrucción, no cumplimiento, como dice la doctrina: no hay forma de comprobar que lo leyó.
+  Para mitigarlo, lo que causa daño si se ignora (la frontera de escritura, los datos
+  sensibles de terceros, citar las fuentes) se quedó en `AGENTS.md`.
+
+**Cambios que el recorte arrastró** (todos comprobados con los validadores del repo):
+`validate-agent-surface.sh` ahora comprueba `docs/commands.md` en lugar de `AGENTS.md`;
+`brainia-update.sh` y la skill `update-brainia` (y su port de Gemini, resellado con
+`check_surface_provenance.py --update`) traen `docs/*.md`; el hook global
+`guard-bulk-extraction.py` apunta a `docs/workers.md`, así que un hook ya instalado se
+reporta como caduco hasta repetir `install.py`; el gate suma el tope.
+
+**Dos huecos que el recorte no cierra:**
+- `.cursorrules` duplica por su cuenta el contenido de `AGENTS.md` y dice "17 skills".
+  Está fuera del alcance de D12 y sigue sin sincronizarse.
+- Una instancia ya instalada conserva su `AGENTS.md` largo hasta actualizarse, y la
+  skill de actualización antigua no trae `docs/`. Solo el script o la skill nueva lo hacen.
+
 ## Procedencia y reutilización
 
 D10 pide que el stack no reutilice skills ni código de otros proyectos. Esto es lo que hoy
@@ -433,7 +473,7 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 6. Fuente única de las plantillas de capa, incluidas las neutras (P2, P17).
 7. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
 8. Revisar el tamaño de brainia (P6).
-9. Contexto (D11, D12, P22): recortar `AGENTS.md` y `CLAUDE.md` hasta 770 palabras, añadir índices a demanda, y entonces activar el tope en el gate. Conviene hacerlo antes de reescribir las skills, porque define cuánto puede pesar cada una.
+9. Contexto (D11, D12, P22): **hecho en la sesión 1.** `AGENTS.md` y `CLAUDE.md` pasaron de unas 7.200 a 703 palabras, con índices a demanda en `docs/` y el tope activo en el gate. Queda sincronizar `.cursorrules` y decidir cuánto puede pesar cada skill al reescribirlas.
 10. Procedencia (D10): investigar el origen y la licencia de `devaing/scripts/`, ampliar `SOURCES.md` a COG y gbrain, y reescribir lo derivado según P21. Los avisos de licencia se conservan hasta terminar.
 
 ## Lo que no se sabe
@@ -528,4 +568,13 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   sesión de brainia. Se comprobó que hoy son unas 7.200 y que la sección de estructura del
   vault sola ya lo supera, así que el tope exige mover casi todo a archivos a demanda. No
   se activó en el gate: habría puesto el CI en rojo hasta hacer el recorte.
-- Sin implementar nada en brainia. Este archivo es lo único creado.
+- **Recorte de contexto (D12 cumplido).** Se redactó un `AGENTS.md` de 612 palabras y un
+  `CLAUDE.md` de 91, y se movió el resto a `docs/commands.md`, `vault-structure.md`,
+  `workers.md` y `configuration.md`. Se actualizaron el validador, el actualizador, la skill
+  `update-brainia` y su port, el manifiesto, el hook global, `GEMINI.md`, el README, SETUP,
+  CONTRIBUTING y AGENT-SUPPORT, y se añadió una nota `[Unreleased]` al CHANGELOG sin subir
+  de versión. Pasan `validate-agent-surface.sh`, `check_surface_provenance.py`, las 47
+  pruebas de hooks, `check_install_contract.py`, `doc_lint` y el paso del gate corrido en
+  local. Un fallo propio por el camino: nombrar el archivo `worker-agents.md` chocaba con la
+  comprobación que prohíbe `agents.md` en minúsculas; se renombró a `workers.md`.
+- Fuera de esto, no se ha tocado nada más de brainia.

@@ -9,7 +9,7 @@ This document is the packaging contract: it tells contributors and maintainers w
 | Surface | Shipped format | Coverage | Status |
 |---|---|---:|---|
 | Claude Code | `.claude/skills/*/SKILL.md` | 12 core skills | Full native surface |
-| Universal agent docs | `AGENTS.md` | 12 core commands | Full documented fallback |
+| Universal agent docs | `AGENTS.md` + `docs/commands.md` | 12 core commands | Full documented fallback |
 | Kiro | `.kiro/powers/*/POWER.md` | 7 powers | Core workflows only |
 | Gemini CLI | `.gemini/commands/*.toml` + `.gemini/skills/*.md` | 7 commands | Core workflows only |
 
@@ -51,7 +51,7 @@ Today, **Kiro** and **Gemini CLI** are core surfaces.
 If you add, remove, rename, or materially change a public Brainia skill:
 
 1. Update the **Claude skill** in `.claude/skills/`
-2. Update **`AGENTS.md`** for the universal surface
+2. Update **`docs/commands.md`** for the universal surface
 3. Update **`.claude-plugin/plugin.json`** so marketplace metadata stays truthful
 4. Update **README / SETUP / this file** if counts or support levels change
 5. If the skill is supported natively in Kiro or Gemini, update those files too
@@ -70,7 +70,7 @@ The validator checks:
 - manifest JSON validity
 - declared skill paths in `.claude-plugin/plugin.json`
 - plugin skill count vs actual shipped Claude skills
-- `AGENTS.md` coverage for all manifest skills
+- `docs/commands.md` coverage for all manifest skills
 - common packaging drift like `agents.md` vs `AGENTS.md`
 
 ## Safe Update Workflow

@@ -3,6 +3,26 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [Unreleased]
+
+### The always-loaded instructions fit in 770 words
+
+`AGENTS.md` (7,051 words) plus `CLAUDE.md` loaded in every session and in every sub-agent that
+starts cold, about 13,000 tokens before the first call. They are now about 700 words together
+(about 1,200 tokens), and a gate step keeps them under 770.
+
+- `AGENTS.md` keeps the rules that must always hold: identity, front and project, where things
+  go (the routing rule), the write boundary, brain-first and citation, workers, integrations.
+- The rest moved, unchanged where it was prose that still applies, to `docs/commands.md`,
+  `docs/vault-structure.md`, `docs/workers.md` and `docs/configuration.md`, read when a task
+  needs them. The per-command description was dropped: it already lives in each `SKILL.md`, and
+  `docs/commands.md` keeps one line per command with where its output lands.
+- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance.
+  An instance on an older version keeps its long `AGENTS.md` until it updates.
+- `validate-agent-surface.sh` checks `docs/commands.md` for every core command, no longer
+  `AGENTS.md`. The machine-global guard hook's deny message points at `docs/workers.md`, so an
+  installed copy reports itself stale until `python install.py` is run again.
+
 ## [5.3.0] - 2026-12-07
 
 ### Every team-mode sub-agent is a named worker, and analysis has a worker of its own

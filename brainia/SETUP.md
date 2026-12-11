@@ -78,7 +78,7 @@ That's it! You now have a working second brain.
   - `.claude/skills/` - 12 core Claude Code skills (domain-agnostic)
   - `.kiro/powers/` - 7 Kiro powers (core workflows)
   - `.gemini/commands/` + `.gemini/skills/` - 7 Gemini CLI commands (core workflows)
-  - `AGENTS.md` - 17 documented commands for Codex and other agents
+  - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
 - Onboarding will create your personalized directory structure
 - You can validate the packaged agent surfaces anytime with `./scripts/validate-agent-surface.sh`
 
@@ -374,13 +374,13 @@ touch .kiro/powers/my-power/POWER.md
 
 ### For Other Agents
 
-Edit `AGENTS.md` to add or modify skill documentation. This file serves as universal documentation that any AI agent can read.
+Edit `docs/commands.md` to add or modify skill documentation. `AGENTS.md` points to it and stays small because it is loaded in every session.
 
 ### Keeping Skills in Sync
 
 When you modify a skill, update every shipped surface that claims to support it:
 1. `.claude/skills/[name]/SKILL.md` - Claude Code (required)
-2. `AGENTS.md` - Universal documentation (required)
+2. `docs/commands.md` - Universal documentation (required)
 3. `.claude-plugin/plugin.json` - Marketplace/package manifest (required)
 4. `.kiro/powers/cog-[name]/POWER.md` - Kiro (if that surface supports the skill)
 5. `.gemini/commands/[name].toml` + `.gemini/skills/[name].md` - Gemini CLI (if that surface supports the skill)
