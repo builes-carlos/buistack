@@ -570,15 +570,19 @@ git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
 bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
 ```
 
-The script is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was.
+If `upstream` points at a fork you keep on purpose, do not repoint it: leave it, and set `BRAINIA_REMOTE_URL` (and `BRAINIA_REMOTE_PATH_PREFIX`) in `.brainia-update.local` to that fork instead (see the top of `brainia-update.sh`). The script is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was.
 
 If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`. Restore them from the oldest backup of each, because if the old script ran more than once the newer backups already hold overwritten content:
 
 ```bash
+ts=$(date +%Y%m%d-%H%M%S)
 for f in .gitignore vault/fronts/people/README.md 06-templates/people-profile-template.md; do
+  cp "$f" "$f.pre-restore-$ts"
   cp "$(ls -1 "$f".backup-* | head -n 1)" "$f"
 done
 ```
+
+Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so nothing you wrote after the old update is lost.
 
 ### What Gets Updated vs What Doesn't
 

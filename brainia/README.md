@@ -251,7 +251,13 @@ brainia separates **framework files** (skills, docs, scripts) from **your conten
 |---|---|
 | AI Agent (any) | "Update brainia" or `/update-brainia` |
 | Shell script | `bash brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
-| Manual Git | `git fetch upstream main`, then per file `git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new` (a failed read leaves your file alone; not `git checkout`, which writes one level off in buistack); see [SETUP.md](SETUP.md) Method 3 |
+| Manual Git | `git fetch upstream main`, then per file the command below (not `git checkout`, which writes one level off in buistack); see [SETUP.md](SETUP.md) Method 3 |
+
+The manual per-file command, which writes to a temporary file first so a failed read leaves your file alone:
+
+```bash
+git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new
+```
 
 Check your version: `cat BRAINIA-VERSION`  
 Validate packaged surfaces: `bash scripts/validate-agent-surface.sh`
