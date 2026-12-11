@@ -63,13 +63,14 @@ The doctrine says instruction is not enforcement, so this repository runs a gate
 every push rather than asking anyone to remember: the documentation lint, skill
 integrity, that the installer runs, that every manifest resolves, that the agent
 surfaces stay in step and that each adaptation was reviewed after its source changed,
-a cap on how much context the doctrine and the skill descriptions can cost, no tracked
-binaries, no byte order marks, and nothing private in any blob or message anywhere in
-history.
+a cap on how much context the doctrine, brainia's always-loaded instructions and the
+skill descriptions can cost, no tracked binaries, and no byte order marks.
 
-Most of those exist because they caught something. The last one caught the worst of it:
-an early version of the gate carried the list of private names hardcoded, in a public
-repository.
+Most of those exist because they caught something. One thing is deliberately not on the
+list: that nothing private is in any blob or message in history. An earlier gate checked
+it, but the check needs the list of private names, and that list cannot live in a public
+repository. Without it the step only gave a false green, so it was removed. That rule is
+kept by what gets committed, not by a check.
 
 ## Versions
 

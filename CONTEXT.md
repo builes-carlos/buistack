@@ -30,7 +30,7 @@ delivers on its own. What each one is, and how to install it, is in
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
 - The root holds only what spans modules: the gate, and `scripts/` for checks that run
-  against all three (install contract conformance, leak scan). A check about one module
+  against all three (install contract conformance). A check about one module
   lives inside that module.
 - Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root.
 

@@ -25,8 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # the leak check reads every commit message, not just the tip
 
       - uses: actions/setup-python@v5
         with:

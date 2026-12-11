@@ -32,7 +32,7 @@ Three things prevent context rot:
 
 **2. CONTEXT.md as the living truth.** One file at the project root, updated after every issue closes. Domain glossary, architecture decisions, key constraints, known limitations. Any session can pick up any issue without a briefing.
 
-**3. Human validation at the right moments only.** Discovery interview at the start of each phase. Prototype review before issues are generated. Scope changes through a structured question set. Everything else the agent executes without asking.
+**3. Human validation at the right moments only.** Product discovery when the project starts (a seed question, then grill-me). Phase discovery at the start of each phase (phase intent, then grill-me, after a backlog cross-reference from Phase 2 on). Epic list approval. The prototype review loop before issues are generated. A scope change mid-phase goes through `/devaing-phase-revise` and its structured question set. Everything else the agent executes without asking.
 
 ---
 
@@ -275,7 +275,7 @@ Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
 **Phases scope what gets built.** Each phase runs a full discovery cycle before generating issues. Future phases are defined when their phase starts, not upfront. Speculative backlogs rot before they are worked.
 
-**Human validation at the right moments only.** Three gates in the full flow: the discovery interview, the epic list approval, and the prototype review. Everything else the agent executes without asking.
+**Human validation at the right moments only.** Five gates in the full flow, as `STRATEGY.md` lists them: product discovery in init, phase discovery in phase-def, the backlog cross-reference from Phase 2 on, the epic list approval, and the prototype review loop. A scope change mid-phase is validated through `/devaing-phase-revise`. Everything else the agent executes without asking.
 
 **Adversarial review, not pattern-matching.** The code reviewer constructs failure scenarios — what would break this, what edge case was missed — rather than checking against a known list of anti-patterns. It reviews the full epic diff at close, not just the last commit.
 
