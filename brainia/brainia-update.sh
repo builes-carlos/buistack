@@ -66,7 +66,10 @@ remote_path() {
   echo "${REMOTE_PATH_PREFIX}${1}"
 }
 
-# Framework files — these are safe to overwrite (your content is never in this list)
+# Framework files — these are safe to overwrite (your content is never in this list).
+# This is exactly every file tracked under brainia/ that install.py ships, minus the
+# exclusions documented in scripts/check_framework_files.py (user content and
+# repository-only files). CI fails when the two disagree.
 FRAMEWORK_FILES=(
   # Core docs
   "README.md"
@@ -83,8 +86,13 @@ FRAMEWORK_FILES=(
   "docs/vault-structure.md"
   "docs/workers.md"
   "docs/configuration.md"
-  ".github/MARKETPLACE.md"
+  "global-hooks/README.md"
   "scripts/validate-agent-surface.sh"
+  "scripts/check_surface_provenance.py"
+  "scripts/check_version_bump.py"
+  "scripts/check_framework_files.py"
+  "scripts/front.py"
+  ".surface-provenance.json"
 
   # Claude Code skills
   ".claude/skills/onboarding/SKILL.md"
@@ -94,22 +102,38 @@ FRAMEWORK_FILES=(
   ".claude/skills/knowledge-consolidation/SKILL.md"
   ".claude/skills/url-dump/SKILL.md"
   ".claude/skills/update-brainia/SKILL.md"
-  ".claude/skills/team-brief/SKILL.md"
   ".claude/skills/comprehensive-analysis/SKILL.md"
   ".claude/skills/meeting-transcript/SKILL.md"
   ".claude/skills/auto-research/SKILL.md"
   ".claude/skills/front-sync/SKILL.md"
   ".claude/skills/scout/SKILL.md"
-  ".claude/skills/create-user-story/SKILL.md"
-  ".claude/skills/generate-prd/SKILL.md"
-  ".claude/skills/generate-release-notes/SKILL.md"
-  ".claude/skills/export-open-issues/SKILL.md"
-  ".claude/skills/publish-to-confluence/SKILL.md"
-  ".claude/skills/update-knowledge-base/SKILL.md"
 
-  # Front pack templates
+  # Front packs, their profiles, and the skills a front owns (staged under fronts/<id>/skills/)
   "fronts/_template.md"
   "fronts/_profile-template.md"
+  "fronts/biz.md"
+  "fronts/career.md"
+  "fronts/code.md"
+  "fronts/code/profiles/engineer.md"
+  "fronts/code/profiles/engineering-lead.md"
+  "fronts/finances.md"
+  "fronts/health.md"
+  "fronts/learning.md"
+  "fronts/people.md"
+  "fronts/personal.md"
+  "fronts/strategy.md"
+  "fronts/work.md"
+  "fronts/work/profiles/designer.md"
+  "fronts/work/profiles/founder.md"
+  "fronts/work/profiles/marketer.md"
+  "fronts/work/profiles/product-manager.md"
+  "fronts/work/skills/create-user-story/SKILL.md"
+  "fronts/work/skills/export-open-issues/SKILL.md"
+  "fronts/work/skills/generate-prd/SKILL.md"
+  "fronts/work/skills/generate-release-notes/SKILL.md"
+  "fronts/work/skills/publish-to-confluence/SKILL.md"
+  "fronts/work/skills/team-brief/SKILL.md"
+  "fronts/work/skills/update-knowledge-base/SKILL.md"
 
   # Worker agents
   ".claude/agents/worker-data-collector.md"
@@ -136,6 +160,8 @@ FRAMEWORK_FILES=(
 
   # Vault write guard (Claude Code; the instance registers it in its own .claude/settings.json)
   "hooks/guard-vault-writes.py"
+  "hooks/test_guard_vault_writes.py"
+  "hooks/test_install.py"
 
   # Kiro powers
   ".kiro/powers/brainia-onboarding/POWER.md"
@@ -208,7 +234,7 @@ How it works:
   3. Offers to update changed files (interactive mode) or updates all (--force)
   4. Warns if your working tree is already dirty before replacing framework files
   5. Runs the packaging validator after updates when available
-  6. Your content folders (me, inbox, projects, fronts, cross, map.md) are NEVER modified
+  6. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified
 
 Safe to run anytime — your notes, profiles, and braindumps are never touched.
 EOF

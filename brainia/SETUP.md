@@ -489,9 +489,9 @@ First of the month:
 Analyze accumulated braindumps, build frameworks
 ```
 
-## Keeping COG Updated
+## Keeping brainia Updated
 
-When new COG versions are released (new skills, improved docs, bug fixes), you can safely update framework files without touching your personal content.
+When new brainia versions are released (new skills, improved docs, bug fixes), you can safely update framework files without touching your personal content.
 
 ### Method 1: AI Agent (Recommended)
 
@@ -561,15 +561,15 @@ Methods 1 and 2 do this for every framework file and back each one up first; pre
 | Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
 | Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
 | Config (`.gitignore`, `.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
-| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
+| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain; the framework only supplies `people/README.md` there) |
 | | `vault/map.md` (your project map) |
-| | `06-templates/` (your templates) |
+| | `06-templates/` (your templates; the framework only supplies `people-profile-template.md` there) |
 
 ### Checking Your Version
 
 ```bash
 cat BRAINIA-VERSION
-# or ask any agent: "What version of COG am I running?"
+# or ask any agent: "What version of brainia am I running?"
 ```
 
 ## Getting Help

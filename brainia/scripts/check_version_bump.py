@@ -9,8 +9,8 @@ under [Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
 
 "Shipped" means FRAMEWORK_FILES in brainia-update.sh, read from the script itself so the
 two cannot drift: the union of the list at the base commit and in the working tree, so
-removing a file from the list does not hide a change to it. A file outside that list (tests, this script) needs no bump, because no
-instance receives it through an update.
+removing a file from the list does not hide a change to it. A file outside that list needs no bump, because no instance receives it through an
+update; check_framework_files.py keeps the list equal to what git tracks.
 
 A rename counts by both its paths: moving a shipped file away orphans it in instances.
 The version has to go up, not just be touched: a whitespace edit to BRAINIA-VERSION or a

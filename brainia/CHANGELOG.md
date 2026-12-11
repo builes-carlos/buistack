@@ -36,6 +36,18 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   in the working tree.
 - **`SETUP.md` Method 3 (manual git)** still taught the COG way, with the COG remote and
   root-level paths. It now reads each file at `brainia/<file>` in buistack.
+- **`FRAMEWORK_FILES` was incomplete and stale.** It lacked `scripts/front.py`, the three
+  `scripts/check_*.py`, `.surface-provenance.json`, `hooks/test_*.py`, `global-hooks/README.md`
+  and every front pack and profile under `fronts/`, so a change to them reached no
+  instance and never asked for a version bump; and it named seven work-front skills that
+  moved to `fronts/work/skills/` and `.github/MARKETPLACE.md`, which do not exist. It is now
+  exactly the tracked files minus an explicit exclusion list (user starter content,
+  `TO-DO.md`, `.github/FUNDING.yml`).
+- **New gate check, `scripts/check_framework_files.py`.** Fails when `FRAMEWORK_FILES`
+  names an untracked file, or a tracked file is neither listed nor in the documented
+  exclusions kept next to the check.
+- **`SETUP.md` "Keeping COG Updated"** now says brainia, and its table notes the two
+  starter files the framework supplies inside `06-templates/` and `vault/fronts/`.
 - **When the upstream version cannot be read,** the script names the path and remote it
   tried instead of blaming the connection.
 
