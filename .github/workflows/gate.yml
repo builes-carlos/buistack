@@ -35,6 +35,11 @@ jobs:
       - name: Documentation lint
         run: python devaing/scripts/gate/doc_lint.py
 
+      - name: Documentation lint tests
+        # doc_lint derives anchors from heading text the way GitHub does; every rule found
+        # by review is a case in the test, so a regression fails here and not in a reader's link.
+        run: python -m unittest discover -s devaing/scripts/gate -p "test_*.py"
+
       - name: devaing skill integrity
         working-directory: devaing
         run: python scripts/check_integrity.py

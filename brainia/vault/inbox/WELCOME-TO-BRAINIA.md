@@ -30,7 +30,7 @@ Rename, add, or remove threads to match your life. The pattern matters more than
 - **`/weekly-checkin`** — cross-area pattern analysis.
 - **`/knowledge-consolidation`** — turn scattered notes into frameworks and decision logs.
 
-## Keeping COG updated
+## Keeping brainia updated
 
 - Run `/update-brainia` to pull framework updates. Your content is never touched.
 - Check version: `cat BRAINIA-VERSION`

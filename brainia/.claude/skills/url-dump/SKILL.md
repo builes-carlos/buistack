@@ -29,7 +29,7 @@ Transform raw URLs into structured, insightful knowledge entries through intelli
 1. Look for `vault/me/MY-PROFILE.md` in the vault
 2. If NOT found:
    ```
-   Welcome to COG! It looks like this is your first time.
+   Welcome to Brainia! It looks like this is your first time.
 
    Before we start, let's quickly set up your profile (takes 2 minutes).
 

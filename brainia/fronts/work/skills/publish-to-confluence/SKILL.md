@@ -5,7 +5,7 @@ front: work
 integrations: [confluence]
 ---
 
-# COG Publish to Confluence Skill
+# Brainia Publish to Confluence Skill
 
 ## When to Invoke
 - User wants to publish a document to Confluence

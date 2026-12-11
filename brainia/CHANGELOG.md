@@ -3,6 +3,32 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.4.2] - 2026-12-11
+
+### Documentation fixes
+
+- **`docs/configuration.md` cited a README heading that no longer exists** ("Keeping COG
+  Updated", now "Keeping brainia Updated"). It now names the current section.
+- **No user-facing text presents the update path or greets the user as COG any more:** the
+  welcome note and onboarding guide ("Keeping brainia Updated"), the Kiro onboarding power,
+  the six front profiles ("Keep your brainia framework current"), `docs/configuration.md`,
+  the "Welcome to Brainia!" first-run line of braindump, daily-brief, url-dump and scout, the
+  onboarding entry in `.claude-plugin/plugin.json`, and the titles of the work-front skills.
+  Credit and history (the engine credit, the licence, old changelog entries) still say COG.
+- **`devaing`'s `doc_lint.py` now checks anchors.** Besides that a link target exists, a
+  `#anchor` on a link to a markdown file in the scan, or on a same-file `(#x)` link, must match
+  an ATX or setext heading or an explicit `id=` /
+  `name=` in that file. The heading text is reduced the way GitHub renders it before slugging
+  (inline and reference links to their text, real HTML tags dropped before entities are decoded, `*` and word-edge `_` emphasis
+  dropped, repeats suffixed -1, -2); code spans in headings keep their literal text (`List<T>` anchors as `#listt`); a valid, closed YAML frontmatter block is not a heading (a leading `---` thematic break is); percent-encoding is decoded, and headings inside ``` or ~~~ fences do
+  not count. Inline links, reference definitions (`[r]: target`, footnotes excluded) and
+  `<a href>` are read. Not checked: anchors on non-markdown targets or files outside the
+  scan, URLs, bare autolinks and other HTML.
+- **`devaing/scripts/gate/test_doc_lint.py` and a gate step, "Documentation lint tests",** hold
+  every heading-to-anchor rule and link case found in review, so a regression fails in CI.
+- **Older entries (5.0.0 to 5.4.0)** that say `/update-brainia` updates an instance carry a
+  correction pointing at 5.4.1.
+
 ## [5.4.1] - 2026-12-11
 
 ### update-brainia drives the update script instead of redoing it
@@ -91,7 +117,7 @@ starts cold, about 13,000 tokens before the first call. They are now about 700 w
   `docs/vault-structure.md`, `docs/workers.md` and `docs/configuration.md`, read when a task
   needs them. The per-command description was dropped: it already lives in each `SKILL.md`, and
   `docs/commands.md` keeps one line per command with where its output lands.
-- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance.
+- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance. (Correction, see 5.4.1: the skill did not work inside buistack and stopped when versions matched, so only the script did this.)
   An instance on an older version keeps its long `AGENTS.md` until it updates. This is a
   minor release so the version moves: the skill stops at "versions match", and on 5.3.0 it
   would have told an instance it was up to date and never brought the new pages.
@@ -140,7 +166,7 @@ instance has is lost; its next update brings the new worker and the changed skil
 Updating: `brainia-update.sh` / `/update-brainia` brings the worker, the skills and
 `AGENTS.md`. No path or layout changes. The Gemini and Kiro ports of the changed skills carry
 no team-mode text (they only read `agent_mode`), so they were reviewed and re-stamped
-unchanged.
+unchanged. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.2.0] - 2026-12-06
 
@@ -206,7 +232,7 @@ update must be run again. After that, `python install.py --check` from the insta
 says whether the machine's guard hook is current. An existing machine needs nothing: the hook
 script and its registration are unchanged since 5.1.0, so a machine that took the 5.1.0 step
 reports `ok`, and any other is repaired by running `python install.py` once. A new machine uses
-the Quick Start command above in place of `cp -r`. No path or layout changes.
+the Quick Start command above in place of `cp -r`. No path or layout changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.1.0] - 2026-12-06
 
@@ -238,7 +264,7 @@ message, so an existing machine has one step to take (below). Nothing breaks for
 Updating: `brainia-update.sh` / `/update-brainia` brings the skills, agents and `AGENTS.md`.
 The machine-global guard hook is installed by copy, so an existing machine needs
 `python global-hooks/install.py` run again to get the new hook message. No path or layout
-changes.
+changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.0.1] - 2026-12-06
 
@@ -318,7 +344,7 @@ without it (see "Updating" below).
   claiming the checkout is not an instance.
 - `brainia-update.sh` ships the new people README path and the new hook, and finishes with a
   pending-migration warning when the upstream is 5.x and the instance still has the old layout.
-  It does not stop: stopping would leave the instance unable to receive the fix.
+  It does not stop: stopping would leave the instance unable to receive the fix. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 - Run no Brainia skill between the update and the move of the vault. The skills look for the
   profile in `vault/me/`; with the old layout they send you to `/onboarding`, which would build
   the new tree on top of the old one.

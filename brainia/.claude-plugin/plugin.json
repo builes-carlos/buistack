@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.4.1",
+  "version": "5.4.2",
   "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",
@@ -64,7 +64,7 @@
     {
       "name": "onboarding",
       "path": ".claude/skills/onboarding/SKILL.md",
-      "description": "Personalize COG for your workflow - creates profile, interests, and watchlist files (run this first!)"
+      "description": "Personalize Brainia for your workflow - creates profile, interests, and watchlist files (run this first!)"
     },
     {
       "name": "braindump",

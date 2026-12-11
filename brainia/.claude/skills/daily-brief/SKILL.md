@@ -29,7 +29,7 @@ Find verified, relevant news for personalized daily briefings with strict verifi
 1. Look for `vault/me/MY-PROFILE.md` and `vault/me/MY-INTERESTS.md` in the vault
 2. If NOT found:
    ```
-   Welcome to COG! Daily briefs work best when personalized.
+   Welcome to Brainia! Daily briefs work best when personalized.
 
    Let's quickly set up your profile (takes 2 minutes).
 

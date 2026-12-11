@@ -5,7 +5,7 @@ front: work
 integrations: [github, linear, slack, posthog, hackmd]
 ---
 
-# COG Team Intelligence Brief Skill
+# Brainia Team Intelligence Brief Skill
 
 ## When to Invoke
 - User says "team brief", "team update", "what did we ship", "standup prep"

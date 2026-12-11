@@ -966,7 +966,7 @@ jobs:
         run: python3 .devaing/gate/doc_lint.py
 ```
 
-The documentation lint runs broken-link checking with no configuration required. A project that wants the parent-link, lane-trace, or EARS rules adds `.devaing/gate/doc_lint.json`. The script's own docstring carries the schema.
+The documentation lint always checks that every relative link and its `#anchor` resolves, with no configuration required. A project that wants the parent-link, lane-trace, or EARS rules adds `.devaing/gate/doc_lint.json`. The script's own docstring carries the schema.
 
 4. Ask a **second, separate** confirmation before touching branch protection (installing the workflow and making `main` un-mergeable without it passing are different blast radii):
 
