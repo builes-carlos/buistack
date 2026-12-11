@@ -225,9 +225,10 @@ How it works:
   1. Adds/fetches the upstream remote (upstream)
   2. Compares each framework file against the upstream version
   3. Offers to update changed files (interactive mode) or updates all (--force)
-  4. Warns if your working tree is already dirty before replacing framework files
-  5. Runs the packaging validator after updates when available
-  6. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified
+  4. Refuses, changing nothing, if upstream's version is older than yours (a stale fork)
+  5. Warns if your working tree is already dirty before replacing framework files
+  6. Runs the packaging validator after updates when available
+  7. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified
 
 Safe to run anytime — your notes, profiles, and braindumps are never touched.
 EOF
@@ -260,6 +261,19 @@ local_version() {
 
 upstream_version() {
   git show "${REMOTE_NAME}/${BRANCH}:$(remote_path "$VERSION_FILE")" 2>/dev/null | tr -d '[:space:]' || echo "unknown"
+}
+
+# True when dotted version $1 is lower than $2, compared number by number (5.10.0 > 5.9.0).
+# A version that is not dotted digits is never "lower": the caller treats it as unknown.
+version_lt() {
+  local IFS=. a b i
+  [[ "$1" =~ ^[0-9]+(\.[0-9]+)*$ && "$2" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  read -ra a <<<"$1"; read -ra b <<<"$2"
+  for i in 0 1 2 3; do
+    (( 10#${a[i]:-0} < 10#${b[i]:-0} )) && return 0
+    (( 10#${a[i]:-0} > 10#${b[i]:-0} )) && return 1
+  done
+  return 1
 }
 
 # ── Diff a single file ──────────────────────────────────────────────
@@ -402,6 +416,17 @@ main() {
   if [[ "$uv" == "unknown" ]]; then
     err "Could not read $(remote_path "$VERSION_FILE") at ${REMOTE_NAME}/${BRANCH} ($(git remote get-url "$REMOTE_NAME" 2>/dev/null))."
     err "Either the fetch failed (check your connection) or that repository does not hold brainia at that path (see .brainia-update.local)."
+    exit 1
+  fi
+
+  # An upstream older than this instance would replace its files, this script included,
+  # with older ones (a fork kept at 5.4.0 after the instance reached 5.4.1, say). Refuse in
+  # every mode and say what to do; there is no override, because a deliberate downgrade is
+  # a manual `git show <remote>/<branch>:<path> > <file>`, not something a routine run
+  # (or an agent) should be able to do.
+  if version_lt "$uv" "$lv"; then
+    err "Refusing to update: ${REMOTE_NAME}/${BRANCH} ($(git remote get-url "$REMOTE_NAME" 2>/dev/null)) holds brainia ${uv}, older than this instance (${lv}). Applying it would downgrade every framework file, this script included. Nothing was changed."
+    err "Next step: bring that repository up to date with buistack's brainia/ folder, or point .brainia-update.local at buistack (BRAINIA_REMOTE_URL=\"https://github.com/builes-carlos/buistack.git\", BRAINIA_REMOTE_PATH_PREFIX=\"brainia/\")."
     exit 1
   fi
 

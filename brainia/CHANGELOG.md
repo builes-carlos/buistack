@@ -64,6 +64,12 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   only after the new one was extracted successfully (a failed fetch leaves the old script
   intact), then update as usual; if already updated, restore the three files from the
   oldest `.backup-<timestamp>` of each.
+- **`brainia-update.sh` refuses to downgrade.** In every mode it stops, changing nothing, when
+  the upstream `BRAINIA-VERSION` is lower than the instance's (compared number by number), and
+  names the remote URL, both versions and the next step: bring that fork up to date, or point
+  `.brainia-update.local` at buistack. A stale fork would otherwise replace every file, the script
+  included, with older ones. There is no override flag: a deliberate downgrade is a manual
+  `git show`.
 - **`SETUP.md` and the README FAQ agree** on what each update path backs up: `--force` backs
   up every replaced file, interactive mode only on `b`.
 - **`SETUP.md` "Keeping COG Updated"** and the README (its heading and the "Update COG"
