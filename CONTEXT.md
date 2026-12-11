@@ -29,8 +29,11 @@ delivers on its own. What each one is, and how to install it, is in
   through its `front-sync` skill.
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
-- The root holds only what spans modules: the gate, and `scripts/` for checks that run
-  against all three (install contract conformance). A check about one module
+- The root holds only what spans modules: the gate, `scripts/` for checks that run
+  against all three (install contract conformance), and
+  [re-engineering.md](re-engineering.md), the living design document (in Spanish) for
+  the rework that touches all three. It is read on demand, never loaded as
+  instructions, and its "Cómo retomar" section says where the next session starts. A check about one module
   lives inside that module.
 - Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root:
   the root `README.md` is the entry for a person and for an agent given only the link

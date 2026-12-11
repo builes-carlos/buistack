@@ -3,7 +3,7 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
-## [Unreleased]
+## [5.4.0] - 2026-12-11
 
 ### The always-loaded instructions fit in 770 words
 
@@ -18,7 +18,9 @@ starts cold, about 13,000 tokens before the first call. They are now about 700 w
   needs them. The per-command description was dropped: it already lives in each `SKILL.md`, and
   `docs/commands.md` keeps one line per command with where its output lands.
 - `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance.
-  An instance on an older version keeps its long `AGENTS.md` until it updates.
+  An instance on an older version keeps its long `AGENTS.md` until it updates. This is a
+  minor release so the version moves: the skill stops at "versions match", and on 5.3.0 it
+  would have told an instance it was up to date and never brought the new pages.
 - `validate-agent-surface.sh` checks `docs/commands.md` for every core command, no longer
   `AGENTS.md`. The machine-global guard hook's deny message points at `docs/workers.md`, so an
   installed copy reports itself stale until `python install.py` is run again.

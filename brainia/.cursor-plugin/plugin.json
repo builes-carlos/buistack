@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia — Agentic Second Brain",
-  "version": "5.3.0",
+  "version": "5.4.0",
   "description": "Self-evolving second brain powered by AI agents, Obsidian markdown, and Git. 17 skills, 7 worker agents, people CRM with tiered enrichment. Inspired by Garry Tan's gstack and gbrain patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",

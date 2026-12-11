@@ -615,3 +615,10 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   shell: el árbol de `.md` del caso, provisional) y tres reglas fijas. `CONTEXT.md` anota
   por qué no hay `AGENTS.md` en la raíz. Se probó con agentes nuevos que solo recibían el
   link, en dos rondas; lo que siguen sin poder resolver solos quedó como P24.
+- **Segunda revisión externa.** Confirmó cerradas la del gate y la de las validaciones, y
+  P23 abierta. Señaló tres nuevas, todas comprobadas: el recorte había quedado como
+  `[Unreleased]` con `BRAINIA-VERSION` en 5.3.0, y la skill `update-brainia` se detiene si
+  las versiones coinciden, así que no habría traído `docs/` (el script sí, porque compara
+  archivos): se publicó como 5.4.0. Este documento no tenía entrada en `CONTEXT.md`: ahora
+  la tiene. `devaing/STRATEGY.html` decía "Only 2 human validations": ahora dice cinco.
+  Pendiente aparte: que la skill compare archivos y no solo la versión, como el script.
