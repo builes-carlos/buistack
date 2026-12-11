@@ -113,6 +113,8 @@ responda bien si se leyó el padre.
 | P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, que solo se navegan en Obsidian. Las tareas usan el formato de emojis de Obsidian Tasks | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse |
 | P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
 | P11 | Texto que presenta a Obsidian como parte del motor ("Cognition + Obsidian + Git") en `AGENTS.md` y `SETUP.md` de brainia | Reescribirlo como visor opcional. Es un cambio de texto, no de código |
+| P12 | Entidades que cruzan frentes (personas, organizaciones, clientes, conceptos). Un árbol es una jerarquía y una entidad pertenece a varios frentes, así que queda regada en notas sueltas y no existe como objeto. Brainia solo tiene ficha para personas (`vault/fronts/people/`); `vault/cross/` recibe patrones y análisis, no entidades; el campo `aliases` es de carpetas de frente | Cuatro piezas: una nota canónica por entidad con tipo y alias; una regla de resolución (comprobar por nombre o alias antes de crear o mencionar); un índice de entidades que el asistente lea sin Obsidian; una revisión periódica de duplicados y menciones sin enlazar. Depende de P9: una mención solo es un objeto si el enlace resuelve en cualquier visor |
+| P13 | Fichas de personas en el modo ligero. La plantilla guarda juicios sobre terceros (puntos fuertes, estilo de trabajo). Una detección automática crearía fichas que nadie pidió | Opcional en el modo ligero, nunca un efecto secundario. El asistente propone la ficha o la enlace a una existente y el usuario confirma. Evita también unir a dos personas con el mismo nombre |
 
 ## Restricciones que no se negocian
 
@@ -133,7 +135,7 @@ responda bien si se leyó el padre.
 1. Raíz como catálogo con router para agentes (D1, D5).
 2. Especificación de niveles aterrizada como documento de brainia (la tabla de arriba,
    con P1 decidida).
-3. Decidir la forma del vault (P8) y los enlaces (P9), porque el modo ligero se apoya en ellas.
+3. Decidir la forma del vault (P8), los enlaces (P9) y las entidades que cruzan frentes (P12), porque el modo ligero se apoya en las tres.
 4. Modo ligero de brainia con el grill como onboarding (D3, D4, D7, P7).
 5. Reescribir la presentación de Obsidian como visor opcional (D6, P11).
 6. Decidir la fuente de las plantillas (P2).
@@ -146,6 +148,9 @@ responda bien si se leyó el padre.
   actividad de su autor, no adopción.
 - **Cómo organiza gstack, la referencia que se citó.** No se verificó. La idea que sirve
   es la de escaparate y producto, no su estructura literal.
+- **Si alguna skill de brainia ya enlaza a entidades existentes.** Solo se revisó el
+  frente `people`, su plantilla y `AGENTS.md`. No se leyó si `braindump` o
+  `weekly-checkin` crean o actualizan fichas por su cuenta.
 - **Qué hizo exactamente el usuario del caso con la entrevista.** La skill
   `office-hours` evalúa ideas y no está pensada para diagnosticar un negocio que ya
   existe. Falta ver el contenido de lo que produjo para saber qué replicar.
@@ -167,4 +172,7 @@ responda bien si se leyó el padre.
 - Se acordó que Obsidian es un visor opcional y el vault es el mismo con o sin él (D6).
   Se revisó el código: ninguna skill depende del programa, pero la presentación en
   `AGENTS.md` y `SETUP.md`, los `[[...]]` y el formato de tareas sí lo asumen (P9, P11).
+- Se identificó el límite del árbol: una jerarquía no representa entidades que
+  pertenecen a varios frentes. Quedó como P12 (con cuatro piezas de inclinación) y P13
+  (fichas de personas opcionales en el modo ligero).
 - Sin implementar nada en brainia. Este archivo es lo único creado.
