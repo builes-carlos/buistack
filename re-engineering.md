@@ -747,7 +747,7 @@ en el #16). Después vino una tanda sin número de pull request: ver el último 
   markdown está ligado gramaticalmente a ella: `DOC section "X"`, `DOC's "X" section`,
   `the "X" section of/in DOC`, `section "X" of/in DOC` y, en español, `la sección / el
   apartado "X" de/del/en DOC`, donde DOC es una ruta que acaba en `.md` o un nombre suelto en
-  mayúsculas de 3 o más caracteres que se resuelva a uno (`readme` y `UI` no son documentos). Un nombre suelto cuenta solo donde acaba el sintagma (`of SETUP.`), de modo que `the SETUP wizard` es una palabra común; el objeto de of/in/de/del/en debe ser a su vez un documento y una ruta seguida de `-` o de una letra no lo es.
+  mayúsculas de 3 o más caracteres que se resuelva a uno (`readme` y `UI` no son documentos). Un nombre suelto cuenta solo donde acaba el sintagma (`of SETUP.`), de modo que `the SETUP wizard` es una palabra común; el objeto de of/in/de/del/en debe ser a su vez un documento y una ruta seguida de `-`, de una letra o de otra extensión (`a.md.bak`) no lo es, y `README.md.` al final de frase sí.
   Una frase que solo menciona un documento (`Open README.md and click the "Settings" section
   in the app`) es prosa normal. Admite comillas rectas o curvas, guillemets o comillas
   invertidas. Nunca lee una URL o un nombre de
