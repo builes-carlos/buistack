@@ -160,7 +160,8 @@ def split_anchor(raw):
 
 
 AUTOLINK_RE = re.compile(r"<([A-Za-z][A-Za-z0-9+.\-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>]+)>")
-HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9\-]*(?:\s[^<>]*)?/?>|<![^>]*>")
+HTML_TAG_RE = re.compile(
+    r"""</?[A-Za-z][A-Za-z0-9\-]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?/?>|<![^>]*>""")
 REF_LINK_RE = re.compile(r"!?\[([^\]]*)\]\[[^\]]*\]")
 EMPH_UNDERSCORE_RE = re.compile(r"(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)")
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
@@ -178,19 +179,35 @@ def strip_frontmatter(text):
     return text
 
 
+CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
 def github_slug(heading):
-    """A heading's anchor the way GitHub derives it from the rendered text: inline and
-    reference links reduced to their text, entities decoded, emphasis (* and word-edge _),
-    autolinks reduced to their text, code backticks and real HTML tags (a `<` followed by a tag shape) dropped (before entities are decoded, so `&lt;tag&gt;` stays text), then lowercased, everything but letters, digits,
-    '_', '-' and spaces removed, and spaces turned into '-'."""
-    text = MD_LINK_TEXT_RE.sub(r"\1", heading)
+    """A heading's anchor the way GitHub derives it from the rendered text.
+
+    Code spans are protected first and contribute their literal text (no link, tag,
+    entity or emphasis processing inside them: `List<T>` keeps its angle brackets). On
+    the rest: inline and reference links are reduced to their text, autolinks to their
+    text, real HTML tags (a `<` followed by a tag shape, quoted attribute values
+    included) dropped, and only then entities decoded, so `&lt;tag&gt;` stays text;
+    emphasis with * and word-edge _ is dropped. The result is lowercased, everything but
+    letters, digits, '_', '-' and spaces is removed, and spaces become '-'."""
+    spans = []
+
+    def hold(m):
+        spans.append(m.group(2).strip() if m.group(2).strip() else m.group(2))
+        return f"\x00{len(spans) - 1}\x00"
+
+    text = CODE_SPAN_RE.sub(hold, heading)
+    text = MD_LINK_TEXT_RE.sub(r"\1", text)
     text = REF_LINK_RE.sub(r"\1", text)
     text = AUTOLINK_RE.sub(r"\1", text)  # <https://x> and <me@host> render as their text
     text = HTML_TAG_RE.sub("", text)  # real tags only; `x < y`, `<3` stay; &lt;tag&gt; is decoded after
     text = html.unescape(text)
     text = EMPH_UNDERSCORE_RE.sub(r"\1", text)
-    text = re.sub(r"[`*~]", "", text).strip().lower()
-    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+    text = re.sub(r"[*~]", "", text)
+    text = re.sub("\x00(\\d+)\x00", lambda m: spans[int(m.group(1))], text)
+    return re.sub(r"[^\w\- ]", "", text.strip().lower()).replace(" ", "-")
 
 
 def heading_anchors(text):
