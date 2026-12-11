@@ -488,20 +488,41 @@ _OPT = r"(?:(?:(?i:of|the|de|del|la|el|called|llamado|llamada)|\d+(?:\.\d+)*)\s+
 _PREP = r"(?i:of|in|de|del|en)\s+(?:(?i:the|el|la)\s+)?"
 # a document: a path ending in .md, or a bare ALL-CAPS name of 3+ characters (README, SETUP),
 # with optional backticks. Case-sensitive on purpose: `readme` and `UI` are not documents.
-_DOC_NAME = r"[\w./-]+\.md|[A-Z][A-Z0-9_-]{2,}"
-_DOC = rf"(?<![\w./-])`?(?:{_DOC_NAME})`?(?![\w-])"
-_DOCS = rf"{_DOC}(?:\s*(?:,|(?i:and|y|or|o))\s*{_DOC})*"
+_PATH = r"[\w./-]+\.md"
+_BARE = r"[A-Z][A-Z0-9_-]{2,}"
+_DOC_NAME = rf"{_PATH}|{_BARE}"
+_SEP = r"\s*(?:,|(?i:and|y|or|o))\s+"
+# where a sentence may end after a bare name that closes the noun phrase
+_END = r"(?:\s*\Z|[.,;:!?](?:\s|\Z)|[)\]}])"
+
+
+def _docs(tail):
+    """One or more documents, each a path ending in .md (not followed by `-` or a word
+    character) or a bare ALL-CAPS name of 3+ characters. A bare name is a document only
+    where the noun phrase ends: before `tail`, or before a separator that continues the
+    chain (`README and SETUP.md`). `the SETUP wizard` is not a document. A chain only
+    continues from a document."""
+    def elem(look):
+        return rf"(?<![\w./-])(?:`?(?:{_PATH})`?(?![\w-])|`?(?:{_BARE})`?(?={look}))"
+    return rf"(?:{elem(_SEP)}{_SEP})*{elem(tail)}"
+
+
+_DOCS_END = _docs(_END)
+# `DOC section "X"` / `DOC's section "X"`: the bare name is followed directly by the word
+_DOCS_LEAD = _docs(rf"(?:['’]s)?\s+{_SEC}\b")
+# `DOC's "X" section`
+_DOCS_POSS = _docs(r"['’]s\s")
 # The only shapes where a document is bound to a cited section name (X); each is
 # case-insensitive in its words and case-sensitive in the document.
 CITE_SHAPES = [re.compile(rx) for rx in (
     # DOC section "X"   /   DOC's section "X"
-    rf"(?P<d>{_DOCS})(?:['’]s)?\s+{_SEC}\s+{_OPT}(?P<c>{_CHAIN})",
+    rf"(?P<d>{_DOCS_LEAD})(?:['’]s)?\s+{_SEC}\s+{_OPT}(?P<c>{_CHAIN})",
     # DOC's "X" section
-    rf"(?P<d>{_DOCS})['’]s\s+(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b",
+    rf"(?P<d>{_DOCS_POSS})['’]s\s+(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b",
     # "X" section of/in DOC   (the "X" section of DOC)
-    rf"(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b\s+{_PREP}(?P<d>{_DOCS})",
+    rf"(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b\s+{_PREP}(?P<d>{_DOCS_END})",
     # section "X" of/in DOC   /   la sección "X" de/del/en DOC
-    rf"\b{_SEC}\s+{_OPT}(?P<c>{_CHAIN})\s+{_PREP}(?P<d>{_DOCS})",
+    rf"\b{_SEC}\s+{_OPT}(?P<c>{_CHAIN})\s+{_PREP}(?P<d>{_DOCS_END})",
 )]
 DOC_FIND_RE = re.compile(rf"(?<![\w./-])`?({_DOC_NAME})`?(?![\w-])")
 NOT_A_SECTION_RE = re.compile(r"(?:\w+://|www\.)\S*")
@@ -533,9 +554,13 @@ def check_section_citations(files, file_texts):
     """A quoted section name cited in prose must be a heading somewhere real.
 
     A citation is checked only when the document is grammatically bound to it, in one of
-    these shapes (X is a quoted name, DOC a path ending in .md or a bare ALL-CAPS name of 3+
-    characters such as README or SETUP whose NAME.md exists; `readme` and `UI` are not
-    documents): `DOC section "X"`, `DOC's "X" section`, `the "X" section of/in DOC`,
+    these shapes (X is a quoted name, DOC a path ending in .md, not followed by `-` or a word
+    character, or a bare ALL-CAPS name of 3+ characters such as README whose NAME.md exists;
+    `readme` and `UI` are not documents, and a bare name is one only where the noun phrase
+    ends: before . , ; : ! ? or a closing bracket or the end, or directly before the word
+    section in the first shape, so `the SETUP wizard` is a plain word. The object of of / in
+    / de / del / en must itself be a document, and a chain `README and SETUP.md` continues
+    only from a document): `DOC section "X"`, `DOC's "X" section`, `the "X" section of/in DOC`,
     `section "X" of/in DOC`, and in Spanish `la sección / el apartado "X" de/del/en DOC`.
     `section` also reads sección, apartado, plurals and chains (`"X" and "Y" sections`),
     `"X" heading` reads as a name then word; the name may carry a number (`section 3 "X"`)
@@ -580,17 +605,21 @@ def check_section_citations(files, file_texts):
 
     for f in files:
         body = FENCE_RE.sub("", file_texts[f]).replace("**", "").replace("__", "")
+        seen = set()
         for sentence in SENTENCE_SPLIT_RE.split(body):
             if not sentence or IGNORE_MARKER in sentence:
                 continue
-            seen = set()
             for docs, names in _cited_bound(URL_RE.sub("", sentence)):
                 pool = set()
                 where = []
                 missing = False
-                for tok in dict.fromkeys(d if d.endswith(".md") else d + ".md" for d in docs):
-                    if tok not in docs and headings_of(f, tok) is None:
-                        continue  # a bare name that is no document: just a word
+                chain = []
+                for d in docs:
+                    tok = d if d.endswith(".md") else d + ".md"
+                    if tok != d and headings_of(f, tok) is None:
+                        break  # a bare name that is no document: just a word, and the chain ends
+                    chain.append(tok)
+                for tok in dict.fromkeys(chain):
                     where.append(tok)
                     found = headings_of(f, tok)
                     if found is None:

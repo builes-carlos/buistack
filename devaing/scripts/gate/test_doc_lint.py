@@ -268,6 +268,58 @@ class SectionPhrasingTests(unittest.TestCase):
         files["USE.md"] = "## Front Packs\n"
         self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
 
+    def test_bare_name_used_as_a_word_is_not_a_document(self):
+        files = {"README.md": self.README, "SETUP.md": "# S\n", "CLAUDE.md": "# C\n",
+                 "SOURCES.md": "# S\n", "src.md": ""}
+        for src in ('Open the "Settings" section of the SETUP wizard.',
+                    'Read the "Run" section of the CLAUDE file for hints.',
+                    'The "Nope" section in the SOURCES list is long.',
+                    'In the "Run" section of the CLI, README.md is read.',
+                    'La sección "Ajustes" del README.md-like panel.',
+                    'The "Nope" section of README.md-like panels.'):
+            files["src.md"] = src + "\n"
+            with self.subTest(src=src):
+                self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+
+    def test_bare_name_ending_the_noun_phrase_is_a_document(self):
+        files = {"README.md": self.README, "SETUP.md": "# S\n", "src.md": ""}
+        for src in ('See the "Nope" section of SETUP.', 'See the "Nope" section of SETUP, then stop.',
+                    '(See the "Nope" section of SETUP)', 'See SETUP section "Nope" now.',
+                    'See the "Nope" section of README and SETUP.md.'):
+            files["src.md"] = src + "\n"
+            with self.subTest(src=src):
+                self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
+
+    def test_a_chain_continues_only_from_a_document(self):
+        files = {"README.md": self.README, "src.md": 'In the "Nope" section of the CLI, README.md is read.\n'}
+        self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+
+    def test_quoted_urls_and_file_names_are_not_section_names(self):
+        for src in ('See section "www.example.com/x" of README.md.',      # NOT_A_SECTION_RE
+                    'See section "config.json" of README.md.',            # FILENAME_RE
+                    'See section "https://x.io/a" of README.md.'):
+            with self.subTest(src=src):
+                self.assertEqual(self.errors(src), [])
+        # text quoted inside a URL is not a cited name (URL_RE)
+        self.assertEqual(self.errors('Visit https://e.com/?q="Nope" section of README.md.'), [])
+        # a URL ending in .md is not a named document (URL_RE)
+        self.assertEqual(self.errors('The "Nope" section of https://example.com/guide/nowhere.md.'), [])
+
+    def test_duplicates_are_reported_once(self):
+        errs = self.errors('See section "Nope" of README.md, i.e. the "Nope" section of README.md.')
+        self.assertEqual(len(errs), 1, errs)
+        errs = self.errors('The "Aa" section of nowhere.md, and the "Bb" section of nowhere.md.')
+        self.assertEqual(len(errs), 1, errs)
+
+    def test_possessive_article_and_case(self):
+        for sh in ('README.md\'s "{x}" section', 'README\u2019s "{x}" section',
+                   "README's section \"{x}\"", 'section "{x}" of the README.md',
+                   'SECTION "{x}" OF README.md', 'LA SECCI\u00d3N "{x}" DE README.md',
+                   'el apartado "{x}" en el README'):
+            with self.subTest(shape=sh):
+                self.assertEqual(len(self.errors("See " + sh.format(x="Nope") + ".")), 1)
+                self.assertEqual(self.errors("See " + sh.format(x="Front Packs") + "."), [])
+
     def test_ordinary_prose_without_a_document(self):
         # no markdown document named: nothing is checked, whatever the quoted word is
         for src in ('In this section "we" show it.', 'Opens the "Settings" section in the app.',

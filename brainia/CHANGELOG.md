@@ -17,7 +17,9 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   `the "X" section of/in DOC`, `section "X" of/in DOC`, and in Spanish `la sección / el
   apartado "X" de/del/en DOC`, where DOC is a path ending in `.md` or a bare ALL-CAPS name of
   3+ characters that resolves to one (README, SETUP, CHANGELOG...; `readme` and `UI` are not
-  documents). A sentence that merely mentions a document (`Open README.md and click the
+  documents). A bare name counts only where the noun phrase ends (`of SETUP.`), so `the SETUP
+  wizard` is a plain word, the object of of/in/de/del/en must itself be a document, and a path
+  followed by `-` or a word character (`README.md-like`) is not one. A sentence that merely mentions a document (`Open README.md and click the
   "Settings" section in the app`) is ordinary prose. Quotes may be straight or curly,
   guillemets or backticks, and single quotes that are not apostrophes. A quoted
   URL or file name is never a section name. X must be a heading of the named document (any
