@@ -39,7 +39,9 @@ What the link check covers, exactly. Inline links `[t](target)`, reference
 definitions `[label]: target` (footnotes `[^n]:` excluded) and `<a href="target">`.
 Each target path must exist. When the target is a markdown file in the scan, or the
 link is a same-file `(#x)`, its `#anchor` must match one of: an ATX or setext heading
-(GitHub slug: lowercase, punctuation dropped, spaces to '-', repeats get -1, -2), or
+(GitHub slug: inline and reference links reduced to their text, entities decoded,
+emphasis with * and word-edge _ dropped, lowercase, punctuation dropped, spaces to '-',
+repeats get -1, -2; YAML frontmatter is not a heading), or
 an explicit `id="..."` / `name="..."` in the file. Percent-encoded anchors are decoded
 first, and the comparison is case-insensitive. Headings inside ``` or ~~~ fences and
 code spans do not count, and links inside them are not read. Not checked: anchors on
@@ -48,6 +50,7 @@ bare autolinks, and HTML other than `<a href>`.
 
 No third-party dependencies (stdlib only).
 """
+import html
 import json
 import os
 import re
@@ -156,10 +159,20 @@ def split_anchor(raw):
     return unquote(text.split("#", 1)[1].strip())
 
 
+REF_LINK_RE = re.compile(r"!?\[([^\]]*)\]\[[^\]]*\]")
+EMPH_UNDERSCORE_RE = re.compile(r"(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)")
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)", re.DOTALL)
+
+
 def github_slug(heading):
-    """A heading's anchor under GitHub's rules: inline markup dropped, lowercased,
-    everything but letters, digits, '_', '-' and spaces removed, spaces become '-'."""
+    """A heading's anchor the way GitHub derives it from the rendered text: inline and
+    reference links reduced to their text, entities decoded, emphasis (* and word-edge _),
+    code backticks and HTML tags dropped, then lowercased, everything but letters, digits,
+    '_', '-' and spaces removed, and spaces turned into '-'."""
     text = MD_LINK_TEXT_RE.sub(r"\1", heading)
+    text = REF_LINK_RE.sub(r"\1", text)
+    text = html.unescape(text)
+    text = EMPH_UNDERSCORE_RE.sub(r"\1", text)
     text = re.sub(r"[`*~]|<[^>]+>", "", text).strip().lower()
     return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
 
@@ -167,7 +180,7 @@ def github_slug(heading):
 def heading_anchors(text):
     """Every anchor a markdown file offers: ATX and setext headings (with GitHub's -1, -2
     suffix on repeats) and explicit id= / name= attributes. Fenced code is ignored."""
-    body = FENCE_RE.sub("", text)
+    body = FENCE_RE.sub("", FRONTMATTER_RE.sub("", text, count=1))
     found = [(m.start(), m.group(1)) for m in HEADING_RE.finditer(body)]
     found += [(m.start(), m.group(1)) for m in SETEXT_RE.finditer(body)]
     seen = {}

@@ -707,10 +707,26 @@ del actualizador (tras el #15) y la de las referencias a títulos (después de l
   el README decía que nada se sobrescribe sin aprobación, y describe ahora las dos vías
   (`--force` con copia `.backup-*`, interactivo con `y`, `n`, `d`, `b`); y este documento
   se contradecía en P25 y en lo de `06-templates/`.
-- **Revisión de referencias a títulos (5.4.2).** `docs/configuration.md` citaba el título
-  "Keeping COG Updated", que ya es "Keeping brainia Updated": corregido. `doc_lint.py` de
-  devaing comprobaba que un enlace llegara a un archivo, no que su `#ancla` existiera: ahora
-  falla si ninguna cabecera del archivo destino da esa ancla (reglas de GitHub), y se probó
-  con un enlace plantado, que falla, y con el árbol real, que pasa. La entrada 5.4.0 del
-  CHANGELOG afirmaba que la skill traía `docs/`; lleva ahora una corrección que remite a
-  5.4.1, sin reescribir la historia.
+- **Revisión de referencias a títulos (5.4.2).** Una revisión externa encontró que
+  `docs/configuration.md` citaba el título "Keeping COG Updated", que ya es "Keeping brainia
+  Updated". Se hizo en cuatro partes:
+  - **Textos de cara al usuario.** Ninguno presenta la ruta de actualización ni saluda como
+    COG: la nota de bienvenida y la guía de onboarding, el power de Kiro, los seis perfiles
+    de frente, `docs/configuration.md`, el "Welcome to Brainia!" de `braindump`,
+    `daily-brief`, `url-dump` y `scout`, la descripción de onboarding en `plugin.json` y los
+    títulos de las skills del frente de trabajo. Las adaptaciones de Gemini y Kiro se
+    revisaron y se resellaron.
+  - **Entradas viejas del CHANGELOG.** La 5.4.0, 5.3.0, 5.2.0, 5.1.0 y 5.0.0 decían que
+    `/update-brainia` actualiza una instancia; llevan una corrección que remite a 5.4.1, sin
+    reescribir la historia.
+  - **`doc_lint.py` de devaing comprobaba que un enlace llegara a un archivo, no su
+    `#ancla`.** Ahora falla si el archivo destino no la ofrece: cabeceras ATX y setext (con
+    el texto reducido como lo muestra GitHub: enlaces, entidades, énfasis), `id=` y `name=`
+    explícitos, anclas codificadas, sin contar cabeceras en bloques ``` o ~~~ ni el
+    frontmatter. Lee enlaces en línea, definiciones de referencia y `<a href>`. No revisa
+    anclas de destinos que no son markdown, URLs ni otro HTML. Cada caso se probó en una
+    copia (válido pasa, plantado roto falla) y el árbol real pasa.
+  - **Lo que sigue diciendo COG, a propósito:** el crédito del motor (`AGENTS.md`, la
+    licencia, el historial del CHANGELOG), y lo que la skill escribe en las notas del usuario
+    ("Processed by COG ...") y los títulos de las skills del núcleo, que son residuo
+    pendiente (ver Hallazgos) y no se tocaron para no abrir esta ronda a todas las skills.
