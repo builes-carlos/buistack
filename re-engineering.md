@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras una revisión de coherencia del documento entero.
+Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras la Prueba 1.
 
 ## Por qué
 
@@ -97,10 +97,10 @@ Reglas de herencia, tomadas de la [doctrina](harnessing/doctrine/universal.md):
 "Fronts" y "Vault Structure") un frente es un dominio de vida; un proyecto es una unidad
 aparte que posee todo lo suyo, negocio incluido, y vive en `vault/projects/<slug>/` en una
 carpeta plana sin subcarpetas; los frentes solo guardan temas sueltos que no pertenecen a
-ningún proyecto. Con ese criterio, el negocio del caso sería un proyecto y su
-`finanzas-personales` un frente, y `<lugar>` y `crecimiento` no serían niveles, sino
-archivos dentro del proyecto. Cómo se reconcilian los dos modelos es P8, y de su
-resultado depende que esta tabla siga igual.
+ningún proyecto. Con ese criterio, el negocio del caso sería un proyecto (con un frente físico
+que guarda sus fuentes) y su `finanzas-personales` un frente, y `<lugar>` y `crecimiento`
+no serían niveles, sino archivos dentro del proyecto. La Prueba 1 comprobó ese mapeo; cómo
+se resuelve la pérdida de jerarquía dentro del proyecto es P8.
 
 **Herencia fuera de Claude Code.** Cargar el `CLAUDE.md` del directorio y de sus padres es
 una mecánica de Claude Code. Con un asistente que lee un Drive, nadie carga los padres:
@@ -120,7 +120,7 @@ responda bien si se leyó el padre.
 | P5 | Permiso de escritura del asistente sobre la carpeta. Si solo lee, los hallazgos no vuelven al árbol | Depende del conector. Definir qué puede tocar y proteger los archivos de enrutado de la raíz |
 | P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue. Gemini y Kiro portan 7 de las 12 skills y Cursor es un solo archivo, así que el coste de mantenerlas ya es parcial |
 | P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos. **Pero el pipeline de brainia ya prevé la entrevista:** `AGENTS.md`, "From idea to memory", paso 2: "Understand the domain: `grill-me`, if installed", tras `office-hours`. `grill-me` es una skill externa (devaing la cita como de Pocock). `devaing-init` ya resuelve el mismo problema: si la skill está presente la invoca; si no, "runs the interview inline" con la misma disciplina (una pregunta cada vez, recorrer cada rama) | La tensión con el onboarding sigue, pero brainia no necesita poseer un grill: puede seguir el patrón de `devaing-init` (usar el externo si existe, entrevista en línea si no). Lo que falta y sí es suyo es **dónde aterriza** el resultado: hoy la plantilla de nota de proyecto de brainia es un hub vacío ("leave for user to fill in") y el onboarding recoge intereses para noticias, no cómo trabaja la persona. |
-| P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria. **Además, en brainia un proyecto es una unidad aparte de los frentes, plana y sin subcarpetas, y un negocio propio es un proyecto; en el caso, el negocio es un frente con proyectos dentro** | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. Tres opciones: adaptar brainia para admitir proyectos con subáreas, adaptar el caso a las reglas de brainia, o declarar dos formas válidas. Es la diferencia real y condiciona D7 y la especificación de niveles |
+| P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria. **Además, en brainia un proyecto es una unidad aparte de los frentes, plana y sin subcarpetas, y un negocio propio es un proyecto; en el caso, el negocio es un frente con proyectos dentro** | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. La Prueba 1 mostró que el caso se mapea bien (frente = carpeta física con las fuentes, negocio = proyecto plano en el vault) y que lo único que se pierde es la jerarquía dentro del proyecto. Inclinación: aceptar el modelo de brainia con proyecto plano, y reabrir la pregunta solo si un proyecto crece hasta no caber en una carpeta plana |
 | P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, y `worker-file-ops` exige `[[path/to/file\|Display Name]]`. Las tareas usan el formato de emojis de Obsidian Tasks, y las skills piden frontmatter "Obsidian-compatible" | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse. Cambiar los enlaces implica tocar un agente, no solo texto |
 | P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. `front-sync` ya fija una regla útil: la carpeta hermana es de solo lectura y el vault nunca recibe sus archivos de trabajo. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
 | P11 | Obsidian aparece como parte del motor en más sitios de lo que se creía: `AGENTS.md` y `SETUP.md` ("Cognition + Obsidian + Git"), el mensaje de bienvenida del onboarding ("Claude + Obsidian + Git"), su cierre ("Searchable in Obsidian") y el nombre de la nota de proyecto ("because Obsidian labels graph nodes by file name") | Reescribirlo como visor opcional. Son cambios de texto en varios archivos, no de lógica |
@@ -254,6 +254,77 @@ está en "Lo que no se sabe".
   "sugerir, nunca requerir" está en `devaing-init`, no en su `AGENTS.md`. La lectura de los
   cuerpos de las skills fue solo por búsqueda.
 
+## Prueba 1: el caso sobre el modelo actual de brainia
+
+Se instaló una instancia real (`install.py --instance`, con un `HOME` aislado) en una
+carpeta temporal fuera del repo y se montó encima un caso sintético equivalente al del
+usuario (un profesional autónomo de servicios con un negocio y un frente de finanzas
+personales), siguiendo las reglas de brainia tal como están. Se comprobó a mano la
+estructura, el enrutado y los punteros a fuentes. **No se ejecutaron las skills**: son
+conversacionales y hacen falta en un agente, así que el comportamiento con un asistente
+conectado a un Drive no está probado.
+
+**Cómo se mapea**
+
+| Caso | En brainia |
+|---|---|
+| `Autonomo/` con las hojas de cálculo | Carpeta hermana del cerebro: es el **frente**, guarda las fuentes |
+| El negocio y sus notas `.md` | **Proyecto** `consulta`: una fila en `vault/map.md` y una carpeta plana en `vault/projects/consulta/` |
+| Finanzas personales | Frente (carpeta hermana) y notas en `vault/fronts/finanzas-personales/` |
+| Reglas generales de la persona (idioma, tono, qué datos no entran) | `vault/me/MY-PROFILE.md` |
+| Instrucción de dónde está el vault | `AGENTS.md` y `CLAUDE.md` en la raíz del contenedor, a mano |
+
+Esto **suaviza P8**: el patrón "frente como carpeta física con proyectos dentro" es el que
+brainia ya usa para el software (`Code/<proyecto>`, con la fila de `map.md` apuntando a esa
+carpeta). Lo que el caso pone en `AI/autonomo/` como `.md` heredables pasa a ser, en
+brainia, conocimiento en el vault; la carpeta física del frente guarda las fuentes.
+
+**Lo que aguantó sin doblarse**
+- La regla de enrutado, la fila de `map.md` con `Working folders` apuntando al frente, y la
+  separación entre conocimiento y fuentes.
+- Los punteros a fuentes con el formato `[Source: ruta | fecha | confianza]`: los dos
+  resolvieron.
+- Un negocio como un proyecto plano con unas pocas notas.
+
+**Lo que se dobló o faltó**
+1. **La instancia es demasiado grande para el modo ligero.** 110 archivos, de los cuales
+   14 son el vault; el resto es la copia del framework (Gemini, Kiro, Cursor, scripts,
+   documentación, `CHANGELOG.md`).
+2. **El vault llega con una persona impuesta.** `BRAINIA-MENTOR-CHARTER.md` y cuatro hilos
+   de mentoría (dirección, carrera, finanzas, crecimiento) con texto de plantilla para
+   editar. Un asistente operativo para un negocio no lo pidió, y el hilo de finanzas se
+   solapa con el frente de finanzas personales. Habría que borrarlo o dejarlo opcional.
+3. **No hay tipo de nota para "cómo funciona el negocio".** La convención pide prefijos de
+   tipo en el nombre (`braindump-`, `research-`, `meeting-`...) y ninguno encaja con el
+   resultado de una entrevista. Se inventaron `proceso-`, `contexto-` y `analisis-`. La
+   nota hub de proyecto ofrece "What is this project?" y poco más.
+4. **Se pierde la jerarquía dentro del proyecto.** Lo que el caso separaba en `<lugar>` y
+   `crecimiento` queda como cuatro archivos en una carpeta plana. Funciona con pocas notas;
+   deja de poder expresar "esta regla vale solo para el lugar". La regla de leer todo el
+   proyecto antes de responder escala mal si crece.
+5. **Los punteros a fuentes dependen de la profundidad.** Resuelven con cuatro `../`
+   porque el contenedor tiene la forma esperada. Si el asistente solo ve una parte de un
+   Drive, o las hojas de cálculo están fuera de la carpeta compartida, se rompen (P10).
+6. **Una aseguradora y un cliente recurrente mencionados en el análisis de crecimiento no
+   tienen dónde vivir.** `vault/fronts/people/` es para personas (P12).
+7. **No hay dónde poner una tarea recurrente de un proyecto.** Las skills propias solo
+   existen para frentes con pack y se copian a `.claude/skills/`, que es de Claude Code
+   (P4).
+8. **El puntero de la raíz es manual**, como ya decía `AGENTS.md` (P14).
+9. Un hallazgo menor: el `README` que se instala en `vault/fronts/people/` trae un ejemplo
+   con el nombre de un proyecto concreto (residuo, P16).
+
+**Lectura del resultado.** El núcleo del modelo (enrutado, separación de fuentes y
+conocimiento, citas) **aguantó**. Lo que falla es lo que rodea al núcleo: el tamaño de la
+instancia, la persona preinstalada, la falta de plantillas para trabajo de negocio y las
+piezas ausentes (entidades, tareas recurrentes). Eso son adiciones y recortes, no un
+cambio de modelo. La única pieza que sí toca el modelo es el punto 4, y con un negocio
+pequeño no ha hecho falta: conviene dejarlo como pregunta abierta y probarlo cuando un
+proyecto crezca.
+
+**Inclinación: ajustar, no rehacer.** Lo que habría que construir de cero es el modo
+ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterrizaje.
+
 ## Restricciones que no se negocian
 
 - **Sugerir, nunca requerir.** Ningún módulo falla porque otro esté ausente.
@@ -270,6 +341,7 @@ está en "Lo que no se sabe".
 
 ## Orden de trabajo propuesto
 
+0. Hecho: Prueba 1, el caso sobre el modelo actual (ver su sección).
 1. Raíz como catálogo con router para agentes (D1, D5).
 2. Decidir el modelo del vault: la forma y la reconciliación con el caso (P8), los nombres
    de archivo (P1), los enlaces (P9) y las entidades que cruzan frentes (P12). La
@@ -290,6 +362,8 @@ está en "Lo que no se sabe".
 
 - **Quién usa brainia hoy.** No hay datos de uso en el repo. El historial muestra
   actividad de su autor, no adopción.
+- **Cómo se comporta un asistente real sobre el vault.** La Prueba 1 comprobó la
+  estructura a mano, no las skills ni el comportamiento con un Drive.
 - **Cómo organiza gstack, la referencia que se citó.** No se verificó. La idea que sirve
   es la de escaparate y producto, no su estructura literal.
 - **Lo que se leyó y lo que no.**
@@ -355,4 +429,7 @@ está en "Lo que no se sabe".
   el orden de trabajo, que omitía P5, P10, P14 y P15. Se añadió un hallazgo que cambia la
   especificación de niveles: en brainia un negocio propio es un proyecto plano y no un
   frente con proyectos dentro (P8).
+- **Prueba 1** (ver su sección): instancia real en una carpeta temporal con un caso
+  sintético. El núcleo de brainia aguantó; faltan adiciones y recortes alrededor. P8
+  se suavizó. Inclinación: ajustar, no rehacer.
 - Sin implementar nada en brainia. Este archivo es lo único creado.
