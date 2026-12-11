@@ -41,13 +41,21 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   and every front pack and profile under `fronts/`, so a change to them reached no
   instance and never asked for a version bump; and it named seven work-front skills that
   moved to `fronts/work/skills/` and `.github/MARKETPLACE.md`, which do not exist. It is now
-  exactly the tracked files minus an explicit exclusion list (user starter content,
-  `TO-DO.md`, `.github/FUNDING.yml`).
+  exactly the tracked files minus an explicit exclusion list.
 - **New gate check, `scripts/check_framework_files.py`.** Fails when `FRAMEWORK_FILES`
-  names an untracked file, or a tracked file is neither listed nor in the documented
-  exclusions kept next to the check.
-- **`SETUP.md` "Keeping COG Updated"** now says brainia, and its table notes the two
-  starter files the framework supplies inside `06-templates/` and `vault/fronts/`.
+  names an untracked file, or a tracked file is neither listed nor excluded by exact path
+  (with its reason) in the check. A new file, even under `vault/`, fails until classified.
+- **The version check counts everything `install.py` ships,** starters included (the
+  vault skeleton, `06-templates/`, `.gitignore`, `TO-DO.md`, `.github/FUNDING.yml`), not only
+  `FRAMEWORK_FILES`. Editing the mentor charter without a bump used to pass.
+- **Starters are never updated.** `vault/fronts/people/README.md`,
+  `06-templates/people-profile-template.md` and `.gitignore` were in `FRAMEWORK_FILES`
+  although the docs promise `vault/fronts/`, `06-templates/` and your `.gitignore` are never
+  touched. They are starters now: copied once into a new instance, yours afterwards, so a
+  change to one reaches new instances only. `SETUP.md`, `docs/` and the script say so.
+- **README no longer promises approval for every overwrite.** It describes both paths:
+  `--force` backs up each replaced file, interactive mode asks per file.
+- **`SETUP.md` "Keeping COG Updated"** now says brainia.
 - **When the upstream version cannot be read,** the script names the path and remote it
   tried instead of blaming the connection.
 

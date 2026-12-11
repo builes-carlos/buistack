@@ -68,7 +68,7 @@ COG tracks its version in `BRAINIA-VERSION` (currently 5.4.1). To check for upda
 - Or use the shell script: `bash brainia-update.sh --check`
 - Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`
 
-Updates only touch framework files (skills, docs, scripts) — your personal content is never modified.
+Updates only touch framework files (skills, docs, scripts) — your personal content is never modified. Starters (the `vault/` skeleton, `06-templates/`, `.gitignore`) are copied once into a new instance and are yours from then on, so a change to one reaches new instances only.
 
 ---
 

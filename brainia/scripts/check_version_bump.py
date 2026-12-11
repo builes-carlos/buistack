@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a file the updater ships changed and BRAINIA-VERSION did not.
+"""Fail when a file a new instance receives changed and BRAINIA-VERSION did not.
 
 BRAINIA-VERSION is how an instance knows which release it holds, and the update-brainia
 skill before 5.4.1 compared only versions: on a match it reported "up to date" and
@@ -7,10 +7,13 @@ skipped every changed file. Instances still carry that skill until they update o
 shipped change without a bump already slipped through once (the 5.4.0 context cut sat
 under [Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
 
-"Shipped" means FRAMEWORK_FILES in brainia-update.sh, read from the script itself so the
-two cannot drift: the union of the list at the base commit and in the working tree, so
-removing a file from the list does not hide a change to it. A file outside that list needs no bump, because no instance receives it through an
-update; check_framework_files.py keeps the list equal to what git tracks.
+"Shipped" means every tracked file under brainia/, because install.py copies the whole
+folder to a new instance: the framework files brainia-update.sh delivers (FRAMEWORK_FILES)
+and the starters (the vault skeleton, 06-templates, .gitignore, TO-DO.md, ...) that only
+reach new instances. check_framework_files.py classifies every one of them. The set is the
+union of the tree at the base commit and in the working tree, so deleting or moving a file
+does not hide a change to it. Untracked local state (.env, settings.local.json) is never
+shipped and never counted.
 
 A rename counts by both its paths: moving a shipped file away orphans it in instances.
 The version has to go up, not just be touched: a whitespace edit to BRAINIA-VERSION or a
@@ -44,22 +47,21 @@ def parse_list(text: str, where: str) -> set[str]:
 
 
 def shipped(base: str) -> set[str]:
-    """The union of the list at the base commit and in the working tree.
-
-    The working tree alone would let a change that removes a file from FRAMEWORK_FILES
-    escape: the file is no longer shipped, so editing it would need no bump, while the
-    instances that already hold it are left behind. A side that does not exist (the script
-    is new at the base, or deleted in the tree) contributes nothing."""
-    files: set[str] = set()
-    script = HERE / "brainia-update.sh"
-    if script.exists():
-        files |= parse_list(script.read_text(encoding="utf-8"), "working tree")
-    r = subprocess.run(["git", "show", f"{base}:./brainia-update.sh"], cwd=HERE,
-                       capture_output=True, text=True)
+    """Every tracked file install.py copies to a new instance, at the base commit and in
+    the working tree. install.py ships the whole folder (leaving out only untracked local
+    state), so a starter such as vault/me/BRAINIA-MENTOR-CHARTER.md is covered like a
+    framework file even though an update never delivers it: a new instance gets it, and
+    the version is how a release is told apart. The union with the base keeps a deleted
+    or moved file from hiding its change. FRAMEWORK_FILES is a subset of this, kept in
+    step by check_framework_files.py."""
+    files = set(filter(None, git("ls-files", "-z", "--", ".").split("\0")))
+    r = subprocess.run(["git", "ls-tree", "-r", "--name-only", "-z", base, "--", "."],
+                       cwd=HERE, capture_output=True, text=True)
     if r.returncode == 0:
-        files |= parse_list(r.stdout, f"base {base}")
-    if not files:
-        sys.exit("check_version_bump: no brainia-update.sh at the base or in the working tree")
+        files |= set(filter(None, r.stdout.split("\0")))
+    if len(files) < 20:
+        sys.exit(f"check_version_bump: only {len(files)} tracked files under brainia/; "
+                 "something is wrong with git here")
     return files
 
 
@@ -113,7 +115,7 @@ def main(argv: list[str]) -> int:
         print(f"version bump check: {VERSION} changed ({old!r} -> {new!r}) but is not "
               "numeric, so it cannot be checked as an increase")
         return 1
-    print(f"{len(hits)} file(s) that brainia-update.sh ships changed, but {VERSION} did not "
+    print(f"{len(hits)} file(s) that install.py ships changed, but {VERSION} did not "
           f"go up ({old or 'none'} -> {new or 'none'}).")
     print("An instance could not tell this release from the last one, and one still on the")
     print("pre-5.4.1 update-brainia skill would report itself up to date and skip them.")

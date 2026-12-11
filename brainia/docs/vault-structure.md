@@ -81,7 +81,7 @@ AI-Coached-Life/Brain/
 └── 06-templates/          # Document templates (incl. people profile)
 ```
 
-Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/` and `vault/map.md`) are never touched by updates. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
+Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/` and `vault/map.md`) are never touched by updates, nor are `06-templates/` and `.gitignore`: they are starters, copied once into a new instance, so a change to one reaches new instances only. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
 
 ### Write boundary
 

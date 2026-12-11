@@ -560,10 +560,13 @@ Methods 1 and 2 do this for every framework file and back each one up first; pre
 | Skills (`.claude/skills/`, `.kiro/powers/`, `.gemini/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
 | Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
 | Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
-| Config (`.gitignore`, `.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
-| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain; the framework only supplies `people/README.md` there) |
+| Config (`.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
+| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
 | | `vault/map.md` (your project map) |
-| | `06-templates/` (your templates; the framework only supplies `people-profile-template.md` there) |
+| | `06-templates/` (your templates) |
+| | `.gitignore` (you edit it) |
+
+The `vault/` skeleton, `06-templates/`, `.gitignore`, `TO-DO.md` and `.github/FUNDING.yml` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release therefore reaches new instances only; an existing instance keeps what it has.
 
 ### Checking Your Version
 

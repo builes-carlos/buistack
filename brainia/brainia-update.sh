@@ -68,8 +68,8 @@ remote_path() {
 
 # Framework files — these are safe to overwrite (your content is never in this list).
 # This is exactly every file tracked under brainia/ that install.py ships, minus the
-# exclusions documented in scripts/check_framework_files.py (user content and
-# repository-only files). CI fails when the two disagree.
+# exclusions documented in scripts/check_framework_files.py (starters a new instance gets
+# once and then owns, and repository-only files). CI fails when the two disagree.
 FRAMEWORK_FILES=(
   # Core docs
   "README.md"
@@ -144,10 +144,6 @@ FRAMEWORK_FILES=(
   ".claude/agents/worker-publisher.md"
   ".claude/agents/brief-people-updater.md"
 
-  # People CRM
-  "vault/fronts/people/README.md"
-  "06-templates/people-profile-template.md"
-
   # Framework config
   "CLAUDE.md"
 
@@ -193,9 +189,6 @@ FRAMEWORK_FILES=(
   ".cursor-plugin/plugin.json"
   ".cursorrules"
   "marketplace-entry.json"
-
-  # Git infrastructure
-  ".gitignore"
 )
 
 # ── Helpers ──────────────────────────────────────────────────────────
