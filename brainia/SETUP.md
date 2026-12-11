@@ -566,30 +566,36 @@ Each block below does one thing, so paste only the ones for your case. First see
 git remote get-url upstream
 ```
 
-**1. It prints a fork you keep on purpose.** Do not repoint it. Tell the updater about the fork in `.brainia-update.local` (see the top of `brainia-update.sh`), with the fork's own URL, and `brainia/` as the prefix, or an empty prefix if the fork's root is brainia itself:
+**1. It prints a fork you keep on purpose.** Do not repoint it, and do not write `.brainia-update.local` yet (if you already did, delete the `BRAINIA_REMOTE_*` lines it holds for now). First read the fork's version, which only reads. If the fork keeps brainia at its root, use `upstream/main:BRAINIA-VERSION`:
+
+```bash
+git fetch upstream main
+git show upstream/main:brainia/BRAINIA-VERSION
+```
+
+**1a. It prints 5.4.1 or later.** The fork can serve the update. Tell the updater about it in `.brainia-update.local` (see the top of `brainia-update.sh`), with the fork's URL and its prefix (`brainia/`, or an empty string for a fork whose root is brainia), then take the new script from the fork (use your prefix in the path; the script replaces the old one only if the extraction worked) and update:
 
 ```bash
 cat >> .brainia-update.local <<'EOF'
 BRAINIA_REMOTE_URL="<your fork's URL>"
 BRAINIA_REMOTE_PATH_PREFIX="brainia/"
 EOF
-```
-
-Then get the new script, from the fork if it already has it (use your prefix in the path):
-
-```bash
-git fetch upstream main
 git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
   && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
 ```
 
-or, if the fork does not have it, from buistack with a one-off fetch that touches no remote:
+**1b. It prints an older version, or either command failed** (the fork has no brainia, or no `main`). The fork cannot serve this update, and using it would give you the old script and overwrite your starters. Run this one update from buistack instead, without touching `upstream` and with no `.brainia-update.local`: it takes the script from buistack with a one-off fetch, then updates through a second remote named `buistack` that it adds.
 
 ```bash
 git fetch https://github.com/builes-carlos/buistack.git main
 git show FETCH_HEAD:brainia/brainia-update.sh > brainia-update.sh.new \
   && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+BRAINIA_REMOTE_NAME=buistack BRAINIA_REMOTE_URL=https://github.com/builes-carlos/buistack.git \
+  BRAINIA_REMOTE_PATH_PREFIX=brainia/ bash brainia-update.sh --force
 ```
+
+Afterwards, bring your fork up to date with buistack's `brainia/` folder, and once it holds 5.4.1 or later write the `.brainia-update.local` of case 1a. Remove the extra remote with `git remote remove buistack` if you do not want it.
 
 **2. It prints "No such remote".** Add buistack:
 
