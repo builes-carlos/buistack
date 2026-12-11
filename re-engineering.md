@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto; implementado solo el recorte de contexto (paso 9, D12).** Última actualización: sesión 1, tras el recorte de `AGENTS.md`.
+Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5).** Última actualización: sesión 1, tras el router de la raíz.
 
 ## Por qué
 
@@ -52,11 +52,11 @@ Lo que enseña el caso:
 
 | # | Decisión | Razón |
 |---|---|---|
-| D1 | Buistack es un contenedor de productos. La raíz es catálogo y punto de entrada, no instalador | Estructuralmente ya es un monorepo con marketplace. Falta que la raíz se comporte como tal |
+| D1 | Buistack es un contenedor de productos. La raíz es catálogo y punto de entrada, no instalador | Estructuralmente ya es un monorepo con marketplace. **Hecho:** el `README.md` de la raíz tiene la sección "If you are an agent given this link". Va en el README y no en un `AGENTS.md` raíz, porque el README es lo que lee un agente que recibe el link, y un `AGENTS.md` raíz lo cargaría cada sesión de quien trabaje en cualquier módulo |
 | D2 | La doctrina se queda en harnessing. No se mueve a brainia | Alcanza a todo lo que se hace con un agente, no solo al vault. Moverla rompe "sugerir, nunca requerir" y la regla de elegir la capa por alcance |
 | D3 | La creación del árbol de contexto a partir de una entrevista es responsabilidad de brainia. **Matiz tras leer el código:** brainia ya nombra a `grill-me` (externo, "if installed") como paso de su pipeline, así que lo que le toca poseer es el aterrizaje y el respaldo en línea, no necesariamente un grill propio (ver P7) | Montar los frentes de una persona es el trabajo de brainia. Harnessing declara el contrato de capas, brainia lo rellena para un humano |
 | D4 | Brainia necesita un **modo ligero**: produce el vault como árbol de `.md`, sin shell, git ni Obsidian. Concretamente: no copia el framework entero a la instancia (la Prueba 1 midió 110 archivos para 14 de vault) y no instala la carta de mentor ni sus cuatro hilos salvo que la persona los pida | Sin él, el usuario del caso no puede usar brainia. La Prueba 1 mostró el tamaño de la instancia y la persona impuesta como los dos mayores estorbos |
-| D5 | El punto de entrada para agentes enruta por necesidad y no arranca por ningún instalador | Lo contrario deja a quien no tiene shell sin ruta |
+| D5 | El punto de entrada para agentes enruta por necesidad y no arranca por ningún instalador | Lo contrario deja a quien no tiene shell sin ruta. **Hecho:** enruta por necesidad y por lo que permiten las herramientas del agente. Sin shell, da una ruta provisional (el árbol de `.md` del caso real) hasta que exista el modo ligero (paso 4); ver P24 |
 | D6 | El vault es la estructura de `.md`. Obsidian es un visor opcional que se instala o no, y el vault es el mismo | Ninguna regla del vault depende del programa. `SETUP.md` ya lo marca como "recommended (optional)", pero `AGENTS.md` y `SETUP.md` abren presentándolo como parte del motor |
 | D7 | El modo ligero y el modo completo deben ser el mismo vault, de modo que pasar de uno a otro sea añadir maquinaria (git, rutinas, skills, Obsidian) y no reorganizar. **Es una meta, no un hecho**: el árbol del caso cumple una parte del modelo de brainia (conocimiento `.md` que apunta a fuentes externas) y se aparta en otra (ver P8) | Corregido tras leer `AGENTS.md`: brainia separa instrucciones y conocimiento, y el árbol del caso los mezcla en las mismas carpetas |
 | D8 | **Se ajusta brainia, no se rehace.** Se conserva el modelo (enrutado, separación de conocimiento y fuentes, citas, frontera de escritura, contrato del instalador). Se construye de cero solo el modo ligero y las plantillas de aterrizaje, y se recorta la periferia | La Prueba 1 mostró que el núcleo aguanta y que lo que falla son adiciones y recortes. Reabrir si un proyecto crece hasta no caber en una carpeta plana (P8) |
@@ -142,6 +142,7 @@ responda bien si se leyó el padre.
 | P21 | Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. Resolver primero el origen y la licencia de `devaing/scripts/` |
 | P22 | **Resuelta en lo esencial** (ver "Resultado del recorte" en Coste en contexto). Cómo cumplir D12. Hoy `AGENTS.md` tiene unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
 | P23 | **Vida del subagente en devaing frente a la doctrina.** Lo señaló una revisión externa y lo comprobé. `devaing-work` lanza un subagente fresco por issue (`devaing/README.md:31` y `:88`). Un issue es una rebanada vertical (`devaing/README.md:27`), y eso coincide con `harnessing/SOURCES.md:86`, que rechaza un agente por tarea de dos a cinco minutos pero acepta uno por rebanada. La tensión está en otro sitio: la doctrina condensada dice "Reuse it while the zone is the same" y "A new bug is not a new agent". devaing, en cambio, arranca un agente nuevo para el siguiente issue aunque esté en la misma zona, y otro para corregir lo que encuentra la revisión adversarial (`devaing/README.md:147`) | Sin inclinación todavía. Opciones: que `devaing-work` reutilice el agente vivo mientras los issues sigan en la misma zona (por ejemplo, dentro de una épica) y lo cierre al cambiar; o que la doctrina declare la excepción. Es una decisión de diseño de devaing, no de brainia, y no se toca hasta decidirla |
+| P24 | **La ruta sin shell de la raíz es provisional.** Se probó con dos agentes nuevos a los que solo se les dio el link. Con la primera versión, el agente del caso sin shell copió el `vault/` de brainia en el Drive, porque la raíz le apuntaba a su regla de enrutado. Con la segunda, crea el `AGENTS.md` de arriba y pide la línea de instrucciones, pero sigue improvisando. Lo que quedó abierto: el contrato de capas de harnessing está escrito para repos (`CLAUDE.local.md`, git), sin variante para una carpeta en Drive (P17); no hay plantilla de la raíz de ese árbol ni guion de entrevista (paso 4); si el conector no puede escribir, la ruta degrada a "dale el texto para pegar" (P5); nada carga la raíz por sí solo, así que todo depende de que la persona añada una línea a las instrucciones de su asistente (P14); el árbol por áreas del caso no es el modelo de brainia, que pone un negocio como proyecto plano (P8, D9) | Mantenerla corta y honesta hasta el modo ligero, y que el modo ligero la sustituya: entonces la raíz apunta a brainia también sin shell. Decidir antes P8, porque la raíz hoy enseña una forma que brainia no usa |
 
 ## Hallazgos de la lectura de brainia
 
@@ -458,7 +459,7 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 ## Orden de trabajo propuesto
 
 0. Hecho: Prueba 1, el caso sobre el modelo actual (ver su sección).
-1. Raíz como catálogo con router para agentes (D1, D5).
+1. Raíz como catálogo con router para agentes (D1, D5): **hecho en la sesión 1**, con la ruta sin shell como provisional (P24).
 2. Decidir el modelo del vault: la forma y la reconciliación con el caso (P8), los nombres
    de archivo (P1), los enlaces (P9) y las entidades que cruzan frentes (P12). La
    especificación de niveles se ajusta con esto.
@@ -586,3 +587,9 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   daba dos listas distintas de tres validaciones humanas, frente a las cinco de
   `STRATEGY.md`; tras leer las skills, la de cinco es la correcta y el README quedó alineado.
   La tercera (subagente fresco por issue) resultó mayormente falsa y quedó como P23.
+- **Raíz como catálogo (paso 1).** Se añadió al `README.md` de la raíz la sección "If you
+  are an agent given this link": elegir módulo por necesidad, mirar antes de crear, elegir
+  ruta según las herramientas (con shell: instalador, reinicio y skill de arranque; sin
+  shell: el árbol de `.md` del caso, provisional) y tres reglas fijas. `CONTEXT.md` anota
+  por qué no hay `AGENTS.md` en la raíz. Se probó con agentes nuevos que solo recibían el
+  link, en dos rondas; lo que siguen sin poder resolver solos quedó como P24.
