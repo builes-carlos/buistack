@@ -55,7 +55,7 @@ Lo que enseña el caso:
 | D4 | Brainia necesita un **modo ligero**: produce el vault como árbol de `.md`, sin shell, git ni Obsidian | Sin él, el usuario del caso no puede usar brainia |
 | D5 | El punto de entrada para agentes enruta por necesidad y no arranca por ningún instalador | Lo contrario deja a quien no tiene shell sin ruta |
 | D6 | El vault es la estructura de `.md`. Obsidian es un visor opcional que se instala o no, y el vault es el mismo | Ninguna regla del vault depende del programa. `SETUP.md` ya lo marca como "recommended (optional)", pero `AGENTS.md` y `SETUP.md` abren presentándolo como parte del motor |
-| D7 | El modo ligero y el modo completo son el mismo vault. Pasar de uno a otro es añadir maquinaria (git, rutinas, skills, Obsidian), no reorganizar | El árbol del caso ya cumple el modelo de brainia: conocimiento `.md` en el vault que apunta a fuentes externas |
+| D7 | El modo ligero y el modo completo deben ser el mismo vault, de modo que pasar de uno a otro sea añadir maquinaria (git, rutinas, skills, Obsidian) y no reorganizar. **Es una meta, no un hecho**: el árbol del caso cumple una parte del modelo de brainia (conocimiento `.md` que apunta a fuentes externas) y se aparta en otra (ver P8) | Corregido tras leer `AGENTS.md`: brainia separa instrucciones y conocimiento, y el árbol del caso los mezcla en las mismas carpetas |
 
 ## Arquitectura objetivo
 
@@ -108,13 +108,14 @@ responda bien si se leyó el padre.
 | P4 | Qué pasa con las tareas recurrentes: skill por frente con prompt, tools y datos | Plantilla de skill de tarea. Hoy esas skills solo existen en brainia y devaing |
 | P5 | Permiso de escritura del asistente sobre la carpeta. Si solo lee, los hallazgos no vuelven al árbol | Depende del conector. Definir qué puede tocar y proteger los archivos de enrutado de la raíz |
 | P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue |
-| P7 | Compatibilidad entre el grill y la promesa de brainia de no preguntar a qué te dedicas | Compatible si el grill diagnostica cómo trabaja la persona y no su título. Redactarlo sin caer en un cuestionario de roles |
-| P8 | Forma del vault. Brainia agrupa por tipo (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`). El caso agrupa por frente, con los proyectos dentro | Sin decidir. Es la diferencia real que queda entre el vault de brainia y el árbol del caso, y condiciona D7 |
-| P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, que solo se navegan en Obsidian. Las tareas usan el formato de emojis de Obsidian Tasks | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse |
-| P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
-| P11 | Texto que presenta a Obsidian como parte del motor ("Cognition + Obsidian + Git") en `AGENTS.md` y `SETUP.md` de brainia | Reescribirlo como visor opcional. Es un cambio de texto, no de código |
-| P12 | Entidades que cruzan frentes (personas, organizaciones, clientes, conceptos). Un árbol es una jerarquía y una entidad pertenece a varios frentes, así que queda regada en notas sueltas y no existe como objeto. Brainia solo tiene ficha para personas (`vault/fronts/people/`); `vault/cross/` recibe patrones y análisis, no entidades; el campo `aliases` es de carpetas de frente | Cuatro piezas: una nota canónica por entidad con tipo y alias; una regla de resolución (comprobar por nombre o alias antes de crear o mencionar); un índice de entidades que el asistente lea sin Obsidian; una revisión periódica de duplicados y menciones sin enlazar. Depende de P9: una mención solo es un objeto si el enlace resuelve en cualquier visor |
-| P13 | Fichas de personas en el modo ligero. La plantilla guarda juicios sobre terceros (puntos fuertes, estilo de trabajo). Una detección automática crearía fichas que nadie pidió | Opcional en el modo ligero, nunca un efecto secundario. El asistente propone la ficha o la enlace a una existente y el usuario confirma. Evita también unir a dos personas con el mismo nombre |
+| P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos ("never from a job interview"). Un grill que entrevista el proceso de trabajo va en sentido contrario | **Tensión real, no compatibilidad.** Inclinación: el grill es una skill aparte y opcional que la persona invoca, y el onboarding sigue siendo mínimo. Nada se bloquea ni se recorta según lo que el grill averigüe. Decisión del autor |
+| P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. Es la diferencia real y condiciona D7 |
+| P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, y `worker-file-ops` exige `[[path/to/file\|Display Name]]`. Las tareas usan el formato de emojis de Obsidian Tasks, y las skills piden frontmatter "Obsidian-compatible" | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse. Cambiar los enlaces implica tocar un agente, no solo texto |
+| P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. `front-sync` ya fija una regla útil: la carpeta hermana es de solo lectura y el vault nunca recibe sus archivos de trabajo. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
+| P11 | Obsidian aparece como parte del motor en más sitios de lo que se creía: `AGENTS.md` y `SETUP.md` ("Cognition + Obsidian + Git"), el mensaje de bienvenida del onboarding ("Claude + Obsidian + Git"), su cierre ("Searchable in Obsidian") y el nombre de la nota de proyecto ("because Obsidian labels graph nodes by file name") | Reescribirlo como visor opcional. Son cambios de texto en varios archivos, no de lógica |
+| P12 | Entidades que cruzan frentes (personas, organizaciones, clientes, conceptos). Un árbol es una jerarquía y una entidad pertenece a varios frentes. **Lo que ya existe:** para personas, una ficha canónica en `vault/fronts/people/` y la regla de que las notas de un proyecto enlazan a la ficha en vez de repetirla (`AGENTS.md`). Para organizaciones, solo notas `competitive-<company-slug>.md` por proyecto y limitadas a la lista de vigilancia. `vault/cross/` recibe patrones, marcos consolidados y hallazgos por stack, no entidades. La comprobación de si una persona existe es por nombre de archivo (`<firstname-lastname>.md`), sin alias: dos personas homónimas se fusionan y dos grafías de una misma persona se duplican | Generalizar la regla que ya existe para personas: una nota canónica por entidad con tipo y alias; resolución por nombre o alias antes de crear; un índice de entidades que el asistente lea sin Obsidian; una revisión periódica de duplicados y menciones sin enlazar. Depende de P9 |
+| P13 | Fichas de personas. **La creación automática ya existe:** el agente `brief-people-updater` crea o actualiza fichas tras los team briefs y el procesamiento de reuniones, y las fichas suben de nivel solas según el número de menciones (1 mención: esbozo; 3 o más: moderada; 8 o más o reunión directa: completa). Tiene límites explícitos: no sobrescribir, sin información privada, sin juicios negativos, "nada que no compartirías con la persona", y cada observación lleva fuente y confianza. `braindump` no crea fichas de personas. Lo que falta es decidir qué hace el modo ligero | En el modo ligero, apagado por defecto. Si se activa, el asistente propone y el usuario confirma, como ya hace `front-sync` con sus promociones. Las fichas de terceros de los que se guardan datos sensibles quedan fuera, tal como dice ya `AGENTS.md` para registros de pacientes |
+| P14 | Frontera de escritura y puntero del contenedor. El onboarding no escribe el `AGENTS.md` de la raíz del contenedor que dice dónde está el vault: lo añade el usuario a mano. Una sesión de brainia solo puede escribir dentro de `vault/`, con un hook que solo existe en Claude Code. Brainia nombra su propio hueco conocido: un agente sin archivo de instrucciones local que cargue solo no tiene sitio cargado y no versionado. Es el caso del asistente conectado a un Drive | Para "doy el link y funciona", el puntero de la raíz tiene que poder crearlo el agente. Decidir qué puede escribir y dónde en el modo ligero, y reconocer que sin hook la frontera es solo instrucción |
 
 ## Restricciones que no se negocian
 
@@ -148,9 +149,14 @@ responda bien si se leyó el padre.
   actividad de su autor, no adopción.
 - **Cómo organiza gstack, la referencia que se citó.** No se verificó. La idea que sirve
   es la de escaparate y producto, no su estructura literal.
-- **Si alguna skill de brainia ya enlaza a entidades existentes.** Solo se revisó el
-  frente `people`, su plantilla y `AGENTS.md`. No se leyó si `braindump` o
-  `weekly-checkin` crean o actualizan fichas por su cuenta.
+- **Lo que se leyó de brainia y lo que no.** Leído entero o en las partes relevantes:
+  `onboarding` (hasta la integración de servicios), `front-sync`, `braindump` (clasificación,
+  destino y vigilancia), el agente `brief-people-updater`, las secciones de personas, vault y
+  frontera de escritura de `AGENTS.md`. Solo con búsqueda de términos, sin lectura completa:
+  `knowledge-consolidation`, `daily-brief`, `meeting-transcript`, `weekly-checkin`,
+  `url-dump`, `scout`, `auto-research`, `update-brainia`, `install.py` y `SETUP.md`. Esas
+  búsquedas no encontraron creación de fichas ni resolución de entidades en esas skills,
+  pero una búsqueda no sustituye a leerlas.
 - **Qué hizo exactamente el usuario del caso con la entrevista.** La skill
   `office-hours` evalúa ideas y no está pensada para diagnosticar un negocio que ya
   existe. Falta ver el contenido de lo que produjo para saber qué replicar.
@@ -175,4 +181,12 @@ responda bien si se leyó el padre.
 - Se identificó el límite del árbol: una jerarquía no representa entidades que
   pertenecen a varios frentes. Quedó como P12 (con cuatro piezas de inclinación) y P13
   (fichas de personas opcionales en el modo ligero).
+- **Corrección tras leer el código de brainia.** Varias afirmaciones previas eran más
+  optimistas de lo que el código dice: el árbol del caso no es todavía "el vault" de
+  brainia, porque brainia separa instrucciones y conocimiento (D7 pasó a meta, P8 se
+  reescribió); la creación automática de fichas de personas ya existe (P13); la
+  organización solo tiene notas de vigilancia por proyecto, y la resolución de personas
+  es por nombre de archivo sin alias (P12); el grill choca con el diseño mínimo del
+  onboarding (P7); Obsidian aparece en más sitios (P11); y el puntero de la raíz del
+  contenedor no lo escribe el onboarding (P14).
 - Sin implementar nada en brainia. Este archivo es lo único creado.
