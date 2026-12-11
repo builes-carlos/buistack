@@ -551,7 +551,7 @@ git show upstream/main:brainia/AGENTS.md > AGENTS.md
 git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
 ```
 
-Methods 1 and 2 do this for every changed framework file, so prefer them. Method 1 and `--force` copy each file they replace to `<file>.backup-<timestamp>` first, and ask nothing. Interactive mode (`bash brainia-update.sh`) asks per file: Enter or `y` replaces it with no backup, `n` keeps yours, `d` shows the diff, `b` backs it up and then replaces it.
+Methods 1 and 2 do this for every changed framework file, so prefer them. There are two ways to apply an update, and Method 1 offers both. All at once (`--force`): every file it replaces is first copied to `<file>.backup-<timestamp>`, and nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace).
 
 ### Updating from a version before 5.4.1
 
