@@ -159,6 +159,8 @@ def split_anchor(raw):
     return unquote(text.split("#", 1)[1].strip())
 
 
+AUTOLINK_RE = re.compile(r"<([A-Za-z][A-Za-z0-9+.\-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>]+)>")
+HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9\-]*(?:\s[^<>]*)?/?>|<![^>]*>")
 REF_LINK_RE = re.compile(r"!?\[([^\]]*)\]\[[^\]]*\]")
 EMPH_UNDERSCORE_RE = re.compile(r"(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)")
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
@@ -179,11 +181,12 @@ def strip_frontmatter(text):
 def github_slug(heading):
     """A heading's anchor the way GitHub derives it from the rendered text: inline and
     reference links reduced to their text, entities decoded, emphasis (* and word-edge _),
-    code backticks and real HTML tags dropped (before entities are decoded, so `&lt;tag&gt;` stays text), then lowercased, everything but letters, digits,
+    autolinks reduced to their text, code backticks and real HTML tags (a `<` followed by a tag shape) dropped (before entities are decoded, so `&lt;tag&gt;` stays text), then lowercased, everything but letters, digits,
     '_', '-' and spaces removed, and spaces turned into '-'."""
     text = MD_LINK_TEXT_RE.sub(r"\1", heading)
     text = REF_LINK_RE.sub(r"\1", text)
-    text = re.sub(r"<[^>]+>", "", text)  # real tags first: a decoded &lt;tag&gt; stays text
+    text = AUTOLINK_RE.sub(r"\1", text)  # <https://x> and <me@host> render as their text
+    text = HTML_TAG_RE.sub("", text)  # real tags only; `x < y`, `<3` stay; &lt;tag&gt; is decoded after
     text = html.unescape(text)
     text = EMPH_UNDERSCORE_RE.sub(r"\1", text)
     text = re.sub(r"[`*~]", "", text).strip().lower()
