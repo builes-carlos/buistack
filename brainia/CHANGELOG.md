@@ -55,7 +55,16 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   change to one reaches new instances only. `SETUP.md`, `docs/` and the script say so.
 - **README no longer promises approval for every overwrite.** It describes both paths:
   `--force` backs up each replaced file, interactive mode asks per file.
-- **`SETUP.md` "Keeping COG Updated"** now says brainia.
+- **Updating from a version before 5.4.1.** Such an instance runs its first update with its
+  own old script and list, so `--force` overwrites `.gitignore`, `vault/fronts/people/README.md`
+  and `06-templates/people-profile-template.md` (leaving `.backup-<timestamp>` copies) and prints
+  "Validator not found". Replace the script first (`git fetch upstream main`, then
+  `git show upstream/main:brainia/brainia-update.sh > brainia-update.sh`) and update as usual;
+  if already updated, restore the three files from their backups. `SETUP.md` has the steps.
+- **`SETUP.md` and the README FAQ agree** on what each update path backs up: `--force` backs
+  up every replaced file, interactive mode only on `b`.
+- **`SETUP.md` "Keeping COG Updated"** and the README (its heading and the "Update COG"
+  trigger phrase) now say brainia.
 - **When the upstream version cannot be read,** the script names the path and remote it
   tried instead of blaming the connection.
 

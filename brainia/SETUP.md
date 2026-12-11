@@ -551,7 +551,27 @@ git show upstream/main:brainia/AGENTS.md > AGENTS.md
 git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
 ```
 
-Methods 1 and 2 do this for every framework file and back each one up first; prefer them.
+Methods 1 and 2 do this for every changed framework file, so prefer them. Method 1 and `--force` copy each file they replace to `<file>.backup-<timestamp>` first, and ask nothing. Interactive mode (`bash brainia-update.sh`) asks per file: Enter or `y` replaces it with no backup, `n` keeps yours, `d` shows the diff, `b` backs it up and then replaces it.
+
+### Updating from a version before 5.4.1
+
+An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual:
+
+```bash
+git remote add upstream https://github.com/builes-carlos/buistack.git   # only if `git remote` shows no upstream
+git fetch upstream main
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh
+bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
+```
+
+If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`; restore them:
+
+```bash
+for f in .gitignore vault/fronts/people/README.md 06-templates/people-profile-template.md; do
+  cp "$(ls -1 "$f".backup-* | tail -n 1)" "$f"
+done
+```
+
 
 ### What Gets Updated vs What Doesn't
 

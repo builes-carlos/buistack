@@ -120,7 +120,7 @@ These twelve ship in the core and behave the same whatever your fronts are. Noth
 | **knowledge-consolidation** | Build frameworks from scattered notes | "Consolidate my knowledge" |
 | **auto-research** | Decompose a question into parallel research threads | "Research the future of X" |
 | **front-sync** | Read-only report of which projects have their `CONTEXT.md`, plus durable findings promoted to `vault/cross/` | "Sync my fronts" |
-| **update-brainia** | Update framework files without touching your content | "Update COG" |
+| **update-brainia** | Update framework files without touching your content | "Update brainia" |
 
 ### Fronts — where domain work lives
 
@@ -243,9 +243,9 @@ AI-Coached-Life/Brain/       # the second brain (your instance)
 
 > **Real-world results:** 120+ braindumps processed, daily briefs with 95%+ source accuracy, 5 major strategic insights discovered — zero maintenance required.
 
-## Keeping COG Updated
+## Keeping brainia Updated
 
-COG separates **framework files** (skills, docs, scripts) from **your content** (braindumps, profiles, notes). Updates never touch your personal data.
+brainia separates **framework files** (skills, docs, scripts) from **your content** (braindumps, profiles, notes). Updates never touch your personal data.
 
 | Method | Command |
 |---|---|
@@ -280,7 +280,7 @@ Yes — edit any `SKILL.md` / `POWER.md` / `AGENTS.md` file. See [SETUP.md](SETU
 
 <details><summary><strong>Will updating overwrite my customizations?</strong></summary>
 
-Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list.
+Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must first replace its own `brainia-update.sh` with the current one, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
 </details>
 
 <details><summary><strong>What if I don't use Git?</strong></summary>
