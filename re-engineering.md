@@ -4,7 +4,29 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5).** Última actualización: sesión 1, tras el router de la raíz.
+Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5).** Última actualización: sesión 1, cierre (ver "Cómo retomar").
+
+## Cómo retomar
+
+Para la próxima sesión, sea en la nube o en un Claude Code local:
+
+- **Rama:** todo está en `claude/kind-goodall-s6swix`, sin pull request y sin fusionar a
+  `main`. Antes de seguir, `git fetch origin claude/kind-goodall-s6swix` y trabajar sobre
+  ella.
+- **Siguiente paso:** el 2 del orden de trabajo, decidir el modelo del vault (P8, con P1,
+  P9 y P12). Es una decisión del autor, no de código: plantearla y esperar respuesta antes
+  de tocar brainia. P24 depende de ella.
+- **Antes de dar algo por hecho,** correr las comprobaciones que ya pasan:
+  `python3 devaing/scripts/gate/doc_lint.py`, `python3 scripts/check_install_contract.py`,
+  y desde `brainia/`: `bash scripts/validate-agent-surface.sh`,
+  `python3 scripts/check_surface_provenance.py` y `python3 -m unittest discover -s hooks`.
+  El paso "Context footprint stays honest" de `.github/workflows/gate.yml` se puede correr
+  en local extrayendo su bloque de Python.
+- **Lo que no viaja:** la instancia de la Prueba 1 vivía en una carpeta temporal de la
+  sesión en la nube y ya no existe. Los hallazgos marcados como "reportado por agente" no
+  se han comprobado a mano.
+- **Privacidad:** el caso real se mantiene anónimo en este repositorio público. Ningún
+  nombre, lugar ni dato suyo entra aquí.
 
 ## Por qué
 
