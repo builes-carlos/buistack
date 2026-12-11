@@ -630,3 +630,10 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   (`0211eb9`, pasa), en un clon superficial como el de CI. Causa del fallo original,
   anotada sin excusas: me revisé con mis propios supuestos y comprobé que lo cambiado
   funcionaba, no lo que implicaba para lo de al lado.
+  Antes de proponerlo, un revisor nuevo lo atacó y encontró un bug (renombrar un archivo
+  distribuido no se detectaba) y cuatro riesgos (tocar la versión sin subirla, la base
+  equivocada en un PR si `main` se movió, un traceback si falla el fetch, una lista vacía
+  que pasa en silencio). Se corrigieron los cinco y se probaron nueve casos en clones
+  temporales, incluido un merge commit simulado. Coste aceptado: una errata en un archivo
+  distribuido (el README de brainia, por ejemplo) exige subir el parche. Se va cuando la
+  skill compare archivos en lugar de versiones.
