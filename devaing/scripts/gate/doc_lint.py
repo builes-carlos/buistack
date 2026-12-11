@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """devaing gate: enforce markdown link and traceability invariants across a repo's docs.
 
-Runs one check unconditionally -- every relative markdown link must resolve to
-a real file on disk, and a `#anchor` must match an anchor in a markdown target -- and three more when a config file turns them on: a
+Runs two checks unconditionally -- every relative markdown link must resolve to
+a real file on disk, and a `#anchor` must match an anchor in a markdown target; and a
+quoted section name cited in prose must be a real heading (see below) -- and three more when a config file turns them on: a
 child doc must link a matching parent doc (parent_links), a doc in one lane
 must link back into named source lanes (lane_traces), and a doc must carry a
 heading with at least one EARS-style acceptance statement (ears).
@@ -47,6 +48,16 @@ first, and the comparison is case-insensitive. Headings inside ``` or ~~~ fences
 code spans do not count, and links inside them are not read. Not checked: anchors on
 non-markdown targets, on links to files outside the scan, URLs (http, https, mailto),
 bare autolinks, and HTML other than `<a href>`.
+
+Section citations, exactly. In prose, `"X" section`, `section "X"` and the Spanish
+`sección` / `apartado` forms, with straight, curly or guillemet quotes or backticks.
+X must match, as a GitHub slug, a heading in a markdown file named in the same sentence
+(by its `.md` name), or, when the sentence names none, in any markdown file of the scan.
+A leading number in the heading is optional in the citation. A citation written as
+`## X` is heading syntax in a template and is not read. To mention a title that no longer
+exists on purpose, or a section of generated output that no file here holds, put
+`<!-- doc-lint: ignore-section -->` in the same sentence (a list item or table row is its
+own sentence). Not checked: citations without quotes, and sections cited by number.
 
 No third-party dependencies (stdlib only).
 """
@@ -462,6 +473,65 @@ def check_broken_links(files, file_texts):
     return errors, resolved_count, link_index
 
 
+SECTION_WORDS = r"(?:section|sección|seccion|apartado)"
+_QUOTED = (r'(?:"([^"\n]{2,80})"|\u201c([^\u201d\n]{2,80})\u201d|\u00ab([^\u00bb\n]{2,80})\u00bb'
+           r"|\u2018([^\u2019\n]{2,80})\u2019|`([^`\n]{2,80})`)")
+CITE_AFTER_RE = re.compile(_QUOTED + r"\s+" + SECTION_WORDS + r"\b", re.IGNORECASE)
+CITE_BEFORE_RE = re.compile(r"\b" + SECTION_WORDS + r"\s+" + _QUOTED, re.IGNORECASE)
+NAMED_FILE_RE = re.compile(r"([\w./-]+\.md)\b")
+IGNORE_MARKER = "doc-lint: ignore-section"
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|\|))")
+
+
+def _with_unnumbered(slugs):
+    """`10-linear-sync-report` is also citable as `linear-sync-report`."""
+    return set(slugs) | {re.sub(r"^\d+-", "", x) for x in slugs}
+
+
+def check_section_citations(files, file_texts):
+    """A quoted section name cited in prose must be a heading somewhere real.
+
+    Finds `"X" section`, `section "X"` and the Spanish `sección` / `apartado` forms, with
+    straight, curly or guillemet quotes or backticks. X must match (as a GitHub slug, so
+    case and punctuation do not matter) a heading in a markdown file named in the same
+    sentence, or, when the sentence names none, in any markdown file of the scan. A
+    sentence that carries the marker `<!-- doc-lint: ignore-section -->` is skipped: use it
+    for a deliberate mention of a title that no longer exists, or of a section of generated
+    output that no file here holds. A sentence ends at . ! ? or a blank line, and a list item
+    or table row is its own sentence. A leading number in a heading ("10. Linear Sync
+    Report") is optional in the citation, and a citation written as `## X` (heading syntax,
+    which describes a template) is not read. Code fences are not read."""
+    errors = []
+    by_name = {}
+    for f in files:
+        by_name.setdefault(os.path.basename(f), []).append(f)
+    anchors = {f: _with_unnumbered(heading_anchors(file_texts[f])) for f in files}
+    everywhere = set().union(*anchors.values()) if anchors else set()
+    for f in files:
+        body = FENCE_RE.sub("", file_texts[f])
+        for sentence in SENTENCE_SPLIT_RE.split(body):
+            if not sentence or IGNORE_MARKER in sentence:
+                continue
+            names = []
+            for m in CITE_AFTER_RE.finditer(sentence):
+                names.append(next(g for g in m.groups() if g))
+            for m in CITE_BEFORE_RE.finditer(sentence):
+                names.append(next(g for g in m.groups() if g))
+            if not names:
+                continue
+            named = [x for x in (os.path.basename(n) for n in NAMED_FILE_RE.findall(sentence))
+                     if x in by_name]
+            pool = set().union(*(anchors[g] for n in named for g in by_name[n])) if named else everywhere
+            for x in names:
+                if x.startswith("#"):
+                    continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold
+                if github_slug(x) not in pool:
+                    where = f"in {', '.join(sorted(set(named)))}" if named else "in any markdown file"
+                    errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading {where}")
+    return errors
+
+
+
 def check_parent_links(rules, files, link_index):
     """Each file matching a rule's children glob must link a file matching its parent glob."""
     errors = []
@@ -577,6 +647,7 @@ def main():
     rule_files = [f for f in files if f not in skipped]
 
     errors, resolved_count, link_index = check_broken_links(files, file_texts)
+    errors.extend(check_section_citations(files, file_texts))
 
     if compiled_config:
         errors.extend(check_parent_links(compiled_config["parent_links"], rule_files, link_index))
@@ -588,7 +659,7 @@ def main():
         print_failure(
             errors,
             [
-                "Fix the flagged files -- resolve broken links and anchors, add the missing",
+                "Fix the flagged files -- resolve broken links, anchors and cited sections, add the missing",
                 "parent/lane links, or add EARS acceptance criteria -- and re-run.",
             ],
         )
@@ -598,7 +669,7 @@ def main():
     if skipped:
         summary += f", {len(skipped)} opted out of rule checks"
     if compiled_config is None:
-        note = f"link and anchor check only -- no {config_path}"
+        note = f"link, anchor and section-citation check only -- no {config_path}"
     else:
         parts = []
         if compiled_config["parent_links"]:

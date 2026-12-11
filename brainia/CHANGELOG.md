@@ -3,6 +3,23 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.4.3] - 2026-12-11
+
+### Older entries read true on their own; section citations are checked
+
+- **The 5.0.0 to 5.4.0 entries no longer state as fact that `/update-brainia` updated an
+  instance or brought `docs/*.md`.** Each clause is rewritten in place and marked
+  "corrected in 5.4.3" (the skill worked only from 5.4.1; `bash brainia-update.sh` did before),
+  instead of leaving the false sentence with a note after it.
+- **`devaing`'s `doc_lint.py` also checks section citations in prose.** A quoted section
+  name (`"X" section`, `section "X"`, Spanish `sección` / `apartado`; straight or curly quotes,
+  guillemets or backticks) must match a heading in the `.md` file named in the sentence, or,
+  if none is named, in some markdown file of the repo. `<!-- doc-lint: ignore-section -->` in
+  the sentence allows a deliberate mention of an old title. The check caught two stale
+  citations: `TO-DO.md` pointed at a "Front packs" section of `CLAUDE.md` that is now "Front
+  Packs" in `docs/configuration.md`. Cases are in `test_doc_lint.py`, run by the existing gate
+  step.
+
 ## [5.4.2] - 2026-12-11
 
 ### Documentation fixes
@@ -117,7 +134,8 @@ starts cold, about 13,000 tokens before the first call. They are now about 700 w
   `docs/vault-structure.md`, `docs/workers.md` and `docs/configuration.md`, read when a task
   needs them. The per-command description was dropped: it already lives in each `SKILL.md`, and
   `docs/commands.md` keeps one line per command with where its output lands.
-- `brainia-update.sh` and the `update-brainia` skill now bring `docs/*.md` into an instance. (Correction, see 5.4.1: the skill did not work inside buistack and stopped when versions matched, so only the script did this.)
+- `brainia-update.sh` now brings `docs/*.md` into an instance (the `update-brainia` skill
+  could not inside buistack before 5.4.1; corrected in 5.4.3).
   An instance on an older version keeps its long `AGENTS.md` until it updates. This is a
   minor release so the version moves: the skill stops at "versions match", and on 5.3.0 it
   would have told an instance it was up to date and never brought the new pages.
@@ -163,10 +181,10 @@ instance has is lost; its next update brings the new worker and the changed skil
   `.cursorrules`, both plugin manifests and `marketplace-entry.json`; `brainia-update.sh`
   gains the new file.
 
-Updating: `brainia-update.sh` / `/update-brainia` brings the worker, the skills and
-`AGENTS.md`. No path or layout changes. The Gemini and Kiro ports of the changed skills carry
+Updating: `bash brainia-update.sh` brings the worker, the skills and
+`AGENTS.md` (`/update-brainia` did not work inside buistack before 5.4.1; corrected in 5.4.3). No path or layout changes. The Gemini and Kiro ports of the changed skills carry
 no team-mode text (they only read `agent_mode`), so they were reviewed and re-stamped
-unchanged. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
+unchanged.
 
 ## [5.2.0] - 2026-12-06
 
@@ -224,7 +242,7 @@ or instance has is lost, but an instance gets there in two update runs (below).
 - **The gate runs brainia's tests.** `python -m unittest discover -s hooks` (from `brainia/`)
   now runs in CI, and covers the installer's states the contract harness does not reach.
 
-Updating: an existing instance runs `brainia-update.sh` / `/update-brainia` as usual, **twice**.
+Updating: an existing instance runs `bash brainia-update.sh` as usual, **twice** (`/update-brainia` did not work inside buistack before 5.4.1; corrected in 5.4.3).
 The first run replaces the update script itself but still works from the old file list, so it
 delivers the `global-hooks/install.py` shim and not `install.py`; the second brings `install.py`
 (checked against a 5.1.0 instance and a local upstream). Until then the shim answers that the
@@ -232,7 +250,7 @@ update must be run again. After that, `python install.py --check` from the insta
 says whether the machine's guard hook is current. An existing machine needs nothing: the hook
 script and its registration are unchanged since 5.1.0, so a machine that took the 5.1.0 step
 reports `ok`, and any other is repaired by running `python install.py` once. A new machine uses
-the Quick Start command above in place of `cp -r`. No path or layout changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
+the Quick Start command above in place of `cp -r`. No path or layout changes.
 
 ## [5.1.0] - 2026-12-06
 
@@ -261,10 +279,10 @@ message, so an existing machine has one step to take (below). Nothing breaks for
   the declaration. `fronts/_template.md` says so, and the onboarding skill points at the
   pack instead of restating how to detect a front's tool.
 
-Updating: `brainia-update.sh` / `/update-brainia` brings the skills, agents and `AGENTS.md`.
+Updating: `bash brainia-update.sh` brings the skills, agents and `AGENTS.md` (`/update-brainia` did not work inside buistack before 5.4.1; corrected in 5.4.3).
 The machine-global guard hook is installed by copy, so an existing machine needs
 `python global-hooks/install.py` run again to get the new hook message. No path or layout
-changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
+changes.
 
 ## [5.0.1] - 2026-12-06
 
@@ -344,7 +362,7 @@ without it (see "Updating" below).
   claiming the checkout is not an instance.
 - `brainia-update.sh` ships the new people README path and the new hook, and finishes with a
   pending-migration warning when the upstream is 5.x and the instance still has the old layout.
-  It does not stop: stopping would leave the instance unable to receive the fix. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
+  It does not stop: stopping would leave the instance unable to receive the fix.
 - Run no Brainia skill between the update and the move of the vault. The skills look for the
   profile in `vault/me/`; with the old layout they send you to `/onboarding`, which would build
   the new tree on top of the old one.

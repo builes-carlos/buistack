@@ -144,5 +144,52 @@ class LinkTests(unittest.TestCase):
                 self.assertTrue(errs[0].startswith(kind), errs)
 
 
+class SectionCitationTests(unittest.TestCase):
+    README = "# Title\n\n## Keeping brainia Updated\n\n## 10. Linear Sync Report\n\n## Front Packs\n"
+
+    def errors(self, src, extra=None):
+        files = {"README.md": self.README, "src.md": src + "\n", "other.md": "## Only Here\n"}
+        files.update(extra or {})
+        return doc_lint.check_section_citations(sorted(files), files)
+
+    def test_original_error_fails(self):
+        # configuration.md citing the README section by its old title
+        errs = self.errors('See the README section "Keeping COG Updated" for details.')
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("Keeping COG Updated", errs[0])
+
+    def test_valid_forms(self):
+        for src in ('The "Keeping brainia Updated" section covers it.',
+                    'See section "Keeping brainia Updated".',
+                    "La sección \u201cKeeping brainia Updated\u201d lo explica.",
+                    "Mira el apartado \u00abFront Packs\u00bb.",
+                    "The `Front Packs` section.",
+                    'Under a "Linear Sync Report" section.',
+                    "See the \"Only Here\" section of `other.md`.",
+                    'Cites no file: the "Only Here" section.',
+                    'Quoted without the word is not a citation: "Nonexistent".',
+                    'The "## Not A Real Heading" section describes a template.',
+                    '- item one\n- The "Nope" section <!-- doc-lint: ignore-section -->'):
+            with self.subTest(src=src):
+                self.assertEqual(self.errors(src), [])
+
+    def test_broken_forms(self):
+        for src in ('The "Nope" section.',
+                    'See section "Nope".',
+                    "La secci\u00f3n \u201cNope\u201d.",
+                    "El apartado \u00abNope\u00bb.",
+                    "The `Nope` section.",
+                    'See the "Only Here" section of `README.md`.',   # exists, but not in the named file
+                    '- a\n- The "Nope" section\n- <!-- doc-lint: ignore-section -->'):
+            with self.subTest(src=src):
+                self.assertEqual(len(self.errors(src)), 1)
+
+    def test_fence_and_marker(self):
+        self.assertEqual(self.errors('```\nThe "Nope" section.\n```'), [])
+        self.assertEqual(self.errors('The "Nope" section <!-- doc-lint: ignore-section -->.'), [])
+        # the marker covers its own sentence only
+        self.assertEqual(len(self.errors('Ok <!-- doc-lint: ignore-section -->. The "Nope" section.')), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

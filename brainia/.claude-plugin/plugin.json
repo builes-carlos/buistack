@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.4.2",
+  "version": "5.4.3",
   "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
   "author": {
     "name": "Huy Tieu",

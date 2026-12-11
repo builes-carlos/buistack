@@ -13,7 +13,7 @@ Today the entire mentor lives on the COG fork. The gbrain-based variant is plann
 
 ## Fronts architecture — done
 
-The core is now domain-agnostic. Onboarding resolves fronts from the filesystem instead of asking for a job title, the six software role packs became front-local profiles, and the seven PM/delivery skills moved into `fronts/work/skills/`. The software front delegates to devaing and owns no development tooling. See the "Front packs" section of `CLAUDE.md` for the contract.
+The core is now domain-agnostic. Onboarding resolves fronts from the filesystem instead of asking for a job title, the six software role packs became front-local profiles, and the seven PM/delivery skills moved into `fronts/work/skills/`. The software front delegates to devaing and owns no development tooling. See the "Front Packs" section of `docs/configuration.md` for the contract.
 
 ## Deferred, on purpose
 
