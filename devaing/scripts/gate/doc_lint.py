@@ -503,7 +503,7 @@ def _docs(tail):
     chain (`README and SETUP.md`). `the SETUP wizard` is not a document. A chain only
     continues from a document."""
     def elem(look):
-        return rf"(?<![\w./-])(?:`?(?:{_PATH})`?(?![\w-])|`?(?:{_BARE})`?(?={look}))"
+        return rf"(?<![\w./-])(?:`?(?:{_PATH})`?(?![\w-]|\.\w)|`?(?:{_BARE})`?(?={look}))"
     return rf"(?:{elem(_SEP)}{_SEP})*{elem(tail)}"
 
 
@@ -554,11 +554,12 @@ def check_section_citations(files, file_texts):
     """A quoted section name cited in prose must be a heading somewhere real.
 
     A citation is checked only when the document is grammatically bound to it, in one of
-    these shapes (X is a quoted name, DOC a path ending in .md, not followed by `-` or a word
-    character, or a bare ALL-CAPS name of 3+ characters such as README whose NAME.md exists;
+    these shapes (X is a quoted name, DOC a path ending in .md, not followed by `-`, a word
+    character or a further extension (`a.md.bak`; a sentence-final `of README.md.` is fine), or a bare ALL-CAPS name of 3+ characters such as README whose NAME.md exists;
     `readme` and `UI` are not documents, and a bare name is one only where the noun phrase
     ends: before . , ; : ! ? or a closing bracket or the end, or directly before the word
-    section in the first shape, so `the SETUP wizard` is a plain word. The object of of / in
+    section in the first shape, so `the SETUP wizard` is a plain word, while `The "Settings" section of the SETUP.` is
+    flagged by design: a bare name that ends the sentence is a document. The object of of / in
     / de / del / en must itself be a document, and a chain `README and SETUP.md` continues
     only from a document): `DOC section "X"`, `DOC's "X" section`, `the "X" section of/in DOC`,
     `section "X" of/in DOC`, and in Spanish `la sección / el apartado "X" de/del/en DOC`.

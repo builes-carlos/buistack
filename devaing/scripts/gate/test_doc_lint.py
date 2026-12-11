@@ -290,7 +290,23 @@ class SectionPhrasingTests(unittest.TestCase):
             with self.subTest(src=src):
                 self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
 
-    def test_a_chain_continues_only_from_a_document(self):
+    def test_path_with_a_further_extension_is_not_a_document(self):
+        files = {"README.md": self.README, "src.md": ""}
+        for src in ('The "Run" section of docs/x.md.bak.', 'In "Run" section of a.md.bak.',
+                    'The "Run" section of ./notes.md.old.'):
+            files["src.md"] = src + "\n"
+            with self.subTest(src=src):
+                self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+        files["src.md"] = 'The "Run" section of README.md.\n'   # sentence-final period: a document
+        self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
+
+    def test_bare_name_at_the_very_end_of_the_text(self):
+        files = {"README.md": self.README, "src.md": 'See the "Nope" section of README'}
+        self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
+        files["src.md"] = 'The "Settings" section of the README.\n'  # flagged by design
+        self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
+
+
         files = {"README.md": self.README, "src.md": 'In the "Nope" section of the CLI, README.md is read.\n'}
         self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
 
