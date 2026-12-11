@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras la Prueba 1 y su traslado a decisiones.
+Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras fijar el principio de procedencia (D10).
 
 ## Por qué
 
@@ -61,6 +61,7 @@ Lo que enseña el caso:
 | D7 | El modo ligero y el modo completo deben ser el mismo vault, de modo que pasar de uno a otro sea añadir maquinaria (git, rutinas, skills, Obsidian) y no reorganizar. **Es una meta, no un hecho**: el árbol del caso cumple una parte del modelo de brainia (conocimiento `.md` que apunta a fuentes externas) y se aparta en otra (ver P8) | Corregido tras leer `AGENTS.md`: brainia separa instrucciones y conocimiento, y el árbol del caso los mezcla en las mismas carpetas |
 | D8 | **Se ajusta brainia, no se rehace.** Se conserva el modelo (enrutado, separación de conocimiento y fuentes, citas, frontera de escritura, contrato del instalador). Se construye de cero solo el modo ligero y las plantillas de aterrizaje, y se recorta la periferia | La Prueba 1 mostró que el núcleo aguanta y que lo que falla son adiciones y recortes. Reabrir si un proyecto crece hasta no caber en una carpeta plana (P8) |
 | D9 | Un negocio propio se modela como un proyecto plano en el vault, con un frente físico que guarda sus fuentes. No se añaden niveles dentro del proyecto por ahora | Es el patrón que brainia ya usa para el software, y el caso se mapeó sin doblarlo. Provisional hasta que un proyecto lo ponga a prueba |
+| D10 | **Otros proyectos se citan como inspiración, nunca como fuente, y no se reutilizan sus skills ni su código Python.** Lo que se tome de una idea se reescribe desde cero. Mientras quede texto o código derivado, se conservan los avisos de copyright y de licencia que lo cubren | Da a buistack identidad propia y evita arrastrar el estilo, las marcas y el contenido de otros productos. Ver la sección "Procedencia y reutilización" para el inventario y la advertencia de licencia |
 
 ## Arquitectura objetivo
 
@@ -135,6 +136,8 @@ responda bien si se leyó el padre.
 | P17 | Plantillas de capa neutras. El contrato de harnessing dice que la capa de proyecto vale para "trabajo, sea código o no", pero solo `front.md`, `root-personal.md` y la plantilla de perfil son neutras. `workspace.md` y las de proyecto (`AGENTS.md` con comandos, `CONTEXT.md` con arquitectura y backlog de fases) están pensadas para código | Hacen falta plantillas de proyecto para trabajo que no es código. Entra en P2 (quién es la fuente de las plantillas) |
 | P18 | Qué incluye exactamente el modo ligero de instancia. Hoy `install.py --instance` copia la carpeta del framework entera. La Prueba 1 mostró 110 archivos, de los que 14 son vault, y una carta de mentor con cuatro hilos de vida preinstalada | Una instancia mínima: `vault/` con su esqueleto, `fronts/` y `06-templates/` si hacen falta, el `AGENTS.md` del contenedor, y las skills que se usen. Sin superficies de Gemini, Kiro y Cursor, sin `CHANGELOG`, sin la carta de mentor por defecto. Ligado a P15 (actualizaciones sin git) y a P6 |
 | P19 | Tipos de nota para trabajo de negocio. La convención de nombres pide un prefijo de tipo y ninguno del núcleo encaja con "cómo funciona el negocio" (en la Prueba 1 se inventaron `proceso-`, `contexto-` y `analisis-`). La nota hub de proyecto solo ofrece "What is this project?" | Dos o tres tipos nuevos en el núcleo y una plantilla de hub que recoja procesos, restricciones y estado. Es el aterrizaje de la entrevista (P7) |
+| P20 | Las skills externas que devaing invoca si están instaladas (`grill-me` y otras de Pocock, agentes de Compound Engineering) y que `AGENTS.md` de brainia también nombra (`grill-me`). D10 prohíbe reutilizarlas, pero invocar una skill ajena que el usuario ya tiene no es copiarla. Sin embargo "no referenciar otros proyectos como fuente" podría incluir dejar de nombrarlas | Sin decidir. Opciones: mantener la invocación opcional con respaldo en línea (como hoy), o sustituirla por una entrevista propia sin mencionar nada externo. Decisión del autor |
+| P21 | Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. Resolver primero el origen y la licencia de `devaing/scripts/` |
 
 ## Hallazgos de la lectura de brainia
 
@@ -330,6 +333,39 @@ proyecto crezca.
 **Inclinación: ajustar, no rehacer.** Lo que habría que construir de cero es el modo
 ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterrizaje.
 
+## Procedencia y reutilización
+
+D10 pide que el stack no reutilice skills ni código de otros proyectos. Esto es lo que hoy
+hay que reescribir o retirar. El estado de cada punto indica si lo comprobé yo.
+
+| Qué | De dónde viene | Estado |
+|---|---|---|
+| Skills del núcleo de brainia: `braindump`, `daily-brief`, `weekly-checkin`, `knowledge-consolidation`, `url-dump`, `meeting-transcript`, `comprehensive-analysis`, `auto-research` | Línea de COG (huytieu), según las primeras menciones del CHANGELOG (versiones 2.0 a 3.4) | Comprobado por fechas del CHANGELOG, no por comparación de texto. Llevan marcas de COG |
+| `brainia-update.sh`, `validate-agent-surface.sh`, `update-brainia` | Línea de COG. El script aún menciona el repo upstream de COG | Comprobado en el script |
+| Agentes de trabajo y ficha de personas | Introducidos en COG 3.5, que los declara inspirados en gstack y gbrain | Comprobado en el CHANGELOG |
+| Carta de mentor y sus hilos (`COG as Mentor`) | Marca de COG en el texto | Comprobado en la instancia; el origen exacto no se verificó |
+| `harnessing/skills/office-hours` | Adaptada de gstack (MIT), con su aviso dentro del archivo | Comprobado |
+| `devaing/scripts/`: `aggregate_benchmark.py`, `generate_report.py`, `improve_description.py`, `package_skill.py`, `quick_validate.py`, `run_eval.py`, `run_loop.py`, `utils.py` | Parecen ser el conjunto de scripts de la skill `skill-creator`: `utils.py` dice "Shared utilities for skill-creator scripts" y `aggregate_benchmark.py` cita "skill-creator iterations". Ninguno lleva aviso de procedencia, y `SOURCES.md` no los menciona | **Sin comparar con el original ni con su licencia.** Es el punto a investigar primero |
+| `devaing/scripts/check_integrity.py` | Parece propio | No verificado |
+| Skills externas que devaing invoca si están instaladas (cinco de Pocock y tres agentes de Compound Engineering) | No se incluyen en el repo: se prueban en el momento de uso y, si faltan, se ejecuta un respaldo en línea | Comprobado en `devaing/STRATEGY.md`. Es un uso, no una copia (ver P20) |
+
+**Advertencia de licencia.** Brainia lleva los copyrights de Huy Tieu y de builes-carlos
+bajo MIT, y MIT exige conservar el aviso mientras permanezca una parte sustancial del
+código o texto original. **No se retiran avisos, cabeceras ni el copyright de COG hasta
+que todo el texto derivado esté reescrito.** Esto no es asesoría legal; si importa,
+conviene que alguien lo confirme.
+
+**Reescribir no es parafrasear.** Un texto reescrito leyendo el original sigue siendo
+derivado. Para que la reescritura sea independiente hay que partir del comportamiento que
+se quiere y de las reglas propias del stack, no del texto que se sustituye. Esto condiciona
+cómo se ejecuta: la especificación de niveles, el onboarding y los tipos de nota de este
+documento son el punto de partida.
+
+**Procedencia como inspiración.** `SOURCES.md` ya separa lo que se tomó de lo que se
+descartó. Falta que cubra a COG y a gbrain, las dos fuentes más grandes de brainia, y que
+use un lenguaje de inspiración ("la idea que nos interesó fue...") y no de adopción. Las
+frases tipo "borrows directly" del README de brainia pasan a "inspired by".
+
 ## Restricciones que no se negocian
 
 - **Sugerir, nunca requerir.** Ningún módulo falla porque otro esté ausente.
@@ -338,6 +374,7 @@ ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterri
 - **El contexto tiene presupuesto.** Cada descripción de skill nueva gasta el tope
   compartido que aplica el gate. Se empieza por plantillas y documentos, que no cargan
   nada, y se limita a una skill nueva.
+- **Procedencia.** Otros proyectos son inspiración, no fuente: ni skills ni código reutilizados (D10). Los avisos de licencia se conservan mientras quede texto derivado.
 - **Versiones por módulo.** Un cambio en brainia no sube la versión de otro módulo.
 - **Datos de terceros.** El árbol guarda contexto del negocio, nunca datos de personas
   atendidas. La plantilla de raíz lo dice. Las fuentes (hojas de cálculo, archivos) se
@@ -363,6 +400,7 @@ ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterri
 6. Fuente única de las plantillas de capa, incluidas las neutras (P2, P17).
 7. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
 8. Revisar el tamaño de brainia (P6).
+9. Procedencia (D10): investigar el origen y la licencia de `devaing/scripts/`, ampliar `SOURCES.md` a COG y gbrain, y reescribir lo derivado según P21. Los avisos de licencia se conservan hasta terminar.
 
 ## Lo que no se sabe
 
@@ -441,4 +479,10 @@ ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterri
 - Se trasladó la Prueba 1 a decisiones: D8 (ajustar, no rehacer), D9 (negocio propio como
   proyecto plano con frente físico), D4 concretada, P8 resuelta provisionalmente, y P18 y
   P19 nuevas (contenido del modo ligero y tipos de nota para negocio).
+- **Principio de procedencia (D10).** El autor decidió que otros proyectos son inspiración y
+  no fuente, y que no se reutilizan skills ni Python de terceros. Se hizo el inventario
+  (sección "Procedencia y reutilización"): skills y scripts heredados de COG, `office-hours`
+  adaptada de gstack, y siete scripts de `devaing/` que parecen proceder de la skill
+  `skill-creator`, sin aviso de procedencia y sin comprobar. Se añadieron P20 y P21 y el
+  paso 9 del orden de trabajo.
 - Sin implementar nada en brainia. Este archivo es lo único creado.
