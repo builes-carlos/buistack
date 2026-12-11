@@ -546,8 +546,9 @@ git remote add upstream https://github.com/builes-carlos/buistack.git
 # Fetch latest
 git fetch upstream main
 
-# Update one file: remote path brainia/<file>, local path <file>
-git show upstream/main:brainia/AGENTS.md > AGENTS.md
+# Update one file: remote path brainia/<file>, local path <file>. Written to a temporary
+# file first, so a failed read leaves your file as it was.
+git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new
 
 # Commit the update
 git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
