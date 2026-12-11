@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1.
+Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras una revisión de coherencia del documento entero.
 
 ## Por qué
 
@@ -30,9 +30,11 @@ Lo que enseña el caso:
 - El esqueleto de capas funciona para un usuario no técnico.
 - El árbol contiene solo `.md` de memoria y contexto del negocio. Los datos son hojas
   de cálculo y otros archivos que el árbol referencia, no contiene.
-- **Ese árbol ya es un vault** en el sentido de brainia: el conocimiento `.md` vive en
-  la estructura y apunta a las fuentes, que están en otro sitio. Lo que no tiene es la
-  maquinaria alrededor (Obsidian, git, rutinas, skills).
+- **Ese árbol cumple una parte del modelo de vault de brainia** (conocimiento `.md` que
+  apunta a fuentes que están en otro sitio) **y se aparta en otras** (ver P8): brainia
+  trata un negocio propio como proyecto y no como frente, mantiene los proyectos planos y
+  separa las instrucciones del conocimiento. Tampoco tiene la maquinaria alrededor
+  (Obsidian, git, rutinas, skills).
 - Brainia no intervino, y no podía: su instalación asume shell, git y un directorio local.
 - Lo montó una persona que conoce el repo, dándole instrucciones al asistente. Hoy el
   repo no le dice a un agente por dónde empezar si solo le pasan el link.
@@ -64,7 +66,7 @@ Lo que enseña el caso:
 | Raíz de buistack | Catálogo y router para agentes: qué quieres hacer, a qué producto ir |
 | [harnessing](harnessing/README.md) | Doctrina y contrato de capas. Sin cambios de fondo |
 | [devaing](devaing/README.md) | Construir software |
-| [brainia](brainia/README.md) | Sistema operativo del humano: grill y vault de `.md`. La maquinaria (git, rutinas, skills, Obsidian) se añade encima del mismo vault |
+| [brainia](brainia/README.md) | Sistema operativo del humano: entrevista de entrada y vault de `.md`. La maquinaria (git, rutinas, skills, Obsidian) se añade encima del mismo vault |
 
 Cómo funcionaría el caso de uso: el agente lee la raíz, ve que la necesidad es organizar
 el trabajo o la vida de una persona, y va a brainia en modo ligero. Si el entorno tiene
@@ -74,7 +76,7 @@ brainia, la usa y no crea una paralela.
 
 ## Especificación de niveles del árbol
 
-Es la pieza que sostiene todo lo demás: el grill existe para rellenarla. Versión para
+Es la pieza que sostiene todo lo demás: la entrevista de entrada existe para rellenarla. Versión para
 una persona, sin el nivel de workspace (se refiere a la máquina y no aplica aquí). El
 contrato general está en [harnessing/structure/README.md](harnessing/structure/README.md).
 
@@ -91,6 +93,15 @@ Reglas de herencia, tomadas de la [doctrina](harnessing/doctrine/universal.md):
 - Un frente no hereda de otro frente.
 - Un hallazgo se escribe cuando aparece, en el nivel que alcanza.
 
+**Esta tabla describe el árbol del caso, no el vault de brainia.** En brainia (`AGENTS.md`,
+"Fronts" y "Vault Structure") un frente es un dominio de vida; un proyecto es una unidad
+aparte que posee todo lo suyo, negocio incluido, y vive en `vault/projects/<slug>/` en una
+carpeta plana sin subcarpetas; los frentes solo guardan temas sueltos que no pertenecen a
+ningún proyecto. Con ese criterio, el negocio del caso sería un proyecto y su
+`finanzas-personales` un frente, y `<lugar>` y `crecimiento` no serían niveles, sino
+archivos dentro del proyecto. Cómo se reconcilian los dos modelos es P8, y de su
+resultado depende que esta tabla siga igual.
+
 **Herencia fuera de Claude Code.** Cargar el `CLAUDE.md` del directorio y de sus padres es
 una mecánica de Claude Code. Con un asistente que lee un Drive, nadie carga los padres:
 el asistente lo hace porque una instrucción se lo dice. Eso es instrucción, no
@@ -104,12 +115,12 @@ responda bien si se leyó el padre.
 |---|---|---|
 | P1 | Nombres de archivo por nivel. Harnessing usa `CONTEXT.md` y `AGENTS.md`, con `CLAUDE.md` como cascarón | Un único `CONTEXT.md` por nivel en el modo ligero, porque quien usa Drive no usa Claude Code. Distinto del contrato de harnessing, hay que justificarlo |
 | P2 | Quién es la fuente de las plantillas de capas, harnessing o brainia | Evitar duplicarlas: el repo ya sufre con copias que se desincronizan. Brainia debe valerse sola si harnessing no está |
-| P3 | Dónde viven los pendientes puntuales en el modo ligero | Un `.md` de pendientes por frente. Brainia ya tiene `TO-DO.md` y soporte de Obsidian Tasks para el modo completo |
+| P3 | Dónde viven los pendientes puntuales en el modo ligero | Un `.md` de pendientes por frente o proyecto. Brainia no tiene hoy una lista de pendientes del usuario: su `TO-DO.md` es el trabajo abierto del propio framework, y las skills generan tareas con el formato de emoji de Obsidian Tasks dentro de las notas |
 | P4 | Qué pasa con las tareas recurrentes: skill por frente con prompt, tools y datos | Plantilla de skill de tarea. Hoy esas skills solo existen en brainia y devaing |
 | P5 | Permiso de escritura del asistente sobre la carpeta. Si solo lee, los hallazgos no vuelven al árbol | Depende del conector. Definir qué puede tocar y proteger los archivos de enrutado de la raíz |
-| P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue |
-| P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos. **Pero el pipeline de brainia ya prevé la entrevista:** `AGENTS.md`, "From idea to memory", paso 2: "Understand the domain: `grill-me`, if installed", tras `office-hours`. `grill-me` es una skill externa (devaing la cita como de Pocock). `devaing-init` ya resuelve el mismo problema: si la skill está presente la invoca; si no, "runs the interview inline" con la misma disciplina (una pregunta cada vez, recorrer cada rama) | La tensión con el onboarding sigue, pero brainia no necesita poseer un grill: puede seguir el patrón de `devaing-init` (usar el externo si existe, entrevista en línea si no). Lo que falta y sí es suyo es **dónde aterriza** el resultado: hoy la plantilla de nota de proyecto de brainia es un hub vacío ("leave for user to fill in") y el onboarding recoge intereses para noticias, no cómo trabaja la persona. Esto además desafía D3 tal como está escrito |
-| P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. Es la diferencia real y condiciona D7 |
+| P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue. Gemini y Kiro portan 7 de las 12 skills y Cursor es un solo archivo, así que el coste de mantenerlas ya es parcial |
+| P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos. **Pero el pipeline de brainia ya prevé la entrevista:** `AGENTS.md`, "From idea to memory", paso 2: "Understand the domain: `grill-me`, if installed", tras `office-hours`. `grill-me` es una skill externa (devaing la cita como de Pocock). `devaing-init` ya resuelve el mismo problema: si la skill está presente la invoca; si no, "runs the interview inline" con la misma disciplina (una pregunta cada vez, recorrer cada rama) | La tensión con el onboarding sigue, pero brainia no necesita poseer un grill: puede seguir el patrón de `devaing-init` (usar el externo si existe, entrevista en línea si no). Lo que falta y sí es suyo es **dónde aterriza** el resultado: hoy la plantilla de nota de proyecto de brainia es un hub vacío ("leave for user to fill in") y el onboarding recoge intereses para noticias, no cómo trabaja la persona. |
+| P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria. **Además, en brainia un proyecto es una unidad aparte de los frentes, plana y sin subcarpetas, y un negocio propio es un proyecto; en el caso, el negocio es un frente con proyectos dentro** | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. Tres opciones: adaptar brainia para admitir proyectos con subáreas, adaptar el caso a las reglas de brainia, o declarar dos formas válidas. Es la diferencia real y condiciona D7 y la especificación de niveles |
 | P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, y `worker-file-ops` exige `[[path/to/file\|Display Name]]`. Las tareas usan el formato de emojis de Obsidian Tasks, y las skills piden frontmatter "Obsidian-compatible" | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse. Cambiar los enlaces implica tocar un agente, no solo texto |
 | P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. `front-sync` ya fija una regla útil: la carpeta hermana es de solo lectura y el vault nunca recibe sus archivos de trabajo. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
 | P11 | Obsidian aparece como parte del motor en más sitios de lo que se creía: `AGENTS.md` y `SETUP.md` ("Cognition + Obsidian + Git"), el mensaje de bienvenida del onboarding ("Claude + Obsidian + Git"), su cierre ("Searchable in Obsidian") y el nombre de la nota de proyecto ("because Obsidian labels graph nodes by file name") | Reescribirlo como visor opcional. Son cambios de texto en varios archivos, no de lógica |
@@ -120,11 +131,12 @@ responda bien si se leyó el padre.
 | P16 | Higiene previa: las incoherencias y el residuo de COG de la sección "Hallazgos" (URL de upstream, lista de archivos de la skill de actualización, ejemplos con nombres concretos, marcadores `[CUSTOMIZE]`) | Arreglarlas antes de presentar brainia a nadie más. Son cambios pequeños y de texto en su mayoría |
 | P17 | Plantillas de capa neutras. El contrato de harnessing dice que la capa de proyecto vale para "trabajo, sea código o no", pero solo `front.md`, `root-personal.md` y la plantilla de perfil son neutras. `workspace.md` y las de proyecto (`AGENTS.md` con comandos, `CONTEXT.md` con arquitectura y backlog de fases) están pensadas para código | Hacen falta plantillas de proyecto para trabajo que no es código. Entra en P2 (quién es la fuente de las plantillas) |
 
-## Hallazgos de la lectura completa de brainia
+## Hallazgos de la lectura de brainia
 
-Resultado de leer las skills y los archivos de instalación enteros. Cada punto dice si
-lo comprobé yo en el código o si es lo que reportó un agente de lectura y no lo he
-contrastado.
+Resultado de leer las skills, los archivos de instalación y los scripts de brainia, y
+parte de harnessing y devaing. Cada punto dice si lo comprobé yo en el código o si es lo
+que reportó un agente de lectura y no lo he contrastado. La lista de lo que no se leyó
+está en "Lo que no se sabe".
 
 **Entidades**
 - Ninguna skill resuelve entidades. La comprobación de existencia es por nombre de archivo
@@ -147,8 +159,10 @@ contrastado.
 
 **Qué funciona sin shell**
 - Con solo un conector de archivos (más búsqueda web donde haga falta) son viables:
-  `url-dump`, `scout`, `weekly-checkin` (si se le da la fecha) y el núcleo de
-  `meeting-transcript`. Reportado por agentes.
+  `url-dump`, `scout`, `weekly-checkin` y el núcleo de `meeting-transcript`.
+  `weekly-checkin` y `braindump` mandan ejecutar `date` con Bash, así que solo valen si
+  el asistente puede obtener la fecha real. Reportado por agentes, salvo lo de
+  `braindump`, que leí yo.
 - Piden shell: `knowledge-consolidation` (fecha, mover archivos a `vault/inbox/archive/`),
   `update-brainia`, `brainia-update.sh` e `install.py`. `install.py` copia la instancia
   con una copia de archivos que se podría hacer a mano, pero el hook, la edición de
@@ -188,8 +202,9 @@ contrastado.
   `MY-INTERESTS.md`, `MY-INTEGRATIONS.md`, la vigilancia si se mencionó, una nota hub por
   proyecto (con una fila en `vault/map.md`) y la guía de bienvenida.
 - La nota hub de proyecto es una plantilla casi vacía: "What is this project? [leave for
-  user to fill]". Es el único sitio donde aterriza hoy lo que una entrevista de negocio
-  descubriría.
+  user to fill]". Es la nota de entrada de cada proyecto y no hay plantilla que recoja
+  cómo trabaja la persona. El veredicto de `office-hours` y las demás notas caen en la
+  misma carpeta, pero sin una estructura para el proceso.
 - El paso 0 del onboarding ejecuta `python install.py`. Con Claude Code, eso exige shell.
 - La guía de bienvenida lista 7 skills (hay 12 en el núcleo), dice "Keeping COG Updated" y
   manda a `./brainia-update.sh`. `braindump`, `url-dump` y `scout` abren con "Welcome to
@@ -256,12 +271,18 @@ contrastado.
 ## Orden de trabajo propuesto
 
 1. Raíz como catálogo con router para agentes (D1, D5).
-2. Especificación de niveles aterrizada como documento de brainia (la tabla de arriba,
-   con P1 decidida).
-3. Decidir la forma del vault (P8), los enlaces (P9) y las entidades que cruzan frentes (P12), porque el modo ligero se apoya en las tres.
-4. Modo ligero de brainia con el grill como onboarding (D3, D4, D7, P7).
-5. Reescribir la presentación de Obsidian como visor opcional (D6, P11).
-6. Decidir la fuente de las plantillas (P2).
+2. Decidir el modelo del vault: la forma y la reconciliación con el caso (P8), los nombres
+   de archivo (P1), los enlaces (P9) y las entidades que cruzan frentes (P12). La
+   especificación de niveles se ajusta con esto.
+3. Decidir lo que condiciona el camino sin shell: permisos de escritura (P5), acceso a las
+   fuentes (P10), puntero de la raíz y frontera de escritura (P14) y actualizaciones sin
+   git (P15).
+4. Modo ligero de brainia: entrevista de entrada (la externa si existe, en línea si no) y
+   aterrizaje en el vault, con las fichas de personas apagadas por defecto (D3, D4, D7,
+   P7, P13).
+5. Texto y higiene en un solo pase: Obsidian como visor opcional (D6, P11) y el residuo de
+   COG y las incoherencias (P16).
+6. Fuente única de las plantillas de capa, incluidas las neutras (P2, P17).
 7. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
 8. Revisar el tamaño de brainia (P6).
 
@@ -274,7 +295,7 @@ contrastado.
 - **Lo que se leyó y lo que no.**
   - Leído por mí: `front-sync`, `onboarding` y `braindump` (salvo la plantilla de salida del
     braindump, líneas 125 a 205), `brief-people-updater`, `AGENTS.md` de brainia entero,
-    las cabeceras de `install.py` y de `brainia-update.sh`.
+    fragmentos de `install.py` y de `brainia-update.sh`.
   - Leído por agentes (informes, con las citas contrastadas solo en parte): las demás
     skills del núcleo, `install.py`, `SETUP.md`, `brainia-update.sh`, los hooks y sus
     tests, los scripts de validación, `front.py`, `TO-DO.md`, las superficies de Gemini,
@@ -327,4 +348,11 @@ contrastado.
   `office-hours` sí cubre negocios en marcha; las plantillas de proyecto de harnessing son
   de código (P17); y el aterrizaje de lo que descubre una entrevista, la nota hub de
   proyecto, está casi vacío.
+- **Revisión del documento entero.** Se corrigió: la afirmación de que el árbol del caso
+  "ya es un vault" (ahora parcial); un error en P3 (el `TO-DO.md` de brainia es el trabajo
+  del framework, no una lista del usuario); una frase de P7 que seguía desafiando una D3
+  ya matizada; el término "grill" en la arquitectura y en la especificación de niveles; y
+  el orden de trabajo, que omitía P5, P10, P14 y P15. Se añadió un hallazgo que cambia la
+  especificación de niveles: en brainia un negocio propio es un proyecto plano y no un
+  frente con proyectos dentro (P8).
 - Sin implementar nada en brainia. Este archivo es lo único creado.
