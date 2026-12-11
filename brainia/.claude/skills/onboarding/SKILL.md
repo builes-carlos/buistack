@@ -474,9 +474,9 @@ When you use the braindump skill, select the project to automatically file your 
 3. **Explore your vault**: All your files are organized in the sidebar
 4. **Edit your profile**: Open [[MY-PROFILE]] and customize anytime
 
-## Keeping COG Updated
+## Keeping brainia Updated
 
-COG separates your content from framework files. When new versions are released:
+brainia separates your content from framework files. When new versions are released:
 - Run `/update-brainia` to check for and apply updates
 - Or use the shell script: `bash brainia-update.sh --check`
 - Your braindumps, profiles, and notes are **never** touched by updates

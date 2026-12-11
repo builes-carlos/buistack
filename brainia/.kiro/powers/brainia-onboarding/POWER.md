@@ -95,7 +95,7 @@ Never create the numbered folders of the pre-5.0 layout. `vault/fronts/<front>/`
 
 Create `vault/inbox/WELCOME-TO-BRAINIA.md` with quick start instructions. Suggest a natural next action (braindump or daily brief) without presenting a numbered menu.
 
-Also mention that COG can be kept up to date: "When new COG versions are released, run `/update-brainia` or `bash brainia-update.sh` to safely update skills and docs without touching your personal content."
+Also mention that brainia can be kept up to date: "When new brainia versions are released, run `/update-brainia` or `bash brainia-update.sh` to safely update skills and docs without touching your personal content."
 
 ## Success Criteria
 

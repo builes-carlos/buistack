@@ -5,7 +5,7 @@ front: work
 integrations: [github, linear, jira]
 ---
 
-# COG Export Open Issues Skill
+# Brainia Export Open Issues Skill
 
 ## When to Invoke
 - User wants to audit open issues or backlog health

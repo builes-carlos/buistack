@@ -5,7 +5,7 @@ front: work
 integrations: [confluence, notion, hackmd]
 ---
 
-# COG Generate PRD Skill
+# Brainia Generate PRD Skill
 
 ## When to Invoke
 - User wants to create a PRD, product spec, or requirements document

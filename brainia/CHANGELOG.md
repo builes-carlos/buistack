@@ -8,10 +8,22 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
 ### Documentation fixes
 
 - **`docs/configuration.md` cited a README heading that no longer exists** ("Keeping COG
-  Updated", now "Keeping brainia Updated"). It now names the old changelog entries instead.
-- **`devaing`'s `doc_lint.py` now checks `#anchors`.** A relative link to a markdown file, or
-  to a heading in the same file, fails when no heading there matches (GitHub's slug rules).
-- **The 5.4.0 entry** carries a correction where it said the update skill brought `docs/`.
+  Updated", now "Keeping brainia Updated"). It now names the current section.
+- **No user-facing text presents the update path or greets the user as COG any more:** the
+  welcome note and onboarding guide ("Keeping brainia Updated"), the Kiro onboarding power,
+  the six front profiles ("Keep your brainia framework current"), `docs/configuration.md`,
+  the "Welcome to Brainia!" first-run line of braindump, daily-brief, url-dump and scout, the
+  onboarding entry in `.claude-plugin/plugin.json`, and the titles of the work-front skills.
+  Credit and history (the engine credit, the licence, old changelog entries) still say COG.
+- **`devaing`'s `doc_lint.py` now checks anchors.** Besides that a link target exists, a
+  `#anchor` on a link to a markdown file in the scan, or on a same-file `(#x)` link, must match
+  an ATX or setext heading (GitHub slug rules, repeats suffixed -1, -2) or an explicit `id=` /
+  `name=` in that file; percent-encoding is decoded, and headings inside ``` or ~~~ fences do
+  not count. Inline links, reference definitions (`[r]: target`, footnotes excluded) and
+  `<a href>` are read. Not checked: anchors on non-markdown targets or files outside the
+  scan, URLs, bare autolinks and other HTML.
+- **Older entries (5.0.0 to 5.4.0)** that say `/update-brainia` updates an instance carry a
+  correction pointing at 5.4.1.
 
 ## [5.4.1] - 2026-12-11
 
@@ -150,7 +162,7 @@ instance has is lost; its next update brings the new worker and the changed skil
 Updating: `brainia-update.sh` / `/update-brainia` brings the worker, the skills and
 `AGENTS.md`. No path or layout changes. The Gemini and Kiro ports of the changed skills carry
 no team-mode text (they only read `agent_mode`), so they were reviewed and re-stamped
-unchanged.
+unchanged. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.2.0] - 2026-12-06
 
@@ -216,7 +228,7 @@ update must be run again. After that, `python install.py --check` from the insta
 says whether the machine's guard hook is current. An existing machine needs nothing: the hook
 script and its registration are unchanged since 5.1.0, so a machine that took the 5.1.0 step
 reports `ok`, and any other is repaired by running `python install.py` once. A new machine uses
-the Quick Start command above in place of `cp -r`. No path or layout changes.
+the Quick Start command above in place of `cp -r`. No path or layout changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.1.0] - 2026-12-06
 
@@ -248,7 +260,7 @@ message, so an existing machine has one step to take (below). Nothing breaks for
 Updating: `brainia-update.sh` / `/update-brainia` brings the skills, agents and `AGENTS.md`.
 The machine-global guard hook is installed by copy, so an existing machine needs
 `python global-hooks/install.py` run again to get the new hook message. No path or layout
-changes.
+changes. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 
 ## [5.0.1] - 2026-12-06
 
@@ -328,7 +340,7 @@ without it (see "Updating" below).
   claiming the checkout is not an instance.
 - `brainia-update.sh` ships the new people README path and the new hook, and finishes with a
   pending-migration warning when the upstream is 5.x and the instance still has the old layout.
-  It does not stop: stopping would leave the instance unable to receive the fix.
+  It does not stop: stopping would leave the instance unable to receive the fix. (Correction, see 5.4.1: before it, the `/update-brainia` skill did not work inside buistack and stopped when versions matched; `bash brainia-update.sh` was the path that worked.)
 - Run no Brainia skill between the update and the move of the vault. The skills look for the
   profile in `vault/me/`; with the old layout they send you to `/onboarding`, which would build
   the new tree on top of the old one.

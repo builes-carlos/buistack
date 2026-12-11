@@ -5,7 +5,7 @@ front: work
 integrations: [github, linear, jira, confluence, notion, hackmd]
 ---
 
-# COG Generate Release Notes Skill
+# Brainia Generate Release Notes Skill
 
 ## When to Invoke
 - User wants to create release notes for a version, sprint, or cycle

@@ -5,7 +5,7 @@ front: work
 integrations: [github, linear, jira, confluence, notion]
 ---
 
-# COG Update Knowledge Base Skill
+# Brainia Update Knowledge Base Skill
 
 ## When to Invoke
 - After a release — update product knowledge with new features and changes

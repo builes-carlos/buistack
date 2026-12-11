@@ -2,8 +2,7 @@
 """devaing gate: enforce markdown link and traceability invariants across a repo's docs.
 
 Runs one check unconditionally -- every relative markdown link must resolve to
-a real file on disk, and a `#anchor` on a link to a markdown file must match a
-heading there (GitHub's slug rules) -- and three more when a config file turns them on: a
+a real file on disk, and a `#anchor` must match an anchor in a markdown target -- and three more when a config file turns them on: a
 child doc must link a matching parent doc (parent_links), a doc in one lane
 must link back into named source lanes (lane_traces), and a doc must carry a
 heading with at least one EARS-style acceptance statement (ears).
@@ -36,12 +35,24 @@ Windows machine and fails in CI. That is not a bug to work around here: CI is
 the authority, because it matches the case rules of the host the docs are
 served from. Expect the divergence and read the CI failure as correct.
 
+What the link check covers, exactly. Inline links `[t](target)`, reference
+definitions `[label]: target` (footnotes `[^n]:` excluded) and `<a href="target">`.
+Each target path must exist. When the target is a markdown file in the scan, or the
+link is a same-file `(#x)`, its `#anchor` must match one of: an ATX or setext heading
+(GitHub slug: lowercase, punctuation dropped, spaces to '-', repeats get -1, -2), or
+an explicit `id="..."` / `name="..."` in the file. Percent-encoded anchors are decoded
+first, and the comparison is case-insensitive. Headings inside ``` or ~~~ fences and
+code spans do not count, and links inside them are not read. Not checked: anchors on
+non-markdown targets, on links to files outside the scan, URLs (http, https, mailto),
+bare autolinks, and HTML other than `<a href>`.
+
 No third-party dependencies (stdlib only).
 """
 import json
 import os
 import re
 import sys
+from urllib.parse import unquote
 
 ENV_CONFIG_PATH = "DEVAING_GATE_DOC_LINT_CONFIG"
 DEFAULT_CONFIG_PATH = ".devaing/gate/doc_lint.json"
@@ -54,7 +65,7 @@ DEFAULT_EXCLUDED_DIR_NAMES = {
 }
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
+FENCE_RE = re.compile(r"```.*?```|^[ \t]*~~~.*?^[ \t]*~~~[~ \t]*$", re.DOTALL | re.MULTILINE)
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 SKIP_TARGET_PREFIXES = ("http://", "https://", "mailto:", "//")
 
@@ -124,6 +135,10 @@ def clean_link_target(raw):
 
 
 HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$", re.MULTILINE)
+SETEXT_RE = re.compile(r"^ {0,3}(?![#>*+\-]|\d+[.)]\s)(\S[^\n]*?)[ \t]*\n {0,3}(?:=+|-+)[ \t]*$", re.MULTILINE)
+EXPLICIT_ID_RE = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)["']""")
+REFDEF_RE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*(<[^>]*>|\S+)", re.MULTILINE)
+HREF_RE = re.compile(r"""<a\s[^>]*?href\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 MD_LINK_TEXT_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
@@ -138,7 +153,7 @@ def split_anchor(raw):
         text = pieces[0] if pieces else ""
     if text.startswith(SKIP_TARGET_PREFIXES) or "#" not in text:
         return ""
-    return text.split("#", 1)[1].strip()
+    return unquote(text.split("#", 1)[1].strip())
 
 
 def github_slug(heading):
@@ -150,12 +165,15 @@ def github_slug(heading):
 
 
 def heading_anchors(text):
-    """Every anchor a markdown file offers, with GitHub's -1, -2 suffix on repeats.
-    Headings inside fenced code blocks are not headings."""
+    """Every anchor a markdown file offers: ATX and setext headings (with GitHub's -1, -2
+    suffix on repeats) and explicit id= / name= attributes. Fenced code is ignored."""
+    body = FENCE_RE.sub("", text)
+    found = [(m.start(), m.group(1)) for m in HEADING_RE.finditer(body)]
+    found += [(m.start(), m.group(1)) for m in SETEXT_RE.finditer(body)]
     seen = {}
-    anchors = set()
-    for m in HEADING_RE.finditer(FENCE_RE.sub("", text)):
-        slug = github_slug(m.group(1))
+    anchors = {m.group(1).lower() for m in EXPLICIT_ID_RE.finditer(body)}
+    for _, heading in sorted(found):
+        slug = github_slug(heading)
         n = seen.get(slug, 0)
         seen[slug] = n + 1
         anchors.add(slug if n == 0 else f"{slug}-{n}")
@@ -373,8 +391,10 @@ def check_broken_links(files, file_texts):
     for f in files:
         stripped = strip_code_spans(file_texts[f])
         resolved_targets = []
-        for match in LINK_RE.finditer(stripped):
-            raw = match.group(1)
+        raws = [m.group(1) for m in LINK_RE.finditer(stripped)]
+        raws += [m.group(1) for m in REFDEF_RE.finditer(stripped)]
+        raws += [m.group(1) for m in HREF_RE.finditer(stripped)]
+        for raw in raws:
             target = clean_link_target(raw)
             anchor = split_anchor(raw)
             if target is None:

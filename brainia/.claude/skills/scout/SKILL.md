@@ -29,7 +29,7 @@ Lightweight URL/tool triage that sits between "ignore" and `/url-dump`. Evaluate
 1. Look for `vault/me/MY-PROFILE.md` and `vault/me/MY-INTERESTS.md` in the vault
 2. If NOT found:
    ```
-   Welcome to COG! Scout works best with a profile for relevance matching.
+   Welcome to Brainia! Scout works best with a profile for relevance matching.
 
    Would you like to run /onboarding first, or should I evaluate with general criteria?
    ```

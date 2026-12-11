@@ -5,7 +5,7 @@ front: work
 integrations: [linear, github, jira]
 ---
 
-# COG Create User Story Skill
+# Brainia Create User Story Skill
 
 ## When to Invoke
 - User wants to create a new user story, feature request, or issue

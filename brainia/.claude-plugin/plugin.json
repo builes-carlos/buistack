@@ -64,7 +64,7 @@
     {
       "name": "onboarding",
       "path": ".claude/skills/onboarding/SKILL.md",
-      "description": "Personalize COG for your workflow - creates profile, interests, and watchlist files (run this first!)"
+      "description": "Personalize Brainia for your workflow - creates profile, interests, and watchlist files (run this first!)"
     },
     {
       "name": "braindump",

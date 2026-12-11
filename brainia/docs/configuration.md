@@ -5,7 +5,7 @@ format, or the assistant's name and integrations.
 
 ## Assistant identity
 
-The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the original `COG-second-brain` repository, or the changelog entries before 5.4.1 that call the update section `Keeping COG Updated`).
+The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the original `COG-second-brain` repository). The update section is `Keeping brainia Updated`, in `README.md` and `SETUP.md`.
 
 ## Integration Preferences
 
@@ -63,7 +63,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.4.2). To check for updates:
+brainia tracks its version in `BRAINIA-VERSION` (currently 5.4.2). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `bash brainia-update.sh --check`
 - Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`
