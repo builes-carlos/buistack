@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the version bump check diffs a PR's merge commit against its first parent
 
       - uses: actions/setup-python@v5
         with:
@@ -98,6 +100,32 @@ jobs:
         # throwaway home, so they cost a few seconds and touch nothing real.
         working-directory: brainia
         run: python -m unittest discover -s hooks
+
+      - name: brainia version moves when a shipped file changes
+        # The update-brainia skill stops when versions match, so a change to a file the
+        # updater ships, without a version bump, never reaches an instance updated
+        # through it. It happened once (the 5.4.0 context cut sat at 5.3.0). On a PR the
+        # checkout is the merge commit, so its first parent is the base the PR actually
+        # merges into, even after main moved. On a push the base is the previous tip,
+        # fetched alone because the checkout is shallow; if it is gone (a force-push), the
+        # check says so and skips instead of failing on a git error.
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            BASE=$(git rev-parse HEAD^1)
+          else
+            BASE="$BEFORE"
+            if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+              git fetch --no-tags --depth=1 origin "$BASE" || {
+                echo "previous tip $BASE cannot be fetched (force-push?); version bump check skipped"
+                BASE=""
+              }
+            fi
+          fi
+          python brainia/scripts/check_version_bump.py "$BASE"
 
       - name: Context footprint stays honest
         # A framework about the economy of context has to account for its own. These are
