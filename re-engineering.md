@@ -743,20 +743,20 @@ en el #16). Después vino una tanda sin número de pull request: ver el último 
   request está pendiente, y sus dos guías de bienvenida se describen cada una según su
   archivo. Para cerrar la clase "la prosa cita una sección que no existe", `doc_lint.py`
   comprueba también las citas de secciones, con más precisión que alcance para que un
-  documento correcto nunca ponga el gate en rojo. Una cita se comprueba solo si la misma
-  frase nombra un documento markdown: una ruta o nombre que acabe en `.md`, o un nombre
-  suelto (README, SETUP, CHANGELOG, CONTEXT, AGENTS...) que se resuelva a uno. Sin documento
-  nombrado no se comprueba nada, de modo que `Opens the "Settings" section in the app` es
-  prosa normal. Lee `"X" section` (también `sección`, `apartado` y cadenas como `"X" and "Y"
-  sections`), `"X" heading` y, antes del nombre y solo tras section, sección o apartado,
-  `section "X"`, `section 3 "X"`, `sección de "X"` y `section called "X"`, con comillas rectas
-  o curvas, guillemets o comillas invertidas. Nunca lee "part", ni una URL o un nombre de
+  documento correcto nunca ponga el gate en rojo. Una cita se comprueba solo si un documento
+  markdown está ligado gramaticalmente a ella: `DOC section "X"`, `DOC's "X" section`,
+  `the "X" section of/in DOC`, `section "X" of/in DOC` y, en español, `la sección / el
+  apartado "X" de/del/en DOC`, donde DOC es una ruta que acaba en `.md` o un nombre suelto en
+  mayúsculas de 3 o más caracteres que se resuelva a uno (`readme` y `UI` no son documentos).
+  Una frase que solo menciona un documento (`Open README.md and click the "Settings" section
+  in the app`) es prosa normal. Admite comillas rectas o curvas, guillemets o comillas
+  invertidas. Nunca lee una URL o un nombre de
   archivo entre comillas. X debe ser una cabecera del documento nombrado (cualquiera de
   varios), resuelto contra el escaneo, la carpeta del archivo y la raíz, de modo que se lee
   un archivo fuera del escaneo y se avisa si un `.md` no existe. `<!-- doc-lint:
   ignore-section -->` en la frase permite mencionar un título viejo a propósito. Se eligió ampliar `doc_lint.py` y no
   un chequeo aparte porque ya tiene los archivos, las cabeceras y un paso del gate, y sus
   pruebas corren en el paso "Documentation lint tests". Encontró dos citas rotas reales:
-  `TO-DO.md` apuntaba a una sección "Front packs" de `CLAUDE.md` que vive en
-  `docs/configuration.md`, y este documento citaba "Hallazgos" a medias. Sale como brainia
+  `TO-DO.md` apuntaba a `CLAUDE.md` para "Front packs", que vive en la sección
+  "Front Packs" de `docs/configuration.md`, y este documento citaba "Hallazgos" a medias. Sale como brainia
   5.4.3.

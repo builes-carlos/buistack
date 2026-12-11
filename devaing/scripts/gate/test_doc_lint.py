@@ -216,18 +216,57 @@ class SectionPhrasingTests(unittest.TestCase):
     ]
 
     def errors(self, src):
-        files = {"README.md": self.README, "src.md": "In README.md: " + src + "\n"}
+        files = {"README.md": self.README, "src.md": src + "\n"}
         return doc_lint.check_section_citations(sorted(files), files)
 
     def test_unknown_is_flagged(self):
         for ph in self.PHRASES:
             with self.subTest(phrase=ph):
-                self.assertEqual(len(self.errors("See the " + ph.format(x="Nope") + ".")), 1)
+                self.assertEqual(len(self.errors("See the " + ph.format(x="Nope") + " of README.md.")), 1)
 
     def test_real_heading_is_accepted(self):
         for ph in self.PHRASES:
             with self.subTest(phrase=ph):
-                self.assertEqual(self.errors("See the " + ph.format(x="Front Packs") + "."), [])
+                self.assertEqual(self.errors("See the " + ph.format(x="Front Packs") + " of README.md."), [])
+
+    def test_document_not_bound_to_the_citation_is_not_checked(self):
+        # the document is named for another reason: nothing here is a citation of it
+        for src in ('Open README.md and click the "Settings" section in the app.',
+                    'The "Inbox" section is private; see README.md for why.',
+                    'In CHANGELOG.md each release has a "Fixed" section.',
+                    'Copy README.md; in this section "we" explain.',
+                    'Ver README.md: la sección "Ajustes" de la app aparece al abrir.',
+                    'Compare README.md with the "Settings" section of the UI.'):
+            files = {"README.md": self.README, "CHANGELOG.md": "# C\n", "src.md": src + "\n"}
+            with self.subTest(src=src):
+                self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+
+    def test_each_bound_shape_is_checked(self):
+        shapes = ['README.md section "{x}"', "README.md's \"{x}\" section", 'README section "{x}"',
+                  'the "{x}" section of README.md', 'the "{x}" section in README',
+                  'section "{x}" of README.md', 'section "{x}" in README',
+                  'la secci\u00f3n "{x}" de README.md', 'el apartado "{x}" del README',
+                  'la secci\u00f3n "{x}" en README.md']
+        for sh in shapes:
+            with self.subTest(shape=sh):
+                self.assertEqual(len(self.errors("See " + sh.format(x="Nope") + ".")), 1)
+                self.assertEqual(self.errors("See " + sh.format(x="Front Packs") + "."), [])
+
+    def test_the_document_is_printed_once(self):
+        errs = self.errors('See the "Nope" section of README.md and README, and `README.md`.')
+        self.assertEqual(len(errs), 1, errs)
+        self.assertEqual(errs[0].count("README.md"), 1, errs)
+
+    def test_bare_name_must_be_all_caps_and_three_characters(self):
+        files = {"readme.md": "## Front Packs\n", "UI.md": "## Front Packs\n",
+                 "src.md": ""}
+        for doc in ("readme", "UI"):
+            files["src.md"] = f'See the "Nope" section of {doc}.\n'
+            with self.subTest(doc=doc):
+                self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+        files["src.md"] = 'See the "Nope" section of USE.\n'
+        files["USE.md"] = "## Front Packs\n"
+        self.assertEqual(len(doc_lint.check_section_citations(sorted(files), files)), 1)
 
     def test_ordinary_prose_without_a_document(self):
         # no markdown document named: nothing is checked, whatever the quoted word is

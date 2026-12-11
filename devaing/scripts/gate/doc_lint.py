@@ -477,24 +477,36 @@ def check_broken_links(files, file_texts):
 # Precision over recall: ordinary prose ("part of", the "heading" of a doc) must not turn the
 # gate red. After the name: section, sección, apartado, heading. Before it: section, sección,
 # apartado only, with the optional number, "of/de" and "called/llamado".
-WORDS_AFTER = r"(?:sections?|secci[oó]n|secciones|apartados?|headings?)"
-WORDS_BEFORE = r"(?:sections?|secci[oó]n|secciones|apartados?)"
 _Q = (r'"[^"\n]{2,80}"|“[^”\n]{2,80}”|«[^»\n]{2,80}»'
       r"|‘[^’\n]{2,80}’|(?<!\w)'[^'\n]{2,80}'(?!\w)|`[^`\n]{2,80}`")
 QUOTED_RE = re.compile(_Q)
-_CHAIN = rf"(?:{_Q})(?:\s*(?:,|and|y|or|o|&)\s*(?:{_Q}))*"
-# `"X" section`, `"X" and "Y" sections`, `"X" heading`
-CITE_AFTER_RE = re.compile(rf"({_CHAIN})\s+{WORDS_AFTER}\b", re.IGNORECASE)
-# `section "X"`, `section 3 "X"`, `sección de "X"`, `the section called "X"`
-CITE_BEFORE_RE = re.compile(
-    rf"\b{WORDS_BEFORE}\s+(?:(?:of|the|de|del|la|el|called|llamado|llamada|\d+(?:\.\d+)*)\s+){{0,2}}({_CHAIN})",
-    re.IGNORECASE)
+_AND = r"(?i:,|and|y|or|o|&)"
+_CHAIN = rf"(?:{_Q})(?:\s*{_AND}\s*(?:{_Q}))*"
+_SEC = r"(?i:sections?|secci[oó]n|secciones|apartados?)"
+_SEC_AFTER = r"(?i:sections?|secci[oó]n|secciones|apartados?|headings?)"
+_OPT = r"(?:(?:(?i:of|the|de|del|la|el|called|llamado|llamada)|\d+(?:\.\d+)*)\s+){0,2}"
+_PREP = r"(?i:of|in|de|del|en)\s+(?:(?i:the|el|la)\s+)?"
+# a document: a path ending in .md, or a bare ALL-CAPS name of 3+ characters (README, SETUP),
+# with optional backticks. Case-sensitive on purpose: `readme` and `UI` are not documents.
+_DOC_NAME = r"[\w./-]+\.md|[A-Z][A-Z0-9_-]{2,}"
+_DOC = rf"(?<![\w./-])`?(?:{_DOC_NAME})`?(?![\w-])"
+_DOCS = rf"{_DOC}(?:\s*(?:,|(?i:and|y|or|o))\s*{_DOC})*"
+# The only shapes where a document is bound to a cited section name (X); each is
+# case-insensitive in its words and case-sensitive in the document.
+CITE_SHAPES = [re.compile(rx) for rx in (
+    # DOC section "X"   /   DOC's section "X"
+    rf"(?P<d>{_DOCS})(?:['’]s)?\s+{_SEC}\s+{_OPT}(?P<c>{_CHAIN})",
+    # DOC's "X" section
+    rf"(?P<d>{_DOCS})['’]s\s+(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b",
+    # "X" section of/in DOC   (the "X" section of DOC)
+    rf"(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b\s+{_PREP}(?P<d>{_DOCS})",
+    # section "X" of/in DOC   /   la sección "X" de/del/en DOC
+    rf"\b{_SEC}\s+{_OPT}(?P<c>{_CHAIN})\s+{_PREP}(?P<d>{_DOCS})",
+)]
+DOC_FIND_RE = re.compile(rf"(?<![\w./-])`?({_DOC_NAME})`?(?![\w-])")
 NOT_A_SECTION_RE = re.compile(r"(?:\w+://|www\.)\S*")
 FILENAME_RE = re.compile(r"[\w./-]+\.\w{1,5}")
 URL_RE = re.compile(r"\w+://\S+")
-NAMED_MD_RE = re.compile(r"([\w./-]+\.md)\b")
-# a bare document name (README, SETUP, CHANGELOG, AGENTS, ...): counts only if NAME.md resolves
-BARE_DOC_RE = re.compile(r"(?<![\w./-])([A-Z][A-Z0-9_-]{2,})(?![\w-])")
 IGNORE_MARKER = "doc-lint: ignore-section"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|\|))")
 
@@ -504,32 +516,36 @@ def _with_unnumbered(slugs):
     return set(slugs) | {re.sub(r"^\d+-", "", x) for x in slugs}
 
 
-def _cited_names(sentence):
-    """The quoted names a sentence cites as sections, in any supported phrasing."""
-    names = []
-    for rx in (CITE_AFTER_RE, CITE_BEFORE_RE):
+def _cited_bound(sentence):
+    """(documents, names) for every shape in which a document is bound to quoted section names."""
+    out = []
+    for rx in CITE_SHAPES:
         for m in rx.finditer(sentence):
-            names.extend(q[1:-1] for q in QUOTED_RE.findall(m.group(1)))
-    # a quoted file name (`section of `CLAUDE.md``) or URL is not a section name
-    return [n for n in names if not FILENAME_RE.fullmatch(n) and not NOT_A_SECTION_RE.match(n)]
+            names = [q[1:-1] for q in QUOTED_RE.findall(m.group("c"))]
+            # a quoted file name (`section of `CLAUDE.md``) or URL is not a section name
+            names = [n for n in names if not FILENAME_RE.fullmatch(n) and not NOT_A_SECTION_RE.match(n)]
+            if names:
+                out.append((DOC_FIND_RE.findall(m.group("d")), names))
+    return out
 
 
 def check_section_citations(files, file_texts):
     """A quoted section name cited in prose must be a heading somewhere real.
 
-    Phrasings read, in English and Spanish: `"X" section`, `"X" and "Y" sections`,
-    `"X" heading` (name then word only), and, for section / sección / apartado only,
-    `section "X"`, `section 3 "X"`, `sección de "X"`, `the section called "X"`,
-    with bold around the word or the name, and with straight or curly double quotes, straight
-    (not an apostrophe) or curly single quotes, guillemets or backticks. A quoted URL, a
-    quoted file name, and the words "part" and "heading" before a name are never citations.
-
-    A citation is checked only when the same sentence names a markdown document: a path or
-    file name ending in .md, or a bare document name that resolves to one (README, SETUP,
-    CHANGELOG, CONTEXT, AGENTS, ...: NAME.md must exist). Without one, nothing is checked, so
-    `Opens the "Settings" section in the app` and `La sección "Ajustes" de la app` are
-    ordinary prose, and so is a sentence that names only `settings.json` or `pyproject.toml`
-    (a config section). X must match (as a GitHub slug, so case and punctuation do not
+    A citation is checked only when the document is grammatically bound to it, in one of
+    these shapes (X is a quoted name, DOC a path ending in .md or a bare ALL-CAPS name of 3+
+    characters such as README or SETUP whose NAME.md exists; `readme` and `UI` are not
+    documents): `DOC section "X"`, `DOC's "X" section`, `the "X" section of/in DOC`,
+    `section "X" of/in DOC`, and in Spanish `la sección / el apartado "X" de/del/en DOC`.
+    `section` also reads sección, apartado, plurals and chains (`"X" and "Y" sections`),
+    `"X" heading` reads as a name then word; the name may carry a number (`section 3 "X"`)
+    or `called`. Quotes may be straight or curly, single (not an apostrophe), guillemets or
+    backticks, with bold around the word or name. A quoted URL or file name is never a
+    name. Any other sentence is not checked even if it names a document, so
+    `Open README.md and click the "Settings" section in the app` is ordinary prose, and so
+    is `The "Settings" section of settings.json` (a config section). Each document is printed
+    once in an error. If several documents are bound (`of a.md and b.md`), X may be a
+    heading of any one. X must match (as a GitHub slug, so case and punctuation do not
     matter) a heading in a named document (any one of them, if several), resolved against
     the scan, then the citing file's folder, then the repo root, even when the file is
     outside the scan; a named .md file that does not exist is reported. A sentence that
@@ -567,32 +583,31 @@ def check_section_citations(files, file_texts):
         for sentence in SENTENCE_SPLIT_RE.split(body):
             if not sentence or IGNORE_MARKER in sentence:
                 continue
-            names = _cited_names(sentence)
-            if not names:
-                continue
-            prose = URL_RE.sub("", sentence)
-            tokens = NAMED_MD_RE.findall(prose)
-            bare = [n for n in dict.fromkeys(BARE_DOC_RE.findall(prose))
-                    if headings_of(f, n + ".md") is not None]
-            if not tokens and not bare:
-                continue  # no document named: an ordinary sentence about some "section"
-            pool = set()
-            missing = False
-            for tok in tokens + [n + ".md" for n in bare]:
-                found = headings_of(f, tok)
-                if found is None:
-                    errors.append(f"BROKEN SECTION   {f} cites a section of {tok}, which does not exist")
-                    missing = True
-                else:
-                    pool |= found
-            if missing:
-                continue
-            where = ", ".join(tokens + [n + ".md" for n in bare])
-            for x in names:
-                if x.startswith("#"):
-                    continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold
-                if github_slug(x) not in pool:
-                    errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading in {where}")
+            seen = set()
+            for docs, names in _cited_bound(URL_RE.sub("", sentence)):
+                pool = set()
+                where = []
+                missing = False
+                for tok in dict.fromkeys(d if d.endswith(".md") else d + ".md" for d in docs):
+                    if tok not in docs and headings_of(f, tok) is None:
+                        continue  # a bare name that is no document: just a word
+                    where.append(tok)
+                    found = headings_of(f, tok)
+                    if found is None:
+                        if (f, tok) not in seen:
+                            seen.add((f, tok))
+                            errors.append(f"BROKEN SECTION   {f} cites a section of {tok}, which does not exist")
+                        missing = True
+                    else:
+                        pool |= found
+                if missing or not where:
+                    continue
+                for x in names:
+                    if x.startswith("#"):
+                        continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold
+                    if github_slug(x) not in pool and (f, x, tuple(where)) not in seen:
+                        seen.add((f, x, tuple(where)))
+                        errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading in {', '.join(where)}")
     return errors
 
 

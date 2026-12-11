@@ -207,7 +207,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 | `.github/workflows/ci.yml` | CI pipeline created by init based on detected stack |
 | `.github/workflows/devaing-gate.yml` (optional) | Docs-sync + migration-collision + documentation-lint checks — installed only if you opt in during init (`enforcement: gate`) |
 | `.devaing/gate/*.py` (optional) | Stdlib checker scripts the gate workflow runs; copied in only when the gate is enabled |
-| `.devaing/gate/doc_lint.json` (you write it) | Turns on the documentation lint's parent-link, lane-trace and EARS rules; init never writes it, and without it the lint only checks that every relative link, and its `#anchor`, resolves, and that a quoted section name cited in prose next to a named markdown document is a heading of that document |
+| `.devaing/gate/doc_lint.json` (you write it) | Turns on the documentation lint's parent-link, lane-trace and EARS rules; init never writes it, and without it the lint only checks that every relative link, and its `#anchor`, resolves, and that a quoted section name cited in prose and grammatically bound to a markdown document (`the "X" section of README.md`) is a heading of that document |
 | `CONTEXT_ARCHIVE.md` | Shipped phases moved here by devaing-ship (keeps CONTEXT.md lean across many phases) |
 
 ---
