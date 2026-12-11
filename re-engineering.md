@@ -622,3 +622,11 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   archivos): se publicó como 5.4.0. Este documento no tenía entrada en `CONTEXT.md`: ahora
   la tiene. `devaing/STRATEGY.html` decía "Only 2 human validations": ahora dice cinco.
   Pendiente aparte: que la skill compare archivos y no solo la versión, como el script.
+- **Chequeo de versión en el gate.** Para que lo anterior no dependa de recordarlo:
+  `brainia/scripts/check_version_bump.py` falla si cambia un archivo de la lista
+  `FRAMEWORK_FILES` de `brainia-update.sh` (leída del script, para que no se desincronicen)
+  y `BRAINIA-VERSION` no cambia. El gate lo corre contra la base del PR o la punta anterior
+  en un push. Se probó con el caso que se escapó (`04348c4`, falla) y con el arreglo
+  (`0211eb9`, pasa), en un clon superficial como el de CI. Causa del fallo original,
+  anotada sin excusas: me revisé con mis propios supuestos y comprobé que lo cambiado
+  funcionaba, no lo que implicaba para lo de al lado.
