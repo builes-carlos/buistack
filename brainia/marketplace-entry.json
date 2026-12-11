@@ -14,7 +14,7 @@
     }
   ],
   "description": "Self-evolving second brain with 17 AI skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack and gbrain. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex.",
-  "version": "5.3.0",
+  "version": "5.4.0",
   "keywords": [
     "second-brain",
     "garry-tan",

@@ -63,7 +63,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-COG tracks its version in `BRAINIA-VERSION` (currently 5.3.0). To check for updates:
+COG tracks its version in `BRAINIA-VERSION` (currently 5.4.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `./brainia-update.sh --check`
 - Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`
