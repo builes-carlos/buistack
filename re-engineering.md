@@ -10,9 +10,9 @@ Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y 
 
 Para la próxima sesión, sea en la nube o en un Claude Code local:
 
-- **Rama:** todo está en `claude/kind-goodall-s6swix`, sin pull request y sin fusionar a
-  `main`. Antes de seguir, `git fetch origin claude/kind-goodall-s6swix` y trabajar sobre
-  ella.
+- **Rama:** todo lo de la sesión 1 está en `main` (PR #11). Partir de `main` actualizado y
+  abrir una rama propia para el trabajo nuevo. Al terminar, la revisión adversarial la hace
+  una sesión aparte, sobre el diff de esa rama contra `main`.
 - **Siguiente paso:** el 2 del orden de trabajo, decidir el modelo del vault (P8, con P1,
   P9 y P12). Es una decisión del autor, no de código: plantearla y esperar respuesta antes
   de tocar brainia. P24 depende de ella.
