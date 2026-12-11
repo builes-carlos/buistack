@@ -158,42 +158,49 @@ class SectionCitationTests(unittest.TestCase):
         return doc_lint.check_section_citations(sorted(files), files)
 
     def test_original_error_fails(self):
-        # configuration.md citing the README section by its old title
+        # configuration.md citing the README section by its old title (bare document name)
         errs = self.errors('See the README section "Keeping COG Updated" for details.')
         self.assertEqual(len(errs), 1, errs)
         self.assertIn("Keeping COG Updated", errs[0])
+        errs = self.errors('The "Keeping COG Updated" section of `README.md` says so.')
+        self.assertEqual(len(errs), 1, errs)
 
     def test_valid_forms(self):
-        for src in ('The "Keeping brainia Updated" section covers it.',
-                    'See section "Keeping brainia Updated".',
-                    "La sección \u201cKeeping brainia Updated\u201d lo explica.",
-                    "Mira el apartado \u00abFront Packs\u00bb.",
-                    "The `Front Packs` section.",
-                    'Under a "Linear Sync Report" section.',
+        for src in ('The "Keeping brainia Updated" section of README.md covers it.',
+                    'See section "Keeping brainia Updated" in README.',
+                    "La sección \u201cKeeping brainia Updated\u201d de README lo explica.",
+                    "Mira el apartado \u00abFront Packs\u00bb de README.md.",
+                    "The `Front Packs` section of README.md.",
+                    'Under a "Linear Sync Report" section of README.md.',
                     "See the \"Only Here\" section of `other.md`.",
-                    'Cites no file: the "Only Here" section.',
-                    'Quoted without the word is not a citation: "Nonexistent".',
-                    'The "## Not A Real Heading" section describes a template.',
-                    '- item one\n- The "Nope" section <!-- doc-lint: ignore-section -->'):
+                    'Quoted without the word is not a citation in README.md: "Nonexistent".',
+                    'The "## Not A Real Heading" section of README.md describes a template.',
+                    '- item one\n- The "Nope" section of README.md <!-- doc-lint: ignore-section -->'):
             with self.subTest(src=src):
                 self.assertEqual(self.errors(src), [])
 
     def test_broken_forms(self):
-        for src in ('The "Nope" section.',
-                    'See section "Nope".',
-                    "La secci\u00f3n \u201cNope\u201d.",
-                    "El apartado \u00abNope\u00bb.",
-                    "The `Nope` section.",
+        for src in ('The "Nope" section of README.md.',
+                    'See section "Nope" in README.',
+                    "La secci\u00f3n \u201cNope\u201d de README.md.",
+                    "El apartado \u00abNope\u00bb de SETUP.",
+                    "The `Nope` section of README.md.",
                     'See the "Only Here" section of `README.md`.',   # exists, but not in the named file
-                    '- a\n- The "Nope" section\n- <!-- doc-lint: ignore-section -->'):
+                    '- a\n- The "Nope" section of README.md\n- <!-- doc-lint: ignore-section -->'):
             with self.subTest(src=src):
-                self.assertEqual(len(self.errors(src)), 1)
+                self.assertEqual(len(self.errors(src, {"SETUP.md": "## Setup\n"})), 1)
+
+    def test_no_document_named_means_nothing_is_checked(self):
+        for src in ('The "Nope" section.', 'See section "Nope".', 'The `Nope` section.',
+                    'The "Only Here" section.', 'See the "Only Here" section of FOO.'):
+            with self.subTest(src=src):
+                self.assertEqual(self.errors(src), [])
 
     def test_fence_and_marker(self):
-        self.assertEqual(self.errors('```\nThe "Nope" section.\n```'), [])
-        self.assertEqual(self.errors('The "Nope" section <!-- doc-lint: ignore-section -->.'), [])
+        self.assertEqual(self.errors('```\nThe "Nope" section of README.md.\n```'), [])
+        self.assertEqual(self.errors('The "Nope" section of README.md <!-- doc-lint: ignore-section -->.'), [])
         # the marker covers its own sentence only
-        self.assertEqual(len(self.errors('Ok <!-- doc-lint: ignore-section -->. The "Nope" section.')), 1)
+        self.assertEqual(len(self.errors('Ok <!-- doc-lint: ignore-section -->. The "Nope" section of README.md.')), 1)
 
 
 class SectionPhrasingTests(unittest.TestCase):
@@ -209,7 +216,7 @@ class SectionPhrasingTests(unittest.TestCase):
     ]
 
     def errors(self, src):
-        files = {"README.md": self.README, "src.md": src + "\n"}
+        files = {"README.md": self.README, "src.md": "In README.md: " + src + "\n"}
         return doc_lint.check_section_citations(sorted(files), files)
 
     def test_unknown_is_flagged(self):
@@ -222,6 +229,16 @@ class SectionPhrasingTests(unittest.TestCase):
             with self.subTest(phrase=ph):
                 self.assertEqual(self.errors("See the " + ph.format(x="Front Packs") + "."), [])
 
+    def test_ordinary_prose_without_a_document(self):
+        # no markdown document named: nothing is checked, whatever the quoted word is
+        for src in ('In this section "we" show it.', 'Opens the "Settings" section in the app.',
+                    'En la sección "Ajustes" de la app.', 'Each section "title" is a link.',
+                    'The user\'s "Inbox" section is private.', 'see the "Q&A" section',
+                    'La sección «Cómo retomar» está en el doc.', 'The "Nope" section.'):
+            files = {"README.md": self.README, "src.md": src + "\n"}
+            with self.subTest(src=src):
+                self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+
     def test_ordinary_prose_is_not_a_citation(self):
         for src in ('It is part of "the whole" now.', 'In the heading "level" of the doc.',
                     'The part "of" it.', 'Ver "https://x.io/a" section.',
@@ -232,6 +249,8 @@ class SectionPhrasingTests(unittest.TestCase):
 
     def test_apostrophes_are_not_quotes(self):
         self.assertEqual(self.errors("The user's section and the host's part are fine."), [])
+        # the lookbehind: `dogs' tails and the cats' section` is not a quoted name
+        self.assertEqual(self.errors("the dogs' tails and the cats' section."), [])
         self.assertEqual(self.errors("It isn't the 'Front Packs' section, don't worry."), [])
 
 
@@ -274,7 +293,7 @@ class SectionFileTests(unittest.TestCase):
         for name in ("settings.json", "pyproject.toml", "ci.yml", "ci.yaml", "setup.ini", "x.cfg"):
             with self.subTest(name=name):
                 self.assertEqual(self.errors(f'The "tool" section of `{name}`.'), [])
-        self.assertEqual(len(self.errors('The "Nope" section.')), 1)
+        self.assertEqual(len(self.errors('The "Nope" section of `docs/a.md`.')), 1)
 
 
 class SectionMutantTests(unittest.TestCase):
@@ -323,12 +342,12 @@ class EntryPointTests(unittest.TestCase):
             os.chdir(old)
 
     def test_broken_citation_fails_the_linter(self):
-        rc, out = self.run_main('See the "Missing Heading" section.')
+        rc, out = self.run_main('See the "Missing Heading" section of README.md.')
         self.assertEqual(rc, 1, out)
         self.assertIn("BROKEN SECTION", out)
 
     def test_clean_tree_passes(self):
-        rc, out = self.run_main('See the "Real Section" section.')
+        rc, out = self.run_main('See the "Real Section" section of README.md.')
         self.assertEqual(rc, 0, out)
 
 

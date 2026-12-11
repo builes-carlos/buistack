@@ -51,8 +51,9 @@ bare autolinks, and HTML other than `<a href>`.
 
 Section citations, exactly. In prose, `"X" section`, `section "X"` and the Spanish
 `sección` / `apartado` forms, with straight, curly or guillemet quotes or backticks.
-X must match, as a GitHub slug, a heading in a markdown file named in the same sentence
-(by its `.md` name), or, when the sentence names none, in any markdown file of the scan.
+Checked only when the same sentence names a markdown document (a `.md` name or path, or a
+bare name such as README or SETUP that resolves to NAME.md); X must then match, as a GitHub
+slug, a heading in it. A sentence that names no document is ordinary prose and is not read.
 A leading number in the heading is optional in the citation. A citation written as
 `## X` is heading syntax in a template and is not read. To mention a title that no longer
 exists on purpose, or a section of generated output that no file here holds, put
@@ -492,8 +493,8 @@ NOT_A_SECTION_RE = re.compile(r"(?:\w+://|www\.)\S*")
 FILENAME_RE = re.compile(r"[\w./-]+\.\w{1,5}")
 URL_RE = re.compile(r"\w+://\S+")
 NAMED_MD_RE = re.compile(r"([\w./-]+\.md)\b")
-NAMED_OTHER_RE = re.compile(
-    r"(?<![\w])[\w./-]*\.(?:json|toml|ya?ml|ini|cfg|conf|env|lock|xml|txt|csv|py|js|ts|sh)\b")
+# a bare document name (README, SETUP, CHANGELOG, AGENTS, ...): counts only if NAME.md resolves
+BARE_DOC_RE = re.compile(r"(?<![\w./-])([A-Z][A-Z0-9_-]{2,})(?![\w-])")
 IGNORE_MARKER = "doc-lint: ignore-section"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|\|))")
 
@@ -523,25 +524,26 @@ def check_section_citations(files, file_texts):
     (not an apostrophe) or curly single quotes, guillemets or backticks. A quoted URL, a
     quoted file name, and the words "part" and "heading" before a name are never citations.
 
-    X must match (as a GitHub slug, so case and punctuation do not matter) a heading in
-    a markdown file the same sentence names (any one of them, if it names several), resolved against the scan, then the citing
-    file's folder, then the repo root, even when the file is outside the scan; a named
-    markdown file that does not exist is reported. When the sentence names no markdown file,
-    X may be a heading in any markdown file of the scan. A sentence that names a
-    non-markdown file (`settings.json`, `pyproject.toml`, ...) cites a config section, not a
-    heading, and is not checked. A sentence that carries the marker
-    `<!-- doc-lint: ignore-section -->` is skipped: use it for a deliberate mention of a
-    title that no longer exists, or of a section of generated output that no file here
-    holds. A sentence ends at . ! ? or a blank line, and a list item or table row is its own
-    sentence. A leading number in a heading ("10. Linear Sync Report") is optional in the
-    citation, and a citation written as `## X` (heading syntax, which describes a template)
-    is not read. Code fences are not read."""
+    A citation is checked only when the same sentence names a markdown document: a path or
+    file name ending in .md, or a bare document name that resolves to one (README, SETUP,
+    CHANGELOG, CONTEXT, AGENTS, ...: NAME.md must exist). Without one, nothing is checked, so
+    `Opens the "Settings" section in the app` and `La sección "Ajustes" de la app` are
+    ordinary prose, and so is a sentence that names only `settings.json` or `pyproject.toml`
+    (a config section). X must match (as a GitHub slug, so case and punctuation do not
+    matter) a heading in a named document (any one of them, if several), resolved against
+    the scan, then the citing file's folder, then the repo root, even when the file is
+    outside the scan; a named .md file that does not exist is reported. A sentence that
+    carries the marker `<!-- doc-lint: ignore-section -->` is skipped: use it for a
+    deliberate mention of a title that no longer exists, or of a section of generated output
+    that no file here holds. A sentence ends at . ! ? or a blank line, and a list item or
+    table row is its own sentence. A leading number in a heading ("10. Linear Sync Report")
+    is optional in the citation, and a citation written as `## X` (heading syntax, which
+    describes a template) is not read. Code fences are not read."""
     errors = []
     by_name = {}
     for f in files:
         by_name.setdefault(os.path.basename(f), []).append(f)
     anchors = {f: _with_unnumbered(heading_anchors(file_texts[f])) for f in files}
-    everywhere = set().union(*anchors.values()) if anchors else set()
     disk = {}
 
     def headings_of(citing, token):
@@ -570,11 +572,13 @@ def check_section_citations(files, file_texts):
                 continue
             prose = URL_RE.sub("", sentence)
             tokens = NAMED_MD_RE.findall(prose)
-            if not tokens and NAMED_OTHER_RE.search(prose):
-                continue
+            bare = [n for n in dict.fromkeys(BARE_DOC_RE.findall(prose))
+                    if headings_of(f, n + ".md") is not None]
+            if not tokens and not bare:
+                continue  # no document named: an ordinary sentence about some "section"
             pool = set()
             missing = False
-            for tok in tokens:
+            for tok in tokens + [n + ".md" for n in bare]:
                 found = headings_of(f, tok)
                 if found is None:
                     errors.append(f"BROKEN SECTION   {f} cites a section of {tok}, which does not exist")
@@ -583,9 +587,7 @@ def check_section_citations(files, file_texts):
                     pool |= found
             if missing:
                 continue
-            if not tokens:
-                pool = everywhere
-            where = ", ".join(tokens) if tokens else "any markdown file"
+            where = ", ".join(tokens + [n + ".md" for n in bare])
             for x in names:
                 if x.startswith("#"):
                     continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold

@@ -12,21 +12,21 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   "corrected in 5.4.3" (the skill worked only from 5.4.1; `bash brainia-update.sh` did before),
   instead of leaving the false sentence with a note after it.
 - **`devaing`'s `doc_lint.py` also checks section citations in prose.** Precision over
-  recall, so a correct document never turns the gate red. Read, in English and Spanish:
-  `"X" section` (also `sección`, `apartado`, plural chains such as `"X" and "Y" sections`),
-  `"X" heading`, and before the name only after section / sección / apartado (`section "X"`,
-  `section 3 "X"`, `sección de "X"`, `the section called "X"`); with bold, straight or curly
-  quotes, guillemets or backticks, and single quotes that are not apostrophes. "part" is
-  never read, and a quoted URL or file name is never a section name. X must be a heading in
-  the `.md` file the sentence names (any one of several), resolved against the scan, the
-  citing file's folder and the repo root, so a file outside the scan is read and a missing
-  file is reported; with no file named, in any markdown file of the repo. A sentence that
-  names a non-markdown file (`settings.json`, `pyproject.toml`, ...) cites a config section
-  and is not checked. `<!-- doc-lint: ignore-section -->` in the sentence allows a
-  deliberate mention of an old title. It caught a stale citation: `TO-DO.md` pointed at a
-  "Front packs" section of `CLAUDE.md` that is now "Front Packs" in `docs/configuration.md`.
-  Cases, including the prose that must not be flagged, are in `test_doc_lint.py`, run by the
-  existing gate step.
+  recall, so a correct document never turns the gate red. A citation is checked only when
+  the same sentence names a markdown document: a path or file name ending in `.md`, or a bare
+  name that resolves to one (README, SETUP, CHANGELOG, CONTEXT, AGENTS, ...). Without one,
+  nothing is checked, so `Opens the "Settings" section in the app` is ordinary prose. Read, in
+  English and Spanish: `"X" section` (also `sección`, `apartado`, plural chains),
+  `"X" heading`, and after section / sección / apartado only `section "X"`, `section 3 "X"`,
+  `sección de "X"`, `the section called "X"`; bold, straight or curly quotes, guillemets or
+  backticks, and single quotes that are not apostrophes. "part" is never read, and a quoted
+  URL or file name is never a section name. X must be a heading of the named document (any
+  one of several), resolved against the scan, the citing file's folder and the repo root,
+  so a file outside the scan is read and a missing `.md` file is reported.
+  `<!-- doc-lint: ignore-section -->` in the sentence allows a deliberate mention of an old
+  title. It caught a stale citation: `TO-DO.md` pointed at a "Front packs" section of
+  `CLAUDE.md` that is now "Front Packs" in `docs/configuration.md`. Cases, including the
+  prose that must not be flagged, are in `test_doc_lint.py`, run by the existing gate step.
 
 ## [5.4.2] - 2026-12-11
 

@@ -338,7 +338,7 @@ After publishing, update the vault copy with the published URL.
 | No version tag specified | Use date range instead, or list recent completed work |
 | Mixed sources | Merge and deduplicate items from multiple trackers |
 | No publishing platform | Save to vault only |
-| Very large release | Split into "Highlights" section + full changelog <!-- doc-lint: ignore-section --> |
+| Very large release | Split into "Highlights" section + full changelog |
 
 ## Error Handling
 
