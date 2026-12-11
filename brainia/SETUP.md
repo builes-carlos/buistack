@@ -531,21 +531,25 @@ The agent will:
 
 ### Method 3: Manual Git
 
+brainia is the `brainia/` folder of buistack, not the root of a repository, so `git checkout
+upstream/main -- <file>` would write each file one level off. Read each file at its path
+in the remote and write it at its path in the instance:
+
 ```bash
 # One-time setup: add the upstream remote
-git remote add upstream https://github.com/huytieu/COG-second-brain.git
+git remote add upstream https://github.com/builes-carlos/buistack.git
 
 # Fetch latest
 git fetch upstream main
 
-# Update specific files (surgical replacement, no merge needed)
-git checkout upstream/main -- README.md SETUP.md AGENTS.md
-git checkout upstream/main -- .claude/skills/ .kiro/powers/ .gemini/
-git checkout upstream/main -- BRAINIA-VERSION brainia-update.sh
+# Update one file: remote path brainia/<file>, local path <file>
+git show upstream/main:brainia/AGENTS.md > AGENTS.md
 
 # Commit the update
-git add -A && git commit -m "Update COG framework to v$(cat BRAINIA-VERSION)"
+git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
 ```
+
+Methods 1 and 2 do this for every framework file and back each one up first; prefer them.
 
 ### What Gets Updated vs What Doesn't
 

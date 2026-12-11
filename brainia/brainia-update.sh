@@ -283,10 +283,12 @@ warn_if_dirty() {
 }
 
 run_validator() {
-  if [[ -x "$VALIDATOR_SCRIPT" ]]; then
+  # Run through bash, not as an executable: an update rewrites a file's contents but keeps
+  # its local mode, so an instance holding the validator as 644 would skip it forever.
+  if [[ -f "$VALIDATOR_SCRIPT" ]]; then
     echo ""
     info "Running ${BOLD}${VALIDATOR_SCRIPT}${RESET}..."
-    if "$VALIDATOR_SCRIPT"; then
+    if bash "$VALIDATOR_SCRIPT"; then
       ok "Packaging validation passed"
       return 0
     else
@@ -338,7 +340,7 @@ main() {
 
   # Sanity check — are we in a git repo?
   if ! git rev-parse --is-inside-work-tree &>/dev/null; then
-    err "Not inside a git repository. Clone buistack and run this from its brainia folder."
+    err "Not inside a git repository. In an instance made by install.py, run git init and commit once (the installer never runs git); in a clone of buistack, run this from its brainia folder."
     exit 1
   fi
 
@@ -348,7 +350,7 @@ main() {
   fi
 
   echo ""
-  echo -e "${BOLD}COG Upstream Update${RESET}"
+  echo -e "${BOLD}Brainia Upstream Update${RESET}"
   echo -e "─────────────────────"
   echo ""
 
@@ -368,7 +370,8 @@ main() {
   fi
 
   if [[ "$uv" == "unknown" ]]; then
-    err "Could not read upstream version. Check your internet connection."
+    err "Could not read $(remote_path "$VERSION_FILE") at ${REMOTE_NAME}/${BRANCH} ($(git remote get-url "$REMOTE_NAME" 2>/dev/null))."
+    err "Either the fetch failed (check your connection) or that repository does not hold brainia at that path (see .brainia-update.local)."
     exit 1
   fi
 
@@ -525,7 +528,7 @@ main() {
   if [[ $updated -gt 0 ]]; then
     run_validator || true
     info "Review changes with ${BOLD}git diff${RESET}, then commit when ready:"
-    echo "  git add -A && git commit -m \"Update COG framework to v${uv}\""
+    echo "  git add -A && git commit -m \"Update brainia framework to v${uv}\""
   fi
   warn_if_migration_pending "$uv"
 }

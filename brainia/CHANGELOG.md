@@ -3,6 +3,31 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.4.1] - 2026-12-11
+
+### update-brainia drives the update script instead of redoing it
+
+- **The update-brainia skill (and its Gemini and Kiro ports) did not work inside buistack.**
+  It added the original COG repository as `upstream` and read every file at the root of
+  that repository, so in buistack, where brainia is the `brainia/` folder, it failed at the
+  version check; and it stopped whenever versions matched. 5.4.0 said the skill brought the
+  new `docs/` pages; inside buistack it never could. The skill now runs
+  `brainia-update.sh` (`--check`, `--dry-run`, then `--force` or the interactive mode),
+  which resolves the remote and the `brainia/` prefix and compares every framework file,
+  not only the version.
+- **An instance whose `upstream` points at the COG repository** (set by the old skill) gets
+  told so, and how to move it, before anything else.
+- **`brainia-update.sh` is executable in git.** It was stored as `100644`, so
+  `./brainia-update.sh`, as every doc writes it, failed on a fresh clone with
+  "Permission denied". The same for `scripts/validate-agent-surface.sh`. An update rewrites a
+  file's contents but keeps its local mode, so an existing instance keeps both as 644: the
+  skill calls `bash brainia-update.sh`, and the script now runs the validator through `bash`
+  instead of skipping it as "not found".
+- **`SETUP.md` Method 3 (manual git)** still taught the COG way, with the COG remote and
+  root-level paths. It now reads each file at `brainia/<file>` in buistack.
+- **When the upstream version cannot be read,** the script names the path and remote it
+  tried instead of blaming the connection.
+
 ## [5.4.0] - 2026-12-11
 
 ### The always-loaded instructions fit in 770 words

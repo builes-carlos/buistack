@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Fail when a file the updater ships changed and BRAINIA-VERSION did not.
 
-The update-brainia skill compares versions and stops when they match. A change to a
-shipped file without a version bump never reaches an instance updated through it: the
-skill reports "up to date". That happened once (the 5.4.0 context cut sat under
-[Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
+BRAINIA-VERSION is how an instance knows which release it holds, and the update-brainia
+skill before 5.4.1 compared only versions: on a match it reported "up to date" and
+skipped every changed file. Instances still carry that skill until they update once. A
+shipped change without a bump already slipped through once (the 5.4.0 context cut sat
+under [Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
 
 "Shipped" means FRAMEWORK_FILES in brainia-update.sh, read from the script itself so the
 two cannot drift. A file outside that list (tests, this script) needs no bump, because no
@@ -17,6 +18,8 @@ downgrade fails like no change at all.
 Usage: python scripts/check_version_bump.py <base-commit>
 With no base, or the all-zeros commit a new branch push reports, it skips: there is
 nothing to compare against. A base that is not in the clone is an error, not a skip.
+It compares the base with the working tree, so it also sees what is not committed yet:
+run it before committing. In CI the working tree is the commit, so nothing changes there.
 """
 import pathlib
 import re
@@ -71,14 +74,16 @@ def main(argv: list[str]) -> int:
     root = pathlib.Path(git("rev-parse", "--show-toplevel").strip())
     prefix = HERE.relative_to(root).as_posix()
     changed = set()
-    for line in git("diff", "--name-only", "--no-renames", base, "HEAD", "--", ".").splitlines():
+    for line in git("diff", "--name-only", "--no-renames", base, "--", ".").splitlines():
         rel = line if prefix == "." else line.removeprefix(prefix + "/")
         changed.add(rel)
     hits = sorted((changed & shipped()) - {VERSION})
     if not hits:
         print("version bump check: no shipped file changed")
         return 0
-    old, new = version_at(base), version_at("HEAD")
+    old = version_at(base)
+    vf = HERE / VERSION
+    new = vf.read_text(encoding="utf-8").strip() if vf.exists() else ""
     po, pn = parsed(old), parsed(new)
     if po and pn and pn > po:
         print(f"version bump check: {len(hits)} shipped file(s) changed and {VERSION} went "
@@ -90,7 +95,8 @@ def main(argv: list[str]) -> int:
         return 1
     print(f"{len(hits)} file(s) that brainia-update.sh ships changed, but {VERSION} did not "
           f"go up ({old or 'none'} -> {new or 'none'}).")
-    print("The update-brainia skill would tell an instance it is up to date and skip them.")
+    print("An instance could not tell this release from the last one, and one still on the")
+    print("pre-5.4.1 update-brainia skill would report itself up to date and skip them.")
     print("Bump BRAINIA-VERSION (a patch bump is enough for a doc fix), the manifests that")
     print("carry it, and add a CHANGELOG entry.")
     for h in hits:
