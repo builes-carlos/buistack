@@ -202,7 +202,8 @@ class SectionPhrasingTests(unittest.TestCase):
     PHRASES = [
         '"{x}" section', '"{x}" sections', '"{x}" **section**', '**"{x}"** section',
         'section "{x}"', 'section 3 "{x}"', 'sección de "{x}"', 'la secci\u00f3n "{x}"',
-        'el apartado "{x}"', '"{x}" heading', '"{x}" part', "'{x}' section",
+        'el apartado "{x}"', '"{x}" heading', 'the section called "{x}"',
+        'la secci\u00f3n llamada "{x}"', 'el apartado llamado "{x}"', "'{x}' section",
         "\u2018{x}\u2019 section", "\u201c{x}\u201d section", "\u00ab{x}\u00bb secci\u00f3n",
         "`{x}` section", '"Front Packs" and "{x}" sections', '"{x}", "Front Packs" and "Keeping brainia Updated" sections',
     ]
@@ -220,6 +221,14 @@ class SectionPhrasingTests(unittest.TestCase):
         for ph in self.PHRASES:
             with self.subTest(phrase=ph):
                 self.assertEqual(self.errors("See the " + ph.format(x="Front Packs") + "."), [])
+
+    def test_ordinary_prose_is_not_a_citation(self):
+        for src in ('It is part of "the whole" now.', 'In the heading "level" of the doc.',
+                    'The part "of" it.', 'Ver "https://x.io/a" section.',
+                    'See "www.example.com/x" section.', 'The `part` "of" the heading "level".',
+                    'A heading "H" and a part "P" are words.', 'The "whole" part of it.'):
+            with self.subTest(src=src):
+                self.assertEqual(self.errors(src), [])
 
     def test_apostrophes_are_not_quotes(self):
         self.assertEqual(self.errors("The user's section and the host's part are fine."), [])
@@ -266,6 +275,34 @@ class SectionFileTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.errors(f'The "tool" section of `{name}`.'), [])
         self.assertEqual(len(self.errors('The "Nope" section.')), 1)
+
+
+class SectionMutantTests(unittest.TestCase):
+    """Cases that pin behaviour a mutation of doc_lint.py would otherwise leave green."""
+
+    def check(self, files):
+        return doc_lint.check_section_citations(sorted(files), files)
+
+    def test_url_naming_a_file_does_not_count_as_a_named_file(self):
+        errs = self.check({"README.md": "## Front Packs\n",
+                           "src.md": 'The "Front Packs" section, as at https://example.com/guide/nowhere.md.\n'})
+        self.assertEqual(errs, [])
+
+    def test_named_file_found_by_basename_when_the_path_differs(self):
+        files = {"docs/b.md": "## Deep Heading\n",
+                 "src.md": 'The "Deep Heading" section of `elsewhere/b.md`.\n'}
+        self.assertEqual(self.check(files), [])
+
+    def test_any_one_of_several_named_files_is_enough(self):
+        for first, second in (("a.md", "b.md"), ("b.md", "a.md")):
+            with self.subTest(order=(first, second)):
+                files = {"a.md": "## In A\n", "b.md": "## In B\n",
+                         "src.md": f'The "In A" section of `{first}` and `{second}`.\n'}
+                self.assertEqual(self.check(files), [])
+                files["src.md"] = f'The "In B" section of `{first}` and `{second}`.\n'
+                self.assertEqual(self.check(files), [])
+                files["src.md"] = f'The "In C" section of `{first}` and `{second}`.\n'
+                self.assertEqual(len(self.check(files)), 1)
 
 
 class EntryPointTests(unittest.TestCase):

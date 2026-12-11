@@ -742,10 +742,17 @@ en el #16). Después vino una tanda sin número de pull request: ver el último 
   "corrected in 5.4.3". Este documento dejó de afirmar cuál es la versión vigente o qué pull
   request está pendiente, y sus dos guías de bienvenida se describen cada una según su
   archivo. Para cerrar la clase "la prosa cita una sección que no existe", `doc_lint.py`
-  comprueba también las citas de secciones: una sección entre comillas (`"X" section`,
-  `sección "X"`, `apartado`, en inglés o español, con comillas rectas o curvas, guillemets o
-  comillas invertidas) debe ser una cabecera del `.md` que nombre la misma frase, o de
-  alguno del repositorio si no nombra ninguno; `<!-- doc-lint: ignore-section -->` en la
+  comprueba también las citas de secciones, con más precisión que alcance para que un
+  documento correcto nunca ponga el gate en rojo. Lee `"X" section` (también `sección`,
+  `apartado` y cadenas como `"X" and "Y" sections`), `"X" heading` y, antes del nombre y solo
+  tras section, sección o apartado, `section "X"`, `section 3 "X"`, `sección de "X"` y
+  `section called "X"`, en inglés o español, con comillas rectas o curvas, guillemets o
+  comillas invertidas. Nunca lee "part", ni una URL o un nombre de archivo entre comillas. X
+  debe ser una cabecera del `.md` que nombre la misma frase (cualquiera de varios), resuelto
+  contra el escaneo, la carpeta del archivo y la raíz, de modo que se lee un archivo fuera del
+  escaneo y se avisa si no existe; si la frase no nombra ninguno, de alguno del repositorio.
+  Una frase que nombra un archivo que no es markdown (`settings.json`, `pyproject.toml`) cita
+  una sección de configuración y no se comprueba. `<!-- doc-lint: ignore-section -->` en la
   frase permite mencionar un título viejo a propósito. Se eligió ampliar `doc_lint.py` y no
   un chequeo aparte porque ya tiene los archivos, las cabeceras y un paso del gate, y sus
   pruebas corren en el paso "Documentation lint tests". Encontró dos citas rotas reales:

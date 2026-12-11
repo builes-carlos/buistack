@@ -473,15 +473,22 @@ def check_broken_links(files, file_texts):
     return errors, resolved_count, link_index
 
 
-SECTION_WORDS = (r"(?:sections?|secci[oó]n|secciones|apartados?|headings?|parts?|partes?)")
+# Precision over recall: ordinary prose ("part of", the "heading" of a doc) must not turn the
+# gate red. After the name: section, sección, apartado, heading. Before it: section, sección,
+# apartado only, with the optional number, "of/de" and "called/llamado".
+WORDS_AFTER = r"(?:sections?|secci[oó]n|secciones|apartados?|headings?)"
+WORDS_BEFORE = r"(?:sections?|secci[oó]n|secciones|apartados?)"
 _Q = (r'"[^"\n]{2,80}"|“[^”\n]{2,80}”|«[^»\n]{2,80}»'
       r"|‘[^’\n]{2,80}’|(?<!\w)'[^'\n]{2,80}'(?!\w)|`[^`\n]{2,80}`")
 QUOTED_RE = re.compile(_Q)
 _CHAIN = rf"(?:{_Q})(?:\s*(?:,|and|y|or|o|&)\s*(?:{_Q}))*"
-# `"X" section`, `"X" and "Y" sections`; `section "X"`, `section 3 "X"`, `sección de "X"`
-CITE_AFTER_RE = re.compile(rf"({_CHAIN})\s+{SECTION_WORDS}\b", re.IGNORECASE)
+# `"X" section`, `"X" and "Y" sections`, `"X" heading`
+CITE_AFTER_RE = re.compile(rf"({_CHAIN})\s+{WORDS_AFTER}\b", re.IGNORECASE)
+# `section "X"`, `section 3 "X"`, `sección de "X"`, `the section called "X"`
 CITE_BEFORE_RE = re.compile(
-    rf"\b{SECTION_WORDS}\s+(?:(?:of|the|de|del|la|el|\d+(?:\.\d+)*)\s+){{0,2}}({_CHAIN})", re.IGNORECASE)
+    rf"\b{WORDS_BEFORE}\s+(?:(?:of|the|de|del|la|el|called|llamado|llamada|\d+(?:\.\d+)*)\s+){{0,2}}({_CHAIN})",
+    re.IGNORECASE)
+NOT_A_SECTION_RE = re.compile(r"(?:\w+://|www\.)\S*")
 FILENAME_RE = re.compile(r"[\w./-]+\.\w{1,5}")
 URL_RE = re.compile(r"\w+://\S+")
 NAMED_MD_RE = re.compile(r"([\w./-]+\.md)\b")
@@ -502,17 +509,19 @@ def _cited_names(sentence):
     for rx in (CITE_AFTER_RE, CITE_BEFORE_RE):
         for m in rx.finditer(sentence):
             names.extend(q[1:-1] for q in QUOTED_RE.findall(m.group(1)))
-    # `section of `CLAUDE.md`` quotes a file, not a section
-    return [n for n in names if not FILENAME_RE.fullmatch(n)]
+    # a quoted file name (`section of `CLAUDE.md``) or URL is not a section name
+    return [n for n in names if not FILENAME_RE.fullmatch(n) and not NOT_A_SECTION_RE.match(n)]
 
 
 def check_section_citations(files, file_texts):
     """A quoted section name cited in prose must be a heading somewhere real.
 
     Phrasings read, in English and Spanish: `"X" section`, `"X" and "Y" sections`,
-    `section "X"`, `section 3 "X"`, `sección de "X"`, `apartado`, `"X" heading`, `"X" part`,
+    `"X" heading` (name then word only), and, for section / sección / apartado only,
+    `section "X"`, `section 3 "X"`, `sección de "X"`, `the section called "X"`,
     with bold around the word or the name, and with straight or curly double quotes, straight
-    (not an apostrophe) or curly single quotes, guillemets or backticks.
+    (not an apostrophe) or curly single quotes, guillemets or backticks. A quoted URL, a
+    quoted file name, and the words "part" and "heading" before a name are never citations.
 
     X must match (as a GitHub slug, so case and punctuation do not matter) a heading in
     a markdown file the same sentence names (any one of them, if it names several), resolved against the scan, then the citing
