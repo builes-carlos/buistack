@@ -28,8 +28,12 @@ AI/                          raíz: pointer y reglas generales
 Lo que enseña el caso:
 
 - El esqueleto de capas funciona para un usuario no técnico.
-- El árbol contiene solo memoria y contexto del negocio, no datos de terceros.
-- Brainia no intervino, y no podía: asume shell, git y Obsidian.
+- El árbol contiene solo `.md` de memoria y contexto del negocio. Los datos son hojas
+  de cálculo y otros archivos que el árbol referencia, no contiene.
+- **Ese árbol ya es un vault** en el sentido de brainia: el conocimiento `.md` vive en
+  la estructura y apunta a las fuentes, que están en otro sitio. Lo que no tiene es la
+  maquinaria alrededor (Obsidian, git, rutinas, skills).
+- Brainia no intervino, y no podía: su instalación asume shell, git y un directorio local.
 - Lo montó una persona que conoce el repo, dándole instrucciones al asistente. Hoy el
   repo no le dice a un agente por dónde empezar si solo le pasan el link.
 
@@ -48,8 +52,10 @@ Lo que enseña el caso:
 | D1 | Buistack es un contenedor de productos. La raíz es catálogo y punto de entrada, no instalador | Estructuralmente ya es un monorepo con marketplace. Falta que la raíz se comporte como tal |
 | D2 | La doctrina se queda en harnessing. No se mueve a brainia | Alcanza a todo lo que se hace con un agente, no solo al vault. Moverla rompe "sugerir, nunca requerir" y la regla de elegir la capa por alcance |
 | D3 | El grill y la creación del árbol de contexto son responsabilidad de brainia | Montar los frentes de una persona es el trabajo de brainia. Harnessing declara el contrato de capas, brainia lo rellena para un humano |
-| D4 | Brainia necesita un **modo ligero**: produce solo el árbol de `.md`, sin vault ni shell ni git | Sin él, el usuario del caso no puede usar brainia |
+| D4 | Brainia necesita un **modo ligero**: produce el vault como árbol de `.md`, sin shell, git ni Obsidian | Sin él, el usuario del caso no puede usar brainia |
 | D5 | El punto de entrada para agentes enruta por necesidad y no arranca por ningún instalador | Lo contrario deja a quien no tiene shell sin ruta |
+| D6 | El vault es la estructura de `.md`. Obsidian es un visor opcional que se instala o no, y el vault es el mismo | Ninguna regla del vault depende del programa. `SETUP.md` ya lo marca como "recommended (optional)", pero `AGENTS.md` y `SETUP.md` abren presentándolo como parte del motor |
+| D7 | El modo ligero y el modo completo son el mismo vault. Pasar de uno a otro es añadir maquinaria (git, rutinas, skills, Obsidian), no reorganizar | El árbol del caso ya cumple el modelo de brainia: conocimiento `.md` en el vault que apunta a fuentes externas |
 
 ## Arquitectura objetivo
 
@@ -58,13 +64,13 @@ Lo que enseña el caso:
 | Raíz de buistack | Catálogo y router para agentes: qué quieres hacer, a qué producto ir |
 | [harnessing](harnessing/README.md) | Doctrina y contrato de capas. Sin cambios de fondo |
 | [devaing](devaing/README.md) | Construir software |
-| [brainia](brainia/README.md) | Sistema operativo del humano: grill, árbol de contexto, vault completo como mejora |
+| [brainia](brainia/README.md) | Sistema operativo del humano: grill y vault de `.md`. La maquinaria (git, rutinas, skills, Obsidian) se añade encima del mismo vault |
 
 Cómo funcionaría el caso de uso: el agente lee la raíz, ve que la necesidad es organizar
 el trabajo o la vida de una persona, y va a brainia en modo ligero. Si el entorno tiene
-shell y la persona quiere captura, rutinas o memoria entre frentes, el agente ofrece el
-vault completo en una línea. Si ya existe una instancia de brainia, la usa y no crea una
-paralela.
+shell y la persona quiere captura, rutinas o memoria entre frentes, el agente ofrece
+añadir esa maquinaria en una línea, sobre el mismo vault. Si ya existe una instancia de
+brainia, la usa y no crea una paralela.
 
 ## Especificación de niveles del árbol
 
@@ -103,6 +109,10 @@ responda bien si se leyó el padre.
 | P5 | Permiso de escritura del asistente sobre la carpeta. Si solo lee, los hallazgos no vuelven al árbol | Depende del conector. Definir qué puede tocar y proteger los archivos de enrutado de la raíz |
 | P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue |
 | P7 | Compatibilidad entre el grill y la promesa de brainia de no preguntar a qué te dedicas | Compatible si el grill diagnostica cómo trabaja la persona y no su título. Redactarlo sin caer en un cuestionario de roles |
+| P8 | Forma del vault. Brainia agrupa por tipo (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`). El caso agrupa por frente, con los proyectos dentro | Sin decidir. Es la diferencia real que queda entre el vault de brainia y el árbol del caso, y condiciona D7 |
+| P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, que solo se navegan en Obsidian. Las tareas usan el formato de emojis de Obsidian Tasks | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse |
+| P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
+| P11 | Texto que presenta a Obsidian como parte del motor ("Cognition + Obsidian + Git") en `AGENTS.md` y `SETUP.md` de brainia | Reescribirlo como visor opcional. Es un cambio de texto, no de código |
 
 ## Restricciones que no se negocian
 
@@ -114,7 +124,8 @@ responda bien si se leyó el padre.
   nada, y se limita a una skill nueva.
 - **Versiones por módulo.** Un cambio en brainia no sube la versión de otro módulo.
 - **Datos de terceros.** El árbol guarda contexto del negocio, nunca datos de personas
-  atendidas. La plantilla de raíz lo dice. Si el trabajo toca datos sensibles de
+  atendidas. La plantilla de raíz lo dice. Las fuentes (hojas de cálculo, archivos) se
+  referencian desde el árbol y viven fuera de él. Si el trabajo toca datos sensibles de
   terceros, hay que acotar el acceso del asistente a la carpeta del árbol y nada más.
 
 ## Orden de trabajo propuesto
@@ -122,10 +133,12 @@ responda bien si se leyó el padre.
 1. Raíz como catálogo con router para agentes (D1, D5).
 2. Especificación de niveles aterrizada como documento de brainia (la tabla de arriba,
    con P1 decidida).
-3. Modo ligero de brainia con el grill como onboarding (D3, D4, P7).
-4. Decidir la fuente de las plantillas (P2).
-5. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
-6. Revisar el tamaño de brainia (P6).
+3. Decidir la forma del vault (P8) y los enlaces (P9), porque el modo ligero se apoya en ellas.
+4. Modo ligero de brainia con el grill como onboarding (D3, D4, D7, P7).
+5. Reescribir la presentación de Obsidian como visor opcional (D6, P11).
+6. Decidir la fuente de las plantillas (P2).
+7. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
+8. Revisar el tamaño de brainia (P6).
 
 ## Lo que no se sabe
 
@@ -148,4 +161,10 @@ responda bien si se leyó el padre.
 - Se descartó mover la doctrina a brainia (D2) y se descartó que la ruta sin shell viva
   en la raíz. Vive dentro de brainia, como modo ligero.
 - Se definió la especificación de niveles y las preguntas abiertas.
-- Sin implementar nada. Este archivo es lo único creado.
+- Se aclaró que el árbol del caso ya es un vault: `.md` que apuntan a fuentes externas,
+  como en brainia. Eso eliminó una tensión que se había planteado de más (D7) y dejó
+  como diferencia real la forma de agrupar (P8).
+- Se acordó que Obsidian es un visor opcional y el vault es el mismo con o sin él (D6).
+  Se revisó el código: ninguna skill depende del programa, pero la presentación en
+  `AGENTS.md` y `SETUP.md`, los `[[...]]` y el formato de tareas sí lo asumen (P9, P11).
+- Sin implementar nada en brainia. Este archivo es lo único creado.
