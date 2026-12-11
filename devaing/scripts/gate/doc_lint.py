@@ -473,12 +473,20 @@ def check_broken_links(files, file_texts):
     return errors, resolved_count, link_index
 
 
-SECTION_WORDS = r"(?:section|sección|seccion|apartado)"
-_QUOTED = (r'(?:"([^"\n]{2,80})"|\u201c([^\u201d\n]{2,80})\u201d|\u00ab([^\u00bb\n]{2,80})\u00bb'
-           r"|\u2018([^\u2019\n]{2,80})\u2019|`([^`\n]{2,80})`)")
-CITE_AFTER_RE = re.compile(_QUOTED + r"\s+" + SECTION_WORDS + r"\b", re.IGNORECASE)
-CITE_BEFORE_RE = re.compile(r"\b" + SECTION_WORDS + r"\s+" + _QUOTED, re.IGNORECASE)
-NAMED_FILE_RE = re.compile(r"([\w./-]+\.md)\b")
+SECTION_WORDS = (r"(?:sections?|secci[oó]n|secciones|apartados?|headings?|parts?|partes?)")
+_Q = (r'"[^"\n]{2,80}"|“[^”\n]{2,80}”|«[^»\n]{2,80}»'
+      r"|‘[^’\n]{2,80}’|(?<!\w)'[^'\n]{2,80}'(?!\w)|`[^`\n]{2,80}`")
+QUOTED_RE = re.compile(_Q)
+_CHAIN = rf"(?:{_Q})(?:\s*(?:,|and|y|or|o|&)\s*(?:{_Q}))*"
+# `"X" section`, `"X" and "Y" sections`; `section "X"`, `section 3 "X"`, `sección de "X"`
+CITE_AFTER_RE = re.compile(rf"({_CHAIN})\s+{SECTION_WORDS}\b", re.IGNORECASE)
+CITE_BEFORE_RE = re.compile(
+    rf"\b{SECTION_WORDS}\s+(?:(?:of|the|de|del|la|el|\d+(?:\.\d+)*)\s+){{0,2}}({_CHAIN})", re.IGNORECASE)
+FILENAME_RE = re.compile(r"[\w./-]+\.\w{1,5}")
+URL_RE = re.compile(r"\w+://\S+")
+NAMED_MD_RE = re.compile(r"([\w./-]+\.md)\b")
+NAMED_OTHER_RE = re.compile(
+    r"(?<![\w])[\w./-]*\.(?:json|toml|ya?ml|ini|cfg|conf|env|lock|xml|txt|csv|py|js|ts|sh)\b")
 IGNORE_MARKER = "doc-lint: ignore-section"
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|\|))")
 
@@ -488,48 +496,93 @@ def _with_unnumbered(slugs):
     return set(slugs) | {re.sub(r"^\d+-", "", x) for x in slugs}
 
 
+def _cited_names(sentence):
+    """The quoted names a sentence cites as sections, in any supported phrasing."""
+    names = []
+    for rx in (CITE_AFTER_RE, CITE_BEFORE_RE):
+        for m in rx.finditer(sentence):
+            names.extend(q[1:-1] for q in QUOTED_RE.findall(m.group(1)))
+    # `section of `CLAUDE.md`` quotes a file, not a section
+    return [n for n in names if not FILENAME_RE.fullmatch(n)]
+
+
 def check_section_citations(files, file_texts):
     """A quoted section name cited in prose must be a heading somewhere real.
 
-    Finds `"X" section`, `section "X"` and the Spanish `sección` / `apartado` forms, with
-    straight, curly or guillemet quotes or backticks. X must match (as a GitHub slug, so
-    case and punctuation do not matter) a heading in a markdown file named in the same
-    sentence, or, when the sentence names none, in any markdown file of the scan. A
-    sentence that carries the marker `<!-- doc-lint: ignore-section -->` is skipped: use it
-    for a deliberate mention of a title that no longer exists, or of a section of generated
-    output that no file here holds. A sentence ends at . ! ? or a blank line, and a list item
-    or table row is its own sentence. A leading number in a heading ("10. Linear Sync
-    Report") is optional in the citation, and a citation written as `## X` (heading syntax,
-    which describes a template) is not read. Code fences are not read."""
+    Phrasings read, in English and Spanish: `"X" section`, `"X" and "Y" sections`,
+    `section "X"`, `section 3 "X"`, `sección de "X"`, `apartado`, `"X" heading`, `"X" part`,
+    with bold around the word or the name, and with straight or curly double quotes, straight
+    (not an apostrophe) or curly single quotes, guillemets or backticks.
+
+    X must match (as a GitHub slug, so case and punctuation do not matter) a heading in
+    a markdown file the same sentence names (any one of them, if it names several), resolved against the scan, then the citing
+    file's folder, then the repo root, even when the file is outside the scan; a named
+    markdown file that does not exist is reported. When the sentence names no markdown file,
+    X may be a heading in any markdown file of the scan. A sentence that names a
+    non-markdown file (`settings.json`, `pyproject.toml`, ...) cites a config section, not a
+    heading, and is not checked. A sentence that carries the marker
+    `<!-- doc-lint: ignore-section -->` is skipped: use it for a deliberate mention of a
+    title that no longer exists, or of a section of generated output that no file here
+    holds. A sentence ends at . ! ? or a blank line, and a list item or table row is its own
+    sentence. A leading number in a heading ("10. Linear Sync Report") is optional in the
+    citation, and a citation written as `## X` (heading syntax, which describes a template)
+    is not read. Code fences are not read."""
     errors = []
     by_name = {}
     for f in files:
         by_name.setdefault(os.path.basename(f), []).append(f)
     anchors = {f: _with_unnumbered(heading_anchors(file_texts[f])) for f in files}
     everywhere = set().union(*anchors.values()) if anchors else set()
+    disk = {}
+
+    def headings_of(citing, token):
+        """Heading slugs of the markdown file `token` names, or None if it does not exist."""
+        norm = os.path.normpath(token).replace(os.sep, "/")
+        for cand in (resolve_link(citing, token), norm):
+            if cand in anchors:
+                return anchors[cand]
+            if os.path.isfile(cand):
+                if cand not in disk:
+                    with open(cand, encoding="utf-8") as fh:
+                        disk[cand] = _with_unnumbered(heading_anchors(fh.read()))
+                return disk[cand]
+        base = by_name.get(os.path.basename(token))
+        if base:
+            return set().union(*(anchors[g] for g in base))
+        return None
+
     for f in files:
-        body = FENCE_RE.sub("", file_texts[f])
+        body = FENCE_RE.sub("", file_texts[f]).replace("**", "").replace("__", "")
         for sentence in SENTENCE_SPLIT_RE.split(body):
             if not sentence or IGNORE_MARKER in sentence:
                 continue
-            names = []
-            for m in CITE_AFTER_RE.finditer(sentence):
-                names.append(next(g for g in m.groups() if g))
-            for m in CITE_BEFORE_RE.finditer(sentence):
-                names.append(next(g for g in m.groups() if g))
+            names = _cited_names(sentence)
             if not names:
                 continue
-            named = [x for x in (os.path.basename(n) for n in NAMED_FILE_RE.findall(sentence))
-                     if x in by_name]
-            pool = set().union(*(anchors[g] for n in named for g in by_name[n])) if named else everywhere
+            prose = URL_RE.sub("", sentence)
+            tokens = NAMED_MD_RE.findall(prose)
+            if not tokens and NAMED_OTHER_RE.search(prose):
+                continue
+            pool = set()
+            missing = False
+            for tok in tokens:
+                found = headings_of(f, tok)
+                if found is None:
+                    errors.append(f"BROKEN SECTION   {f} cites a section of {tok}, which does not exist")
+                    missing = True
+                else:
+                    pool |= found
+            if missing:
+                continue
+            if not tokens:
+                pool = everywhere
+            where = ", ".join(tokens) if tokens else "any markdown file"
             for x in names:
                 if x.startswith("#"):
                     continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold
                 if github_slug(x) not in pool:
-                    where = f"in {', '.join(sorted(set(named)))}" if named else "in any markdown file"
-                    errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading {where}")
+                    errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading in {where}")
     return errors
-
 
 
 def check_parent_links(rules, files, link_index):

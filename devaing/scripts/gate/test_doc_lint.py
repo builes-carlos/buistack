@@ -5,6 +5,8 @@ Run from the repo root: python3 -m unittest discover -s devaing/scripts/gate -p 
 Stdlib only. The link tests build a throwaway tree and change into it, because doc_lint
 resolves links against the working directory.
 """
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -113,7 +115,10 @@ class LinkTests(unittest.TestCase):
         with open("src.md", "w", encoding="utf-8") as fh:
             fh.write(src + "\n")
         files = ["fm.md", "hr.md", "src.md", "target.md"]
-        texts = {f: open(f, encoding="utf-8").read() for f in files}
+        texts = {}
+        for f in files:
+            with open(f, encoding="utf-8") as fh:
+                texts[f] = fh.read()
         return doc_lint.check_broken_links(files, texts)[0]
 
     def test_valid(self):
@@ -189,6 +194,105 @@ class SectionCitationTests(unittest.TestCase):
         self.assertEqual(self.errors('The "Nope" section <!-- doc-lint: ignore-section -->.'), [])
         # the marker covers its own sentence only
         self.assertEqual(len(self.errors('Ok <!-- doc-lint: ignore-section -->. The "Nope" section.')), 1)
+
+
+class SectionPhrasingTests(unittest.TestCase):
+    """Every phrasing must flag an unknown X and accept a real heading."""
+    README = "# Title\n\n## Front Packs\n\n## Keeping brainia Updated\n"
+    PHRASES = [
+        '"{x}" section', '"{x}" sections', '"{x}" **section**', '**"{x}"** section',
+        'section "{x}"', 'section 3 "{x}"', 'sección de "{x}"', 'la secci\u00f3n "{x}"',
+        'el apartado "{x}"', '"{x}" heading', '"{x}" part', "'{x}' section",
+        "\u2018{x}\u2019 section", "\u201c{x}\u201d section", "\u00ab{x}\u00bb secci\u00f3n",
+        "`{x}` section", '"Front Packs" and "{x}" sections', '"{x}", "Front Packs" and "Keeping brainia Updated" sections',
+    ]
+
+    def errors(self, src):
+        files = {"README.md": self.README, "src.md": src + "\n"}
+        return doc_lint.check_section_citations(sorted(files), files)
+
+    def test_unknown_is_flagged(self):
+        for ph in self.PHRASES:
+            with self.subTest(phrase=ph):
+                self.assertEqual(len(self.errors("See the " + ph.format(x="Nope") + ".")), 1)
+
+    def test_real_heading_is_accepted(self):
+        for ph in self.PHRASES:
+            with self.subTest(phrase=ph):
+                self.assertEqual(self.errors("See the " + ph.format(x="Front Packs") + "."), [])
+
+    def test_apostrophes_are_not_quotes(self):
+        self.assertEqual(self.errors("The user's section and the host's part are fine."), [])
+        self.assertEqual(self.errors("It isn't the 'Front Packs' section, don't worry."), [])
+
+
+class SectionFileTests(unittest.TestCase):
+    def setUp(self):
+        self.old = os.getcwd()
+        self.tmp = tempfile.mkdtemp()
+        os.chdir(self.tmp)
+        os.makedirs("docs")
+        os.makedirs("hidden")
+        with open("hidden/outside.md", "w", encoding="utf-8") as fh:
+            fh.write("# Out\n\n## Outside Heading\n")
+        with open("docs/a.md", "w", encoding="utf-8") as fh:
+            fh.write("# A\n")
+
+    def tearDown(self):
+        os.chdir(self.old)
+
+    def errors(self, src):
+        files = {"docs/a.md": "# A\n", "src.md": src + "\n"}
+        return doc_lint.check_section_citations(sorted(files), files)
+
+    def test_named_file_outside_the_scan_is_read(self):
+        self.assertEqual(self.errors('The "Outside Heading" section of `hidden/outside.md`.'), [])
+        errs = self.errors('The "Nope" section of `hidden/outside.md`.')
+        self.assertEqual(len(errs), 1, errs)
+
+    def test_named_file_relative_to_the_citing_file(self):
+        with open("docs/b.md", "w", encoding="utf-8") as fh:
+            fh.write("## Local Heading\n")
+        files = {"docs/a.md": 'The "Local Heading" section of `b.md`.\n', "docs/b.md": "## Local Heading\n"}
+        self.assertEqual(doc_lint.check_section_citations(sorted(files), files), [])
+
+    def test_missing_named_file_is_reported(self):
+        errs = self.errors('The "Anything" section of `nowhere.md`.')
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("does not exist", errs[0])
+
+    def test_non_markdown_file_means_config_section(self):
+        for name in ("settings.json", "pyproject.toml", "ci.yml", "ci.yaml", "setup.ini", "x.cfg"):
+            with self.subTest(name=name):
+                self.assertEqual(self.errors(f'The "tool" section of `{name}`.'), [])
+        self.assertEqual(len(self.errors('The "Nope" section.')), 1)
+
+
+class EntryPointTests(unittest.TestCase):
+    """The gate runs main(), so the check must be wired into it."""
+
+    def run_main(self, src):
+        old = os.getcwd()
+        tmp = tempfile.mkdtemp()
+        os.chdir(tmp)
+        try:
+            with open("README.md", "w", encoding="utf-8") as fh:
+                fh.write("# T\n\n## Real Section\n\n" + src + "\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = doc_lint.main()
+            return rc, out.getvalue()
+        finally:
+            os.chdir(old)
+
+    def test_broken_citation_fails_the_linter(self):
+        rc, out = self.run_main('See the "Missing Heading" section.')
+        self.assertEqual(rc, 1, out)
+        self.assertIn("BROKEN SECTION", out)
+
+    def test_clean_tree_passes(self):
+        rc, out = self.run_main('See the "Real Section" section.')
+        self.assertEqual(rc, 0, out)
 
 
 if __name__ == "__main__":
