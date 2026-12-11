@@ -51,7 +51,7 @@ Lo que enseña el caso:
 |---|---|---|
 | D1 | Buistack es un contenedor de productos. La raíz es catálogo y punto de entrada, no instalador | Estructuralmente ya es un monorepo con marketplace. Falta que la raíz se comporte como tal |
 | D2 | La doctrina se queda en harnessing. No se mueve a brainia | Alcanza a todo lo que se hace con un agente, no solo al vault. Moverla rompe "sugerir, nunca requerir" y la regla de elegir la capa por alcance |
-| D3 | El grill y la creación del árbol de contexto son responsabilidad de brainia | Montar los frentes de una persona es el trabajo de brainia. Harnessing declara el contrato de capas, brainia lo rellena para un humano |
+| D3 | La creación del árbol de contexto a partir de una entrevista es responsabilidad de brainia. **Matiz tras leer el código:** brainia ya nombra a `grill-me` (externo, "if installed") como paso de su pipeline, así que lo que le toca poseer es el aterrizaje y el respaldo en línea, no necesariamente un grill propio (ver P7) | Montar los frentes de una persona es el trabajo de brainia. Harnessing declara el contrato de capas, brainia lo rellena para un humano |
 | D4 | Brainia necesita un **modo ligero**: produce el vault como árbol de `.md`, sin shell, git ni Obsidian | Sin él, el usuario del caso no puede usar brainia |
 | D5 | El punto de entrada para agentes enruta por necesidad y no arranca por ningún instalador | Lo contrario deja a quien no tiene shell sin ruta |
 | D6 | El vault es la estructura de `.md`. Obsidian es un visor opcional que se instala o no, y el vault es el mismo | Ninguna regla del vault depende del programa. `SETUP.md` ya lo marca como "recommended (optional)", pero `AGENTS.md` y `SETUP.md` abren presentándolo como parte del motor |
@@ -108,7 +108,7 @@ responda bien si se leyó el padre.
 | P4 | Qué pasa con las tareas recurrentes: skill por frente con prompt, tools y datos | Plantilla de skill de tarea. Hoy esas skills solo existen en brainia y devaing |
 | P5 | Permiso de escritura del asistente sobre la carpeta. Si solo lee, los hallazgos no vuelven al árbol | Depende del conector. Definir qué puede tocar y proteger los archivos de enrutado de la raíz |
 | P6 | Qué hacer con el tamaño actual de brainia: 12 skills core, 7 workers, adaptaciones a cuatro superficies | Recortar las adaptaciones a runtimes que nadie usa, antes de decidir si el módulo sigue |
-| P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos ("never from a job interview"). Un grill que entrevista el proceso de trabajo va en sentido contrario | **Tensión real, no compatibilidad.** Inclinación: el grill es una skill aparte y opcional que la persona invoca, y el onboarding sigue siendo mínimo. Nada se bloquea ni se recorta según lo que el grill averigüe. Decisión del autor |
+| P7 | El grill frente al diseño del onboarding de brainia. El onboarding actual es deliberadamente mínimo: una pregunta abierta, pocas preguntas, "no un formulario", y la ocupación es opcional y no condiciona nada. Los frentes se detectan del sistema de archivos. **Pero el pipeline de brainia ya prevé la entrevista:** `AGENTS.md`, "From idea to memory", paso 2: "Understand the domain: `grill-me`, if installed", tras `office-hours`. `grill-me` es una skill externa (devaing la cita como de Pocock). `devaing-init` ya resuelve el mismo problema: si la skill está presente la invoca; si no, "runs the interview inline" con la misma disciplina (una pregunta cada vez, recorrer cada rama) | La tensión con el onboarding sigue, pero brainia no necesita poseer un grill: puede seguir el patrón de `devaing-init` (usar el externo si existe, entrevista en línea si no). Lo que falta y sí es suyo es **dónde aterriza** el resultado: hoy la plantilla de nota de proyecto de brainia es un hub vacío ("leave for user to fill in") y el onboarding recoge intereses para noticias, no cómo trabaja la persona. Esto además desafía D3 tal como está escrito |
 | P8 | Forma del vault y reparto instrucciones/conocimiento. Brainia separa por tipo y por lector: las instrucciones para agentes (`AGENTS.md`, `CLAUDE.md`) viven fuera del vault, en la carpeta que instruyen; el conocimiento `.md` privado vive en `vault/` (`me/`, `fronts/`, `projects/`, `inbox/`, `cross/`); las fuentes se quedan en la carpeta hermana y el vault las cita. El caso agrupa por frente y mezcla en las mismas carpetas instrucciones y memoria | Sin decidir. Las fuentes por puntero coinciden con brainia; el resto no. Es la diferencia real y condiciona D7 |
 | P9 | Enlaces del vault. 16 archivos de brainia usan `[[...]]`, y `worker-file-ops` exige `[[path/to/file\|Display Name]]`. Las tareas usan el formato de emojis de Obsidian Tasks, y las skills piden frontmatter "Obsidian-compatible" | Los enlaces markdown normales sirven en cualquier visor y los valida el lint del repo. El formato de tareas se lee como texto plano, así que puede quedarse. Cambiar los enlaces implica tocar un agente, no solo texto |
 | P10 | Acceso del asistente a las fuentes. Si el asistente solo ve la carpeta del árbol y las hojas de cálculo están fuera, ve los punteros pero no abre los archivos | Sin confirmar en el caso. `front-sync` ya fija una regla útil: la carpeta hermana es de solo lectura y el vault nunca recibe sus archivos de trabajo. Definir en la raíz qué fuentes puede abrir y cuáles solo referencia |
@@ -118,6 +118,7 @@ responda bien si se leyó el padre.
 | P14 | Frontera de escritura y puntero del contenedor. El onboarding no escribe el `AGENTS.md` de la raíz del contenedor que dice dónde está el vault: lo añade el usuario a mano. Una sesión de brainia solo puede escribir dentro de `vault/`, con un hook que solo existe en Claude Code. Brainia nombra su propio hueco conocido: un agente sin archivo de instrucciones local que cargue solo no tiene sitio cargado y no versionado. Es el caso del asistente conectado a un Drive | Para "doy el link y funciona", el puntero de la raíz tiene que poder crearlo el agente. Decidir qué puede escribir y dónde en el modo ligero, y reconocer que sin hook la frontera es solo instrucción |
 | P15 | Actualizaciones sin git. Hoy la instancia es una copia del framework y se actualiza con `brainia-update.sh` (bash, git y red) o con `update-brainia`, que también usa git. Un usuario del modo ligero, sin shell, no puede recibir mejoras | Sin decidir. Opciones: que el modo ligero no sea una copia sino un puntero al framework; o aceptar que se actualiza volviendo a pedirle al agente que regenere desde el repo. Decidir junto con P2 |
 | P16 | Higiene previa: las incoherencias y el residuo de COG de la sección "Hallazgos" (URL de upstream, lista de archivos de la skill de actualización, ejemplos con nombres concretos, marcadores `[CUSTOMIZE]`) | Arreglarlas antes de presentar brainia a nadie más. Son cambios pequeños y de texto en su mayoría |
+| P17 | Plantillas de capa neutras. El contrato de harnessing dice que la capa de proyecto vale para "trabajo, sea código o no", pero solo `front.md`, `root-personal.md` y la plantilla de perfil son neutras. `workspace.md` y las de proyecto (`AGENTS.md` con comandos, `CONTEXT.md` con arquitectura y backlog de fases) están pensadas para código | Hacen falta plantillas de proyecto para trabajo que no es código. Entra en P2 (quién es la fuente de las plantillas) |
 
 ## Hallazgos de la lectura completa de brainia
 
@@ -179,6 +180,65 @@ contrastado.
 - `auto-research` dice "5-7 hilos" y lista 8, incluye un hilo fijo "porque el usuario lo
   quiere" y ejemplos con productos concretos. Reportado por un agente, no comprobado.
 
+### Segunda lectura: onboarding, hooks, superficies, harnessing y devaing
+
+**Onboarding y núcleo de brainia** (leído por mí)
+- El onboarding recoge nombre, intereses (para el brief de noticias), proyectos y
+  vigilancia competitiva. No recoge cómo trabaja la persona. Genera `MY-PROFILE.md`,
+  `MY-INTERESTS.md`, `MY-INTEGRATIONS.md`, la vigilancia si se mencionó, una nota hub por
+  proyecto (con una fila en `vault/map.md`) y la guía de bienvenida.
+- La nota hub de proyecto es una plantilla casi vacía: "What is this project? [leave for
+  user to fill]". Es el único sitio donde aterriza hoy lo que una entrevista de negocio
+  descubriría.
+- El paso 0 del onboarding ejecuta `python install.py`. Con Claude Code, eso exige shell.
+- La guía de bienvenida lista 7 skills (hay 12 en el núcleo), dice "Keeping COG Updated" y
+  manda a `./brainia-update.sh`. `braindump`, `url-dump` y `scout` abren con "Welcome to
+  COG!" y el `braindump` firma "Processed by COG Brain Dump Analyst". Residuo de COG.
+- `braindump` exige ejecutar `date` con Bash para el sello de tiempo y "never guess". Sin
+  shell no puede cumplir esa regla tal cual. Su sección "Learning and Adaptation" promete
+  seguimiento de precisión y aprendizaje sin ningún mecanismo que lo haga.
+- `braindump` no tiene un paso de detección de personas: solo extrae inteligencia
+  competitiva de lo que esté en la lista de vigilancia.
+
+**Hooks y superficies** (reportado por un agente, no comprobado salvo donde se indica)
+- `guard-bulk-extraction.py` solo bloquea la herramienta Read sobre rutas con "llm
+  memories" o archivos `conversations.json`: es una regla del autor, exclusiva de Claude
+  Code, y se salta con Bash o Grep.
+- Los tests de `guard-vault-writes.py` no cubren symlinks (aunque `AGENTS.md` dice que se
+  resuelven) ni Bash. `test_install.py` compara bytes y marcadores, no ejecuta el
+  comportamiento del hook.
+- Gemini y Kiro portan 7 de las 12 skills del núcleo. Cursor es un único `.cursorrules`
+  que dice "17 skills". El validador usa Gemini como referencia, así que una skill de
+  Claude que nunca se porta no se detecta. El control de procedencia por hash prueba que
+  alguien ejecutó `--update`, no que revisó el port.
+- `comprehensive-analysis` es una skill del núcleo que necesita `gh`, Linear, Slack y
+  PostHog, y guarda en `[CUSTOMIZE: path/to/briefs/]` aunque `AGENTS.md` la enruta a
+  `vault/cross/`. Contradice la regla de que el núcleo no lleva herramientas de dominio.
+- `TO-DO.md` dice "no marketplace entry" aunque existe `marketplace-entry.json`, y remite a
+  una sección de `CLAUDE.md` que ahora es un cascarón.
+
+**Harnessing** (reportado por un agente)
+- `harnessing-init` hace 3 preguntas y una confirmación, crea la instancia con
+  `profile.md` y los archivos de capa que falten, y ejecuta `python install.py` (enlaces a
+  `~/.claude`, agentes, hooks). Supone bash, Python y `~/.claude`. No tiene camino sin
+  shell. Lo portable para un Drive: el texto de la doctrina, las plantillas `front.md`,
+  `root-personal.md` y de perfil, y las comprobaciones C1 a C4, C7 y C8 de la auditoría.
+- Los dos hooks (inyectar doctrina al inicio y vigilar el despacho de agentes) solo
+  funcionan en Claude Code y abren en fallo. No actúan en Codex, Gemini ni en un asistente
+  de chat.
+- `harnessing-audit` tiene 12 comprobaciones pero el informe lista solo C1 a C8.
+- **`office-hours` sí cubre un negocio que ya funciona:** sus etapas incluyen "has users" y
+  "has paying customers", y su veredicto se escribe en `vault/projects/<slug>/` o
+  `vault/inbox/` si brainia existe, o en la instancia de harnessing si no. La descripción
+  lo presenta "antes de que exista código o plan", y su `HARD GATE` impide proponer
+  implementación, lo que choca con pedir mejoras y análisis de crecimiento.
+
+**Devaing** (reportado por un agente)
+- Exige GitHub CLI, git y una suscripción de Claude Code: inviable con Drive y chat.
+- No detecta brainia en disco. Brainia sí detecta a devaing (el frente `code`). La regla
+  "sugerir, nunca requerir" está en `devaing-init`, no en su `AGENTS.md`. La lectura de los
+  cuerpos de las skills fue solo por búsqueda.
+
 ## Restricciones que no se negocian
 
 - **Sugerir, nunca requerir.** Ningún módulo falla porque otro esté ausente.
@@ -211,22 +271,22 @@ contrastado.
   actividad de su autor, no adopción.
 - **Cómo organiza gstack, la referencia que se citó.** No se verificó. La idea que sirve
   es la de escaparate y producto, no su estructura literal.
-- **Lo que se leyó de brainia y lo que no.**
-  - Leído por mí: `front-sync` entero; `onboarding` hasta la integración de servicios;
-    `braindump` (clasificación, destino y vigilancia); `brief-people-updater`; las
-    secciones de personas, vault y frontera de escritura de `AGENTS.md`; las cabeceras de
-    `install.py` y de `brainia-update.sh`.
-  - Leído entero por agentes (reportes, con las citas contrastadas solo en parte, ver
-    "Hallazgos"): `knowledge-consolidation`, `weekly-checkin`, `daily-brief`, `url-dump`,
-    `scout`, `auto-research`, `meeting-transcript`, `update-brainia`, `install.py`,
-    `SETUP.md`, `brainia-update.sh`, `guard-vault-writes.py`, el instalador global, los
-    README de vault y de personas, la plantilla de frente y de persona.
-  - Sin leer: el resto del `onboarding` (desde la integración de servicios) y del
-    `braindump`; `comprehensive-analysis`; `guard-bulk-extraction.py`; los tests de hooks;
-    las adaptaciones de Gemini, Kiro y Cursor; las skills de harnessing y de devaing.
-- **Qué hizo exactamente el usuario del caso con la entrevista.** La skill
-  `office-hours` evalúa ideas y no está pensada para diagnosticar un negocio que ya
-  existe. Falta ver el contenido de lo que produjo para saber qué replicar.
+- **Lo que se leyó y lo que no.**
+  - Leído por mí: `front-sync`, `onboarding` y `braindump` (salvo la plantilla de salida del
+    braindump, líneas 125 a 205), `brief-people-updater`, `AGENTS.md` de brainia entero,
+    las cabeceras de `install.py` y de `brainia-update.sh`.
+  - Leído por agentes (informes, con las citas contrastadas solo en parte): las demás
+    skills del núcleo, `install.py`, `SETUP.md`, `brainia-update.sh`, los hooks y sus
+    tests, los scripts de validación, `front.py`, `TO-DO.md`, las superficies de Gemini,
+    Kiro y Cursor, y las skills, plantillas y hooks de harnessing.
+  - Sin leer o solo por búsqueda: `guard-vault-writes.py` (solo sus tests), los cuerpos
+    `body.md` de las skills de devaing, las skills del frente `work` y los agentes de
+    brainia salvo `brief-people-updater`, `CHANGELOG.md` más allá de 120 líneas, y las
+    demás adaptaciones de Gemini y Kiro.
+- **Qué hizo exactamente el usuario del caso con la entrevista.** Probablemente usó un
+  `grill-me` externo, pero no se sabe. La skill `office-hours` del repo cubre negocios que
+  ya funcionan (sus etapas incluyen usuarios y clientes que pagan), aunque su `HARD GATE`
+  impide proponer mejoras. Falta ver el contenido de lo que produjo para saber qué replicar.
 
 ## Registro de sesiones
 
@@ -262,4 +322,9 @@ contrastado.
   resuelve entidades, Obsidian es solo sintaxis, el modo ligero es viable para captura y
   revisión pero no para actualizar, y brainia arrastra incoherencias y residuo de su
   origen (COG) que un usuario nuevo notaría.
+- Segunda lectura (onboarding, `braindump`, hooks, superficies, harnessing, devaing). Cambios
+  principales: brainia ya nombra a `grill-me` como paso externo (P7 y D3 matizados);
+  `office-hours` sí cubre negocios en marcha; las plantillas de proyecto de harnessing son
+  de código (P17); y el aterrizaje de lo que descubre una entrevista, la nota hub de
+  proyecto, está casi vacío.
 - Sin implementar nada en brainia. Este archivo es lo único creado.
