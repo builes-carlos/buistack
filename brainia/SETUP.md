@@ -598,12 +598,14 @@ BRAINIA_REMOTE_NAME=buistack BRAINIA_REMOTE_URL=https://github.com/builes-carlos
 Until the fork is current, write a `.brainia-update.local` pointing at buistack, so a later plain `bash brainia-update.sh` or `/update-brainia` updates from buistack (the script also refuses to apply an upstream whose version is older than yours, and says so):
 
 ```bash
-cat > .brainia-update.local <<'EOF'
+cat >> .brainia-update.local <<'EOF'
 BRAINIA_REMOTE_NAME="buistack"
 BRAINIA_REMOTE_URL="https://github.com/builes-carlos/buistack.git"
 BRAINIA_REMOTE_PATH_PREFIX="brainia/"
 EOF
 ```
+
+The lines are appended, so what you already had in the file stays, and a later line wins over an earlier one: once the fork is current, delete these three lines to go back to it.
 
 Then bring your fork up to date with buistack's `brainia/` folder, and once it holds 5.4.1 or later replace that file with the one of case 1a and, if you want, `git remote remove buistack`.
 
