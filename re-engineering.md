@@ -4,7 +4,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras fijar el principio de procedencia (D10).
+Estado: **diseño abierto, nada implementado.** Última actualización: sesión 1, tras medir el coste en contexto (D11).
 
 ## Por qué
 
@@ -62,6 +62,7 @@ Lo que enseña el caso:
 | D8 | **Se ajusta brainia, no se rehace.** Se conserva el modelo (enrutado, separación de conocimiento y fuentes, citas, frontera de escritura, contrato del instalador). Se construye de cero solo el modo ligero y las plantillas de aterrizaje, y se recorta la periferia | La Prueba 1 mostró que el núcleo aguanta y que lo que falla son adiciones y recortes. Reabrir si un proyecto crece hasta no caber en una carpeta plana (P8) |
 | D9 | Un negocio propio se modela como un proyecto plano en el vault, con un frente físico que guarda sus fuentes. No se añaden niveles dentro del proyecto por ahora | Es el patrón que brainia ya usa para el software, y el caso se mapeó sin doblarlo. Provisional hasta que un proyecto lo ponga a prueba |
 | D10 | **Otros proyectos se citan como inspiración, nunca como fuente, y no se reutilizan sus skills ni su código Python.** Lo que se tome de una idea se reescribe desde cero. Mientras quede texto o código derivado, se conservan los avisos de copyright y de licencia que lo cubren | Da a buistack identidad propia y evita arrastrar el estilo, las marcas y el contenido de otros productos. Ver la sección "Procedencia y reutilización" para el inventario y la advertencia de licencia |
+| D11 | **El criterio de diseño es el coste en contexto (tokens), no el alcance del producto.** No se busca monetizar ni cubrir más casos: se busca que lo que se carga siempre sea mínimo y que el resto se cargue solo cuando se necesita. Cada pieza nueva o heredada se mide contra eso | Es lo que el autor quiere optimizar. Y la medición mostró que el coste no está donde se suponía (ver "Coste en contexto") |
 
 ## Arquitectura objetivo
 
@@ -138,6 +139,7 @@ responda bien si se leyó el padre.
 | P19 | Tipos de nota para trabajo de negocio. La convención de nombres pide un prefijo de tipo y ninguno del núcleo encaja con "cómo funciona el negocio" (en la Prueba 1 se inventaron `proceso-`, `contexto-` y `analisis-`). La nota hub de proyecto solo ofrece "What is this project?" | Dos o tres tipos nuevos en el núcleo y una plantilla de hub que recoja procesos, restricciones y estado. Es el aterrizaje de la entrevista (P7) |
 | P20 | Las skills externas que devaing invoca si están instaladas (`grill-me` y otras de Pocock, agentes de Compound Engineering) y que `AGENTS.md` de brainia también nombra (`grill-me`). D10 prohíbe reutilizarlas, pero invocar una skill ajena que el usuario ya tiene no es copiarla. Sin embargo "no referenciar otros proyectos como fuente" podría incluir dejar de nombrarlas | Sin decidir. Opciones: mantener la invocación opcional con respaldo en línea (como hoy), o sustituirla por una entrevista propia sin mencionar nada externo. Decisión del autor |
 | P21 | Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. Resolver primero el origen y la licencia de `devaing/scripts/` |
+| P22 | Cuánto puede costar lo siempre cargado en una sesión de brainia, y cómo se lee el vault sin leerlo entero. Hoy son unos 13.000 tokens por agente, con 3.000 palabras de `AGENTS.md` duplicando los `SKILL.md`, y las reglas de lectura previa no tienen límite | Proponer un tope para el `AGENTS.md` de brainia, comparable al de la doctrina (la cifra la decide el autor). Dejar en él solo la regla de enrutado, la frontera de escritura y punteros; quitar la descripción de cada comando, que vive en su `SKILL.md`. Añadir un índice por proyecto (una línea por nota) y un índice de entidades, para leer el índice y solo lo que haga falta. Medir con `context_weight.py` antes y después, y poner el tope en el gate |
 
 ## Hallazgos de la lectura de brainia
 
@@ -333,6 +335,35 @@ proyecto crezca.
 **Inclinación: ajustar, no rehacer.** Lo que habría que construir de cero es el modo
 ligero (instancia pequeña, sin persona preinstalada) y las plantillas de aterrizaje.
 
+## Coste en contexto
+
+Medido con `harnessing/scripts/context_weight.py` sobre una instancia real de brainia y con
+recuentos de palabras. La herramienta estima 4 caracteres por token, así que sirve para
+comparar piezas, no para facturar.
+
+| Pieza | Cuándo se carga | Tamaño |
+|---|---|---|
+| `CLAUDE.md` de brainia, que importa `AGENTS.md` | **Siempre, y en cada subagente que arranca de cero** | `AGENTS.md`: 7.051 palabras, unos 51 KB. En total unos **13.000 tokens por agente** antes de la primera llamada |
+| Nombres y descripciones de las 12 skills | Siempre | 203 palabras en total. Barato |
+| Cuerpo de cada skill | Solo al invocarla | Entre 502 y 3.683 palabras (23.803 en total). Funciona como carga progresiva |
+| Agentes de trabajo (7) | Al despacharlos | 1.482 palabras en total |
+| Doctrina condensada de harnessing, como referencia | Siempre | 768 palabras |
+
+**Lo que se ve.**
+- **El problema no son las skills sino `AGENTS.md`.** Pesa unas nueve veces la doctrina
+  condensada y se paga siempre. Unas **3.000 palabras (el 43%) son una descripción de cada
+  uno de los 19 comandos**, que ya están descritos en su propio `SKILL.md`: se paga dos
+  veces, y la copia siempre cargada es la cara.
+- El gate del repo limita las palabras de la doctrina y de las descripciones de skills,
+  pero **no limita `AGENTS.md` de brainia**. El tope existe donde se pensó y no donde más
+  pesa.
+- La Prueba 1 trajo un coste distinto: el protocolo "lee primero `vault/cross/` y
+  `vault/fronts/`" y la regla de leer los archivos del proyecto antes de responder no
+  tienen límite. Con un proyecto grande, o con un asistente que lee un Drive, se lee todo
+  cada vez. Falta un índice que permita leer solo lo necesario.
+- Las propuestas de este documento (entidades, ficha de personas, tipos de nota)
+  **añaden** contexto si no se acotan.
+
 ## Procedencia y reutilización
 
 D10 pide que el stack no reutilice skills ni código de otros proyectos. Esto es lo que hoy
@@ -371,6 +402,7 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 - **Sugerir, nunca requerir.** Ningún módulo falla porque otro esté ausente.
 - **El repo es público.** Los casos entran anonimizados y genéricos. Nada de un usuario
   concreto en ningún blob, mensaje o tag.
+- **El contexto es el recurso a proteger (D11).** Lo siempre cargado se mantiene mínimo y se mide; lo demás se carga al invocar.
 - **El contexto tiene presupuesto.** Cada descripción de skill nueva gasta el tope
   compartido que aplica el gate. Se empieza por plantillas y documentos, que no cargan
   nada, y se limita a una skill nueva.
@@ -400,7 +432,8 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 6. Fuente única de las plantillas de capa, incluidas las neutras (P2, P17).
 7. Plantilla de skill de tarea recurrente (P4) y lugar de pendientes (P3).
 8. Revisar el tamaño de brainia (P6).
-9. Procedencia (D10): investigar el origen y la licencia de `devaing/scripts/`, ampliar `SOURCES.md` a COG y gbrain, y reescribir lo derivado según P21. Los avisos de licencia se conservan hasta terminar.
+9. Contexto (D11, P22): medir y recortar `AGENTS.md`, añadir índices y poner el tope en el gate. Conviene hacerlo antes de reescribir las skills, porque define cuánto puede pesar cada una.
+10. Procedencia (D10): investigar el origen y la licencia de `devaing/scripts/`, ampliar `SOURCES.md` a COG y gbrain, y reescribir lo derivado según P21. Los avisos de licencia se conservan hasta terminar.
 
 ## Lo que no se sabe
 
@@ -485,4 +518,9 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   adaptada de gstack, y siete scripts de `devaing/` que parecen proceder de la skill
   `skill-creator`, sin aviso de procedencia y sin comprobar. Se añadieron P20 y P21 y el
   paso 9 del orden de trabajo.
+- **Criterio de contexto (D11).** El autor aclaró que no busca monetizar sino no sobrecargar
+  el contexto. Se midió: unos 13.000 tokens por agente en una sesión de brainia, casi todo
+  `AGENTS.md`, con el 43% duplicando los `SKILL.md`; las descripciones de skills pesan 203
+  palabras, así que ahí no está el coste. Se añadieron la sección "Coste en contexto", P22
+  y el paso 9 del orden de trabajo.
 - Sin implementar nada en brainia. Este archivo es lo único creado.
