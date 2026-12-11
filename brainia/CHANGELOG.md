@@ -20,10 +20,12 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   an ATX or setext heading or an explicit `id=` /
   `name=` in that file. The heading text is reduced the way GitHub renders it before slugging
   (inline and reference links to their text, real HTML tags dropped before entities are decoded, `*` and word-edge `_` emphasis
-  dropped, repeats suffixed -1, -2); a valid, closed YAML frontmatter block is not a heading (a leading `---` thematic break is); percent-encoding is decoded, and headings inside ``` or ~~~ fences do
+  dropped, repeats suffixed -1, -2); code spans in headings keep their literal text (`List<T>` anchors as `#listt`); a valid, closed YAML frontmatter block is not a heading (a leading `---` thematic break is); percent-encoding is decoded, and headings inside ``` or ~~~ fences do
   not count. Inline links, reference definitions (`[r]: target`, footnotes excluded) and
   `<a href>` are read. Not checked: anchors on non-markdown targets or files outside the
   scan, URLs, bare autolinks and other HTML.
+- **`devaing/scripts/gate/test_doc_lint.py` and a gate step, "Documentation lint tests",** hold
+  every heading-to-anchor rule and link case found in review, so a regression fails in CI.
 - **Older entries (5.0.0 to 5.4.0)** that say `/update-brainia` updates an instance carry a
   correction pointing at 5.4.1.
 

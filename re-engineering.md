@@ -29,6 +29,7 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
 - **Antes de dar algo por hecho,** correr todo lo que corre el gate
   (`.github/workflows/gate.yml`), para que una sesión nueva no dependa de recordar cuál
   falta. Desde la raíz: `python3 devaing/scripts/gate/doc_lint.py`,
+  `python3 -m unittest discover -s devaing/scripts/gate -p "test_*.py"` (pruebas de doc_lint),
   `python3 scripts/check_install_contract.py` y `python3 harnessing/install.py --help`.
   Desde `devaing/`: `python3 scripts/check_integrity.py`. Desde `brainia/`:
   `bash scripts/validate-agent-surface.sh`, `python3 scripts/check_surface_provenance.py`,

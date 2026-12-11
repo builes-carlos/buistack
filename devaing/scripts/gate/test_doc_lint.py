@@ -40,6 +40,8 @@ SLUGS = [
     ("The `<div>` element", "the-div-element"),
     ("`snake_case` x", "snake_case-x"),
     ("Plain Heading `code`", "plain-heading-code"),
+    ("Spaced ` code ` span", "spaced-code-span"),
+    ("A ~~strike~~ word", "a-strike-word"),
     ("Añadir ñandú", "añadir-ñandú"),
 ]
 
@@ -87,6 +89,9 @@ class AnchorTests(unittest.TestCase):
         for bad in ("fenced-fake-heading", "backtick-fake-heading"):
             self.assertNotIn(bad, a)
         self.assertIn("real", doc_lint.heading_anchors(FRONTMATTER))
+        plain = "---\ntitle: Foo\n---\n# Real\n"
+        self.assertNotIn("title-foo", doc_lint.heading_anchors(plain))
+        self.assertIn("real", doc_lint.heading_anchors(plain))
         self.assertNotIn("type-spec", doc_lint.heading_anchors(FRONTMATTER))
         self.assertIn("hidden-real-heading", doc_lint.heading_anchors(THEMATIC))
 
