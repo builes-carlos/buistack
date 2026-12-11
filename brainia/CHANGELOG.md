@@ -58,9 +58,12 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
 - **Updating from a version before 5.4.1.** Such an instance runs its first update with its
   own old script and list, so `--force` overwrites `.gitignore`, `vault/fronts/people/README.md`
   and `06-templates/people-profile-template.md` (leaving `.backup-<timestamp>` copies) and prints
-  "Validator not found". Replace the script first (`git fetch upstream main`, then
-  `git show upstream/main:brainia/brainia-update.sh > brainia-update.sh`) and update as usual;
-  if already updated, restore the three files from their backups. `SETUP.md` has the steps.
+  "Validator not found". Do not ask the agent first: its old skill adds the COG repository as
+  `upstream`. The steps are in the "Updating from a version before 5.4.1" section of
+  `SETUP.md`: point `upstream` at buistack if it points anywhere else, replace the script
+  only after the new one was extracted successfully (a failed fetch leaves the old script
+  intact), then update as usual; if already updated, restore the three files from the
+  oldest `.backup-<timestamp>` of each.
 - **`SETUP.md` and the README FAQ agree** on what each update path backs up: `--force` backs
   up every replaced file, interactive mode only on `b`.
 - **`SETUP.md` "Keeping COG Updated"** and the README (its heading and the "Update COG"

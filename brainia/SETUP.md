@@ -495,6 +495,8 @@ When new brainia versions are released (new skills, improved docs, bug fixes), y
 
 ### Method 1: AI Agent (Recommended)
 
+**An instance made before 5.4.1: do not ask the agent yet.** It would run the old skill, which adds the original COG repository as `upstream` and compares versions only. Do [Updating from a version before 5.4.1](#updating-from-a-version-before-541) first; after that the agent works as described here.
+
 Ask any supported agent:
 ```
 "Update brainia" or /update-brainia
@@ -555,23 +557,27 @@ Methods 1 and 2 do this for every changed framework file, so prefer them. There 
 
 ### Updating from a version before 5.4.1
 
-An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual:
+An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Check where `upstream` points: the old skill added the original COG repository under that name, and fetching from it would not find the new script.
 
 ```bash
-git remote add upstream https://github.com/builes-carlos/buistack.git   # only if `git remote` shows no upstream
+git remote get-url upstream    # must print https://github.com/builes-carlos/buistack.git, or "No such remote"
+git remote add upstream https://github.com/builes-carlos/buistack.git        # if there was no upstream
+git remote set-url upstream https://github.com/builes-carlos/buistack.git    # if it printed any other URL
 git fetch upstream main
-git show upstream/main:brainia/brainia-update.sh > brainia-update.sh
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
 bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
 ```
 
-If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`; restore them:
+The script is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was.
+
+If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`. Restore them from the oldest backup of each, because if the old script ran more than once the newer backups already hold overwritten content:
 
 ```bash
 for f in .gitignore vault/fronts/people/README.md 06-templates/people-profile-template.md; do
-  cp "$(ls -1 "$f".backup-* | tail -n 1)" "$f"
+  cp "$(ls -1 "$f".backup-* | head -n 1)" "$f"
 done
 ```
-
 
 ### What Gets Updated vs What Doesn't
 
