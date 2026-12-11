@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """devaing gate: enforce markdown link and traceability invariants across a repo's docs.
 
-Runs one check unconditionally -- every relative markdown link must resolve to
-a real file on disk, and a `#anchor` must match an anchor in a markdown target -- and three more when a config file turns them on: a
+Runs two checks unconditionally -- every relative markdown link must resolve to
+a real file on disk, and a `#anchor` must match an anchor in a markdown target; and a
+quoted section name cited in prose must be a real heading (see below) -- and three more when a config file turns them on: a
 child doc must link a matching parent doc (parent_links), a doc in one lane
 must link back into named source lanes (lane_traces), and a doc must carry a
 heading with at least one EARS-style acceptance statement (ears).
@@ -47,6 +48,17 @@ first, and the comparison is case-insensitive. Headings inside ``` or ~~~ fences
 code spans do not count, and links inside them are not read. Not checked: anchors on
 non-markdown targets, on links to files outside the scan, URLs (http, https, mailto),
 bare autolinks, and HTML other than `<a href>`.
+
+Section citations, exactly. In prose, `"X" section`, `section "X"` and the Spanish
+`sección` / `apartado` forms, with straight, curly or guillemet quotes or backticks.
+Checked only when the same sentence names a markdown document (a `.md` name or path, or a
+bare name such as README or SETUP that resolves to NAME.md); X must then match, as a GitHub
+slug, a heading in it. A sentence that names no document is ordinary prose and is not read.
+A leading number in the heading is optional in the citation. A citation written as
+`## X` is heading syntax in a template and is not read. To mention a title that no longer
+exists on purpose, or a section of generated output that no file here holds, put
+`<!-- doc-lint: ignore-section -->` in the same sentence (a list item or table row is its
+own sentence). Not checked: citations without quotes, and sections cited by number.
 
 No third-party dependencies (stdlib only).
 """
@@ -462,6 +474,173 @@ def check_broken_links(files, file_texts):
     return errors, resolved_count, link_index
 
 
+# Precision over recall: ordinary prose ("part of", the "heading" of a doc) must not turn the
+# gate red. After the name: section, sección, apartado, heading. Before it: section, sección,
+# apartado only, with the optional number, "of/de" and "called/llamado".
+_Q = (r'"[^"\n]{2,80}"|“[^”\n]{2,80}”|«[^»\n]{2,80}»'
+      r"|‘[^’\n]{2,80}’|(?<!\w)'[^'\n]{2,80}'(?!\w)|`[^`\n]{2,80}`")
+QUOTED_RE = re.compile(_Q)
+_AND = r"(?i:,|and|y|or|o|&)"
+_CHAIN = rf"(?:{_Q})(?:\s*{_AND}\s*(?:{_Q}))*"
+_SEC = r"(?i:sections?|secci[oó]n|secciones|apartados?)"
+_SEC_AFTER = r"(?i:sections?|secci[oó]n|secciones|apartados?|headings?)"
+_OPT = r"(?:(?:(?i:of|the|de|del|la|el|called|llamado|llamada)|\d+(?:\.\d+)*)\s+){0,2}"
+_PREP = r"(?i:of|in|de|del|en)\s+(?:(?i:the|el|la)\s+)?"
+# a document: a path ending in .md, or a bare ALL-CAPS name of 3+ characters (README, SETUP),
+# with optional backticks. Case-sensitive on purpose: `readme` and `UI` are not documents.
+_PATH = r"[\w./-]+\.md"
+_BARE = r"[A-Z][A-Z0-9_-]{2,}"
+_DOC_NAME = rf"{_PATH}|{_BARE}"
+_SEP = r"\s*(?:,|(?i:and|y|or|o))\s+"
+# where a sentence may end after a bare name that closes the noun phrase
+_END = r"(?:\s*\Z|[.,;:!?](?:\s|\Z)|[)\]}])"
+
+
+def _docs(tail):
+    """One or more documents, each a path ending in .md (not followed by `-` or a word
+    character) or a bare ALL-CAPS name of 3+ characters. A bare name is a document only
+    where the noun phrase ends: before `tail`, or before a separator that continues the
+    chain (`README and SETUP.md`). `the SETUP wizard` is not a document. A chain only
+    continues from a document."""
+    def elem(look):
+        return rf"(?<![\w./-])(?:`?(?:{_PATH})`?(?![\w-]|\.\w)|`?(?:{_BARE})`?(?={look}))"
+    return rf"(?:{elem(_SEP)}{_SEP})*{elem(tail)}"
+
+
+_DOCS_END = _docs(_END)
+# `DOC section "X"` / `DOC's section "X"`: the bare name is followed directly by the word
+_DOCS_LEAD = _docs(rf"(?:['’]s)?\s+{_SEC}\b")
+# `DOC's "X" section`
+_DOCS_POSS = _docs(r"['’]s\s")
+# The only shapes where a document is bound to a cited section name (X); each is
+# case-insensitive in its words and case-sensitive in the document.
+CITE_SHAPES = [re.compile(rx) for rx in (
+    # DOC section "X"   /   DOC's section "X"
+    rf"(?P<d>{_DOCS_LEAD})(?:['’]s)?\s+{_SEC}\s+{_OPT}(?P<c>{_CHAIN})",
+    # DOC's "X" section
+    rf"(?P<d>{_DOCS_POSS})['’]s\s+(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b",
+    # "X" section of/in DOC   (the "X" section of DOC)
+    rf"(?P<c>{_CHAIN})\s+{_SEC_AFTER}\b\s+{_PREP}(?P<d>{_DOCS_END})",
+    # section "X" of/in DOC   /   la sección "X" de/del/en DOC
+    rf"\b{_SEC}\s+{_OPT}(?P<c>{_CHAIN})\s+{_PREP}(?P<d>{_DOCS_END})",
+)]
+DOC_FIND_RE = re.compile(rf"(?<![\w./-])`?({_DOC_NAME})`?(?![\w-])")
+NOT_A_SECTION_RE = re.compile(r"(?:\w+://|www\.)\S*")
+FILENAME_RE = re.compile(r"[\w./-]+\.\w{1,5}")
+URL_RE = re.compile(r"\w+://\S+")
+IGNORE_MARKER = "doc-lint: ignore-section"
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n\s*\n|\n(?=[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|\|))")
+
+
+def _with_unnumbered(slugs):
+    """`10-linear-sync-report` is also citable as `linear-sync-report`."""
+    return set(slugs) | {re.sub(r"^\d+-", "", x) for x in slugs}
+
+
+def _cited_bound(sentence):
+    """(documents, names) for every shape in which a document is bound to quoted section names."""
+    out = []
+    for rx in CITE_SHAPES:
+        for m in rx.finditer(sentence):
+            names = [q[1:-1] for q in QUOTED_RE.findall(m.group("c"))]
+            # a quoted file name (`section of `CLAUDE.md``) or URL is not a section name
+            names = [n for n in names if not FILENAME_RE.fullmatch(n) and not NOT_A_SECTION_RE.match(n)]
+            if names:
+                out.append((DOC_FIND_RE.findall(m.group("d")), names))
+    return out
+
+
+def check_section_citations(files, file_texts):
+    """A quoted section name cited in prose must be a heading somewhere real.
+
+    A citation is checked only when the document is grammatically bound to it, in one of
+    these shapes (X is a quoted name, DOC a path ending in .md, not followed by `-`, a word
+    character or a further extension (`a.md.bak`; a sentence-final `of README.md.` is fine), or a bare ALL-CAPS name of 3+ characters such as README whose NAME.md exists;
+    `readme` and `UI` are not documents, and a bare name is one only where the noun phrase
+    ends: before . , ; : ! ? or a closing bracket or the end, or directly before the word
+    section in the first shape, so `the SETUP wizard` is a plain word, while `The "Settings" section of the SETUP.` is
+    flagged by design: a bare name that ends the sentence is a document. The object of of / in
+    / de / del / en must itself be a document, and a chain `README and SETUP.md` continues
+    only from a document): `DOC section "X"`, `DOC's "X" section`, `the "X" section of/in DOC`,
+    `section "X" of/in DOC`, and in Spanish `la sección / el apartado "X" de/del/en DOC`.
+    `section` also reads sección, apartado, plurals and chains (`"X" and "Y" sections`),
+    `"X" heading` reads as a name then word; the name may carry a number (`section 3 "X"`)
+    or `called`. Quotes may be straight or curly, single (not an apostrophe), guillemets or
+    backticks, with bold around the word or name. A quoted URL or file name is never a
+    name. Any other sentence is not checked even if it names a document, so
+    `Open README.md and click the "Settings" section in the app` is ordinary prose, and so
+    is `The "Settings" section of settings.json` (a config section). Each document is printed
+    once in an error. If several documents are bound (`of a.md and b.md`), X may be a
+    heading of any one. X must match (as a GitHub slug, so case and punctuation do not
+    matter) a heading in a named document (any one of them, if several), resolved against
+    the scan, then the citing file's folder, then the repo root, even when the file is
+    outside the scan; a named .md file that does not exist is reported. A sentence that
+    carries the marker `<!-- doc-lint: ignore-section -->` is skipped: use it for a
+    deliberate mention of a title that no longer exists, or of a section of generated output
+    that no file here holds. A sentence ends at . ! ? or a blank line, and a list item or
+    table row is its own sentence. A leading number in a heading ("10. Linear Sync Report")
+    is optional in the citation, and a citation written as `## X` (heading syntax, which
+    describes a template) is not read. Code fences are not read."""
+    errors = []
+    by_name = {}
+    for f in files:
+        by_name.setdefault(os.path.basename(f), []).append(f)
+    anchors = {f: _with_unnumbered(heading_anchors(file_texts[f])) for f in files}
+    disk = {}
+
+    def headings_of(citing, token):
+        """Heading slugs of the markdown file `token` names, or None if it does not exist."""
+        norm = os.path.normpath(token).replace(os.sep, "/")
+        for cand in (resolve_link(citing, token), norm):
+            if cand in anchors:
+                return anchors[cand]
+            if os.path.isfile(cand):
+                if cand not in disk:
+                    with open(cand, encoding="utf-8") as fh:
+                        disk[cand] = _with_unnumbered(heading_anchors(fh.read()))
+                return disk[cand]
+        base = by_name.get(os.path.basename(token))
+        if base:
+            return set().union(*(anchors[g] for g in base))
+        return None
+
+    for f in files:
+        body = FENCE_RE.sub("", file_texts[f]).replace("**", "").replace("__", "")
+        seen = set()
+        for sentence in SENTENCE_SPLIT_RE.split(body):
+            if not sentence or IGNORE_MARKER in sentence:
+                continue
+            for docs, names in _cited_bound(URL_RE.sub("", sentence)):
+                pool = set()
+                where = []
+                missing = False
+                chain = []
+                for d in docs:
+                    tok = d if d.endswith(".md") else d + ".md"
+                    if tok != d and headings_of(f, tok) is None:
+                        break  # a bare name that is no document: just a word, and the chain ends
+                    chain.append(tok)
+                for tok in dict.fromkeys(chain):
+                    where.append(tok)
+                    found = headings_of(f, tok)
+                    if found is None:
+                        if (f, tok) not in seen:
+                            seen.add((f, tok))
+                            errors.append(f"BROKEN SECTION   {f} cites a section of {tok}, which does not exist")
+                        missing = True
+                    else:
+                        pool |= found
+                if missing or not where:
+                    continue
+                for x in names:
+                    if x.startswith("#"):
+                        continue  # `## X` is heading syntax in a template, usually of a file the repo does not hold
+                    if github_slug(x) not in pool and (f, x, tuple(where)) not in seen:
+                        seen.add((f, x, tuple(where)))
+                        errors.append(f"BROKEN SECTION   {f} cites section \"{x}\", no such heading in {', '.join(where)}")
+    return errors
+
+
 def check_parent_links(rules, files, link_index):
     """Each file matching a rule's children glob must link a file matching its parent glob."""
     errors = []
@@ -577,6 +756,7 @@ def main():
     rule_files = [f for f in files if f not in skipped]
 
     errors, resolved_count, link_index = check_broken_links(files, file_texts)
+    errors.extend(check_section_citations(files, file_texts))
 
     if compiled_config:
         errors.extend(check_parent_links(compiled_config["parent_links"], rule_files, link_index))
@@ -588,7 +768,7 @@ def main():
         print_failure(
             errors,
             [
-                "Fix the flagged files -- resolve broken links and anchors, add the missing",
+                "Fix the flagged files -- resolve broken links, anchors and cited sections, add the missing",
                 "parent/lane links, or add EARS acceptance criteria -- and re-run.",
             ],
         )
@@ -598,7 +778,7 @@ def main():
     if skipped:
         summary += f", {len(skipped)} opted out of rule checks"
     if compiled_config is None:
-        note = f"link and anchor check only -- no {config_path}"
+        note = f"link, anchor and section-citation check only -- no {config_path}"
     else:
         parts = []
         if compiled_config["parent_links"]:
