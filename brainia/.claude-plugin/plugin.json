@@ -104,7 +104,7 @@
     {
       "name": "update-brainia",
       "path": ".claude/skills/update-brainia/SKILL.md",
-      "description": "Check for and apply upstream COG framework updates without touching personal content"
+      "description": "Check for and apply upstream brainia framework updates without touching personal content"
     },
     {
       "name": "front-sync",
@@ -149,7 +149,7 @@
       "quickStart": "Clone https://github.com/builes-carlos/buistack, then use its brainia/ folder as the Brain/ of your AI-Coached-Life container, then run onboarding in your agent of choice",
       "setupTime": "2-5 minutes",
       "onboardingTime": "2 minutes",
-      "validation": "Run ./scripts/validate-agent-surface.sh before publishing or after framework updates"
+      "validation": "Run bash scripts/validate-agent-surface.sh before publishing or after framework updates"
     },
     "directoryStructure": {
       ".claude/skills": "12 Claude Code skills (core, domain-agnostic)",

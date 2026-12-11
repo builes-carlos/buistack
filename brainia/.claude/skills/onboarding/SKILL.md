@@ -478,7 +478,7 @@ When you use the braindump skill, select the project to automatically file your 
 
 COG separates your content from framework files. When new versions are released:
 - Run `/update-brainia` to check for and apply updates
-- Or use the shell script: `./brainia-update.sh --check`
+- Or use the shell script: `bash brainia-update.sh --check`
 - Your braindumps, profiles, and notes are **never** touched by updates
 
 Check your current version: `cat BRAINIA-VERSION`

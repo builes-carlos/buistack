@@ -20,7 +20,7 @@ def main() -> int:
         # Reachable on an instance between two updates: the first run after 5.1.0
         # replaces the update script and this shim, the second one brings install.py.
         print(f"error: {INSTALLER} not found; this shim only forwards to it. If this "
-              f"folder is a brainia instance, run ./brainia-update.sh once more: the first "
+              f"folder is a brainia instance, run bash brainia-update.sh once more: the first "
               f"update after 5.1.0 brings this shim, the next brings install.py.",
               file=sys.stderr)
         return 1

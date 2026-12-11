@@ -42,7 +42,7 @@ We welcome ideas for new features or improvements:
    - If adding a new file, add it to the `FRAMEWORK_FILES` array in `brainia-update.sh`
    - Update `marketplace-entry.json` and `.claude-plugin/plugin.json` version fields
    - Keep the support matrix truthful in `README.md`, `SETUP.md`, `AGENTS.md`, and `docs/AGENT-SUPPORT.md`
-   - Run `./scripts/validate-agent-surface.sh` before opening the PR
+   - Run `bash scripts/validate-agent-surface.sh` before opening the PR
 
 #### Making Changes
 
@@ -85,7 +85,7 @@ Before submitting:
 2. Ensure it works with existing commands
 3. Verify it doesn't break existing functionality
 4. Check that documentation is accurate
-5. Run `./scripts/validate-agent-surface.sh` for packaging/manifest consistency
+5. Run `bash scripts/validate-agent-surface.sh` for packaging/manifest consistency
 
 #### Submitting
 

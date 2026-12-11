@@ -99,7 +99,7 @@ Brainia ships a **full Claude Code surface** plus **core native surfaces** for K
 | Gemini CLI | 7 native commands | Core workflows today |
 | `AGENTS.md` + `docs/commands.md` | 12 documented core commands | Universal fallback for Codex and other agents |
 
-Before publishing or updating framework files, run `./scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the detailed support matrix and contributor rules.
+Before publishing or updating framework files, run `bash scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the detailed support matrix and contributor rules.
 
 ## Skills
 
@@ -249,12 +249,12 @@ COG separates **framework files** (skills, docs, scripts) from **your content** 
 
 | Method | Command |
 |---|---|
-| AI Agent (any) | "Update COG" or `/update-brainia` |
-| Shell script | `./brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
-| Manual Git | `git fetch upstream main` then checkout specific files |
+| AI Agent (any) | "Update brainia" or `/update-brainia` |
+| Shell script | `bash brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
+| Manual Git | `git fetch upstream main`, then per file `git show upstream/main:brainia/<file> > <file>` (not `git checkout`, which writes one level off in buistack); see [SETUP.md](SETUP.md) Method 3 |
 
 Check your version: `cat BRAINIA-VERSION`  
-Validate packaged surfaces: `./scripts/validate-agent-surface.sh`
+Validate packaged surfaces: `bash scripts/validate-agent-surface.sh`
 
 ## FAQ
 

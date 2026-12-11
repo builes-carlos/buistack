@@ -23,6 +23,17 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   file's contents but keeps its local mode, so an existing instance keeps both as 644: the
   skill calls `bash brainia-update.sh`, and the script now runs the validator through `bash`
   instead of skipping it as "not found".
+- **Every doc and message now says `bash brainia-update.sh` and
+  `bash scripts/validate-agent-surface.sh`,** not `./`. An instance made before 5.4.1 keeps
+  both files as 644, so `./` fails there with "Permission denied". (The 5.4.0 and older
+  entries keep the old form as history.)
+- **`brainia-update.sh` repairs the mode itself.** At start it makes itself and the
+  validator executable if they are not, silently and without ever failing on it, and an
+  updated file is made executable when upstream stores it as `100755`.
+- **The version check sees files removed from `FRAMEWORK_FILES`.** It read the list from the
+  working tree only, so a change that edited a shipped file and dropped it from the list in
+  the same commit needed no bump. It now uses the union of the list at the base commit and
+  in the working tree.
 - **`SETUP.md` Method 3 (manual git)** still taught the COG way, with the COG remote and
   root-level paths. It now reads each file at `brainia/<file>` in buistack.
 - **When the upstream version cannot be read,** the script names the path and remote it

@@ -8,7 +8,8 @@ shipped change without a bump already slipped through once (the 5.4.0 context cu
 under [Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
 
 "Shipped" means FRAMEWORK_FILES in brainia-update.sh, read from the script itself so the
-two cannot drift. A file outside that list (tests, this script) needs no bump, because no
+two cannot drift: the union of the list at the base commit and in the working tree, so
+removing a file from the list does not hide a change to it. A file outside that list (tests, this script) needs no bump, because no
 instance receives it through an update.
 
 A rename counts by both its paths: moving a shipped file away orphans it in instances.
@@ -30,16 +31,35 @@ HERE = pathlib.Path(__file__).resolve().parent.parent  # the brainia/ folder
 VERSION = "BRAINIA-VERSION"
 
 
-def shipped() -> set[str]:
-    text = (HERE / "brainia-update.sh").read_text(encoding="utf-8")
+def parse_list(text: str, where: str) -> set[str]:
     m = re.search(r"^FRAMEWORK_FILES=\((.*?)^\)", text, re.S | re.M)
     if not m:
-        sys.exit("check_version_bump: FRAMEWORK_FILES not found in brainia-update.sh")
+        sys.exit(f"check_version_bump: FRAMEWORK_FILES not found in brainia-update.sh ({where})")
     files = set(re.findall(r'^\s*"([^"]+)"', m.group(1), re.M))
     # An empty or tiny set would make every change look unshipped and pass in silence.
     if len(files) < 20:
-        sys.exit(f"check_version_bump: parsed only {len(files)} entries from FRAMEWORK_FILES; "
-                 "the list's format changed, so this check can no longer read it")
+        sys.exit(f"check_version_bump: parsed only {len(files)} entries from FRAMEWORK_FILES "
+                 f"({where}); the list's format changed, so this check can no longer read it")
+    return files
+
+
+def shipped(base: str) -> set[str]:
+    """The union of the list at the base commit and in the working tree.
+
+    The working tree alone would let a change that removes a file from FRAMEWORK_FILES
+    escape: the file is no longer shipped, so editing it would need no bump, while the
+    instances that already hold it are left behind. A side that does not exist (the script
+    is new at the base, or deleted in the tree) contributes nothing."""
+    files: set[str] = set()
+    script = HERE / "brainia-update.sh"
+    if script.exists():
+        files |= parse_list(script.read_text(encoding="utf-8"), "working tree")
+    r = subprocess.run(["git", "show", f"{base}:./brainia-update.sh"], cwd=HERE,
+                       capture_output=True, text=True)
+    if r.returncode == 0:
+        files |= parse_list(r.stdout, f"base {base}")
+    if not files:
+        sys.exit("check_version_bump: no brainia-update.sh at the base or in the working tree")
     return files
 
 
@@ -77,7 +97,7 @@ def main(argv: list[str]) -> int:
     for line in git("diff", "--name-only", "--no-renames", base, "--", ".").splitlines():
         rel = line if prefix == "." else line.removeprefix(prefix + "/")
         changed.add(rel)
-    hits = sorted((changed & shipped()) - {VERSION})
+    hits = sorted((changed & shipped(base)) - {VERSION})
     if not hits:
         print("version bump check: no shipped file changed")
         return 0

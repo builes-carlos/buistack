@@ -80,7 +80,7 @@ That's it! You now have a working second brain.
   - `.gemini/commands/` + `.gemini/skills/` - 7 Gemini CLI commands (core workflows)
   - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
 - Onboarding will create your personalized directory structure
-- You can validate the packaged agent surfaces anytime with `./scripts/validate-agent-surface.sh`
+- You can validate the packaged agent surfaces anytime with `bash scripts/validate-agent-surface.sh`
 
 **Optional: Use with Obsidian**
 
@@ -388,7 +388,7 @@ When you modify a skill, update every shipped surface that claims to support it:
 
 After changes, run:
 ```bash
-./scripts/validate-agent-surface.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 ## Troubleshooting
@@ -411,7 +411,7 @@ After changes, run:
 **Solutions for Other Agents:**
 1. Ensure `AGENTS.md` exists in the root folder
 2. Point the agent to read `AGENTS.md` for available commands
-3. Run `./scripts/validate-agent-surface.sh` to confirm packaged docs and manifests are aligned
+3. Run `bash scripts/validate-agent-surface.sh` to confirm packaged docs and manifests are aligned
 
 ### Files Saving to Wrong Location
 
@@ -497,36 +497,38 @@ When new COG versions are released (new skills, improved docs, bug fixes), you c
 
 Ask any supported agent:
 ```
-"Update COG" or /update-brainia
+"Update brainia" or /update-brainia
 ```
 
-The agent will:
-1. Check your current version against upstream
-2. Show what's changed
-3. Let you approve updates per-file (with backup option for customized files)
-4. Apply updates and suggest a commit
-5. Recommend validating packaged surfaces before you publish or share the updated framework
+The agent runs `brainia-update.sh` for you and does not redo its work with its own git
+commands:
+1. Checks for updates (`bash brainia-update.sh --check`) and stops if there is nothing new
+2. Previews what would change (`bash brainia-update.sh --dry-run`)
+3. Asks how to apply: all at once (`--force`, each replaced file first copied to
+   `<file>.backup-<timestamp>`), or file by file, which needs a terminal, so you run
+   `bash brainia-update.sh` yourself
+4. Reports the new version and the files updated, and suggests a commit
 
 ### Method 2: Shell Script
 
 ```bash
 # Check for available updates (no changes made)
-./brainia-update.sh --check
+bash brainia-update.sh --check
 
 # Preview what would change (no changes made)
-./brainia-update.sh --dry-run
+bash brainia-update.sh --dry-run
 
 # Interactive update — prompts for each file
-./brainia-update.sh
+bash brainia-update.sh
 
 # Update everything without prompting
-./brainia-update.sh --force
+bash brainia-update.sh --force
 
 # Run packaging/support-surface validation only
-./brainia-update.sh --validate
+bash brainia-update.sh --validate
 
 # Or run the validator directly
-./scripts/validate-agent-surface.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 ### Method 3: Manual Git

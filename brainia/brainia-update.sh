@@ -3,12 +3,12 @@
 # Safely updates framework files (skills, docs, scripts) without touching your personal content.
 #
 # Usage:
-#   ./brainia-update.sh            Interactive update
-#   ./brainia-update.sh --check    Check for available updates (no changes)
-#   ./brainia-update.sh --dry-run  Show what would change (no changes)
-#   ./brainia-update.sh --force    Update all framework files without prompting
-#   ./brainia-update.sh --validate Run packaging validator only
-#   ./brainia-update.sh --help     Show this help message
+#   bash brainia-update.sh            Interactive update
+#   bash brainia-update.sh --check    Check for available updates (no changes)
+#   bash brainia-update.sh --dry-run  Show what would change (no changes)
+#   bash brainia-update.sh --force    Update all framework files without prompting
+#   bash brainia-update.sh --validate Run packaging validator only
+#   bash brainia-update.sh --help     Show this help message
 
 set -euo pipefail
 
@@ -39,6 +39,13 @@ if [ ! -f "BRAINIA-VERSION" ]; then
   echo "This script must sit next to BRAINIA-VERSION. Found neither." >&2
   exit 1
 fi
+
+# Instances made before 5.4.1 hold these two as mode 644, so `./` on them fails with
+# "Permission denied". Best effort and silent: a read-only checkout must not stop the update.
+for _f in brainia-update.sh scripts/validate-agent-surface.sh; do
+  if [ -f "$_f" ] && [ ! -x "$_f" ]; then chmod +x "$_f" 2>/dev/null || true; fi
+done
+unset _f
 
 REMOTE_NAME="${BRAINIA_REMOTE_NAME:-upstream}"
 REMOTE_URL="${BRAINIA_REMOTE_URL:-https://github.com/builes-carlos/buistack.git}"
@@ -188,12 +195,12 @@ Updates framework files (skills, docs, scripts) from the official upstream
 .brainia-update.local in SETUP.md.
 
 Usage:
-  ./brainia-update.sh            Interactive update (prompts per file)
-  ./brainia-update.sh --check    Check for available updates (no changes)
-  ./brainia-update.sh --dry-run  Show what would change (no changes)
-  ./brainia-update.sh --force    Update all framework files without prompting
-  ./brainia-update.sh --validate Run packaging validator only
-  ./brainia-update.sh --help     Show this help message
+  bash brainia-update.sh            Interactive update (prompts per file)
+  bash brainia-update.sh --check    Check for available updates (no changes)
+  bash brainia-update.sh --dry-run  Show what would change (no changes)
+  bash brainia-update.sh --force    Update all framework files without prompting
+  bash brainia-update.sh --validate Run packaging validator only
+  bash brainia-update.sh --help     Show this help message
 
 How it works:
   1. Adds/fetches the upstream remote (upstream)
@@ -258,6 +265,10 @@ update_file() {
   dir=$(dirname "$file")
   [[ "$dir" != "." ]] && mkdir -p "$dir"
   git show "${REMOTE_NAME}/${BRANCH}:$(remote_path "$file")" > "$file" 2>/dev/null
+  # `>` keeps the local mode, and the upstream mode is lost. Carry the executable bit over.
+  if git ls-tree "${REMOTE_NAME}/${BRANCH}" -- "$(remote_path "$file")" 2>/dev/null | grep -q '^100755 '; then
+    chmod +x "$file" 2>/dev/null || true
+  fi
 }
 
 # ── Backup a file before overwriting ─────────────────────────────────
@@ -410,7 +421,7 @@ main() {
       for f in "${new_files[@]}"; do echo "  + $f"; done
     fi
     echo ""
-    info "Run ${BOLD}./brainia-update.sh${RESET} to update, or ${BOLD}./brainia-update.sh --dry-run${RESET} to preview."
+    info "Run ${BOLD}bash brainia-update.sh${RESET} to update, or ${BOLD}bash brainia-update.sh --dry-run${RESET} to preview."
     warn_if_migration_pending "$uv" preview
     exit 0
   fi
@@ -428,7 +439,7 @@ main() {
       for f in "${new_files[@]}"; do echo "  + $f"; done
     fi
     echo ""
-    info "Run ${BOLD}./brainia-update.sh --force${RESET} to apply all, or ${BOLD}./brainia-update.sh${RESET} for interactive mode."
+    info "Run ${BOLD}bash brainia-update.sh --force${RESET} to apply all, or ${BOLD}bash brainia-update.sh${RESET} for interactive mode."
     warn_if_migration_pending "$uv" preview
     exit 0
   fi

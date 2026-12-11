@@ -477,7 +477,7 @@ class StaleMessage(InstallerTest):
         ln = self.line(r, "instance")
         self.assertIn("[stale", ln)
         self.assertIn("git pull", ln)
-        self.assertNotIn("run ./brainia-update.sh", ln)
+        self.assertNotIn("run bash brainia-update.sh", ln)
 
     def test_stale_instance_message_says_the_updater_needs_git(self):
         inst = self.fake_instance(self.work / "old", version="0.0.1")

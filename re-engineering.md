@@ -14,21 +14,26 @@ Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y 
 
 Para la próxima sesión, sea en la nube o en un Claude Code local:
 
-- **Rama:** todo lo hecho está en `main`; `git log` dice hasta dónde. Partir de `main`
+- **Rama:** `main` contiene el trabajo de la sesión hasta el pull request de brainia
+  5.4.1; se confirma con `git log origin/main`. Partir de `main`
   actualizado y abrir una rama propia para el trabajo nuevo. Al terminar, la revisión
   adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
 - **Siguiente paso:** el 2 del orden de trabajo, decidir el modelo del vault (P8, con P1,
   P9 y P12). Es una decisión del autor, no de código: plantearla y esperar respuesta antes
   de tocar brainia. P24 depende de ella.
-- **Antes de dar algo por hecho,** correr las comprobaciones que ya pasan:
-  `python3 devaing/scripts/gate/doc_lint.py`, `python3 scripts/check_install_contract.py`,
-  y desde `brainia/`: `bash scripts/validate-agent-surface.sh`,
-  `python3 scripts/check_surface_provenance.py`, `python3 -m unittest discover -s hooks` y
+- **Antes de dar algo por hecho,** correr todo lo que corre el gate
+  (`.github/workflows/gate.yml`), para que una sesión nueva no dependa de recordar cuál
+  falta. Desde la raíz: `python3 devaing/scripts/gate/doc_lint.py`,
+  `python3 scripts/check_install_contract.py` y `python3 harnessing/install.py --help`.
+  Desde `devaing/`: `python3 scripts/check_integrity.py`. Desde `brainia/`:
+  `bash scripts/validate-agent-surface.sh`, `python3 scripts/check_surface_provenance.py`,
+  `python3 -m unittest discover -s hooks` y, con `git fetch origin main` antes,
   `python3 scripts/check_version_bump.py origin/main`. Este último exige subir
   `BRAINIA-VERSION` si cambió un archivo que el actualizador distribuye; compara contra el
-  árbol de trabajo, así que conviene correrlo antes de commitear.
-  El paso "Context footprint stays honest" de `.github/workflows/gate.yml` se puede correr
-  en local extrayendo su bloque de Python.
+  árbol de trabajo, así que conviene correrlo antes de commitear. Faltan los bloques de
+  Python en línea de `gate.yml` (manifiestos, huella de contexto, binarios y marcas de
+  orden de bytes): se corren extrayendo cada bloque, el texto entre `python - <<'EOF'` y
+  `EOF`, a un archivo y ejecutándolo desde la raíz.
 - **Lo que no viaja:** la instancia de la Prueba 1 vivía en una carpeta temporal de la
   sesión en la nube y ya no existe. Los hallazgos marcados como "reportado por agente" no
   se han comprobado a mano.
@@ -172,6 +177,7 @@ responda bien si se leyó el padre.
 | P22 | **Resuelta en lo esencial** (ver "Resultado del recorte" en Coste en contexto). Cómo cumplir D12. Hoy `AGENTS.md` tiene unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
 | P23 | **Vida del subagente en devaing frente a la doctrina.** Lo señaló una revisión externa y lo comprobé. `devaing-work` lanza un subagente fresco por issue (`devaing/README.md:31` y `:88`). Un issue es una rebanada vertical (`devaing/README.md:27`), y eso coincide con `harnessing/SOURCES.md:86`, que rechaza un agente por tarea de dos a cinco minutos pero acepta uno por rebanada. La tensión está en otro sitio: la doctrina condensada dice "Reuse it while the zone is the same" y "A new bug is not a new agent". devaing, en cambio, arranca un agente nuevo para el siguiente issue aunque esté en la misma zona, y otro para corregir lo que encuentra la revisión adversarial (`devaing/README.md:147`) | Sin inclinación todavía. Opciones: que `devaing-work` reutilice el agente vivo mientras los issues sigan en la misma zona (por ejemplo, dentro de una épica) y lo cierre al cambiar; o que la doctrina declare la excepción. Es una decisión de diseño de devaing, no de brainia, y no se toca hasta decidirla |
 | P24 | **La ruta sin shell de la raíz es provisional.** Se probó con dos agentes nuevos a los que solo se les dio el link. Con la primera versión, el agente del caso sin shell copió el `vault/` de brainia en el Drive, porque la raíz le apuntaba a su regla de enrutado. Con la segunda, crea el `AGENTS.md` de arriba y pide la línea de instrucciones, pero sigue improvisando. Lo que quedó abierto: el contrato de capas de harnessing está escrito para repos (`CLAUDE.local.md`, git), sin variante para una carpeta en Drive (P17); no hay plantilla de la raíz de ese árbol ni guion de entrevista (paso 4); si el conector no puede escribir, la ruta degrada a "dale el texto para pegar" (P5); nada carga la raíz por sí solo, así que todo depende de que la persona añada una línea a las instrucciones de su asistente (P14); el árbol por áreas del caso no es el modelo de brainia, que pone un negocio como proyecto plano (P8, D9) | Mantenerla corta y honesta hasta el modo ligero, y que el modo ligero la sustituya: entonces la raíz apunta a brainia también sin shell. Decidir antes P8, porque la raíz hoy enseña una forma que brainia no usa |
+| P25 | **`FRAMEWORK_FILES` (en `brainia-update.sh`) está incompleta.** `install.py` copia a una instancia nueva archivos que ninguna actualización distribuye, así que un cambio en ellos no llega a las instancias existentes y tampoco exige subir la versión. Comprobados contra el árbol: `scripts/front.py`, `scripts/check_surface_provenance.py`, `scripts/check_version_bump.py`, `.surface-provenance.json`, `hooks/test_guard_vault_writes.py` y `hooks/test_install.py`, y casi todo `fronts/` (`biz.md`, `career.md`, `code.md`, `finances.md`, `health.md`, `learning.md`, `people.md`, `personal.md`, `strategy.md`, `work.md`, y los perfiles bajo `fronts/code/profiles/` y `fronts/work/profiles/`; solo las dos plantillas están en la lista). Además, siete entradas de la lista apuntan a skills del frente de trabajo que se mudaron a `fronts/work/skills/` y ya no existen en `.claude/skills/` (`create-user-story`, `export-open-issues`, `generate-prd`, `generate-release-notes`, `publish-to-confluence`, `team-brief`, `update-knowledge-base`), y `.github/MARKETPLACE.md` está listado y no existe en ningún sitio. Aparte, el chequeo de versión del gate se salta cuando un force-push deja inalcanzable la punta anterior, y solo bloquea un merge si es un status check obligatorio de la rama, cosa que desde aquí no se pudo verificar | Decidir archivo por archivo si es framework (se añade a la lista) o contenido que el usuario es dueño de modificar (nunca se actualiza); corregir las rutas de las skills del frente de trabajo; sin decidir |
 
 ## Hallazgos de la lectura de brainia
 

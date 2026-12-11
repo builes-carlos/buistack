@@ -5,7 +5,7 @@ format, or the assistant's name and integrations.
 
 ## Assistant identity
 
-The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the `COG-second-brain` upstream repo, `Keeping COG Updated`).
+The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the original `COG-second-brain` repository, `Keeping COG Updated`).
 
 ## Integration Preferences
 
@@ -65,8 +65,8 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 COG tracks its version in `BRAINIA-VERSION` (currently 5.4.1). To check for updates:
 - Run `/update-brainia` in any supported agent
-- Or use the shell script: `./brainia-update.sh --check`
-- Validate packaged agent surfaces with `./scripts/validate-agent-surface.sh`
+- Or use the shell script: `bash brainia-update.sh --check`
+- Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`
 
 Updates only touch framework files (skills, docs, scripts) — your personal content is never modified.
 

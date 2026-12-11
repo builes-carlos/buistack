@@ -1,7 +1,7 @@
 ---
 name: "brainia-update"
 displayName: "Brainia Update"
-description: "Check for and apply upstream COG framework updates without touching personal content"
+description: "Check for and apply upstream brainia framework updates without touching personal content"
 keywords: ["update Brainia", "check updates", "new version", "upgrade Brainia", "latest Brainia", "update skills"]
 ---
 
