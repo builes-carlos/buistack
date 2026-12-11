@@ -101,10 +101,18 @@ jobs:
         working-directory: brainia
         run: python -m unittest discover -s hooks
 
+      - name: brainia FRAMEWORK_FILES matches the tracked files
+        # brainia-update.sh delivers only what FRAMEWORK_FILES names, and the version
+        # check above reads the same list, so a framework file missing from it reaches no
+        # instance and trips no bump, and an entry for a moved file is skipped in silence.
+        # Fails on a listed file git does not track, and on a tracked file that is neither
+        # listed nor in the documented exclusions inside the script.
+        run: python brainia/scripts/check_framework_files.py
+
       - name: brainia version moves when a shipped file changes
-        # The update-brainia skill stops when versions match, so a change to a file the
-        # updater ships, without a version bump, never reaches an instance updated
-        # through it. It happened once (the 5.4.0 context cut sat at 5.3.0). On a PR the
+        # BRAINIA-VERSION is how an instance tells releases apart, and the update-brainia
+        # skill before 5.4.1 stopped when versions matched: instances still carrying it
+        # skip an unbumped change. It happened once (the 5.4.0 context cut sat at 5.3.0). On a PR the
         # checkout is the merge commit, so its first parent is the base the PR actually
         # merges into, even after main moved. On a push the base is the previous tip,
         # fetched alone because the checkout is shallow; if it is gone (a force-push), the

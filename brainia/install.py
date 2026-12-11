@@ -406,7 +406,7 @@ def install_instance(raw_path: str | None, check: bool) -> list[Step]:
                          f"run install.py again. The updater cannot help here")]
         return [Step("instance", "stale",
                      f"brainia {have} at {dest}, behind this clone ({want}). install.py "
-                     f"never overwrites an instance: from inside it, run ./brainia-update.sh "
+                     f"never overwrites an instance: from inside it, run bash brainia-update.sh "
                      f"or /update-brainia to sync the framework files (the updater needs the "
                      f"instance to be a git repo: run `git init` in it if it is not)")]
 

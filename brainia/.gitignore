@@ -62,6 +62,8 @@ Thumbs.db
 # gitignore pattern are NOT comments, they are literal pattern text, so this
 # must stay on its own line or the pattern never matches anything real.
 *.backup-*
+# *.pre-restore-<timestamp>, the safety copy the restore step in SETUP.md makes
+*.pre-restore-*
 
 # Submission and marketplace tracking (keep private)
 .github/SUBMISSION-CHECKLIST.md

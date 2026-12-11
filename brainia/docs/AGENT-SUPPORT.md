@@ -56,14 +56,14 @@ If you add, remove, rename, or materially change a public Brainia skill:
 4. Update **README / SETUP / this file** if counts or support levels change
 5. If the skill is supported natively in Kiro or Gemini, update those files too
 6. Add new framework files to `FRAMEWORK_FILES` in `brainia-update.sh`
-7. Run `./scripts/validate-agent-surface.sh`
+7. Run `bash scripts/validate-agent-surface.sh`
 
 ## Validation
 
-Run this before tagging a release, opening a packaging PR, or after using `./brainia-update.sh`:
+Run this before tagging a release, opening a packaging PR, or after using `bash brainia-update.sh`:
 
 ```bash
-./scripts/validate-agent-surface.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 The validator checks:
@@ -78,9 +78,9 @@ The validator checks:
 Recommended maintainer flow:
 
 ```bash
-./brainia-update.sh --check
-./brainia-update.sh
-./scripts/validate-agent-surface.sh
+bash brainia-update.sh --check
+bash brainia-update.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 If you have local framework customizations, prefer interactive update mode so you can backup per-file before replacing anything.

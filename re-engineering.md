@@ -1,4 +1,8 @@
-# Re-engineering de brainia
+# Re-engineering de buistack, con brainia al centro
+
+El objetivo es que brainia se use, pero el trabajo toca los tres módulos y la raíz: la
+entrada para agentes, la doctrina de harnessing frente a devaing (P23) y el gate. Por eso
+vive en la raíz y no dentro de `brainia/`.
 
 Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alimenta
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
@@ -10,18 +14,27 @@ Estado: **diseño abierto; implementados el recorte de contexto (paso 9, D12) y 
 
 Para la próxima sesión, sea en la nube o en un Claude Code local:
 
-- **Rama:** todo lo de la sesión 1 está en `main` (PR #11). Partir de `main` actualizado y
-  abrir una rama propia para el trabajo nuevo. Al terminar, la revisión adversarial la hace
-  una sesión aparte, sobre el diff de esa rama contra `main`.
+- **Rama:** `main` contiene el trabajo de la sesión hasta el pull request de brainia
+  5.4.1; se confirma con `git log origin/main`. Partir de `main`
+  actualizado y abrir una rama propia para el trabajo nuevo. Al terminar, la revisión
+  adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
 - **Siguiente paso:** el 2 del orden de trabajo, decidir el modelo del vault (P8, con P1,
   P9 y P12). Es una decisión del autor, no de código: plantearla y esperar respuesta antes
   de tocar brainia. P24 depende de ella.
-- **Antes de dar algo por hecho,** correr las comprobaciones que ya pasan:
-  `python3 devaing/scripts/gate/doc_lint.py`, `python3 scripts/check_install_contract.py`,
-  y desde `brainia/`: `bash scripts/validate-agent-surface.sh`,
-  `python3 scripts/check_surface_provenance.py` y `python3 -m unittest discover -s hooks`.
-  El paso "Context footprint stays honest" de `.github/workflows/gate.yml` se puede correr
-  en local extrayendo su bloque de Python.
+- **Antes de dar algo por hecho,** correr todo lo que corre el gate
+  (`.github/workflows/gate.yml`), para que una sesión nueva no dependa de recordar cuál
+  falta. Desde la raíz: `python3 devaing/scripts/gate/doc_lint.py`,
+  `python3 scripts/check_install_contract.py` y `python3 harnessing/install.py --help`.
+  Desde `devaing/`: `python3 scripts/check_integrity.py`. Desde `brainia/`:
+  `bash scripts/validate-agent-surface.sh`, `python3 scripts/check_surface_provenance.py`,
+  `python3 scripts/check_framework_files.py` (la lista del actualizador contra lo que git rastrea),
+  `python3 -m unittest discover -s hooks` y, con `git fetch origin main` antes,
+  `python3 scripts/check_version_bump.py origin/main`. Este último exige subir
+  `BRAINIA-VERSION` si cambió un archivo que el actualizador distribuye; compara contra el
+  árbol de trabajo, así que conviene correrlo antes de commitear. Faltan los bloques de
+  Python en línea de `gate.yml` (manifiestos, huella de contexto, binarios y marcas de
+  orden de bytes): se corren extrayendo cada bloque, el texto entre `python - <<'EOF'` y
+  `EOF`, a un archivo y ejecutándolo desde la raíz.
 - **Lo que no viaja:** la instancia de la Prueba 1 vivía en una carpeta temporal de la
   sesión en la nube y ya no existe. Los hallazgos marcados como "reportado por agente" no
   se han comprobado a mano.
@@ -165,6 +178,7 @@ responda bien si se leyó el padre.
 | P22 | **Resuelta en lo esencial** (ver "Resultado del recorte" en Coste en contexto). Cómo cumplir D12. Hoy `AGENTS.md` tiene unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
 | P23 | **Vida del subagente en devaing frente a la doctrina.** Lo señaló una revisión externa y lo comprobé. `devaing-work` lanza un subagente fresco por issue (`devaing/README.md:31` y `:88`). Un issue es una rebanada vertical (`devaing/README.md:27`), y eso coincide con `harnessing/SOURCES.md:86`, que rechaza un agente por tarea de dos a cinco minutos pero acepta uno por rebanada. La tensión está en otro sitio: la doctrina condensada dice "Reuse it while the zone is the same" y "A new bug is not a new agent". devaing, en cambio, arranca un agente nuevo para el siguiente issue aunque esté en la misma zona, y otro para corregir lo que encuentra la revisión adversarial (`devaing/README.md:147`) | Sin inclinación todavía. Opciones: que `devaing-work` reutilice el agente vivo mientras los issues sigan en la misma zona (por ejemplo, dentro de una épica) y lo cierre al cambiar; o que la doctrina declare la excepción. Es una decisión de diseño de devaing, no de brainia, y no se toca hasta decidirla |
 | P24 | **La ruta sin shell de la raíz es provisional.** Se probó con dos agentes nuevos a los que solo se les dio el link. Con la primera versión, el agente del caso sin shell copió el `vault/` de brainia en el Drive, porque la raíz le apuntaba a su regla de enrutado. Con la segunda, crea el `AGENTS.md` de arriba y pide la línea de instrucciones, pero sigue improvisando. Lo que quedó abierto: el contrato de capas de harnessing está escrito para repos (`CLAUDE.local.md`, git), sin variante para una carpeta en Drive (P17); no hay plantilla de la raíz de ese árbol ni guion de entrevista (paso 4); si el conector no puede escribir, la ruta degrada a "dale el texto para pegar" (P5); nada carga la raíz por sí solo, así que todo depende de que la persona añada una línea a las instrucciones de su asistente (P14); el árbol por áreas del caso no es el modelo de brainia, que pone un negocio como proyecto plano (P8, D9) | Mantenerla corta y honesta hasta el modo ligero, y que el modo ligero la sustituya: entonces la raíz apunta a brainia también sin shell. Decidir antes P8, porque la raíz hoy enseña una forma que brainia no usa |
+| P25 | **Resuelta.** `FRAMEWORK_FILES` (en `brainia-update.sh`) estaba incompleta y desactualizada: faltaban `scripts/front.py`, los `check_*.py`, `.surface-provenance.json`, `hooks/test_*.py` y casi todo `fronts/`, y apuntaba a siete skills del frente de trabajo que se mudaron a `fronts/work/skills/` y a `.github/MARKETPLACE.md`, que no existe. Hoy la lista es exactamente lo que git rastrea bajo `brainia/` menos exclusiones explícitas, archivo por archivo y con su razón, en `brainia/scripts/check_framework_files.py`, que el gate corre: falla si la lista nombra un archivo no rastreado o si un archivo rastreado no está ni en la lista ni en las exclusiones. Decisiones: los arranques (el esqueleto de `vault/`, `06-templates/`, `.gitignore`) se copian una vez a una instancia nueva y son del usuario, así que la actualización nunca los toca, como prometen los docs; `TO-DO.md` y `.github/FUNDING.yml` son solo del repositorio. El chequeo de versión ahora cuenta todo lo que `install.py` entrega, arranques incluidos. Sigue abierto de la nota original: el chequeo de versión se salta tras un force-push y solo bloquea un merge si es un status check obligatorio de la rama, cosa que desde aquí no se pudo verificar | Hecho en 5.4.1. Queda decidir si `TO-DO.md` y `.github/FUNDING.yml` deben dejar de copiarse a las instancias (P18) |
 
 ## Hallazgos de la lectura de brainia
 
@@ -207,13 +221,16 @@ está en "Lo que no se sabe".
 
 **Incoherencias dentro de brainia** (higiene previa a cualquier rediseño)
 - `SETUP.md` ("Method 3") añade como `upstream` el repo `huytieu/COG-second-brain`; el
-  script de actualización apunta por defecto a buistack. Comprobado.
+  script de actualización apunta por defecto a buistack. Comprobado. **Resuelto en 5.4.1**,
+  junto con la skill `update-brainia`, que hacía lo mismo.
 - La skill `update-brainia` dice que `06-templates/` es contenido del usuario que nunca se
-  toca, pero `brainia-update.sh` sobrescribe `06-templates/people-profile-template.md` y
-  `vault/fronts/people/README.md`. Comprobado.
+  toca, pero `brainia-update.sh` sobrescribía `06-templates/people-profile-template.md` y
+  `vault/fronts/people/README.md`. Comprobado. **Resuelto en 5.4.1:** la promesa gana, los
+  dos archivos (y `.gitignore`) son arranques que se copian una vez y la actualización no
+  toca, y `SETUP.md`, los docs y el script dicen lo mismo.
 - La lista de archivos de framework de esa skill no incluye `.claude/agents/`, los packs
   de `fronts/` ni `hooks/`. Comprobado en el extracto leído; `AGENTS.md` dice que se
-  actualizan.
+  actualizan. **Resuelto en 5.4.1:** la skill ya no tiene lista propia.
 - El modo equipo de varias skills escribe en el scratchpad, que el hook de frontera de
   escritura deniega en una sesión del cerebro. `AGENTS.md` lo reconoce ("a skill runs
   solo"), pero las skills no lo dicen. Reportado por agentes, coherente con lo que leí
@@ -615,6 +632,11 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   shell: el árbol de `.md` del caso, provisional) y tres reglas fijas. `CONTEXT.md` anota
   por qué no hay `AGENTS.md` en la raíz. Se probó con agentes nuevos que solo recibían el
   link, en dos rondas; lo que siguen sin poder resolver solos quedó como P24.
+### Sesión 1, después del cierre
+
+Lo que sigue se hizo en la misma sesión después de escribir "Cómo retomar", a raíz de dos
+revisiones externas.
+
 - **Segunda revisión externa.** Confirmó cerradas la del gate y la de las validaciones, y
   P23 abierta. Señaló tres nuevas, todas comprobadas: el recorte había quedado como
   `[Unreleased]` con `BRAINIA-VERSION` en 5.3.0, y la skill `update-brainia` se detiene si
@@ -623,9 +645,9 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   la tiene. `devaing/STRATEGY.html` decía "Only 2 human validations": ahora dice cinco.
   Pendiente aparte: que la skill compare archivos y no solo la versión, como el script.
 - **Chequeo de versión en el gate.** Para que lo anterior no dependa de recordarlo:
-  `brainia/scripts/check_version_bump.py` falla si cambia un archivo de la lista
-  `FRAMEWORK_FILES` de `brainia-update.sh` (leída del script, para que no se desincronicen)
-  y `BRAINIA-VERSION` no cambia. El gate lo corre contra la base del PR o la punta anterior
+  `brainia/scripts/check_version_bump.py` falla si cambia un archivo que `install.py`
+  entrega a una instancia (al principio la lista `FRAMEWORK_FILES` de `brainia-update.sh`;
+  ver P25) y `BRAINIA-VERSION` no cambia. El gate lo corre contra la base del PR o la punta anterior
   en un push. Se probó con el caso que se escapó (`04348c4`, falla) y con el arreglo
   (`0211eb9`, pasa), en un clon superficial como el de CI. Causa del fallo original,
   anotada sin excusas: me revisé con mis propios supuestos y comprobé que lo cambiado
@@ -637,3 +659,42 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
   temporales, incluido un merge commit simulado. Coste aceptado: una errata en un archivo
   distribuido (el README de brainia, por ejemplo) exige subir el parche. Se va cuando la
   skill compare archivos en lugar de versiones.
+- **Tercera revisión externa.** Confirmó la versión y el chequeo; las demás, comprobadas:
+  - La skill `update-brainia` (y sus ports) añadía como `upstream` el repo original de COG
+    y leía los archivos en la raíz del remote: dentro de buistack fallaba en la comparación
+    de versiones, y el CHANGELOG de 5.4.0 afirmaba algo que solo valía con un upstream
+    plano. Ahora la skill maneja `brainia-update.sh`, que resuelve remote y prefijo y
+    compara archivos: queda resuelto también el pendiente de que la skill mirara solo la
+    versión. Se probó contra buistack real con una instancia nueva: con la misma versión
+    en los dos lados, detecta los archivos cambiados; con el remote apuntando a COG,
+    avisa y dice cómo moverlo.
+  - Al probarlo apareció un fallo anterior: `brainia-update.sh` estaba en git sin permiso
+    de ejecución, así que `./brainia-update.sh`, como lo escriben todos los docs, fallaba
+    en un clon nuevo. Corregido, y la skill usa `bash brainia-update.sh`.
+  - `check_version_bump.py` comparaba commits y no veía lo no commiteado; ahora compara
+    con el árbol de trabajo. Publicado todo como brainia 5.4.1, que el propio chequeo exigió.
+  - `devaing/STRATEGY.html` se contradecía en "Dropped and why"; corregido, y la página
+    avisa arriba de que es una foto de `STRATEGY.md`, que manda.
+  - Un revisor nuevo atacó este cambio antes del PR. Encontró que `SETUP.md` (método
+    manual) seguía enseñando la vía de COG y que una actualización conserva el modo local
+    de cada archivo, así que en instancias existentes el validador se saltaba con "not
+    found". Corregidos los dos: el método manual lee `brainia/<archivo>` de buistack y el
+    script corre el validador con `bash`. También quedaron al día el comentario del gate,
+    los mensajes del script que aún decían COG y dos pendientes de "Hallazgos".
+  - Título de este documento y este registro: ajustados. P23 sigue abierta.
+- **P25, la lista del actualizador.** Un verificador comprobó que `FRAMEWORK_FILES` estaba
+  incompleta y desactualizada (ver P25). Se corrigió con 5.4.1 sin subir versión, y se
+  añadió `brainia/scripts/check_framework_files.py` al gate: falla si la lista nombra un
+  archivo no rastreado o si un archivo rastreado no está ni en la lista ni en las
+  exclusiones documentadas. Se probó quitando una entrada, añadiendo un archivo rastreado
+  sin listar y añadiendo una entrada fantasma, en una copia: los tres dan rc 1; en el árbol
+  real, rc 0. También `SETUP.md` dejó de decir "COG" en la sección de actualizar.
+  Una segunda verificación encontró cinco fallos más, corregidos: el chequeo de versión
+  solo contaba `FRAMEWORK_FILES`, así que editar un arranque (la carta del mentor, `vault/`,
+  `TO-DO.md`) pasaba sin subir versión, y ahora cuenta todo lo rastreado; las exclusiones
+  eran patrones de directorio y un archivo nuevo en `vault/` pasaba sin clasificar, y ahora
+  son rutas exactas; `vault/fronts/people/README.md`, `06-templates/people-profile-template.md`
+  y `.gitignore` se actualizaban pese a la promesa de los docs, y ahora son arranques;
+  el README decía que nada se sobrescribe sin aprobación, y describe ahora las dos vías
+  (`--force` con copia `.backup-*`, interactivo con `y`, `n`, `d`, `b`); y este documento
+  se contradecía en P25 y en lo de `06-templates/`.

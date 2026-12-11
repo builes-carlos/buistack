@@ -99,7 +99,7 @@ Brainia ships a **full Claude Code surface** plus **core native surfaces** for K
 | Gemini CLI | 7 native commands | Core workflows today |
 | `AGENTS.md` + `docs/commands.md` | 12 documented core commands | Universal fallback for Codex and other agents |
 
-Before publishing or updating framework files, run `./scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the detailed support matrix and contributor rules.
+Before publishing or updating framework files, run `bash scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the detailed support matrix and contributor rules.
 
 ## Skills
 
@@ -120,7 +120,7 @@ These twelve ship in the core and behave the same whatever your fronts are. Noth
 | **knowledge-consolidation** | Build frameworks from scattered notes | "Consolidate my knowledge" |
 | **auto-research** | Decompose a question into parallel research threads | "Research the future of X" |
 | **front-sync** | Read-only report of which projects have their `CONTEXT.md`, plus durable findings promoted to `vault/cross/` | "Sync my fronts" |
-| **update-brainia** | Update framework files without touching your content | "Update COG" |
+| **update-brainia** | Update framework files without touching your content | "Update brainia" |
 
 ### Fronts — where domain work lives
 
@@ -243,18 +243,24 @@ AI-Coached-Life/Brain/       # the second brain (your instance)
 
 > **Real-world results:** 120+ braindumps processed, daily briefs with 95%+ source accuracy, 5 major strategic insights discovered — zero maintenance required.
 
-## Keeping COG Updated
+## Keeping brainia Updated
 
-COG separates **framework files** (skills, docs, scripts) from **your content** (braindumps, profiles, notes). Updates never touch your personal data.
+brainia separates **framework files** (skills, docs, scripts) from **your content** (braindumps, profiles, notes). Updates never touch your personal data.
 
 | Method | Command |
 |---|---|
-| AI Agent (any) | "Update COG" or `/update-brainia` |
-| Shell script | `./brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
-| Manual Git | `git fetch upstream main` then checkout specific files |
+| AI Agent (any) | "Update brainia" or `/update-brainia` |
+| Shell script | `bash brainia-update.sh` (interactive) &bull; `--check` &bull; `--dry-run` &bull; `--force`. It syncs framework files from upstream; putting brainia on a machine is `install.py` |
+| Manual Git | `git fetch upstream main`, then per file the command below (not `git checkout`, which writes one level off in buistack); see [SETUP.md](SETUP.md) Method 3 |
+
+The manual per-file command, which writes to a temporary file first so a failed read leaves your file alone:
+
+```bash
+git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new
+```
 
 Check your version: `cat BRAINIA-VERSION`  
-Validate packaged surfaces: `./scripts/validate-agent-surface.sh`
+Validate packaged surfaces: `bash scripts/validate-agent-surface.sh`
 
 ## FAQ
 
@@ -280,7 +286,7 @@ Yes — edit any `SKILL.md` / `POWER.md` / `AGENTS.md` file. See [SETUP.md](SETU
 
 <details><summary><strong>Will updating overwrite my customizations?</strong></summary>
 
-No. The update process detects customized files and lets you choose per-file: keep yours, use upstream, or backup + update. Nothing is overwritten without approval.
+Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must not ask the agent first (its old skill adds the COG repository as `upstream` and compares versions only): it must first replace its own `brainia-update.sh` with the current one and point `upstream` at buistack, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
 </details>
 
 <details><summary><strong>What if I don't use Git?</strong></summary>

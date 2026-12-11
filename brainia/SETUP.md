@@ -80,7 +80,7 @@ That's it! You now have a working second brain.
   - `.gemini/commands/` + `.gemini/skills/` - 7 Gemini CLI commands (core workflows)
   - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
 - Onboarding will create your personalized directory structure
-- You can validate the packaged agent surfaces anytime with `./scripts/validate-agent-surface.sh`
+- You can validate the packaged agent surfaces anytime with `bash scripts/validate-agent-surface.sh`
 
 **Optional: Use with Obsidian**
 
@@ -388,7 +388,7 @@ When you modify a skill, update every shipped surface that claims to support it:
 
 After changes, run:
 ```bash
-./scripts/validate-agent-surface.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 ## Troubleshooting
@@ -411,7 +411,7 @@ After changes, run:
 **Solutions for Other Agents:**
 1. Ensure `AGENTS.md` exists in the root folder
 2. Point the agent to read `AGENTS.md` for available commands
-3. Run `./scripts/validate-agent-surface.sh` to confirm packaged docs and manifests are aligned
+3. Run `bash scripts/validate-agent-surface.sh` to confirm packaged docs and manifests are aligned
 
 ### Files Saving to Wrong Location
 
@@ -489,63 +489,165 @@ First of the month:
 Analyze accumulated braindumps, build frameworks
 ```
 
-## Keeping COG Updated
+## Keeping brainia Updated
 
-When new COG versions are released (new skills, improved docs, bug fixes), you can safely update framework files without touching your personal content.
+When new brainia versions are released (new skills, improved docs, bug fixes), you can safely update framework files without touching your personal content.
 
 ### Method 1: AI Agent (Recommended)
 
+**An instance made before 5.4.1: do not ask the agent yet.** It would run the old skill, which adds the original COG repository as `upstream` and compares versions only. Do [Updating from a version before 5.4.1](#updating-from-a-version-before-541) first; after that the agent works as described here.
+
 Ask any supported agent:
 ```
-"Update COG" or /update-brainia
+"Update brainia" or /update-brainia
 ```
 
-The agent will:
-1. Check your current version against upstream
-2. Show what's changed
-3. Let you approve updates per-file (with backup option for customized files)
-4. Apply updates and suggest a commit
-5. Recommend validating packaged surfaces before you publish or share the updated framework
+The agent runs `brainia-update.sh` for you and does not redo its work with its own git
+commands:
+1. Checks for updates (`bash brainia-update.sh --check`) and stops if there is nothing new
+2. Previews what would change (`bash brainia-update.sh --dry-run`)
+3. Asks how to apply: all at once (`--force`, each replaced file first copied to
+   `<file>.backup-<timestamp>`), or file by file, which needs a terminal, so you run
+   `bash brainia-update.sh` yourself
+4. Reports the new version and the files updated, and suggests a commit
 
 ### Method 2: Shell Script
 
 ```bash
 # Check for available updates (no changes made)
-./brainia-update.sh --check
+bash brainia-update.sh --check
 
 # Preview what would change (no changes made)
-./brainia-update.sh --dry-run
+bash brainia-update.sh --dry-run
 
 # Interactive update — prompts for each file
-./brainia-update.sh
+bash brainia-update.sh
 
 # Update everything without prompting
-./brainia-update.sh --force
+bash brainia-update.sh --force
 
 # Run packaging/support-surface validation only
-./brainia-update.sh --validate
+bash brainia-update.sh --validate
 
 # Or run the validator directly
-./scripts/validate-agent-surface.sh
+bash scripts/validate-agent-surface.sh
 ```
 
 ### Method 3: Manual Git
 
+brainia is the `brainia/` folder of buistack, not the root of a repository, so `git checkout
+upstream/main -- <file>` would write each file one level off. Read each file at its path
+in the remote and write it at its path in the instance:
+
 ```bash
 # One-time setup: add the upstream remote
-git remote add upstream https://github.com/huytieu/COG-second-brain.git
+git remote add upstream https://github.com/builes-carlos/buistack.git
 
 # Fetch latest
 git fetch upstream main
 
-# Update specific files (surgical replacement, no merge needed)
-git checkout upstream/main -- README.md SETUP.md AGENTS.md
-git checkout upstream/main -- .claude/skills/ .kiro/powers/ .gemini/
-git checkout upstream/main -- BRAINIA-VERSION brainia-update.sh
+# Update one file: remote path brainia/<file>, local path <file>. Written to a temporary
+# file first, so a failed read leaves your file as it was.
+git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new
 
 # Commit the update
-git add -A && git commit -m "Update COG framework to v$(cat BRAINIA-VERSION)"
+git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
 ```
+
+Methods 1 and 2 do this for every changed framework file, so prefer them. There are two ways to apply an update, and Method 1 offers both. All at once (`--force`): every file it replaces is first copied to `<file>.backup-<timestamp>`, and nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace).
+
+### Updating from a version before 5.4.1
+
+An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Do not ask the agent yet: the old skill adds the original COG repository under the name `upstream`, and fetching from it would not find the new script.
+
+Each block below does one thing, so paste only the ones for your case. First see where `upstream` points (this only reads):
+
+```bash
+git remote get-url upstream
+```
+
+**1. It prints a fork you keep on purpose.** Do not repoint it, and do not write `.brainia-update.local` yet (if you already did, delete the `BRAINIA_REMOTE_*` lines it holds for now). First read the fork's version, which only reads. If the fork keeps brainia at its root, use `upstream/main:BRAINIA-VERSION`:
+
+```bash
+git fetch upstream main
+git show upstream/main:brainia/BRAINIA-VERSION
+```
+
+**1a. It prints 5.4.1 or later.** The fork can serve the update. Tell the updater about it in `.brainia-update.local` (see the top of `brainia-update.sh`), with the fork's URL and its prefix (`brainia/`, or an empty string for a fork whose root is brainia), then take the new script from the fork (use your prefix in the path; the script replaces the old one only if the extraction worked) and update:
+
+```bash
+cat >> .brainia-update.local <<'EOF'
+BRAINIA_REMOTE_URL="<your fork's URL>"
+BRAINIA_REMOTE_PATH_PREFIX="brainia/"
+EOF
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
+```
+
+**1b. It prints an older version, or either command failed** (the fork has no brainia, or no `main`). The fork cannot serve this update, and using it would give you the old script and overwrite your starters. Run this one update from buistack instead, without touching `upstream` and with no `.brainia-update.local`: it takes the script from buistack with a one-off fetch, then updates through a second remote named `buistack` that it adds.
+
+```bash
+git fetch https://github.com/builes-carlos/buistack.git main
+git show FETCH_HEAD:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+BRAINIA_REMOTE_NAME=buistack BRAINIA_REMOTE_URL=https://github.com/builes-carlos/buistack.git \
+  BRAINIA_REMOTE_PATH_PREFIX=brainia/ bash brainia-update.sh --force
+```
+
+Until the fork is current, write a `.brainia-update.local` pointing at buistack, so a later plain `bash brainia-update.sh` or `/update-brainia` updates from buistack (the script also refuses to apply an upstream whose version is older than yours, and says so):
+
+```bash
+cat >> .brainia-update.local <<'EOF'
+BRAINIA_REMOTE_NAME="buistack"
+BRAINIA_REMOTE_URL="https://github.com/builes-carlos/buistack.git"
+BRAINIA_REMOTE_PATH_PREFIX="brainia/"
+EOF
+```
+
+The lines are appended, so what you already had in the file stays, and a later line wins over an earlier one: once the fork is current, delete these three lines to go back to it.
+
+Then bring your fork up to date with buistack's `brainia/` folder, and once it holds 5.4.1 or later replace that file with the one of case 1a and, if you want, `git remote remove buistack`.
+
+**2. It prints "No such remote".** Add buistack:
+
+```bash
+git remote add upstream https://github.com/builes-carlos/buistack.git
+```
+
+**3. It prints another URL that you do not keep on purpose** (the COG repository, for example). Repoint it:
+
+```bash
+git remote set-url upstream https://github.com/builes-carlos/buistack.git
+```
+
+**4. It already prints `https://github.com/builes-carlos/buistack.git`.** Change nothing.
+
+**For cases 2, 3 and 4,** get the new script. It is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was:
+
+```bash
+git fetch upstream main
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+```
+
+**Then, in every case,** update as usual:
+
+```bash
+bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
+```
+
+If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`. Restore them from the oldest backup of each, because if the old script ran more than once the newer backups already hold overwritten content:
+
+```bash
+ts=$(date +%Y%m%d-%H%M%S)
+for f in .gitignore vault/fronts/people/README.md 06-templates/people-profile-template.md; do
+  cp "$f" "$f.pre-restore-$ts"
+  cp "$(ls -1 "$f".backup-* | head -n 1)" "$f"
+done
+```
+
+Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so nothing you wrote after the old update is lost.
 
 ### What Gets Updated vs What Doesn't
 
@@ -554,16 +656,19 @@ git add -A && git commit -m "Update COG framework to v$(cat BRAINIA-VERSION)"
 | Skills (`.claude/skills/`, `.kiro/powers/`, `.gemini/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
 | Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
 | Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
-| Config (`.gitignore`, `.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
+| Config (`.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
 | Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
 | | `vault/map.md` (your project map) |
 | | `06-templates/` (your templates) |
+| | `.gitignore` (you edit it) |
+
+The `vault/` skeleton, `06-templates/`, `.gitignore`, `TO-DO.md` and `.github/FUNDING.yml` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release therefore reaches new instances only; an existing instance keeps what it has.
 
 ### Checking Your Version
 
 ```bash
 cat BRAINIA-VERSION
-# or ask any agent: "What version of COG am I running?"
+# or ask any agent: "What version of brainia am I running?"
 ```
 
 ## Getting Help

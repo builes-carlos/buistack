@@ -3,6 +3,80 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.4.1] - 2026-12-11
+
+### update-brainia drives the update script instead of redoing it
+
+- **The update-brainia skill (and its Gemini and Kiro ports) did not work inside buistack.**
+  It added the original COG repository as `upstream` and read every file at the root of
+  that repository, so in buistack, where brainia is the `brainia/` folder, it failed at the
+  version check; and it stopped whenever versions matched. 5.4.0 said the skill brought the
+  new `docs/` pages; inside buistack it never could. The skill now runs
+  `brainia-update.sh` (`--check`, `--dry-run`, then `--force` or the interactive mode),
+  which resolves the remote and the `brainia/` prefix and compares every framework file,
+  not only the version.
+- **An instance whose `upstream` points at the COG repository** (set by the old skill) gets
+  told so, and how to move it, before anything else.
+- **`brainia-update.sh` is executable in git.** It was stored as `100644`, so
+  `./brainia-update.sh`, as every doc writes it, failed on a fresh clone with
+  "Permission denied". The same for `scripts/validate-agent-surface.sh`. An update rewrites a
+  file's contents but keeps its local mode, so an existing instance keeps both as 644: the
+  skill calls `bash brainia-update.sh`, and the script now runs the validator through `bash`
+  instead of skipping it as "not found".
+- **Every doc and message now says `bash brainia-update.sh` and
+  `bash scripts/validate-agent-surface.sh`,** not `./`. An instance made before 5.4.1 keeps
+  both files as 644, so `./` fails there with "Permission denied". (The 5.4.0 and older
+  entries keep the old form as history.)
+- **`brainia-update.sh` repairs the mode itself.** At start it makes itself and the
+  validator executable if they are not, silently and without ever failing on it, and an
+  updated file is made executable when upstream stores it as `100755`.
+- **The version check sees files removed from `FRAMEWORK_FILES`.** It read the list from the
+  working tree only, so a change that edited a shipped file and dropped it from the list in
+  the same commit needed no bump. It now uses the union of the list at the base commit and
+  in the working tree.
+- **`SETUP.md` Method 3 (manual git)** still taught the COG way, with the COG remote and
+  root-level paths. It now reads each file at `brainia/<file>` in buistack.
+- **`FRAMEWORK_FILES` was incomplete and stale.** It lacked `scripts/front.py`, the three
+  `scripts/check_*.py`, `.surface-provenance.json`, `hooks/test_*.py`, `global-hooks/README.md`
+  and every front pack and profile under `fronts/`, so a change to them reached no
+  instance and never asked for a version bump; and it named seven work-front skills that
+  moved to `fronts/work/skills/` and `.github/MARKETPLACE.md`, which do not exist. It is now
+  exactly the tracked files minus an explicit exclusion list.
+- **New gate check, `scripts/check_framework_files.py`.** Fails when `FRAMEWORK_FILES`
+  names an untracked file, or a tracked file is neither listed nor excluded by exact path
+  (with its reason) in the check. A new file, even under `vault/`, fails until classified.
+- **The version check counts everything `install.py` ships,** starters included (the
+  vault skeleton, `06-templates/`, `.gitignore`, `TO-DO.md`, `.github/FUNDING.yml`), not only
+  `FRAMEWORK_FILES`. Editing the mentor charter without a bump used to pass.
+- **Starters are never updated.** `vault/fronts/people/README.md`,
+  `06-templates/people-profile-template.md` and `.gitignore` were in `FRAMEWORK_FILES`
+  although the docs promise `vault/fronts/`, `06-templates/` and your `.gitignore` are never
+  touched. They are starters now: copied once into a new instance, yours afterwards, so a
+  change to one reaches new instances only. `SETUP.md`, `docs/` and the script say so.
+- **README no longer promises approval for every overwrite.** It describes both paths:
+  `--force` backs up each replaced file, interactive mode asks per file.
+- **Updating from a version before 5.4.1.** Such an instance runs its first update with its
+  own old script and list, so `--force` overwrites `.gitignore`, `vault/fronts/people/README.md`
+  and `06-templates/people-profile-template.md` (leaving `.backup-<timestamp>` copies) and prints
+  "Validator not found". Do not ask the agent first: its old skill adds the COG repository as
+  `upstream`. The steps are in the "Updating from a version before 5.4.1" section of
+  `SETUP.md`: point `upstream` at buistack if it points anywhere else, replace the script
+  only after the new one was extracted successfully (a failed fetch leaves the old script
+  intact), then update as usual; if already updated, restore the three files from the
+  oldest `.backup-<timestamp>` of each.
+- **`brainia-update.sh` refuses to downgrade.** In every mode it stops, changing nothing, when
+  the upstream `BRAINIA-VERSION` is lower than the instance's (compared number by number), and
+  names the remote URL, both versions and the next step: bring that fork up to date, or point
+  `.brainia-update.local` at buistack. A stale fork would otherwise replace every file, the script
+  included, with older ones. There is no override flag: a deliberate downgrade is a manual
+  `git show`.
+- **`SETUP.md` and the README FAQ agree** on what each update path backs up: `--force` backs
+  up every replaced file, interactive mode only on `b`.
+- **`SETUP.md` "Keeping COG Updated"** and the README (its heading and the "Update COG"
+  trigger phrase) now say brainia.
+- **When the upstream version cannot be read,** the script names the path and remote it
+  tried instead of blaming the connection.
+
 ## [5.4.0] - 2026-12-11
 
 ### The always-loaded instructions fit in 770 words

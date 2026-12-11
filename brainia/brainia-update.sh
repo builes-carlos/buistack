@@ -3,12 +3,12 @@
 # Safely updates framework files (skills, docs, scripts) without touching your personal content.
 #
 # Usage:
-#   ./brainia-update.sh            Interactive update
-#   ./brainia-update.sh --check    Check for available updates (no changes)
-#   ./brainia-update.sh --dry-run  Show what would change (no changes)
-#   ./brainia-update.sh --force    Update all framework files without prompting
-#   ./brainia-update.sh --validate Run packaging validator only
-#   ./brainia-update.sh --help     Show this help message
+#   bash brainia-update.sh            Interactive update
+#   bash brainia-update.sh --check    Check for available updates (no changes)
+#   bash brainia-update.sh --dry-run  Show what would change (no changes)
+#   bash brainia-update.sh --force    Update all framework files without prompting
+#   bash brainia-update.sh --validate Run packaging validator only
+#   bash brainia-update.sh --help     Show this help message
 
 set -euo pipefail
 
@@ -40,6 +40,13 @@ if [ ! -f "BRAINIA-VERSION" ]; then
   exit 1
 fi
 
+# Instances made before 5.4.1 hold these two as mode 644, so `./` on them fails with
+# "Permission denied". Best effort and silent: a read-only checkout must not stop the update.
+for _f in brainia-update.sh scripts/validate-agent-surface.sh; do
+  if [ -f "$_f" ] && [ ! -x "$_f" ]; then chmod +x "$_f" 2>/dev/null || true; fi
+done
+unset _f
+
 REMOTE_NAME="${BRAINIA_REMOTE_NAME:-upstream}"
 REMOTE_URL="${BRAINIA_REMOTE_URL:-https://github.com/builes-carlos/buistack.git}"
 BRANCH="${BRAINIA_BRANCH:-main}"
@@ -59,7 +66,10 @@ remote_path() {
   echo "${REMOTE_PATH_PREFIX}${1}"
 }
 
-# Framework files — these are safe to overwrite (your content is never in this list)
+# Framework files — these are safe to overwrite (your content is never in this list).
+# This is exactly every file tracked under brainia/ that install.py ships, minus the
+# exclusions documented in scripts/check_framework_files.py (starters a new instance gets
+# once and then owns, and repository-only files). CI fails when the two disagree.
 FRAMEWORK_FILES=(
   # Core docs
   "README.md"
@@ -76,8 +86,13 @@ FRAMEWORK_FILES=(
   "docs/vault-structure.md"
   "docs/workers.md"
   "docs/configuration.md"
-  ".github/MARKETPLACE.md"
+  "global-hooks/README.md"
   "scripts/validate-agent-surface.sh"
+  "scripts/check_surface_provenance.py"
+  "scripts/check_version_bump.py"
+  "scripts/check_framework_files.py"
+  "scripts/front.py"
+  ".surface-provenance.json"
 
   # Claude Code skills
   ".claude/skills/onboarding/SKILL.md"
@@ -87,22 +102,38 @@ FRAMEWORK_FILES=(
   ".claude/skills/knowledge-consolidation/SKILL.md"
   ".claude/skills/url-dump/SKILL.md"
   ".claude/skills/update-brainia/SKILL.md"
-  ".claude/skills/team-brief/SKILL.md"
   ".claude/skills/comprehensive-analysis/SKILL.md"
   ".claude/skills/meeting-transcript/SKILL.md"
   ".claude/skills/auto-research/SKILL.md"
   ".claude/skills/front-sync/SKILL.md"
   ".claude/skills/scout/SKILL.md"
-  ".claude/skills/create-user-story/SKILL.md"
-  ".claude/skills/generate-prd/SKILL.md"
-  ".claude/skills/generate-release-notes/SKILL.md"
-  ".claude/skills/export-open-issues/SKILL.md"
-  ".claude/skills/publish-to-confluence/SKILL.md"
-  ".claude/skills/update-knowledge-base/SKILL.md"
 
-  # Front pack templates
+  # Front packs, their profiles, and the skills a front owns (staged under fronts/<id>/skills/)
   "fronts/_template.md"
   "fronts/_profile-template.md"
+  "fronts/biz.md"
+  "fronts/career.md"
+  "fronts/code.md"
+  "fronts/code/profiles/engineer.md"
+  "fronts/code/profiles/engineering-lead.md"
+  "fronts/finances.md"
+  "fronts/health.md"
+  "fronts/learning.md"
+  "fronts/people.md"
+  "fronts/personal.md"
+  "fronts/strategy.md"
+  "fronts/work.md"
+  "fronts/work/profiles/designer.md"
+  "fronts/work/profiles/founder.md"
+  "fronts/work/profiles/marketer.md"
+  "fronts/work/profiles/product-manager.md"
+  "fronts/work/skills/create-user-story/SKILL.md"
+  "fronts/work/skills/export-open-issues/SKILL.md"
+  "fronts/work/skills/generate-prd/SKILL.md"
+  "fronts/work/skills/generate-release-notes/SKILL.md"
+  "fronts/work/skills/publish-to-confluence/SKILL.md"
+  "fronts/work/skills/team-brief/SKILL.md"
+  "fronts/work/skills/update-knowledge-base/SKILL.md"
 
   # Worker agents
   ".claude/agents/worker-data-collector.md"
@@ -112,10 +143,6 @@ FRAMEWORK_FILES=(
   ".claude/agents/worker-executor.md"
   ".claude/agents/worker-publisher.md"
   ".claude/agents/brief-people-updater.md"
-
-  # People CRM
-  "vault/fronts/people/README.md"
-  "06-templates/people-profile-template.md"
 
   # Framework config
   "CLAUDE.md"
@@ -129,6 +156,8 @@ FRAMEWORK_FILES=(
 
   # Vault write guard (Claude Code; the instance registers it in its own .claude/settings.json)
   "hooks/guard-vault-writes.py"
+  "hooks/test_guard_vault_writes.py"
+  "hooks/test_install.py"
 
   # Kiro powers
   ".kiro/powers/brainia-onboarding/POWER.md"
@@ -160,9 +189,6 @@ FRAMEWORK_FILES=(
   ".cursor-plugin/plugin.json"
   ".cursorrules"
   "marketplace-entry.json"
-
-  # Git infrastructure
-  ".gitignore"
 )
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -188,20 +214,21 @@ Updates framework files (skills, docs, scripts) from the official upstream
 .brainia-update.local in SETUP.md.
 
 Usage:
-  ./brainia-update.sh            Interactive update (prompts per file)
-  ./brainia-update.sh --check    Check for available updates (no changes)
-  ./brainia-update.sh --dry-run  Show what would change (no changes)
-  ./brainia-update.sh --force    Update all framework files without prompting
-  ./brainia-update.sh --validate Run packaging validator only
-  ./brainia-update.sh --help     Show this help message
+  bash brainia-update.sh            Interactive update (prompts per file)
+  bash brainia-update.sh --check    Check for available updates (no changes)
+  bash brainia-update.sh --dry-run  Show what would change (no changes)
+  bash brainia-update.sh --force    Update all framework files without prompting
+  bash brainia-update.sh --validate Run packaging validator only
+  bash brainia-update.sh --help     Show this help message
 
 How it works:
   1. Adds/fetches the upstream remote (upstream)
   2. Compares each framework file against the upstream version
   3. Offers to update changed files (interactive mode) or updates all (--force)
-  4. Warns if your working tree is already dirty before replacing framework files
-  5. Runs the packaging validator after updates when available
-  6. Your content folders (me, inbox, projects, fronts, cross, map.md) are NEVER modified
+  4. Refuses, changing nothing, if upstream's version is older than yours (a stale fork)
+  5. Warns if your working tree is already dirty before replacing framework files
+  6. Runs the packaging validator after updates when available
+  7. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified
 
 Safe to run anytime — your notes, profiles, and braindumps are never touched.
 EOF
@@ -236,6 +263,19 @@ upstream_version() {
   git show "${REMOTE_NAME}/${BRANCH}:$(remote_path "$VERSION_FILE")" 2>/dev/null | tr -d '[:space:]' || echo "unknown"
 }
 
+# True when dotted version $1 is lower than $2, compared number by number (5.10.0 > 5.9.0).
+# A version that is not dotted digits is never "lower": the caller treats it as unknown.
+version_lt() {
+  local IFS=. a b i
+  [[ "$1" =~ ^[0-9]+(\.[0-9]+)*$ && "$2" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  read -ra a <<<"$1"; read -ra b <<<"$2"
+  for i in 0 1 2 3; do
+    (( 10#${a[i]:-0} < 10#${b[i]:-0} )) && return 0
+    (( 10#${a[i]:-0} > 10#${b[i]:-0} )) && return 1
+  done
+  return 1
+}
+
 # ── Diff a single file ──────────────────────────────────────────────
 file_has_changes() {
   local file="$1"
@@ -258,6 +298,10 @@ update_file() {
   dir=$(dirname "$file")
   [[ "$dir" != "." ]] && mkdir -p "$dir"
   git show "${REMOTE_NAME}/${BRANCH}:$(remote_path "$file")" > "$file" 2>/dev/null
+  # `>` keeps the local mode, and the upstream mode is lost. Carry the executable bit over.
+  if git ls-tree "${REMOTE_NAME}/${BRANCH}" -- "$(remote_path "$file")" 2>/dev/null | grep -q '^100755 '; then
+    chmod +x "$file" 2>/dev/null || true
+  fi
 }
 
 # ── Backup a file before overwriting ─────────────────────────────────
@@ -283,10 +327,12 @@ warn_if_dirty() {
 }
 
 run_validator() {
-  if [[ -x "$VALIDATOR_SCRIPT" ]]; then
+  # Run through bash, not as an executable: an update rewrites a file's contents but keeps
+  # its local mode, so an instance holding the validator as 644 would skip it forever.
+  if [[ -f "$VALIDATOR_SCRIPT" ]]; then
     echo ""
     info "Running ${BOLD}${VALIDATOR_SCRIPT}${RESET}..."
-    if "$VALIDATOR_SCRIPT"; then
+    if bash "$VALIDATOR_SCRIPT"; then
       ok "Packaging validation passed"
       return 0
     else
@@ -338,7 +384,7 @@ main() {
 
   # Sanity check — are we in a git repo?
   if ! git rev-parse --is-inside-work-tree &>/dev/null; then
-    err "Not inside a git repository. Clone buistack and run this from its brainia folder."
+    err "Not inside a git repository. In an instance made by install.py, run git init and commit once (the installer never runs git); in a clone of buistack, run this from its brainia folder."
     exit 1
   fi
 
@@ -348,7 +394,7 @@ main() {
   fi
 
   echo ""
-  echo -e "${BOLD}COG Upstream Update${RESET}"
+  echo -e "${BOLD}Brainia Upstream Update${RESET}"
   echo -e "─────────────────────"
   echo ""
 
@@ -368,7 +414,19 @@ main() {
   fi
 
   if [[ "$uv" == "unknown" ]]; then
-    err "Could not read upstream version. Check your internet connection."
+    err "Could not read $(remote_path "$VERSION_FILE") at ${REMOTE_NAME}/${BRANCH} ($(git remote get-url "$REMOTE_NAME" 2>/dev/null))."
+    err "Either the fetch failed (check your connection) or that repository does not hold brainia at that path (see .brainia-update.local)."
+    exit 1
+  fi
+
+  # An upstream older than this instance would replace its files, this script included,
+  # with older ones (a fork kept at 5.4.0 after the instance reached 5.4.1, say). Refuse in
+  # every mode and say what to do; there is no override, because a deliberate downgrade is
+  # a manual `git show <remote>/<branch>:<path> > <file>`, not something a routine run
+  # (or an agent) should be able to do.
+  if version_lt "$uv" "$lv"; then
+    err "Refusing to update: ${REMOTE_NAME}/${BRANCH} ($(git remote get-url "$REMOTE_NAME" 2>/dev/null)) holds brainia ${uv}, older than this instance (${lv}). Applying it would downgrade every framework file, this script included. Nothing was changed."
+    err "Next step: bring that repository up to date with buistack's brainia/ folder, or point .brainia-update.local at buistack (BRAINIA_REMOTE_URL=\"https://github.com/builes-carlos/buistack.git\", BRAINIA_REMOTE_PATH_PREFIX=\"brainia/\")."
     exit 1
   fi
 
@@ -407,7 +465,7 @@ main() {
       for f in "${new_files[@]}"; do echo "  + $f"; done
     fi
     echo ""
-    info "Run ${BOLD}./brainia-update.sh${RESET} to update, or ${BOLD}./brainia-update.sh --dry-run${RESET} to preview."
+    info "Run ${BOLD}bash brainia-update.sh${RESET} to update, or ${BOLD}bash brainia-update.sh --dry-run${RESET} to preview."
     warn_if_migration_pending "$uv" preview
     exit 0
   fi
@@ -425,7 +483,7 @@ main() {
       for f in "${new_files[@]}"; do echo "  + $f"; done
     fi
     echo ""
-    info "Run ${BOLD}./brainia-update.sh --force${RESET} to apply all, or ${BOLD}./brainia-update.sh${RESET} for interactive mode."
+    info "Run ${BOLD}bash brainia-update.sh --force${RESET} to apply all, or ${BOLD}bash brainia-update.sh${RESET} for interactive mode."
     warn_if_migration_pending "$uv" preview
     exit 0
   fi
@@ -525,7 +583,7 @@ main() {
   if [[ $updated -gt 0 ]]; then
     run_validator || true
     info "Review changes with ${BOLD}git diff${RESET}, then commit when ready:"
-    echo "  git add -A && git commit -m \"Update COG framework to v${uv}\""
+    echo "  git add -A && git commit -m \"Update brainia framework to v${uv}\""
   fi
   warn_if_migration_pending "$uv"
 }

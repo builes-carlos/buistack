@@ -1,13 +1,14 @@
 ---
 name: "brainia-update"
 displayName: "Brainia Update"
-description: "Check for and apply upstream COG framework updates without touching personal content"
+description: "Check for and apply upstream brainia framework updates without touching personal content"
 keywords: ["update Brainia", "check updates", "new version", "upgrade Brainia", "latest Brainia", "update skills"]
 ---
 
 # Brainia Update Power
 
-Check for and apply upstream COG framework updates (skills, docs, scripts) without touching your personal content.
+Bring the instance's framework files (skills, docs, scripts) up to date from upstream without
+touching personal content.
 
 ## When This Power Activates
 
@@ -17,53 +18,61 @@ Check for and apply upstream COG framework updates (skills, docs, scripts) witho
 
 ## Update Steps
 
-### 1. Check Current Version
-Read `BRAINIA-VERSION` in the vault root to determine the local version.
+Run everything from the instance folder, the one that holds `BRAINIA-VERSION`. The work is
+done by `brainia-update.sh`; this procedure drives it and talks to the user. Do not redo it with
+your own git commands: the script knows where brainia lives in the upstream repository
+(`brainia/` inside buistack by default, or whatever `.brainia-update.local` says) and it
+compares every framework file, not just the version number.
 
-### 2. Fetch Upstream
+### 1. Check
 ```bash
-git remote get-url upstream 2>/dev/null || \
-  git remote add upstream https://github.com/huytieu/COG-second-brain.git
-git fetch upstream main --quiet
+bash brainia-update.sh --check
 ```
+- Nothing to update: say the instance is up to date and stop.
+- "Not inside a git repository": an instance needs `git init` and a first commit, once (the
+  installer never runs git). Tell the user, and stop.
+- "Remote upstream already points at ...": the instance was set up against another
+  repository (older versions of this procedure pointed it at the original COG repo). Ask the
+  user, and if they agree move it with the exact command the warning prints, then check
+  again.
+- Any other error: report it as printed.
 
-### 3. Compare Versions
+### 2. Preview
 ```bash
-cat BRAINIA-VERSION                           # local
-git show upstream/main:BRAINIA-VERSION    # upstream
+bash brainia-update.sh --dry-run
 ```
+Show the user the files that would be updated and created.
 
-If versions match, report that everything is up to date.
+### 3. Ask
+Two ways to apply, and the user chooses:
+- **All at once.** Every file the script replaces is first copied to
+  `<file>.backup-<timestamp>`, so a customized file is never lost.
+- **File by file.** The script's interactive mode asks about each file and needs a terminal,
+  so the user runs `bash brainia-update.sh` themselves.
 
-### 4. Review Changed Files
-Compare each framework file (skills, docs, scripts) against upstream. Framework files are safe to update — they never contain user content.
-
-For each changed file, offer the user:
-- **Update**: Replace with upstream version
-- **Skip**: Keep the current local version
-- **Backup + update**: Save a `.backup-YYYYMMDD` copy, then update
-
-### 5. Apply Updates
+### 4. Apply
+For all at once:
 ```bash
-git checkout upstream/main -- <file>
+bash brainia-update.sh --force
 ```
+It runs the packaging validator afterwards and says whether it passed. If the script prints a
+migration notice, relay it.
 
-### 6. Summarize
-Report the new version, list updated files, and suggest committing:
-```
-git add -A && git commit -m "Update COG framework to v<version>"
-```
-
-## Shell Script Alternative
-Users can also update without an AI agent:
+### 5. Summarize
+Report the new version (`cat BRAINIA-VERSION`) and the files updated. Every replaced file left
+a `.backup-<timestamp>` copy; the ones that matter are those of files the user had customized,
+so ask which those were before they delete the backups. Then suggest committing:
 ```bash
-./brainia-update.sh           # Interactive
-./brainia-update.sh --check   # Check only
-./brainia-update.sh --dry-run # Preview
-./brainia-update.sh --force   # Update all
+git add -A && git commit -m "Update brainia framework to v<version>"
 ```
 
-## Safety
-- Content folders (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`) are NEVER touched
-- Uses surgical `git checkout` — no merge conflicts possible
-- Backs up customized files before overwriting
+## Pointing at another upstream
+To update from a fork, or from a repository where brainia sits at the root, create a
+gitignored `.brainia-update.local` next to the script (`BRAINIA_REMOTE_URL`,
+`BRAINIA_REMOTE_PATH_PREFIX`; the script's header has an example). Never edit the script for
+it: the script is itself a framework file and an update would undo the edit.
+
+## What is never touched
+Content: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`,
+`vault/map.md`. Only the files listed in `FRAMEWORK_FILES` inside `brainia-update.sh` are
+updated, and that list is the definition of a framework file.
