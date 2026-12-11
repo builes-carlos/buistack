@@ -558,19 +558,66 @@ Methods 1 and 2 do this for every changed framework file, so prefer them. There 
 
 ### Updating from a version before 5.4.1
 
-An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Check where `upstream` points: the old skill added the original COG repository under that name, and fetching from it would not find the new script.
+An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Do not ask the agent yet: the old skill adds the original COG repository under the name `upstream`, and fetching from it would not find the new script.
+
+Each block below does one thing, so paste only the ones for your case. First see where `upstream` points (this only reads):
 
 ```bash
-git remote get-url upstream    # must print https://github.com/builes-carlos/buistack.git, or "No such remote"
-git remote add upstream https://github.com/builes-carlos/buistack.git        # if there was no upstream
-git remote set-url upstream https://github.com/builes-carlos/buistack.git    # if it printed any other URL
+git remote get-url upstream
+```
+
+**1. It prints a fork you keep on purpose.** Do not repoint it. Tell the updater about the fork in `.brainia-update.local` (see the top of `brainia-update.sh`), with the fork's own URL, and `brainia/` as the prefix, or an empty prefix if the fork's root is brainia itself:
+
+```bash
+cat >> .brainia-update.local <<'EOF'
+BRAINIA_REMOTE_URL="<your fork's URL>"
+BRAINIA_REMOTE_PATH_PREFIX="brainia/"
+EOF
+```
+
+Then get the new script, from the fork if it already has it (use your prefix in the path):
+
+```bash
 git fetch upstream main
 git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
   && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
-bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
 ```
 
-If `upstream` points at a fork you keep on purpose, do not repoint it: leave it, and set `BRAINIA_REMOTE_URL` (and `BRAINIA_REMOTE_PATH_PREFIX`) in `.brainia-update.local` to that fork instead (see the top of `brainia-update.sh`). The script is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was.
+or, if the fork does not have it, from buistack with a one-off fetch that touches no remote:
+
+```bash
+git fetch https://github.com/builes-carlos/buistack.git main
+git show FETCH_HEAD:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+```
+
+**2. It prints "No such remote".** Add buistack:
+
+```bash
+git remote add upstream https://github.com/builes-carlos/buistack.git
+```
+
+**3. It prints another URL that you do not keep on purpose** (the COG repository, for example). Repoint it:
+
+```bash
+git remote set-url upstream https://github.com/builes-carlos/buistack.git
+```
+
+**4. It already prints `https://github.com/builes-carlos/buistack.git`.** Change nothing.
+
+**For cases 2, 3 and 4,** get the new script. It is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was:
+
+```bash
+git fetch upstream main
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
+  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+```
+
+**Then, in every case,** update as usual:
+
+```bash
+bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
+```
 
 If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`. Restore them from the oldest backup of each, because if the old script ran more than once the newer backups already hold overwritten content:
 
