@@ -116,6 +116,68 @@ responda bien si se leyó el padre.
 | P12 | Entidades que cruzan frentes (personas, organizaciones, clientes, conceptos). Un árbol es una jerarquía y una entidad pertenece a varios frentes. **Lo que ya existe:** para personas, una ficha canónica en `vault/fronts/people/` y la regla de que las notas de un proyecto enlazan a la ficha en vez de repetirla (`AGENTS.md`). Para organizaciones, solo notas `competitive-<company-slug>.md` por proyecto y limitadas a la lista de vigilancia. `vault/cross/` recibe patrones, marcos consolidados y hallazgos por stack, no entidades. La comprobación de si una persona existe es por nombre de archivo (`<firstname-lastname>.md`), sin alias: dos personas homónimas se fusionan y dos grafías de una misma persona se duplican | Generalizar la regla que ya existe para personas: una nota canónica por entidad con tipo y alias; resolución por nombre o alias antes de crear; un índice de entidades que el asistente lea sin Obsidian; una revisión periódica de duplicados y menciones sin enlazar. Depende de P9 |
 | P13 | Fichas de personas. **La creación automática ya existe:** el agente `brief-people-updater` crea o actualiza fichas tras los team briefs y el procesamiento de reuniones, y las fichas suben de nivel solas según el número de menciones (1 mención: esbozo; 3 o más: moderada; 8 o más o reunión directa: completa). Tiene límites explícitos: no sobrescribir, sin información privada, sin juicios negativos, "nada que no compartirías con la persona", y cada observación lleva fuente y confianza. `braindump` no crea fichas de personas. Lo que falta es decidir qué hace el modo ligero | En el modo ligero, apagado por defecto. Si se activa, el asistente propone y el usuario confirma, como ya hace `front-sync` con sus promociones. Las fichas de terceros de los que se guardan datos sensibles quedan fuera, tal como dice ya `AGENTS.md` para registros de pacientes |
 | P14 | Frontera de escritura y puntero del contenedor. El onboarding no escribe el `AGENTS.md` de la raíz del contenedor que dice dónde está el vault: lo añade el usuario a mano. Una sesión de brainia solo puede escribir dentro de `vault/`, con un hook que solo existe en Claude Code. Brainia nombra su propio hueco conocido: un agente sin archivo de instrucciones local que cargue solo no tiene sitio cargado y no versionado. Es el caso del asistente conectado a un Drive | Para "doy el link y funciona", el puntero de la raíz tiene que poder crearlo el agente. Decidir qué puede escribir y dónde en el modo ligero, y reconocer que sin hook la frontera es solo instrucción |
+| P15 | Actualizaciones sin git. Hoy la instancia es una copia del framework y se actualiza con `brainia-update.sh` (bash, git y red) o con `update-brainia`, que también usa git. Un usuario del modo ligero, sin shell, no puede recibir mejoras | Sin decidir. Opciones: que el modo ligero no sea una copia sino un puntero al framework; o aceptar que se actualiza volviendo a pedirle al agente que regenere desde el repo. Decidir junto con P2 |
+| P16 | Higiene previa: las incoherencias y el residuo de COG de la sección "Hallazgos" (URL de upstream, lista de archivos de la skill de actualización, ejemplos con nombres concretos, marcadores `[CUSTOMIZE]`) | Arreglarlas antes de presentar brainia a nadie más. Son cambios pequeños y de texto en su mayoría |
+
+## Hallazgos de la lectura completa de brainia
+
+Resultado de leer las skills y los archivos de instalación enteros. Cada punto dice si
+lo comprobé yo en el código o si es lo que reportó un agente de lectura y no lo he
+contrastado.
+
+**Entidades**
+- Ninguna skill resuelve entidades. La comprobación de existencia es por nombre de archivo
+  (fichas de personas), por búsqueda de texto (`scout`, por dominio o nombre de
+  herramienta) o no está especificada (frameworks, marcadores y notas relacionadas en
+  `knowledge-consolidation` y `url-dump`). Reportado por agentes.
+- `meeting-transcript` guarda los participantes como nombres en texto plano y no enlaza ni
+  crea fichas. Comprobado: no contiene ninguna referencia a `people` ni a
+  `brief-people-updater`. Pero `AGENTS.md` lista a ese agente como llamado "tras el
+  procesamiento de reuniones": la documentación dice más que el código.
+- Las fichas de personas se encuentran solo por la convención `<nombre>-<apellido>.md`;
+  no hay índice ni búsqueda. Comprobado en `vault/fronts/people/README.md`.
+
+**Obsidian**
+- Ninguna skill necesita el programa. Lo que hay es sintaxis: enlaces `[[...]]`
+  (`knowledge-consolidation`, `braindump`, `url-dump`, `worker-file-ops`) y el formato
+  de tareas con emoji (`braindump`, `daily-brief`, `weekly-checkin`, `url-dump`). Sin
+  Obsidian se leen como texto. Una excepción menor: la comprobación "internal links
+  valid" de `url-dump` no tiene contra qué validar. Reportado por agentes.
+
+**Qué funciona sin shell**
+- Con solo un conector de archivos (más búsqueda web donde haga falta) son viables:
+  `url-dump`, `scout`, `weekly-checkin` (si se le da la fecha) y el núcleo de
+  `meeting-transcript`. Reportado por agentes.
+- Piden shell: `knowledge-consolidation` (fecha, mover archivos a `vault/inbox/archive/`),
+  `update-brainia`, `brainia-update.sh` e `install.py`. `install.py` copia la instancia
+  con una copia de archivos que se podría hacer a mano, pero el hook, la edición de
+  `~/.claude/settings.json` y `git init` no. Comprobado en la cabecera de `install.py`.
+- Registrar el hook `guard-vault-writes.py` no forma parte del instalador. Comprobado
+  (`install.py`, cabecera).
+
+**Incoherencias dentro de brainia** (higiene previa a cualquier rediseño)
+- `SETUP.md` ("Method 3") añade como `upstream` el repo `huytieu/COG-second-brain`; el
+  script de actualización apunta por defecto a buistack. Comprobado.
+- La skill `update-brainia` dice que `06-templates/` es contenido del usuario que nunca se
+  toca, pero `brainia-update.sh` sobrescribe `06-templates/people-profile-template.md` y
+  `vault/fronts/people/README.md`. Comprobado.
+- La lista de archivos de framework de esa skill no incluye `.claude/agents/`, los packs
+  de `fronts/` ni `hooks/`. Comprobado en el extracto leído; `AGENTS.md` dice que se
+  actualizan.
+- El modo equipo de varias skills escribe en el scratchpad, que el hook de frontera de
+  escritura deniega en una sesión del cerebro. `AGENTS.md` lo reconoce ("a skill runs
+  solo"), pero las skills no lo dicen. Reportado por agentes, coherente con lo que leí
+  en `AGENTS.md`.
+- `daily-brief` no lee `MY-INTEGRATIONS.md` aunque `AGENTS.md` pide consultarlo antes de
+  usar integraciones. Reportado por un agente, no comprobado.
+- `SETUP.md` usa `Brain/` y `brainia-<tunombre>` para nombrar lo mismo. Reportado.
+
+**Residuo del autor y de COG** (afecta a que lo use otra persona)
+- `comprehensive-analysis` trae marcadores `[CUSTOMIZE: your-org/your-repo]` y consultas
+  de PostHog y Linear. Comprobado en la lectura parcial.
+- El onboarding usa `Flotti.md` como ejemplo de nota de proyecto. Comprobado.
+- `auto-research` dice "5-7 hilos" y lista 8, incluye un hilo fijo "porque el usuario lo
+  quiere" y ejemplos con productos concretos. Reportado por un agente, no comprobado.
 
 ## Restricciones que no se negocian
 
@@ -149,14 +211,19 @@ responda bien si se leyó el padre.
   actividad de su autor, no adopción.
 - **Cómo organiza gstack, la referencia que se citó.** No se verificó. La idea que sirve
   es la de escaparate y producto, no su estructura literal.
-- **Lo que se leyó de brainia y lo que no.** Leído entero o en las partes relevantes:
-  `onboarding` (hasta la integración de servicios), `front-sync`, `braindump` (clasificación,
-  destino y vigilancia), el agente `brief-people-updater`, las secciones de personas, vault y
-  frontera de escritura de `AGENTS.md`. Solo con búsqueda de términos, sin lectura completa:
-  `knowledge-consolidation`, `daily-brief`, `meeting-transcript`, `weekly-checkin`,
-  `url-dump`, `scout`, `auto-research`, `update-brainia`, `install.py` y `SETUP.md`. Esas
-  búsquedas no encontraron creación de fichas ni resolución de entidades en esas skills,
-  pero una búsqueda no sustituye a leerlas.
+- **Lo que se leyó de brainia y lo que no.**
+  - Leído por mí: `front-sync` entero; `onboarding` hasta la integración de servicios;
+    `braindump` (clasificación, destino y vigilancia); `brief-people-updater`; las
+    secciones de personas, vault y frontera de escritura de `AGENTS.md`; las cabeceras de
+    `install.py` y de `brainia-update.sh`.
+  - Leído entero por agentes (reportes, con las citas contrastadas solo en parte, ver
+    "Hallazgos"): `knowledge-consolidation`, `weekly-checkin`, `daily-brief`, `url-dump`,
+    `scout`, `auto-research`, `meeting-transcript`, `update-brainia`, `install.py`,
+    `SETUP.md`, `brainia-update.sh`, `guard-vault-writes.py`, el instalador global, los
+    README de vault y de personas, la plantilla de frente y de persona.
+  - Sin leer: el resto del `onboarding` (desde la integración de servicios) y del
+    `braindump`; `comprehensive-analysis`; `guard-bulk-extraction.py`; los tests de hooks;
+    las adaptaciones de Gemini, Kiro y Cursor; las skills de harnessing y de devaing.
 - **Qué hizo exactamente el usuario del caso con la entrevista.** La skill
   `office-hours` evalúa ideas y no está pensada para diagnosticar un negocio que ya
   existe. Falta ver el contenido de lo que produjo para saber qué replicar.
@@ -189,4 +256,10 @@ responda bien si se leyó el padre.
   es por nombre de archivo sin alias (P12); el grill choca con el diseño mínimo del
   onboarding (P7); Obsidian aparece en más sitios (P11); y el puntero de la raíz del
   contenedor no lo escribe el onboarding (P14).
+- Lectura completa de las skills y de la instalación de brainia, repartida en tres
+  agentes con preguntas abiertas. Se añadió la sección "Hallazgos", con cada punto
+  marcado como comprobado o reportado. Lo más relevante para el rediseño: ninguna skill
+  resuelve entidades, Obsidian es solo sintaxis, el modo ligero es viable para captura y
+  revisión pero no para actualizar, y brainia arrastra incoherencias y residuo de su
+  origen (COG) que un usuario nuevo notaría.
 - Sin implementar nada en brainia. Este archivo es lo único creado.
