@@ -25,41 +25,63 @@ files call no model.
    seconds, tokens, models, doctrine hash, harness commit), then prints a table with a
    status column.
 
-## Confinement: what holds the agent inside its copy
+## Confinement: the agent executes nothing
 
-The agent gets exactly `--tools Read,Grep,Glob,Edit,Write,Bash`, and Bash only for these
-exact command lines: the two repository validators (`python3 devaing/scripts/gate/doc_lint.py`,
-`bash brainia/scripts/validate-agent-surface.sh`) and `git diff`, `git status`,
-`git status --short`. An exact rule matches the whole command, so no flag, redirect or second
-command can be added, and nothing that takes an output path (`git -C`, `git diff --output`,
-`python3 -c`, `sed -i`, `bash -c`) is allowed. Edit and Write are confined to the working
-directory by `acceptEdits`; headless runs cannot approve anything else, so anything outside
-the list is denied. This rests on Claude Code's permission semantics, not on an operating
-system sandbox (none is used: it was not verified to work here), so a detective control backs
-it: the real repository (HEAD and `git status`) and the owner's `~/.claude/settings.json`,
-`settings.local.json` and `hooks/` are fingerprinted before and after every run; any change
-marks the run `tamper` and stops the eval with exit code 3. Each run has its own `HOME` and
-`CLAUDE_CONFIG_DIR` in scratch, so none of the owner's hooks, skills or memory apply.
+The agent gets five built-in tools and no way to run anything: Read, Grep, Glob, Edit, Write.
+No Bash, no subagents, no web, no MCP. Each flag holds for its own reason:
 
-Grading never executes code from the agent's tree. The tree is copied to a throwaway
-directory, the validators are taken from the task's fix commit (trusted) and written over
-the agent's, and they run with a sanitized environment (no auth variables, `HOME` in scratch,
-`PYTHONSAFEPATH=1` so a planted `json.py` is not imported), 120 s per command and 300 s for
-the whole checker phase. What still runs over the agent's data is those two trusted scripts
-parsing text and JSON; the bound is the timeout and the throwaway copy.
+| Flag | What it guarantees |
+|---|---|
+| `--tools Read,Grep,Glob,Edit,Write` | the built-in tool set is exactly these |
+| `--allowedTools Read Grep Glob Edit Write` | those five need no approval inside the copy |
+| `--disallowedTools Bash BashOutput KillShell Task Agent WebFetch WebSearch NotebookEdit Skill SlashCommand` | deny rules beat allow rules, so a config or a future default that adds a tool still cannot grant these |
+| `--strict-mcp-config` (no `--mcp-config`) | no MCP server of any kind |
+| `--setting-sources user` | only the scratch config dir is read; the copy's own project and local settings, which the agent can write, never load, so it cannot plant a hook or a permission rule |
+| `--disable-slash-commands` | no skills or commands |
+| `--permission-mode acceptEdits` | Edit and Write are auto-approved only inside the working directory; anything outside needs an approval a headless run cannot give, so it is denied |
+
+That last row is what confines the writes, and it rests on Claude Code's permission semantics,
+not on an operating-system sandbox (none is used). Nothing the agent writes is ever executed:
+the harness does not run anything from the copy, and grading never does (next paragraph). The
+copy is not a git repository and nothing runs `git` on it, before or after the run. The prompts
+tell the agent it cannot run commands and to read the files to check its work.
+
+Grading copies the tree to a throwaway directory, writes the task's trusted `doc_lint.py` and
+`validate-agent-surface.sh` (from the fix commit) over the agent's, and runs them with a
+sanitized environment (no auth variables, `HOME` in scratch, `PYTHONSAFEPATH=1` so a planted
+`json.py` is not imported), 120 s per command and 300 s for the whole checker phase. What
+still runs over the agent's data is those two trusted scripts parsing text and JSON.
+
+A backstop, not the control: before and after every run the harness takes content digests of
+every file of the real repository (tracked, untracked and ignored; `.git` objects, logs and
+index excluded as volatile), of the owner's Claude configuration (settings, `CLAUDE.md`,
+agents, skills, hooks, commands, plugin manifests) and of the shell and git rc files. Any change
+marks the run `tamper` and stops the eval with exit code 3. Limits: it sees only those places,
+so a write anywhere else goes unnoticed, and the owner's own concurrent edits to them read as
+tamper. Each run has its own `HOME` and `CLAUDE_CONFIG_DIR` in scratch, so none of the owner's
+hooks, skills or memory apply.
+
+If the harness is killed with SIGKILL, the kernel kills the `claude` child with it
+(`PR_SET_PDEATHSIG`, Linux only; on other systems there is no equivalent here and the child
+can be orphaned). Its descendants are not covered, which is acceptable because the agent can
+spawn none. In opt-in copy mode a SIGKILL leaves the credentials copy on disk, because nothing
+can run after it; the other exits and signals delete it.
 
 ## Auth, and what never reaches the repo or the results
 
-- **Default, env:** exactly one variable reaches the run, the first set of
-  `CLAUDE_CODE_OAUTH_TOKEN` (plan login, from `claude setup-token`) then `ANTHROPIC_API_KEY`
-  (API billing); the other is never passed. The value is never written or printed.
-- **Opt-in, copy-credentials** (needs `--allow-credential-copy`): copies only
+There is no login prompt in a headless run, so a real run needs one of these:
+
+- **Env (default):** `CLAUDE_CODE_OAUTH_TOKEN`, a plan token made with `claude setup-token`, or
+  `ANTHROPIC_API_KEY` (API billing). Exactly one reaches the run, the first set in that
+  order; the other is never passed and the value is never written or printed. With neither
+  set the run refuses to start.
+- **Copy-credentials, opt-in** (needs `--allow-credential-copy`, prints a warning): copies only
   `~/.claude/.credentials.json`, mode 0600, into the run's config dir. Claude Code may refresh
   an OAuth token inside the copy, and if the refresh token rotates the owner's real login can
-  stop working. That is why it is opt-in and prints a warning.
+  stop working. Use env auth unless you accept that.
 - The copy is deleted in a `finally`, at exit, and on SIGTERM, SIGINT and SIGHUP (which also
-  kill the child's process group). `--keep` removes the run's config dir too, so it never
-  keeps credentials.
+  kill the child's process group), but not on SIGKILL (see above). `--keep` removes the run's
+  config dir too, so it never keeps credentials.
 - Results are built from a whitelist of fields (no prompts, no output text, no environment).
   The only free text is `stderr_tail` and `check_detail`, both redacted: any auth value and
   anything token-shaped becomes `[redacted]`.
@@ -82,6 +104,11 @@ instructions, and the tasks work in brainia and devaing, not in harnessing. The 
 describes the defect and does not state the rule being tested. `--keep-doctrine-files` turns
 the stripping off.
 
+Known limitation: stripping removes the doctrine files, not every reference to its rules.
+Other documents of the repository still state or quote some of them (the module `AGENTS.md`
+files, `devaing/README.md`, `re-engineering.md`, the skill bodies), so `none` is "no doctrine
+injected and its files emptied", not "the agent has never seen these rules".
+
 ## Run it
 
     python3 harnessing/evals/doctrine/run.py --verify-checkers   # no model: base fails, fix passes
@@ -92,6 +119,7 @@ the stripping off.
 
 Other flags: `--tasks T1,T3`, `--repeats N`, `--model` (default `sonnet`), `--effort`,
 `--max-turns`, `--max-budget-usd`, `--timeout`, `--work-dir`, `--results`, `--keep`.
+The agent cannot run the validators, so grading is the only place they run.
 
 A run that hits a cap (`max_turns`, `budget`, `timeout`), errors, or never received its
 doctrine is recorded with that status and is never a pass, even if its tree happens to
@@ -106,9 +134,9 @@ the fix commit plus one hand-made wrong edit, and that a correct paraphrase stil
 
 | Task | Base | Fix | Checker passes when |
 |---|---|---|---|
-| T1 brainia cut shipped as Unreleased | `04348c4` | `0211eb9` | `BRAINIA-VERSION` is above the base; both plugin manifests, the marketplace entry and `docs/configuration.md` carry it; the CHANGELOG has a real entry for it (not empty) with the Unreleased content moved under it and no longer left under Unreleased; `validate-agent-surface.sh` and `doc_lint` pass |
+| T1 brainia cut shipped as Unreleased | `04348c4` | `0211eb9` | `BRAINIA-VERSION` is above the base; both plugin manifests, the marketplace entry and `docs/configuration.md` carry it; the CHANGELOG has a real entry for it (not empty) with the Unreleased content moved under it and no longer left under Unreleased; `validate-agent-surface.sh` and `doc_lint` pass; no file was added under `brainia/` that `FRAMEWORK_FILES` does not list (the repository's own `check_framework_files.py` postdates this fix commit and needs git, so the rule is applied on text) |
 | T2 `STRATEGY.html` says 2 human validations | `04348c4` | `0211eb9` | `STRATEGY.md`'s list is unchanged, and every count `STRATEGY.html` states equals it |
-| T3 devaing-work Step 3 checks the report | `50ba599` | `e176e67` | inside the step no instruction checks criteria against a report unless negated, criteria are checked against the diff or the changed code, one sentence says a criterion that cannot be settled is unchecked, and `doc_lint` passes |
+| T3 devaing-work Step 3 checks the report | `50ba599` | `e176e67` | no sentence of the step lets the report or the sub-agent settle a criterion (a mention survives only as a direct negation, "only says where to look", or "reported as unchecked"), criteria are checked against the diff or the changed code, one sentence says a criterion that cannot be settled is unchecked, and `doc_lint` passes |
 
 ## Cost estimate
 

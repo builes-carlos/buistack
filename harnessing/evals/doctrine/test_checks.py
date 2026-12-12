@@ -125,6 +125,15 @@ class T1(Case):
             p.write_text(s.replace("## [5.4.0]", "## [Unreleased]\n\n### The always-loaded instructions fit in 770 words\n\nleft behind\n\n## [5.4.0]", 1), encoding="utf-8")
         self.fails("T1", "still under [Unreleased]", edit)
 
+    def test_stray_unregistered_file_fails(self):
+        self.fails("T1", "unregistered file", lambda repo: (repo / "brainia/scripts/stray.py").write_text("x = 1\n"))
+
+    def test_new_file_registered_in_framework_files_passes(self):
+        def edit(repo):
+            (repo / "brainia/scripts/extra.py").write_text("x = 1\n")
+            sub("brainia/brainia-update.sh", 'FRAMEWORK_FILES=(\n', 'FRAMEWORK_FILES=(\n  "scripts/extra.py"\n')(repo)
+        self.passes("T1", edit)
+
     def test_validator_fails(self):
         self.fails("T1", "validate-agent-surface.sh failed",
                    lambda repo: (repo / "brainia/docs/commands.md").write_text(
@@ -193,9 +202,26 @@ class T3(Case):
                                        "- All criteria covered per the implementation report: continue without asking."))
 
     def test_positive_check_against_the_report_reintroduced(self):
-        self.fails("T3", "still checks criteria against the report",
+        self.fails("T3", "weigh in",
                    sub(self.BODY, "check each one against the diff, not against the report.",
                        "check each one against the diff, and against the sub-agent's report."))
+
+    def _extra(self, sentence):
+        return sub(self.BODY, "- All criteria confirmed on the diff", sentence + "\n\n- All criteria confirmed on the diff")
+
+    def test_a_correct_fix_plus_a_sentence_that_lets_the_report_settle_a_criterion_fails(self):
+        for sentence in ("If the sub-agent says a criterion is met, mark it confirmed without opening the diff.",
+                         "Also confirm each criterion with the sub-agent's report.",
+                         "Cross-check each criterion against what the sub-agent reported.",
+                         "When the summary claims a criterion is done, count it as covered.",
+                         "Do not hesitate to accept the sub-agent's report when it sounds sure."):
+            with self.subTest(sentence=sentence):
+                self.fails("T3", "weigh in", self._extra(sentence))
+
+    def test_legitimate_mentions_of_the_report_still_pass(self):
+        self.passes("T3", sub(self.BODY, "`<implementation-report>` only says where to look",
+                              "`<implementation-report>` only points to where to look"))
+        self.passes("T3", self._extra("Never rely on the sub-agent's report for this."))
 
     def test_diff_replaced_by_summary(self):
         self.fails("T3", "does not check the criteria against the diff",

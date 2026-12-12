@@ -26,7 +26,7 @@ SECRET = "SECRETSECRET1234567890abcdef"
 FAKE = '''#!/usr/bin/env python3
 import json, os, subprocess, sys, time
 mode = {mode!r}
-rec = {{"argv": sys.argv[1:], "env_keys": sorted(os.environ), "cwd": os.getcwd(),
+rec = {{"pid": os.getpid(), "argv": sys.argv[1:], "env_keys": sorted(os.environ), "cwd": os.getcwd(),
         "home": os.environ.get("HOME"), "cfg": os.environ.get("CLAUDE_CONFIG_DIR")}}
 open(os.path.join(os.getcwd(), "..", "fake.json"), "w").write(json.dumps(rec))
 args = sys.argv
@@ -93,13 +93,48 @@ class Harness(unittest.TestCase):
 
 
 class E1Confinement(Harness):
-    def test_command_has_only_exact_bash_rules_and_no_free_tools(self):
+    def test_agent_gets_no_command_execution_at_all(self):
         r = self.run_cli("--dry-run", "--variants", "none", check_rc=0)
-        self.assertIn("--tools Read,Grep,Glob,Edit,Write,Bash", r.stdout)
-        self.assertIn("'Bash(python3 devaing/scripts/gate/doc_lint.py)'", r.stdout)
         line = next(l for l in r.stdout.splitlines() if " claude -p " in l)
-        for bad in ("git:*", "python3:*", "bash:*", "sed:*", "Bash(cat", " -C ", "--add-dir", "bypassPermissions"):
+        self.assertIn("--tools Read,Grep,Glob,Edit,Write ", line)
+        self.assertIn("--allowedTools Read Grep Glob Edit Write ", line)
+        self.assertIn("--disallowedTools Bash BashOutput KillShell Task Agent WebFetch WebSearch NotebookEdit Skill SlashCommand ", line)
+        for flag in ("--strict-mcp-config", "--setting-sources user", "--disable-slash-commands",
+                     "--permission-mode acceptEdits", "--no-session-persistence"):
+            self.assertIn(flag, line)
+        for bad in ("Bash(", "--add-dir", "bypassPermissions", "--mcp-config", "dangerously"):
             self.assertNotIn(bad, line)
+        self.assertNotIn("git init", r.stdout)
+
+    def test_the_run_never_gets_a_git_directory_and_grading_never_runs_git(self):
+        self.run_cli("--variants", "none", "--keep", check_rc=0)
+        self.assertFalse((self.work / "T2-none-1/repo/.git").exists())
+        src = (HERE / "checks.py").read_text() + (HERE / "run.py").read_text()
+        self.assertNotIn('"git", "init"', src)
+        self.assertNotIn('["git"', (HERE / "checks.py").read_text())
+
+    def test_tamper_detector_sees_ignored_files_rc_files_and_claude_config(self):
+        import importlib
+        run = importlib.import_module("run")
+        repo = self.tmp / "fakerepo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)])
+        (repo / "ignored.log").write_text("a")
+        old_root, old_home, old_cfg = run.ROOT, os.environ.get("HOME"), run.CLAUDE_HOME
+        try:
+            run.ROOT, run.CLAUDE_HOME = repo, self.home / ".claude"
+            os.environ["HOME"] = str(self.home)
+            (self.home / ".bashrc").write_text("a")
+            base = run.world_state()
+            for name, path in (("repo", repo / "ignored.log"), ("repo", repo / ".git/config"),
+                               ("rc_files", self.home / ".bashrc"), ("claude_config", self.home / ".claude/settings.json")):
+                before = run.world_state()
+                path.write_text(path.read_text() + "\n# changed " + name + "\n" if path.name == "config" else "changed " + name)
+                self.assertNotEqual(run.world_state()[name], before[name], f"{path} change not detected")
+            self.assertEqual(base["rc_files"] == run.world_state()["rc_files"], False)
+        finally:
+            run.ROOT, run.CLAUDE_HOME = old_root, old_cfg
+            os.environ["HOME"] = old_home
 
     def test_checker_env_has_no_auth_and_home_in_scratch(self):
         os.environ["ANTHROPIC_API_KEY"] = "leak-me-0123456789"
@@ -204,6 +239,30 @@ class E2Credentials(Harness):
         time.sleep(0.3)
         alive = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
         self.assertEqual(alive, [], "the child's process group survived SIGTERM")
+
+    def test_sigkill_of_the_harness_does_not_orphan_the_child(self):
+        self.fake("sleep")
+        p = subprocess.Popen([sys.executable, str(RUN), "--tasks", "T2", "--variants", "none", "--work-dir", str(self.work),
+                              "--results", str(self.results), "--timeout", "100"], env=self.env(CLAUDE_CODE_OAUTH_TOKEN="tok-plan-1234567890"),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rec = self.work / "T2-none-1/fake.json"
+        for _ in range(100):
+            if rec.exists() and rec.read_text().strip().endswith("}"):
+                break
+            time.sleep(0.1)
+        pid = json.loads(rec.read_text())["pid"]
+        os.kill(pid, 0)                       # the child is alive
+        p.send_signal(signal.SIGKILL)
+        p.wait(timeout=10)
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+                time.sleep(0.1)
+            except ProcessLookupError:
+                break
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+        subprocess.run(["pkill", "-f", "sleep 60"])
 
     def test_stderr_is_redacted_and_no_token_reaches_the_results(self):
         self.run_cli("--variants", "none", mode="stderr", check_rc=0)

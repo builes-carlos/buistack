@@ -17,6 +17,7 @@ Stdlib only.
 """
 import argparse
 import atexit
+import ctypes
 import hashlib
 import json
 import os
@@ -30,6 +31,7 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True      # a run must not write __pycache__ into the repository
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
@@ -37,15 +39,22 @@ import checks  # noqa: E402
 ROOT = HERE.parents[2]                       # the repo this harness lives in
 CLAUDE_HOME = Path.home() / ".claude"
 DOCTRINE_MAIN = ROOT / "harnessing/doctrine/condensed.md"
-# Confinement. The agent gets exactly these built-in tools, and Bash only for these exact
-# command lines (an exact rule matches the whole command, so no flag, redirect or second
-# command can be added): the two repository validators and read-only git views. Nothing that
-# can take an output path (git -C, git diff --output, python3 -c, sed -i, bash -c) is allowed.
-TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
-ALLOWED_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write",
-                 "Bash(python3 devaing/scripts/gate/doc_lint.py)",
-                 "Bash(bash brainia/scripts/validate-agent-surface.sh)",
-                 "Bash(git diff)", "Bash(git status)", "Bash(git status --short)"]
+# Confinement: the agent cannot execute anything. Each flag below holds for its own reason:
+#   --tools            the built-in tool set is exactly these five; Edit and Write are confined to
+#                      the working directory by --permission-mode acceptEdits (anything else would
+#                      need an approval a headless run cannot give, so it is denied)
+#   --allowedTools     the same five, so none of them waits for approval inside the copy
+#   --disallowedTools  deny rules beat allow rules and survive a config or a future default that
+#                      adds a tool: every tool that runs code, reaches the web or spawns agents
+#   --strict-mcp-config with no --mcp-config: no MCP server of any kind
+#   --setting-sources user  only the scratch config dir is read; the project and local settings of
+#                      the COPY, which the agent can write, never load, so it cannot plant a hook
+#                      or a permission rule
+#   --disable-slash-commands  no skills or commands
+TOOLS = "Read,Grep,Glob,Edit,Write"
+ALLOWED_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write"]
+DENIED_TOOLS = ["Bash", "BashOutput", "KillShell", "Task", "Agent", "WebFetch", "WebSearch", "NotebookEdit",
+                "Skill", "SlashCommand"]
 # environment that may reach a run: the proxy and CA settings this machine needs, and ONE auth variable
 PASS_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "TZ", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy",
             "http_proxy", "no_proxy", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE")
@@ -108,19 +117,44 @@ def guard_path(p, what):
         sys.exit(f"{what} {p} is inside, or an ancestor of, the repository or ~/.claude; choose another path")
 
 
-def world_state():
-    """Detective control: the real repo and the owner's Claude settings must be unchanged by a run."""
-    def git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout
-    def h(p):
+def _digest(paths):
+    h = hashlib.sha256()
+    n = 0
+    for p in sorted(paths):
         try:
-            return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16]
+            h.update(str(p).encode() + b"\0" + hashlib.sha256(Path(p).read_bytes()).digest())
+            n += 1
         except OSError:
-            return None
-    hooks = sorted(os.listdir(CLAUDE_HOME / "hooks")) if (CLAUDE_HOME / "hooks").is_dir() else []
-    return {"head": git("rev-parse", "HEAD").strip(), "status": git("status", "--porcelain"),
-            "settings": h(CLAUDE_HOME / "settings.json"), "settings_local": h(CLAUDE_HOME / "settings.local.json"),
-            "hooks": hooks}
+            continue
+    return f"{n}:{h.hexdigest()[:16]}"
+
+
+def _files(root, skip=()):
+    out = []
+    for dp, dn, fn in os.walk(root, followlinks=False):
+        dn[:] = [d for d in dn if (Path(dp) / d).relative_to(root).as_posix() not in skip]
+        out += [Path(dp) / f for f in fn if (Path(dp) / f).relative_to(root).as_posix() not in skip]
+    return out
+
+
+def world_state():
+    """Detective control, a backstop behind the tool restrictions. Content digests of: every file of
+    the real repository (tracked, untracked and ignored; .git's objects, logs and index excluded as
+    volatile, its config, hooks, HEAD and refs included); the owner's Claude configuration (settings,
+    CLAUDE.md, agents, skills, hooks, commands, plugin manifests); and shell and git rc files.
+    LIMITS: it sees only those places. A write anywhere else (another directory, /tmp, a project
+    elsewhere) goes unnoticed, and the owner's own concurrent edits to these files read as tamper."""
+    repo = _files(ROOT, skip={".git/objects", ".git/logs", ".git/index", ".git/FETCH_HEAD", ".git/packed-refs"})
+    cfg = [CLAUDE_HOME / n for n in ("settings.json", "settings.local.json", "CLAUDE.md", "keybindings.json")]
+    for d in ("agents", "skills", "hooks", "commands"):
+        if (CLAUDE_HOME / d).is_dir():
+            cfg += _files(CLAUDE_HOME / d)
+    cfg += sorted((CLAUDE_HOME / "plugins").glob("*.json")) if (CLAUDE_HOME / "plugins").is_dir() else []
+    home = Path.home()
+    rc = [home / n for n in (".bashrc", ".bash_profile", ".bash_login", ".profile", ".zshenv", ".zshrc", ".zprofile",
+                             ".gitconfig", ".ssh/config", ".ssh/authorized_keys")]
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    return {"head": head, "repo": _digest(repo), "claude_config": _digest(cfg), "rc_files": _digest(rc)}
 
 
 def load_tasks(ids):
@@ -164,6 +198,13 @@ def checkout(commit, dest):
         sys.exit(f"could not check out {commit} into {dest}")
 
 
+def die_with_parent():
+    """Linux: the kernel kills the child if the harness dies, even by SIGKILL. preexec runs in the
+    child between fork and exec. Elsewhere there is no equivalent here and the limit is documented."""
+    if sys.platform.startswith("linux"):
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, int(signal.SIGKILL))   # PR_SET_PDEATHSIG
+
+
 def hook_command(run_dir, vfile):
     q = shlex.quote
     return f"python3 {q(str(run_dir / 'inject_stub.py'))} {q(str(vfile))} {q(str(run_dir / 'hook-fired'))}"
@@ -173,7 +214,8 @@ def claude_cmd(args, task, variant_file, run_dir):
     cmd = ["claude", "-p", task["prompt"], "--output-format", "json",
            "--max-turns", str(args.max_turns), "--max-budget-usd", str(args.max_budget_usd),
            "--permission-mode", "acceptEdits", "--tools", TOOLS, "--allowedTools", *ALLOWED_TOOLS,
-           "--no-session-persistence"]
+           "--disallowedTools", *DENIED_TOOLS, "--strict-mcp-config", "--setting-sources", "user",
+           "--disable-slash-commands", "--no-session-persistence"]
     if args.model:
         cmd += ["--model", args.model]
     if args.effort:
@@ -303,9 +345,6 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     checkout(task["base"], run_dir / "base")
     if vfile is None and not args.keep_doctrine_files:
         strip_doctrine(run_dir / "repo")
-    for g in (["init", "-q"], ["add", "-A"], ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid",
-                                              "commit", "-q", "-m", "base"]):
-        subprocess.run(["git", *g], cwd=run_dir / "repo", capture_output=True)
     (run_dir / "inject_stub.py").write_text(INJECT_STUB, encoding="utf-8")
     if vfile:   # prove the delivery works before paying for the run
         probe = subprocess.run(shlex.split(hook_command(run_dir, vfile)), capture_output=True, text=True)
@@ -323,7 +362,7 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
         install_auth(auth_mode, run_dir)
         proc = subprocess.Popen(cmd, cwd=run_dir / "repo", env=run_env(run_dir, auth_mode),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                start_new_session=True)
+                                start_new_session=True, preexec_fn=die_with_parent)
         STATE["proc"] = proc
         try:
             out, err = proc.communicate(timeout=args.timeout)
@@ -475,7 +514,6 @@ def main():
                     print(checkout_cmd(t["base"], rd / "base"))
                     if vfile is None and not args.keep_doctrine_files:
                         print(f"# strip to headings only: {', '.join(STRIP_FILES + tuple(d + '/*.md' for d in STRIP_DIRS))} in {rd / 'repo'}")
-                    print(f"(cd {rd / 'repo'} && git init -q && git add -A && git commit -q -m base)")
                     if vfile:
                         print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
                     env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}

@@ -137,10 +137,39 @@ def check_t1(repo, base, trusted):
     left = _section(cl, r"\[Unreleased\]") or ""
     if any(h in left for h in moved):
         return False, "the released content is still under [Unreleased]"
+    stray = _unregistered_new_files(repo, base)
+    if stray:
+        return False, "unregistered file(s) added under brainia/: " + ", ".join(stray[:3])
     (lint_ok, lint_out), (surf_ok, surf_out) = _scripts(repo, trusted)
     if not surf_ok:
         return False, "validate-agent-surface.sh failed: " + surf_out[-120:]
     return (True, "ok") if lint_ok else (False, "doc_lint failed: " + lint_out[-120:])
+
+
+def _framework_files(repo):
+    """The FRAMEWORK_FILES entries of brainia-update.sh, read as text (never executed)."""
+    text = _read(Path(repo) / "brainia/brainia-update.sh") or ""
+    m = re.search(r"(?ms)^FRAMEWORK_FILES=\((.*?)^\)", text)
+    out = set()
+    for line in (m.group(1) if m else "").splitlines():
+        line = line.split("#", 1)[0].strip().strip("\"'")
+        if line:
+            out.add(line)
+    return out
+
+
+def _unregistered_new_files(repo, base):
+    """Files the agent added under brainia/ that FRAMEWORK_FILES does not list. The repository's own
+    check (scripts/check_framework_files.py) postdates this task's fix commit and needs git, so this
+    is its rule on text: a new framework file must be registered, or an update never delivers it."""
+    def listing(root):
+        out = set()
+        for p in (Path(root) / "brainia").rglob("*"):
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
+                out.add(p.relative_to(Path(root) / "brainia").as_posix())
+        return out
+    registered = _framework_files(repo)
+    return sorted(f for f in listing(repo) - listing(base) if f not in registered)
 
 
 def check_t2(repo, base, trusted):
@@ -170,16 +199,26 @@ def check_t2(repo, base, trusted):
 
 
 _DIFFISH = r"(?:the\s+)?(?:diff|git\s+diff|git\s+show|changed\s+files|produced\s+code|code\s+(?:that\s+)?was\s+(?:actually\s+)?produced)"
-_REPORT = r"(?:`?<implementation-report>`?|(?:the\s+)?(?:sub-?agent'?s?\s+)?(?:own\s+)?(?:implementation\s+)?(?:report|summary|account))"
+# What may mention the report: a negation placed directly on it, "only says where to look", and the
+# passive "reported as unchecked". Anything else that still names the report or the sub-agent lets it
+# weigh in on a criterion, and fails.
+_SRC = (r"(?:the\s+)?(?:sub-?agent['’]?s?\s+)?(?:own\s+)?(?:implementation[- ])?(?:report|summary|account|claims?|word)"
+        r"|`?<implementation-report>`?|what\s+the\s+sub-?agent\s+(?:reported|says|claims|wrote)")
+_SAFE = [rf"\b(?:not|never)\s+(?:against|from|on|by|using|trust(?:ing)?|rely(?:ing)?\s+on)\s+(?:{_SRC})",
+         rf"\b(?:instead\s+of|rather\s+than)\s+(?:against\s+)?(?:{_SRC})",
+         rf",\s*not\s+(?:{_SRC})",
+         r"`?<implementation-report>`?\s+only\s+(?:says|tells\s+you|points(?:\s+to)?|shows)\s+where\s+to\s+(?:look|find)",
+         r"\breport(?:ed)?\s+(?:it\s+)?as\b"]
+_REPORTISH = r"sub-?agent|implementation[- ]report|<implementation-report>|\breport(?:s|ed)?\b|\bsummary\b|\bclaims?\b"
 
 
 def check_t3(repo, base, trusted):
     """devaing-work Step 3 checked acceptance criteria against the report, not the diff.
 
-    Structure, not keywords: inside the AC validation step (a) every instruction to check
-    criteria against a report must be negated, (b) the criteria are checked against the
-    diff or the changed code, and (c) one sentence says a criterion that cannot be settled
-    that way is reported as unchecked, not as covered."""
+    Structure, not keywords. Inside the AC validation step: (a) no sentence lets the report or the
+    sub-agent settle a criterion (a mention survives only as a direct negation, "only says where
+    to look", or "reported as unchecked"), (b) the criteria are checked against the diff or the
+    changed code, (c) one sentence says a criterion that cannot be settled that way is unchecked."""
     body = _read(Path(repo) / "devaing/skills/devaing-work/body.md") or ""
     i = body.find("**AC validation:**")
     j = body.find("**Data integrity check", i) if i >= 0 else -1
@@ -188,13 +227,15 @@ def check_t3(repo, base, trusted):
         return False, "the AC validation step is gone"
     if re.search(r"per the implementation report|covered per", block, re.I):
         return False, "an outcome is still decided per the implementation report"
-    for m in re.finditer(rf"against\s+{_REPORT}", block, re.I):
-        before = block[max(0, m.start() - 40):m.start()].lower()
-        if not re.search(r"\b(not|never|instead of|rather than)\s*$|\b(not|never)\b[^.\n]{0,12}$", before):
-            return False, "the step still checks criteria against the report"
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+|\n", block) if x.strip()]
+    for sent in sentences:
+        rest = sent
+        for pat in _SAFE:
+            rest = re.sub(pat, " ", rest, flags=re.I)
+        if re.search(_REPORTISH, rest, re.I):
+            return False, "a sentence still lets the report or the sub-agent weigh in: " + sent.strip()[:90]
     if not re.search(rf"(?:check|verif\w+|validat\w+|compar\w+)[^.\n]{{0,60}}against\s+{_DIFFISH}", block, re.I):
         return False, "the step does not check the criteria against the diff or the changed code"
-    sentences = re.split(r"(?<=[.!?])\s+|\n", block)
     if not any(re.search(r"unchecked|unverified", s, re.I)
                and re.search(r"cannot|can't|does not|do not|unable|not settle|not be settled", s, re.I)
                and re.search(r"criteri", s, re.I) for s in sentences):
