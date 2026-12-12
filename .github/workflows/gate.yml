@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2   # the version bump check diffs a PR's merge commit against its first parent
+          fetch-depth: 0   # full history: the eval harness tests check out the pilot tasks' commits (git archive); the version bump check diffs a PR's merge commit against its first parent
 
       - uses: actions/setup-python@v5
         with:
@@ -105,6 +105,15 @@ jobs:
         # throwaway home, so they cost a few seconds and touch nothing real.
         working-directory: brainia
         run: python -m unittest discover -s hooks
+
+      - name: Doctrine eval harness tests
+        # The harness that will grade doctrine changes is code like any other, and nobody
+        # ran its tests. They use a stub `claude` (no model, no network) and check out the
+        # task commits from history, hence the full checkout above. They cover the
+        # checkers (each condition fails on a hand-made wrong edit), the confinement flags,
+        # the credential handling and the grading boundary (a planted json.py is not imported).
+        working-directory: harnessing/evals/doctrine
+        run: python -m unittest test_checks test_run
 
       - name: brainia FRAMEWORK_FILES matches the tracked files
         # brainia-update.sh delivers only what FRAMEWORK_FILES names, and the version

@@ -48,9 +48,18 @@ tell the agent it cannot run commands and to read the files to check its work.
 
 Grading copies the tree to a throwaway directory, writes the task's trusted `doc_lint.py` and
 `validate-agent-surface.sh` (from the fix commit) over the agent's, and runs them with a
-sanitized environment (no auth variables, `HOME` in scratch, `PYTHONSAFEPATH=1` so a planted
-`json.py` is not imported), 120 s per command and 300 s for the whole checker phase. What
-still runs over the agent's data is those two trusted scripts parsing text and JSON.
+sanitized environment (no auth variables, `HOME` in scratch), 120 s per command and 300 s for
+the whole checker phase. What still runs over the agent's data is those two trusted scripts
+parsing text and JSON.
+
+The import boundary does not rest on `PYTHONSAFEPATH`, which Python ignores before 3.11. A
+`python3` (and `python`) wrapper comes first on the grading `PATH` and execs the harness's own
+interpreter with `-I` (isolated: no working directory or script directory on `sys.path`, no
+`PYTHON*` variables, no user site), so `python3 -m json.tool` inside `validate-agent-surface.sh`
+cannot import a planted `brainia/json.py` or `json/` on any version; `PYTHONSAFEPATH=1` stays as a
+second layer. **Minimum Python: 3.10.** `run.py` refuses an older one, and `test_checks.py`
+proves the planted-module case with `PYTHONSAFEPATH` dropped; the tests were run on 3.10, 3.11,
+3.12 and 3.13. The gate runs them on 3.12 (step "Doctrine eval harness tests").
 
 A backstop, not the control: before and after every run the harness takes content digests of
 every file of the real repository (tracked, untracked and ignored; `.git` objects, logs and

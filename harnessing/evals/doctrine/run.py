@@ -455,6 +455,7 @@ def verify_checkers(tasks, work):
 
 
 def main():
+    checks.require_python()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tasks", default="", help="comma list of task ids (default: all)")
     ap.add_argument("--variants", default="main,none", help="main, none, or paths to doctrine files")

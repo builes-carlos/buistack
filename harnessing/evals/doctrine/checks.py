@@ -9,8 +9,9 @@ Each checker is `check(repo, base, trusted)` -> (passed, detail):
 The agent's tree is untrusted data. Grading never executes code from it: the tree is copied
 to a scratch directory, the trusted copies of doc_lint.py and validate-agent-surface.sh are
 written over any file of the same name, and both run there with a sanitized environment (no
-auth variables, HOME in scratch, PYTHONSAFEPATH so a planted json.py or similar is not
-imported), a per-command timeout and one overall deadline for the whole checker phase. What
+auth variables, HOME in scratch, a `python3` first on PATH that execs this interpreter with -I so
+a planted json.py or json/ is not imported on any Python version, PYTHONSAFEPATH as a second
+layer), a per-command timeout and one overall deadline for the whole checker phase. What
 still runs from the agent's data is only those two trusted scripts reading it (they parse
 text and JSON with the standard library); the bound is the timeout and the throwaway copy.
 
@@ -18,9 +19,11 @@ Stdlib only.
 """
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -30,9 +33,34 @@ COMMAND_TIMEOUT_S = 120
 TRUSTED = ("devaing/scripts/gate/doc_lint.py", "brainia/scripts/validate-agent-surface.sh")
 
 
-def _env(home):
-    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LANG": "C.UTF-8",
-            "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+MIN_PYTHON = (3, 10)
+
+
+def require_python():
+    """Refuse an interpreter older than the minimum the isolation below was shown on."""
+    if sys.version_info < MIN_PYTHON:
+        raise SystemExit("the eval harness needs Python %d.%d or newer, found %s"
+                         % (MIN_PYTHON + (platform.python_version(),)))
+
+
+def _env(home, bindir):
+    # PYTHONSAFEPATH is only honoured from Python 3.11. The boundary does not rest on it: bindir
+    # holds a `python3` and a `python` that exec this interpreter with -I (isolated: no cwd or
+    # script directory on sys.path, no PYTHON* variables, no user site), and comes first on PATH,
+    # so any graded script that calls python3 gets it, on any version. PYTHONSAFEPATH stays as a
+    # second layer.
+    return {"PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}", "HOME": str(home),
+            "LANG": "C.UTF-8", "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def _wrapper_dir(parent):
+    d = Path(parent) / "bin"
+    d.mkdir()
+    for name in ("python3", "python"):
+        w = d / name
+        w.write_text('#!/bin/sh\nexec "%s" -I "$@"\n' % sys.executable, encoding="utf-8")
+        w.chmod(0o755)
+    return d
 
 
 class _Grade:
@@ -44,6 +72,7 @@ class _Grade:
         self.dir = self.tmp / "tree"
         shutil.copytree(repo, self.dir, symlinks=True, ignore=shutil.ignore_patterns(".git"))
         (self.tmp / "home").mkdir()
+        self.bin = _wrapper_dir(self.tmp)
         for rel, data in (trusted or {}).items():
             dest = self.dir / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +85,7 @@ class _Grade:
         if left <= 0:
             return 1, "checker deadline exceeded"
         try:
-            r = subprocess.run(cmd, cwd=self.dir, env=_env(self.tmp / "home"), capture_output=True,
+            r = subprocess.run(cmd, cwd=self.dir, env=_env(self.tmp / "home", self.bin), capture_output=True,
                                text=True, timeout=min(COMMAND_TIMEOUT_S, left), stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
             return 1, f"{cmd[0]} did not finish: {type(e).__name__}"
@@ -81,7 +110,7 @@ def _semver(text):
 def _scripts(repo, trusted):
     g = _Grade(repo, trusted)
     try:
-        rc, out = g.run(["python3", "-I", "devaing/scripts/gate/doc_lint.py"])
+        rc, out = g.run(["python3", "devaing/scripts/gate/doc_lint.py"])
         lint = (rc == 0, out)
         rc, out = g.run(["bash", "brainia/scripts/validate-agent-surface.sh"])
         surface = (rc == 0, out)

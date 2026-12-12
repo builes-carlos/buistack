@@ -785,3 +785,19 @@ en el #16). Después vino una tanda sin número de pull request: ver el último 
   siguen fallando. Sin una diferencia medible de resultado ni de coste entre variantes, con una sola ejecución por celda. Las
   tareas son pequeñas y el agente no tiene Agent, así que la próxima eval necesita tareas más
   grandes y un lead con la tripulación; es un paso de diseño antes de gastar más.
+- **Revisión externa de `f745422`, seis hallazgos cerrados.** (1) Los bucles de arreglo de
+  `devaing-work` (pruebas, criterios de aceptación, hallazgos adversariales) tienen tope de
+  dos rondas sobre el mismo fallo y terminan con la persona, que elige documentar o revertir;
+  el arreglo adversarial pasó de f/d/i a f/d/r, como en la doctrina, y `devaing/README.md` y
+  `devaing/STRATEGY.md` y `.html` lo dicen igual. (2) Se restauraron en `universal.md` las tres
+  frases de razón que `6b8e405` había recortado, y el tope del gate de ese archivo subió de
+  3200 a 3300 (3210 palabras; se lee a demanda; el de `condensed.md` sigue en 800); las cifras
+  de `harnessing/README.md` se rederivaron. (3) P8 figuraba como abierta en varios sitios aunque
+  D13 la cerró: corregidos "Cómo retomar", P8, P24, el orden de trabajo y las menciones de P23;
+  lo que cuenta el registro sigue siendo historia. (4) P26 (d) cita ahora
+  `CLAUDE_CODE_SUBAGENT_EFFORT` y el parámetro `effort` de cada invocación, y enuncia todas las
+  condiciones de que los workers no hereden el esfuerzo del lead. (5) El paso "Doctrine eval
+  harness tests" corre las pruebas de la eval en el gate, con el checkout completo porque
+  necesitan la historia (con profundidad 2 fallan). (6) La frontera del grading ya no depende de
+  `PYTHONSAFEPATH` (Python lo ignora antes de la 3.11): un `python3` con `-I` va primero en el
+  PATH, `run.py` exige Python 3.10 o más y una prueba planta `json.py` y `json/` sin la variable.
