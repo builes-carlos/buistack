@@ -251,14 +251,14 @@ smaller than the dispatch that would carry it: the brief, the report and the ver
 cost more than the two lines. It keeps what a subagent cannot
 run: authorized commits, pushes and database writes.
 
-[Why: Unhobbling agent harnesses (Lance Martin, 2026-12-08) measured, on a toy support-desk
+[Why: Unhobbling agent harnesses (Lance Martin, 2026-12-08) measured, on a support-desk
 benchmark and not here, requiring a specialist for fact-finding lookups: about 55% more
 cost per ticket than offering one, because the specialist ran its own lookups and the
 model often repeated them. Applying that to building is our inference.]
 
 **A trivial fix asked for while testing goes to that `Faber` at once,** even with another
 builder in the zone: behind its large work, the person waits too. The exception is the
-lead's own small edit, under the rule above. Small means
+lead's own small edit, under the rule above. For the fix's checks, small means
 no fresh worktree, clean install, full build or suite: lint the file, run the check
 that covers it.
 

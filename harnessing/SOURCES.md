@@ -97,7 +97,7 @@ bill was added together.]
 
 https://claude.dev/blog/unhobbling-agent-harnesses/. Its thesis: structure added to cover
 a model's weaknesses becomes an anti-pattern when the model improves. Its figures come
-from a toy support-desk benchmark, so none of them is a measurement of this stack, and it
+from a support-desk benchmark (the post itself calls it a toy), so none of them is a measurement of this stack, and it
 asks each reader to run their own evals. The `[Why]` on delegation in `doctrine/universal.md`
 cites it and says so.
 
