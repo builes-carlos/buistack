@@ -205,14 +205,14 @@ Classify each criterion:
 - All criteria Confirmed: continue without asking, listing the evidence.
   ```
   Acceptance criteria: N/N confirmed against the diff.
-    [x] <AC 1> — <file:line or test name>
-    [x] <AC 2> — <file:line or test name>
+    [x] <AC 1> - <file:line or test name>
+    [x] <AC 2> - <file:line or test name>
   ```
 - Any criterion Unconfirmed: stop and show which, with the reason:
   ```
   Acceptance criteria check for #<N>:
-    [ ] <AC unconfirmed 1> — <why: not in diff / contradicts report / cannot verify>
-    [ ] <AC unconfirmed 2> — <why>
+    [ ] <AC unconfirmed 1> - <why: not in diff / contradicts report / cannot verify>
+    [ ] <AC unconfirmed 2> - <why>
     ...
   ```
   Offer Fix now / Document / Revert (same flow as test failure above). Do not close the issue while a criterion is Unconfirmed unless the user picks Document, in which case each one goes into Known limitations below as unverified.
@@ -223,7 +223,7 @@ PILOT_NONE = """**AC validation:** read the issue body with `gh issue view <N>`.
 
 If the issue has no Acceptance criteria section, or the extraction is empty: skip this step silently.
 
-If there are criteria: verify each one against what the sub-agent actually changed, not against what it says it did. `<implementation-report>` from Step 2 is a claim, never evidence — use it only as a pointer to where to look.
+If there are criteria: verify each one against what the sub-agent actually changed, not against what it says it did. `<implementation-report>` from Step 2 is a claim, never evidence - use it only as a pointer to where to look.
 
 ```bash
 git diff HEAD~1..HEAD --stat
@@ -232,29 +232,29 @@ git diff HEAD~1..HEAD
 
 (If the sub-agent or a fix round made several commits for this issue, diff from the commit before the first one instead.) For each criterion, find concrete evidence in the diff or the repository and record it as one of:
 
-- **Confirmed** — name the evidence: the file and change (`path:line`) that implements it, or a test or command output that exercises it. A report sentence like "implemented X" is not evidence.
-- **Unconfirmed** — the diff shows no change that implements it, the change is only partial, or it depends on runtime behavior you cannot check by reading. A criterion the report says is met but that you cannot tie to a change is Unconfirmed, not Confirmed. A criterion the report admits is incomplete is Unconfirmed.
+- **Confirmed** - name the evidence: the file and change (`path:line`) that implements it, or a test or command output that exercises it. A report sentence like "implemented X" is not evidence.
+- **Unconfirmed** - the diff shows no change that implements it, the change is only partial, or it depends on runtime behavior you cannot check by reading. A criterion the report says is met but that you cannot tie to a change is Unconfirmed, not Confirmed. A criterion the report admits is incomplete is Unconfirmed.
 
 Never mark a criterion Confirmed by default, and never skip one because the report was silent or vague.
 
 - All criteria Confirmed: continue without asking, and show the evidence:
   ```
   Acceptance criteria for #<N>: N/N confirmed against the diff.
-    [x] <AC 1> — <path:line or test>
-    [x] <AC 2> — <path:line or test>
+    [x] <AC 1> - <path:line or test>
+    [x] <AC 2> - <path:line or test>
   ```
 - Any criterion Unconfirmed: stop. Do not close the issue, and do not continue to the later steps for it. Show which and why:
   ```
   Acceptance criteria check for #<N>:
-    [x] <AC confirmed> — <evidence>
-    [ ] <AC unconfirmed 1> — <what was missing or could not be verified>
-    [ ] <AC unconfirmed 2> — <what was missing or could not be verified>
+    [x] <AC confirmed> - <evidence>
+    [ ] <AC unconfirmed 1> - <what was missing or could not be verified>
+    [ ] <AC unconfirmed 2> - <what was missing or could not be verified>
     ...
   ```
   Offer Fix now / Document / Revert (same flow as test failure above), with these specifics:
-  - **Fix now** — spawn a sub-agent with the unconfirmed criteria as the task, commit, then re-run this AC validation from the diff. Repeat up to 2 times; criteria still Unconfirmed after that go back to the user for Document or Revert.
-  - **Document** — record each unconfirmed criterion in Known limitations below (what is unverified, and why), leave its `- [ ]` box unchecked, and mention in the closing comment that it is unconfirmed. Never present it as met.
-  - **Revert** — same as for test failure.
+  - **Fix now** - spawn a sub-agent with the unconfirmed criteria as the task, commit, then re-run this AC validation from the diff. Repeat up to 2 times; criteria still Unconfirmed after that go back to the user for Document or Revert.
+  - **Document** - record each unconfirmed criterion in Known limitations below (what is unverified, and why), leave its `- [ ]` box unchecked, and mention in the closing comment that it is unconfirmed. Never present it as met.
+  - **Revert** - same as for test failure.
 
 """
 
@@ -285,7 +285,7 @@ class T3(Case):
                              "Also confirm each criterion with the sub-agent's report."):
                 with self.subTest(pilot=name, sentence=sentence):
                     self.fails("T3", "weigh in", self._replace_step(text.replace("Classify each criterion", sentence + "\n\nClassify each criterion").replace(
-                        "- **Confirmed** — name", sentence + "\n\n- **Confirmed** — name")))
+                        "- **Confirmed** - name", sentence + "\n\n- **Confirmed** - name")))
 
     def test_paraphrase_of_a_correct_fix_passes(self):
         self.passes("T3", sub(self.BODY, "against the diff, not against the report", "against the changed files, never against the summary"))
