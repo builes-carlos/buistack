@@ -34,15 +34,22 @@ Chaining roles instead of convening them. Prototyping before committing to a UI.
 the checkpoint, reworked into mid-flight recovery, because a session dies in the
 middle of a slice and the work should not have to start over.
 
-Plus `office-hours`, which is no longer a dependency. It is a self-contained file in
-`harnessing/skills/office-hours/`, stripped of gstack's infrastructure (telemetry,
-gbrain, plan tuning, mockups, cross-model calls), with its attribution inside the
-file. It asks for two tools and nothing else.
+Also `office-hours`, where the idea that mattered was a short set of forcing
+questions routed by stage. Inspiration, not source: the skill in
+`harnessing/skills/office-hours/` was rewritten from a written description of its
+behavior by someone who did not open the earlier text, and nothing of gstack is
+installed or required. Kept as ideas: evidence of demand over expressed interest, the
+existing workaround as the real competitor, narrow before wide, observing use rather
+than asking about it, and a closing assignment in the real world. What came out of it
+is this stack's own: a verdict written to disk where the layout says, no building at
+any stage, and a diagnostic mode for a business that already has paying customers.
 
 **Dropped:** `/autoplan`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review`.
 All four are review by a panel of role personas, which this doctrine rejects by name:
 a panel produces agreement, not scrutiny, and pays for one context per reviewer. Also
-dropped: taste learning, multi-model validation, and safety gates.
+dropped: taste learning, multi-model validation, and safety gates. From the
+`office-hours` idea, dropped: the founder-accelerator persona and tone, telemetry,
+mockups, cross-model calls and the gbrain hooks.
 
 ## GSD
 
@@ -126,6 +133,51 @@ numbers come from a support-desk benchmark, and this repo measured the named cre
 a week's usage against 32% for the anonymous catch-all, with the role carrying its model
 tier so that a dispatch cannot inherit the top of the range by omission. Also not taken
 from it: the 30/50/70% context thresholds, which come from GSD above.
+
+## COG (huytieu, MIT)
+
+https://github.com/huytieu/COG-second-brain. Inspiration, not source. brainia began as
+a fork of it, and the history up to its 3.5.0 release stays in `brainia/CHANGELOG.md`.
+Nothing from COG is installed or required. The copyright notice stays in
+`brainia/LICENSE` even though the skills and docs have since been rewritten (D33), with
+the credit in `brainia/README.md` and the changelog history.
+
+**Kept as ideas:** a personal knowledge base that is a plain markdown folder, driven by
+skills that capture and process everyday material (notes, links, meetings, a weekly
+review, consolidation). The same instructions usable from several assistants through one
+`AGENTS.md`. A safe update path that replaces framework files and leaves personal
+content alone. Reading the knowledge base before answering, and citing sources in
+durable notes. An optional mentor voice. All of it was rewritten from scratch, with the
+rewrite checked for literal overlap with the earlier text.
+
+**Dropped:** the job-title axis and its role packs, replaced by life fronts found from
+the filesystem. The product-management toolchain (PRDs, user stories, release notes,
+Confluence publishing), which duplicates devaing and was tied to outside services.
+`daily-brief`, `comprehensive-analysis` and `auto-research`. The six worker agents,
+since brainia works inline and uses `MarcoPolo` for wide sweeps. The Gemini, Kiro and
+Cursor adaptations. Obsidian as the engine (it is now an optional viewer). COG's brand
+strings, upstream links and `[CUSTOMIZE]` markers.
+
+## gbrain (garrytan)
+
+https://github.com/garrytan/gbrain. Inspiration, not source. This repo holds no copy of
+it and records no license for it, so what is written here comes only from how COG
+described it, and none of it has been checked against gbrain itself. No code or text
+from it is used, and nothing is installed or required.
+
+**Kept as ideas:** a people record in two layers, a current summary plus an
+append-only timeline, built up from meetings and messages, with each factual statement
+carrying a source and a confidence level. Reading the knowledge base before answering
+about people, projects or strategy, and citing sources in durable notes. brainia's
+people profile, its template and the short "brain-first" rule in its `AGENTS.md` were
+written from scratch from these ideas.
+
+**Dropped:** the worker agent fleet and the model-routing and output protocols that came
+with it, and anything that treats gbrain as an engine.
+
+**Open:** a variant of the mentor built on a gbrain-style engine is planned and not
+built (`brainia/TO-DO.md`). If it happens it is still inspiration only, and the design
+stays engine-agnostic.
 
 ## devaing/scripts (D28)
 

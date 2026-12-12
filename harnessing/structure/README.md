@@ -174,7 +174,8 @@ never into the project's folder. The next section has the detail.
 ## Where an `office-hours` verdict lands
 
 `office-hours` usually runs before a project exists, so it does not write into
-a project's own docs; there is usually no project yet to write into. Its verdict
+a project's own docs; there is usually no project yet to write into. The same
+placement applies when it diagnoses a business that is already running. Its verdict
 lands in the vault or in `reviews/`, so a "not yet" verdict always has a home
 instead of evaporating with the conversation that produced it:
 

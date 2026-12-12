@@ -158,7 +158,10 @@ user's behalf: that decision belongs to the user.
 ## The stage-to-owner map
 
 `office-hours` is a pre-gate, not a stage in the loop: it usually runs once, before a
-project exists, and nothing downstream depends on it. It lives here rather
+project exists, and nothing downstream depends on it. It evaluates an idea, a product
+with users, or a business that already has paying customers; at the last stage it
+diagnoses the running business and recommends improvements. At no stage does it write
+code, a plan or scaffolding. It lives here rather
 than inside brainia because it gates the whole stack, not
 just brainia's domain, and because someone who adopts harnessing plus devaing
 without brainia should still see it. Where its verdict lands is in
@@ -169,7 +172,7 @@ vault's `map.md`, `vault/inbox/` for one that is not a project yet, and
 
 | Stage | Owner | Provenance |
 |---|---|---|
-| Pre-gate: evaluate a business idea | `office-hours` | own file, gstack provenance, lives in harnessing |
+| Pre-gate: evaluate a business idea | `office-hours` | own file, rewritten from a behavior spec (inspiration in `SOURCES.md`), lives in harnessing |
 | Domain discovery | `grill-me`, invoked by `devaing-phase-def` (it also runs on its own, see below) | Pocock |
 | Phase, epics, prototype, backlog | `devaing-phase-def` (uses `prototype`, `triage`) | own |
 | In-flight scope adjustment | `devaing-phase-revise` | own |
@@ -197,7 +200,7 @@ stages, not after them.
 
 | Stage | Owner | Provenance |
 |---|---|---|
-| Evaluate the idea | `office-hours` | own, lives in harnessing |
+| Evaluate the idea or a running business | `office-hours` | own, lives in harnessing |
 | Understand the domain | `grill-me`, invocable on its own, not only through `devaing-phase-def` | Pocock, external |
 | Research a market or an expansion | `MarcoPolo`, one per question | harnessing's crew |
 | Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
@@ -247,7 +250,7 @@ harnessing/
   skills/
     harnessing-init/   setup: three questions, one confirmation, everything else detected
     harnessing-audit/  audits structure and installation, never code
-    office-hours/      pre-gate: is this idea worth building
+    office-hours/      pre-gate: is this business worth building, or how is it doing
 ```
 
 ## Versioning
