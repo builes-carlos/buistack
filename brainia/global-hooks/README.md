@@ -1,35 +1,38 @@
-# global-hooks — machine-global Claude Code guard
+# global-hooks
 
-The guard hook lives in `~/.claude` (user-global), not in any project, so it
-applies in **every** Claude Code session on the machine — the container root,
-the Brain vertical, and any `Code/` project opened directly. Claude Code loads
-`settings.json`/hooks only from the project you open + `~/.claude`; there is no
-"subtree" scope, so global is the only way to cover directly-opened projects.
+Machine-wide hooks for Claude Code. They apply in every session on the machine, not only in a
+folder that carries brainia. The vault-write guard is different: it lives in `hooks/` and an
+instance opts into it.
 
-## Files
+## guard-bulk-extraction.py
 
-- `guard-bulk-extraction.py` — blocks raw reads of LLM-memory exports
-  (`LLM memories/` paths, `conversations.json`); allow-by-silence otherwise.
-- `install.py`: a thin shim that runs the hook item of brainia's installer, `install.py`
-  one folder up, and forwards its arguments. Kept because existing machines and docs
-  call `python global-hooks/install.py`.
+A PreToolUse hook on the Read tool. It denies a read of a raw export of another assistant's
+conversation history, because such a file can be megabytes of text and reading it whole spends
+the session on noise. A path matches when it contains the folder name `llm memories` or when its
+file name is `conversations.json`; case and slash style do not matter. The denial tells the
+model to pull the signal out with a short script, save a small findings file in the session
+scratchpad and read that instead, delegating a wide sweep per harnessing doctrine when
+harnessing is installed.
 
-The installer copies the hook into `~/.claude/hooks/` and registers a
-`PreToolUse(Read)` hook in `~/.claude/settings.json`. Idempotent; never
-clobbers unrelated settings (env, permissions, other hooks). It reports the script
-and the registration separately, each as absent, current, stale (the content or the
-registration drifted) or obstructed (for example, `settings.json` is not valid JSON,
-in which case it is left untouched). `--check` writes nothing and exits non-zero while
-either is incomplete.
+Everything else passes in silence: other tools, other paths and a malformed payload. The hook
+never gets in the way of normal work.
 
-## Init
+## Installing it
 
-Brainia init runs `python install.py` on the Claude Code surface (see the
-`onboarding` skill), from the folder that holds it. Re-run anytime to refresh or to
-check: `python install.py --check`.
+Run `python install.py` from the brainia folder. It copies the script to `~/.claude/hooks/` and
+registers it in `~/.claude/settings.json` as a PreToolUse hook with matcher `Read`. It reports
+the script and the registration as separate lines, since either can drift alone. Other
+settings, other hooks and other handlers in the same matcher block are left as they are. A file
+already at the install path that is not this guard is reported as obstructed and nothing is
+registered. Without `~/.claude` there is nothing to install into. Safe to re-run.
 
-## Tradeoff
+`global-hooks/install.py` only forwards to `install.py`, so older commands keep working.
 
-The guard is allow-by-silence — it only blocks LLM-memory exports, which exist
-only in the Brain vertical, so it is a no-op everywhere else. The cost is one
-python spawn per `Read` across all sessions, machine-wide.
+## Test
+
+`hooks/test_guard_bulk_extraction.py` covers the denial, the silences and the malformed input;
+`hooks/test_install.py` covers installing and registering. Run both from the brainia folder:
+
+    HOME=$(mktemp -d) python3 -m unittest discover -s hooks
+
+The empty `HOME` keeps the tests away from a real `~/.claude`.

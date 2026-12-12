@@ -214,7 +214,8 @@ class FromFiveSixZero(unittest.TestCase):
         self.env = dict(os.environ, HOME=str(base / "home"))
         (base / "home").mkdir()
         self.retired = [".claude/agents/brief-people-updater.md", ".claude/skills/daily-brief/SKILL.md",
-                        "docs/workers.md"]
+                        "docs/workers.md", "fronts/code/profiles/engineer.md",
+                        "fronts/work/profiles/founder.md"]
 
     def update(self):
         return subprocess.run(["bash", "brainia-update.sh", "--force"], cwd=self.inst, env=self.env,

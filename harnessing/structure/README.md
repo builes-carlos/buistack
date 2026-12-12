@@ -174,20 +174,26 @@ never into the project's folder. The next section has the detail.
 ## Where an `office-hours` verdict lands
 
 `office-hours` usually runs before a project exists, so it does not write into
-a project's own docs; there is usually no project yet to write into. Its verdict
+a project's own docs; there is usually no project yet to write into. It also
+diagnoses a business that is already running, and that business is a project. Its verdict
 lands in the vault or in `reviews/`, so a "not yet" verdict always has a home
 instead of evaporating with the conversation that produced it:
 
 - **If a vault is installed** (brainia present) **and `vault/projects/`
   exists on disk** (look, never assume): if the idea is of a project already
   listed in the vault's `map.md`, the verdict goes to `vault/projects/<slug>/`.
-  If it is not a project yet, it goes to `vault/inbox/` and moves to
+  A running business that has no row yet is a project: the skill proposes the row
+  and the folder, and writes there once the person confirms. An idea that is not a
+  project yet goes to `vault/inbox/` and moves to
   `projects/<slug>/` the day the project exists. A vault without
   `vault/projects/` is on an older layout: use the next branch instead of
   guessing a folder in it.
 - **If no vault is installed** (or the vault has no `vault/projects/`), the verdict goes to
   `<harnessing instance>/reviews/office-hours-<date>-<slug>.md`, inside
-  whichever harnessing instance the machine has. This keeps harnessing
+  the `harnessing-<user>` instance the machine has. The verdict file is named
+  `office-hours-<date>-<slug>.md` in every location. A business with third parties'
+  sensitive data (patients, clients) is recorded in aggregate or by alias, in the
+  vault and in `reviews/` alike. This keeps harnessing
   usable standalone: a module that only fires when another module happens
   to be present would break the suggest-never-require contract.
 

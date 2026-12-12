@@ -34,15 +34,25 @@ Chaining roles instead of convening them. Prototyping before committing to a UI.
 the checkpoint, reworked into mid-flight recovery, because a session dies in the
 middle of a slice and the work should not have to start over.
 
-Plus `office-hours`, which is no longer a dependency. It is a self-contained file in
-`harnessing/skills/office-hours/`, stripped of gstack's infrastructure (telemetry,
-gbrain, plan tuning, mockups, cross-model calls), with its attribution inside the
-file. It asks for two tools and nothing else.
+Also `office-hours`, where the idea that mattered, as described in the earlier
+in-repo skill and not checked against gstack (no gstack text is held here), was a short
+set of forcing questions routed by stage. Inspiration, not source: the skill in
+`harnessing/skills/office-hours/` was rewritten from a written description of its
+behavior by someone who did not open the earlier text, and nothing of gstack is
+installed or required. Kept as ideas: evidence of demand over expressed interest, the
+existing workaround as the real competitor, narrow before wide, observing use rather
+than asking about it, and a closing assignment in the real world. What came out of it
+is this stack's own: a verdict written to disk where the layout says, no building at
+any stage, no questions or notes about third parties' sensitive data, and a diagnostic
+mode for a business that already has paying customers.
 
 **Dropped:** `/autoplan`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review`.
 All four are review by a panel of role personas, which this doctrine rejects by name:
 a panel produces agreement, not scrutiny, and pays for one context per reviewer. Also
-dropped: taste learning, multi-model validation, and safety gates.
+dropped: taste learning, multi-model validation, and safety gates. From the
+`office-hours` skill, as the earlier in-repo file was described to the rewriter (not
+checked against gstack), dropped: the founder-accelerator persona and tone, and the
+extra infrastructure around it.
 
 ## GSD
 
@@ -126,6 +136,49 @@ numbers come from a support-desk benchmark, and this repo measured the named cre
 a week's usage against 32% for the anonymous catch-all, with the role carrying its model
 tier so that a dispatch cannot inherit the top of the range by omission. Also not taken
 from it: the 30/50/70% context thresholds, which come from GSD above.
+
+## COG (huytieu, MIT)
+
+https://github.com/huytieu/COG-second-brain. Inspiration, not source. brainia began as
+a fork of it, and the history up to its 3.5.0 release stays in `brainia/CHANGELOG.md`.
+Nothing from COG is installed or required. The copyright notice stays in
+`brainia/LICENSE` (D33), although the COG-era text has been rewritten or retired
+(D33 keeps the notice anyway), with the credit in `brainia/README.md` and the changelog
+history.
+
+**Kept as ideas:** a personal knowledge base that is a plain markdown folder, driven by
+skills that capture and process everyday material (notes, links, meetings, a weekly
+review, consolidation). The same instructions usable from several assistants through one
+`AGENTS.md`. A safe update path that replaces framework files and leaves personal
+content alone. Reading the knowledge base before answering, and citing sources in
+durable notes. The skills and most of the docs were rewritten from scratch;
+the files that still carried COG text after that (the role packs, the contributing
+guide, the profile template and some hook and ignore-file comments) were
+rewritten or retired in brainia 6.1.0 (D35). Literal overlap with the earlier text was checked by
+a session script (D32), not by a gate step.
+
+**Dropped:** the job-title axis, replaced by life fronts found from the filesystem. The
+six role packs are retired (D35). The product-management toolchain (PRDs, user stories, release notes,
+Confluence publishing), which duplicates devaing and was tied to outside services.
+`daily-brief`, `comprehensive-analysis` and `auto-research`. The six worker agents,
+since brainia works inline and uses `MarcoPolo` for wide sweeps. The Gemini, Kiro and
+Cursor adaptations (`re-engineering.md`, D22). Obsidian as the engine (it is now an optional viewer). COG's brand
+strings, upstream links and `[CUSTOMIZE]` markers.
+
+## gbrain (garrytan)
+
+https://github.com/garrytan/gbrain. Inspiration, not source. This repo holds no copy of
+it and records no license for it. All it says of it is what `brainia/CHANGELOG.md`
+says: COG 3.5.0 credits "knowledge patterns" to gbrain. Nothing here has been checked
+against gbrain itself, no code or text from it is used, and nothing is installed or
+required.
+
+**Kept as ideas:** only what that credit supports, knowledge patterns for a personal
+knowledge base. The specific features COG 3.5.0 added (a two-layer people record,
+sources with confidence levels, reading the knowledge base first) are listed there as
+COG's own additions, so they are credited to COG above and not to gbrain.
+
+**Dropped:** treating gbrain as an engine.
 
 ## devaing/scripts (D28)
 

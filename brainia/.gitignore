@@ -1,71 +1,34 @@
-# Obsidian
+# Obsidian: per-device workspace state, caches and plugins stay local; the starter config files are kept.
 vault/.obsidian/workspace*
 vault/.obsidian/cache/
 vault/.obsidian/plugins/
 vault/.obsidian/community-plugins.json
 
-# Per-instance brainia-update upstream override (never tracked)
+# Local updater settings (upstream URL, prefix, branch).
 .brainia-update.local
 
-# Trash
+# Scratch and temporary files.
 .trash/
 *.tmp
 tmp/
 
-# Front activation state (machine-local, never travels with the repo)
+# Generated state: which fronts are active on this machine.
 fronts/.activated.json
 
-# OS Files
+# Operating system and editor leftovers.
 .DS_Store
 Thumbs.db
-
-# Personal Content — NOT ignored by default
-# The update script (brainia-update.sh) uses file-by-file extraction, not git merge,
-# so there is no risk of merge conflicts with your personal content.
-# Users who fork brainia to a private repo can freely track their content via git.
-#
-# If you are using the PUBLIC upstream repo directly (not a fork), uncomment
-# the lines below to keep your personal content out of git:
-#
-# vault/me/*
-# !vault/me/BRAINIA-MENTOR-CHARTER.md
-# !vault/me/mentorship/
-# vault/inbox/*
-# !vault/inbox/WELCOME-TO-BRAINIA.md
-# vault/projects/*
-# !vault/projects/.gitkeep
-# vault/cross/*
-# !vault/cross/.gitkeep
-# vault/fronts/*
-# !vault/fronts/people/
-# vault/fronts/people/*
-# !vault/fronts/people/README.md
-# 06-templates/*
-# !06-templates/.gitkeep
-# !06-templates/people-profile-template.md
-#
-# Every "!" line re-includes a file the framework ships, so uncommenting never
-# ignores one of them. vault/map.md is not listed: the framework ships it as a
-# template and your own rows go in the same file.
-
-# IDE
 .vscode/
 .idea/
 
-# Logs
+# Logs and backups, including the ones the updater and restore make.
 *.log
-
-# Backup files
 *.bak
 *~
-# *.backup-<timestamp>, created by brainia-update.sh — inline comments after a
-# gitignore pattern are NOT comments, they are literal pattern text, so this
-# must stay on its own line or the pattern never matches anything real.
 *.backup-*
-# *.pre-restore-<timestamp>, the safety copy the restore step in SETUP.md makes
 *.pre-restore-*
 
-# Submission and marketplace tracking (keep private)
+# Repository-only publishing notes.
 .github/SUBMISSION-CHECKLIST.md
 .github/SUBMISSION-TEMPLATES.md
 .github/MARKETPLACE.md

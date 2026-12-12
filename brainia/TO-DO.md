@@ -1,12 +1,12 @@
 # TODO / Roadmap
 
-## Engine (planned)
+## Engine
 
-This project (`Brainia`) is the `Brain/` of an `AI-Coached-Life` container (see README "Where this fits"): a second brain configured as a life-coach mentor. A gbrain-based variant of the mentor is planned and not built yet. Keep the framing engine-agnostic so the switch, or coexistence, is clean when it arrives.
+This project (`Brainia`) is the `Brain/` of an `AI-Coached-Life` container (see README "Where this fits"): a second brain configured as a life-coach mentor.
 
 ## Fronts architecture — done
 
-The core is now domain-agnostic. Onboarding resolves fronts from the filesystem instead of asking for a job title, the six software role packs became front-local profiles, and the work front became a life domain with no skills of its own (its seven PM and delivery skills were retired in 6.0.0). The software front delegates to devaing and owns no development tooling. See the "Front Packs" section of `docs/configuration.md` for the contract.
+The core is now domain-agnostic. Onboarding resolves fronts from the filesystem instead of asking for a job title, the job-title role packs are gone (the `profiles` field stays as a front-local mechanism, and no shipped front uses it), and the work front became a life domain with no skills of its own (its seven PM and delivery skills were retired in 6.0.0). The software front delegates to devaing and owns no development tooling. See the "Front Packs" section of `docs/configuration.md` for the contract.
 
 ## Deferred, on purpose
 

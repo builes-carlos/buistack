@@ -46,14 +46,15 @@ jobs:
           CI: "true"   # check_integrity never shells out to a real `claude` in CI
         run: python scripts/check_integrity.py
 
-      - name: devaing skill frontmatter is valid
+      - name: devaing and harnessing skill frontmatter is valid
         # quick_validate reads SKILL.md frontmatter with its own small reader, no YAML
         # library, so this runs on a bare runner. The tests cover each accepted and
-        # rejected shape and also load every skill.
+        # rejected shape and also load every skill. It runs over harnessing's skills
+        # too, so a key a loader does not accept (a stray `triggers`) fails here.
         working-directory: devaing
         run: |
           python -m unittest scripts.test_quick_validate
-          for s in skills/*/; do python -m scripts.quick_validate "$s" || exit 1; done
+          for s in skills/*/ ../harnessing/skills/*/; do python -m scripts.quick_validate "$s" || exit 1; done
 
       - name: devaing frontmatter reader agrees with PyYAML
         # Same tests again with PyYAML installed: the accepted fixtures must also load

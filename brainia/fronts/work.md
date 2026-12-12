@@ -7,7 +7,7 @@ writes_to: [vault/projects/]
 methodology: none
 reads_back: []
 skills: []
-profiles: [product-manager, designer, marketer, founder]
+profiles: []
 integrations: []
 ---
 
@@ -22,4 +22,4 @@ None of its own: the work front is a life domain, and the core skills serve it.
 
 ## Profiles
 
-`product-manager`, `designer`, `marketer`, `founder` — see `fronts/work/profiles/`.
+None. This front declares no sub-profiles.

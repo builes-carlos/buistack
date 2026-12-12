@@ -48,8 +48,6 @@ FRAMEWORK_FILES=(
   "fronts/biz.md"
   "fronts/career.md"
   "fronts/code.md"
-  "fronts/code/profiles/engineer.md"
-  "fronts/code/profiles/engineering-lead.md"
   "fronts/finances.md"
   "fronts/health.md"
   "fronts/learning.md"
@@ -57,10 +55,6 @@ FRAMEWORK_FILES=(
   "fronts/personal.md"
   "fronts/strategy.md"
   "fronts/work.md"
-  "fronts/work/profiles/designer.md"
-  "fronts/work/profiles/founder.md"
-  "fronts/work/profiles/marketer.md"
-  "fronts/work/profiles/product-manager.md"
   "global-hooks/README.md"
   "global-hooks/guard-bulk-extraction.py"
   "global-hooks/install.py"
@@ -118,6 +112,12 @@ RETIRED_FILES=(
   ".claude/skills/publish-to-confluence/SKILL.md fronts/work/skills/publish-to-confluence/SKILL.md"
   ".claude/skills/team-brief/SKILL.md fronts/work/skills/team-brief/SKILL.md"
   ".claude/skills/update-knowledge-base/SKILL.md fronts/work/skills/update-knowledge-base/SKILL.md"
+  "fronts/code/profiles/engineer.md"
+  "fronts/code/profiles/engineering-lead.md"
+  "fronts/work/profiles/designer.md"
+  "fronts/work/profiles/founder.md"
+  "fronts/work/profiles/marketer.md"
+  "fronts/work/profiles/product-manager.md"
 )
 
 MODE=interactive

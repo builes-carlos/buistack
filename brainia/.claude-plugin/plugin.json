@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Self-evolving second brain with 9 core AI agent skills, a people-updater agent, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
     "name": "buistack",

@@ -76,7 +76,7 @@ Full text: `doctrine/universal.md`.
 - No em dashes, no empty openers, no filler, no closing restatement.
 
 ## Who owns which stage
-- Worth building: `office-hours`.
+- Business, new or running: `office-hours`.
 - Domain: `grill-me`, alone or inside `devaing`.
 - Research, capture, consolidate: `brainia`.
 - Execute: the front's declaration. Code is `devaing`.
