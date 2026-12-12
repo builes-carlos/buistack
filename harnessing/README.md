@@ -91,12 +91,15 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~150 harnessing alone, ~810 with all three | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
-| `doctrine/universal.md` | ~2,600 | Only when an agent follows the pointer, which is the point of the condensed version |
-| `devaing/DOCTRINE.md` | ~1,400 | Only while building software |
+| Every installed skill's name and description | ~150 harnessing alone, ~720 with the skills of all three modules, ~950 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| `doctrine/universal.md` | ~3,200 | Only when an agent follows the pointer, which is the point of the condensed version |
+| `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
-**The standing cost is about 950 words with harnessing alone and about 1,610 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 5,600.
+**The standing cost is about 950 words with harnessing alone and about 1,750 with all
+three installed.** The ceiling, if an agent reads every pointer, is around 5,800 with
+harnessing alone and around 6,600 with all three. These sums come from what the gate
+prints: condensed 798, harnessing's skills 151, every announced skill across the
+surfaces 952, `universal.md` 3,200, `devaing/DOCTRINE.md` 1,692.
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
@@ -117,7 +120,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 926 words against a cap of 1,000. That is 74
+The announced budget currently sits at 952 words against a cap of 1,000. That is 48
 words of headroom on purpose: adding a skill to the stack should require a decision
 about what it costs everyone, not just the person adding it.
 

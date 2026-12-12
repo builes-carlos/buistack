@@ -154,7 +154,7 @@
         <div>
           <p class="text-xs font-semibold text-green-400 uppercase tracking-wider mb-2">Taken</p>
           <ul class="space-y-2 text-sm text-gray-300">
-            <li class="flex gap-2"><span class="text-green-400 shrink-0">✓</span><span>Context rot model: 0-30% context = peak quality, 50%+ = model rushes, 70%+ = hallucinations and dropped requirements. Every architectural decision in the build loop traces back to this.</span></li>
+            <li class="flex gap-2"><span class="text-green-400 shrink-0">✓</span><span>Context rot model, kept as a heuristic and not a measurement: 0-30% context = peak quality, 50%+ = model rushes, 70%+ = hallucinations and dropped requirements. The build loop is designed around it.</span></li>
             <li class="flex gap-2"><span class="text-green-400 shrink-0">✓</span><span>Progressive working mode: don't generate the full backlog before building. Issues emerge as work proceeds, keeping the init session lean. The reason is context rot prevention, not developer preference.</span></li>
             <li class="flex gap-2"><span class="text-green-400 shrink-0">✓</span><span>Context budget warning in Devaing-work: before dispatching to ce-work, if the session is already loaded from prior slices, warn the user and recommend a fresh session.</span></li>
             <li class="flex gap-2"><span class="text-green-400 shrink-0">✓</span><span>Fresh session suggestion after each closed slice: the implementation context of one slice contaminates the next. Each slice runs better in a clean 200k token window.</span></li>
@@ -376,7 +376,7 @@
         <span class="text-green-400 text-xl mt-0.5">✓</span>
         <div>
           <p class="font-semibold text-white">Context rot awareness</p>
-          <p class="text-gray-400 text-sm">Based on the GSD model (peak quality at 0-30% context). <code class="text-indigo-400">/Devaing-work</code> warns if a session is already loaded from prior tasks and suggests a fresh session for each new slice to maintain maximum implementation quality.</p>
+          <p class="text-gray-400 text-sm">Based on the GSD model, a heuristic and not a measurement (peak quality at 0-30% context). <code class="text-indigo-400">/Devaing-work</code> warns if a session is already loaded from prior tasks and suggests a fresh session for each new slice to maintain maximum implementation quality.</p>
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-4">
@@ -418,7 +418,7 @@
         <span class="text-green-400 text-xl mt-0.5">✓</span>
         <div>
           <p class="font-semibold text-white">Fresh sub-agent per issue</p>
-          <p class="text-gray-400 text-sm">Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md plus the full issue body. Sub-agents run at 0-30% context fill on every issue regardless of how long the phase has been running. Context rot eliminated structurally, not by discipline.</p>
+          <p class="text-gray-400 text-sm">Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md plus the full issue body. Each sub-agent starts its issue with a fresh window, however long the phase has been running, so it works in the low band of the 30/50/70 heuristic (a practitioner figure, not a measurement). Context rot is handled structurally, not by discipline.</p>
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-4">
@@ -860,7 +860,7 @@
           <div class="mt-2 space-y-2">
             <div class="bg-indigo-950/50 border border-indigo-800/50 rounded p-3 text-xs">
               <p class="font-medium text-indigo-300 mb-1">Clean context window per issue</p>
-              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. Sub-agent runs at 0-30% context fill regardless of how long the phase has been running.</p>
+              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. Each sub-agent starts with a fresh window, however long the phase has been running.</p>
             </div>
             <div class="bg-gray-800 rounded p-3 text-xs text-gray-400">Sub-agent commits to <code class="text-indigo-400">epic/&lt;slug&gt;</code>, reports back to orchestrator.</div>
           </div>
@@ -872,7 +872,7 @@
           <p class="font-medium text-gray-200">Self-verification</p>
           <div class="mt-2 space-y-1 text-xs text-gray-400">
             <p>Detects and runs the project test suite (<code>npm test</code> / <code>pytest</code> / <code>cargo test</code>).</p>
-            <p>Reads each <code>- [ ]</code> acceptance criterion from the issue — asks for y/n/partial confirmation on each.</p>
+            <p>Reads each <code>- [ ]</code> acceptance criterion from the issue and checks it against the diff, not the sub-agent's report; stops on any criterion not covered or unchecked.</p>
           </div>
         </div>
       </div>

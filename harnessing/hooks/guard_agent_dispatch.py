@@ -142,7 +142,7 @@ def extract_role(description: str, prompt: str, subagent_type: str = "") -> str 
     is structural: `subagent_type: "faber"` names a definition on disk, while a
     description prefix is a convention someone can forget to type.
 
-    Never guesses a role that is not one of the four -- every pattern only matches
+    Never guesses a role that is not one of the five -- every pattern only matches
     ROLE_NAMES literally, case-insensitively.
     """
     if subagent_type and subagent_type.strip().lower() in _ROLE_AGENT_TYPES:

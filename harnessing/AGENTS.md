@@ -10,7 +10,7 @@ The discipline of working with agents, independent of what is built with them. I
 
 - `doctrine/universal.md`: the full doctrine, read on demand. `doctrine/condensed.md`: the short version injected at session start by the hook.
 - `structure/README.md`: the layer contract for `.md` files. `structure/templates/`: templates per layer (`root-personal.md`, `workspace.md`, `front.md`, and `project/` with `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `CONTEXT.md`, `docs-features.md`). New instruction files are written from these.
-- `agents/`: the four crew roles (`faber`, `gaudi`, `marcopolo`, `testarossa`) as agent definitions.
+- `agents/`: the five crew roles (`faber`, `gaudi`, `janus`, `marcopolo`, `testarossa`) as agent definitions.
 - `hooks/`: `inject_doctrine.py` (SessionStart) and `guard_agent_dispatch.py` (PreToolUse on the Agent tool).
 - `skills/`: `harnessing-init`, `harnessing-audit`, `office-hours`.
 - `profile/_template.md`: lets an instance declare itself.

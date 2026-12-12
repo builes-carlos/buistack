@@ -28,7 +28,7 @@ Each issue is a miniature spec that is always current because it is the thing yo
 
 Three things prevent context rot:
 
-**1. Fresh sub-agent per issue.** Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. Sub-agents run at 0-30% context fill — peak quality — on every issue, regardless of how long the phase has been running.
+**1. Fresh sub-agent per issue.** Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. Sub-agents start at a clean context, which keeps them in the range the 30/50/70% heuristic (a practitioner's working figure, not a measurement) treats as peak quality, on every issue, regardless of how long the phase has been running.
 
 **2. CONTEXT.md as the living truth.** One file at the project root, updated after every issue closes. Domain glossary, architecture decisions, key constraints, known limitations. Any session can pick up any issue without a briefing.
 
@@ -87,7 +87,7 @@ Per issue:
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
 3. Spawns a **fresh sub-agent** with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
-5. Self-verification: runs test suite, checks each acceptance criterion (y/n/partial)
+5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
 7. Adversarial review: enabled by default on the last issue in an epic — reviews the full epic diff, constructs failure scenarios
 8. Updates CONTEXT.md, closes issue, moves Project card to Done
@@ -143,7 +143,7 @@ Branch lifecycle: created lazily on first issue claim. Auto-merged to main when 
 After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
-2. Reads each `- [ ]` acceptance criterion from the issue, asks for y/n/partial confirmation
+2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
 3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. On failure: fix now (new sub-agent), document in Known limitations, or revert.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.

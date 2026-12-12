@@ -56,6 +56,10 @@ notification types, because the toggle was designed before anyone counted them.]
 
 **One vertical slice at a time.** Never two in the same working tree.
 
+**Say what the slice is worth before it starts.** A two-line fix and an afternoon of
+work are read differently: the first should not send a builder through the whole
+repository, the second should not be rushed to fit a number nobody set.
+
 **An isolated worktree per slice** when the slice is real: several files, lasts a while,
 can be left half done. A three-line fix does not need one.
 
@@ -104,6 +108,15 @@ what is missing, not confirming what is there.
 **The automated test is written by the agent, always, in the same slice and the same
 commit as the code.** Not in a follow-up.
 
+**A criterion is checked against the tree, not against the report.** The builder's
+report says what it meant to do. The acceptance criterion is confirmed on the diff or in
+the running app, and reading the report and agreeing with it is paraphrase.
+
+**Two rounds on one finding, then the person.** A specific failure goes back to the
+builder with the case that failed. If the same finding is still open after the second
+round, the lead takes the fork to the person: fix now, record it as a known limitation,
+or revert. A third round usually means the fix is not the problem.
+
 **A test has to die with the mutant.** Break by hand the thing it claims to protect,
 confirm the test fails, put it back. A test that passes against broken code is worse
 than no test, because it buys confidence it has not earned.
@@ -115,7 +128,8 @@ Every one of those tests asserted what the code did.]
 
 **Review in fresh context** when the slice touches authentication, money, data
 mutations or migrations, or when it runs past roughly 300 lines. Below that,
-self-review is enough. Whoever reviews is told to break the invariant, not to confirm
+self-review is enough. When that slice is the whole pull request, the adversarial review
+below is that review: one fresh context per change, not two. Whoever reviews is told to break the invariant, not to confirm
 the happy path.
 
 **Before a PR is opened or updated, an adversarial review in fresh context runs over
