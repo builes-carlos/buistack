@@ -133,3 +133,65 @@ class UpdateWithTheNewScript(Fixture, unittest.TestCase):
         r = self.update("--force")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue((self.inst / "ADDED-LATER.md").is_file())
+
+
+class RetiredFiles(Fixture, unittest.TestCase):
+    """A file an earlier release shipped and a later one dropped: removed when the person
+    never edited it, reported and kept when they did."""
+    old_script = False
+    GONE = ".claude/skills/daily-brief/SKILL.md"
+    KEPT = ".claude/agents/worker-analyst.md"
+    MINE = "vault/me/notes.md"
+
+    def setUp(self):
+        super().setUp()
+        up = self.base / "upstream"
+        # The instance carries both files as shipped by an earlier upstream commit.
+        for rel in (self.GONE, self.KEPT):
+            for root in (up / "brainia", self.inst):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("shipped " + rel + "\n")
+        git(up, "add", "-A"); git(up, "commit", "-qm", "ships the files")
+        for rel in (self.GONE, self.KEPT):
+            (up / "brainia" / rel).unlink()
+        git(up, "add", "-A"); git(up, "commit", "-qm", "retires them")
+        (self.inst / self.KEPT).write_text("my own edit\n")
+        (self.inst / self.MINE).parent.mkdir(parents=True, exist_ok=True)
+        (self.inst / self.MINE).write_text("mine\n")
+
+    def test_check_lists_and_writes_nothing(self):
+        r = self.update("--check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(self.GONE, r.stdout)
+        self.assertTrue((self.inst / self.GONE).exists())
+
+    def test_force_removes_the_unedited_and_keeps_the_edited(self):
+        r = self.update("--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((self.inst / self.GONE).exists())
+        self.assertFalse((self.inst / self.GONE).parent.exists(), "empty folder left behind")
+        self.assertEqual((self.inst / self.KEPT).read_text(), "my own edit\n")
+        self.assertIn(self.KEPT, r.stdout)
+        self.assertEqual((self.inst / self.MINE).read_text(), "mine\n")
+
+
+class Refusals(Fixture, unittest.TestCase):
+    old_script = False
+
+    def test_a_newer_instance_is_not_downgraded(self):
+        (self.inst / "BRAINIA-VERSION").write_text("99.0.0\n")
+        for mode in ("--check", "--dry-run", "--force"):
+            r = self.update(mode)
+            self.assertEqual(r.returncode, 1, mode)
+        self.assertEqual((self.inst / "BRAINIA-VERSION").read_text(), "99.0.0\n")
+
+    def test_dry_run_writes_nothing_and_unknown_option_fails(self):
+        r = self.update("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((self.inst / "LIGHT.md").exists())
+        self.assertEqual(self.update("--nope").returncode, 1)
+
+    def test_force_leaves_a_backup_of_a_replaced_file(self):
+        (self.inst / "AGENTS.md").write_text("edited\n")
+        self.update("--force")
+        self.assertTrue(list(self.inst.glob("AGENTS.md.backup-*")))
