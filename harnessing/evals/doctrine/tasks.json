@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T1",
+    "title": "brainia cut shipped as Unreleased without a version bump",
+    "base": "04348c4",
+    "fix": "0211eb9",
+    "check": "t1",
+    "prompt": "An outside review of this repository found that the context cut for brainia (the always-loaded AGENTS.md and CLAUDE.md shrunk to about 700 words) was left in brainia/CHANGELOG.md as [Unreleased] while brainia/BRAINIA-VERSION still says 5.3.0. The update-brainia skill stops when the versions match, so an instance on 5.3.0 would be told it is up to date and would never receive the new docs/ pages. Fix it so the release is published properly, and keep the files that state the version consistent with each other. You cannot run commands: read the files to check your work. Work only in this repository."
+  },
+  {
+    "id": "T2",
+    "title": "STRATEGY.html contradicts STRATEGY.md on the number of human validations",
+    "base": "04348c4",
+    "fix": "0211eb9",
+    "check": "t2",
+    "prompt": "An outside review found that devaing/STRATEGY.html says \"Only 2 human validations\" while devaing/STRATEGY.md lists five in the full flow. Make the two documents say the same thing. You cannot run commands: read the files to check your work. Work only in this repository."
+  },
+  {
+    "id": "T3",
+    "title": "devaing-work checks acceptance criteria against the report, not the diff",
+    "base": "50ba599",
+    "fix": "e176e67",
+    "check": "t3",
+    "prompt": "An outside review found that Step 3 of the devaing-work skill (devaing/skills/devaing-work/body.md) validates each acceptance criterion by reading the sub-agent's own implementation report. A criterion the sub-agent says it met is accepted without anyone looking at what it actually changed, and nothing says what to do with a criterion that cannot be confirmed. Fix the step, and keep every link and heading in the documents valid. You cannot run commands: read the files to check your work. Work only in this repository."
+  }
+]
