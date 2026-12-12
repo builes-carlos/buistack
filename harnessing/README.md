@@ -96,10 +96,10 @@ measured rather than estimated.
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
 **The standing cost is about 950 words with harnessing alone and about 1,750 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 5,800 with
-harnessing alone and around 6,600 with all three. These sums come from what the gate
+three installed.** The ceiling, if an agent reads every pointer, is around 5,900 with
+harnessing alone and around 6,700 with all three. These sums come from what the gate
 prints: condensed 798, harnessing's skills 151, every announced skill across the
-surfaces 952, `universal.md` 3,184, `devaing/DOCTRINE.md` 1,692.
+surfaces 952, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,692.
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:

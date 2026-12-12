@@ -882,7 +882,7 @@
           <p class="font-medium text-gray-200">Adversarial review (last issue in epic)</p>
           <div class="mt-2 space-y-1 text-xs text-gray-400">
             <p>If diff touches migrations or seeds: <code class="text-indigo-400">ce-data-integrity-guardian</code> runs first.</p>
-            <p><code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff — constructs failure scenarios, not pattern-matching. On failure: fix now (new sub-agent), document in Known limitations, or revert. Falls back to inline adversarial prompt if CE not installed.</p>
+            <p><code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff — constructs failure scenarios, not pattern-matching. On failure: fix now (new sub-agent, two rounds at most on the same failure), document in Known limitations, or revert. Falls back to inline adversarial prompt if CE not installed.</p>
           </div>
         </div>
       </div>

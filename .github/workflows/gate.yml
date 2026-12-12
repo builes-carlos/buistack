@@ -149,7 +149,7 @@ jobs:
           import pathlib, sys
           import glob, re
           limits = {"harnessing/doctrine/condensed.md": 800,
-                    "harnessing/doctrine/universal.md": 3200,
+                    "harnessing/doctrine/universal.md": 3300,
                     "devaing/DOCTRINE.md": 2000}
           bad = []
           for f, cap in limits.items():

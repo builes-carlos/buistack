@@ -290,10 +290,10 @@ human picks task (or uses /devaing-director to find it)
     Step 3 — Verify and close:
         self-verification: detect test command (npm test / pytest / cargo test),
             run it, check each AC from issue against the diff (confirmed / not covered / unchecked)
-            on failure: Fix now (spawn sub-agent with failure output) / Document / Revert
+            on failure: Fix now (spawn sub-agent with failure output; two rounds at most, then only Document / Revert) / Document / Revert
         adversarial review: default y if last issue in epic, default n otherwise
             spawn ce-adversarial-reviewer (or inline prompt for other LLMs)
-            triage HIGH per-finding, MEDIUM/LOW as table → document in Known limitations
+            triage HIGH per-finding (fix now, two rounds at most / document / revert), MEDIUM/LOW as table → document in Known limitations
         CONTEXT.md update + .env.example if new env vars added
         push epic branch, close issue, move Project card to Done
     Closing checks:
