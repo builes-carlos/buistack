@@ -23,7 +23,7 @@ status: active
 {{where it stands, one line, dated YYYY-MM-DD}}. Diagnoses: analysis-YYYY-MM-DD-{{slug}}.md
 
 ## Sources
-{{pointers, never copies}}
+{{pointers, never copies; cite a folder or a generic description, never a file name that names a client or patient}}
 - [Source: path/to/source | YYYY-MM-DD | confidence: high|medium|low]
 
 ## To do

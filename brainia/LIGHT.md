@@ -8,7 +8,7 @@ Inside the folder the person gave you, only what is absent. Never overwrite, mov
 
 ```
 <folder>/
-├── AGENTS.md              # the block below, nothing else of yours
+├── AGENTS.md              # the block below (the installer adds a "# AGENTS.md" title line), nothing else of yours
 ├── CLAUDE.md              # only if the person uses Claude Code: "@AGENTS.md"
 ├── 06-templates/          # the seven files listed below
 └── vault/

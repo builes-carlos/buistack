@@ -747,8 +747,13 @@ def install_light(raw_path: str, check: bool, claude_md: bool, update_block: boo
     vault = {r: (HERE / r).read_bytes() for r in LIGHT_VAULT_COPIES}
     vault.update({r: b"" for r in LIGHT_VAULT_KEEP})
     tpl = {f"06-templates/{f.name}": f.read_bytes() for f in templates}
-    yield _light_group("light vault", dest, vault, check, also)
+    vault_step = _light_group("light vault", dest, vault, check, also)
+    yield vault_step
     yield _light_group("light templates", dest, tpl, check)
+    if vault_step.status == "obstructed":
+        # An AGENTS.md pointing at a vault that was not created would mislead the assistant.
+        yield Step("AGENTS.md", "skipped", "not written: the light vault above is obstructed")
+        return
     yield _light_agents(dest, block, check, update_block)
     yield _light_claude(dest, claude_md, check)
 
