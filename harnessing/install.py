@@ -211,14 +211,25 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
     # The pointer is for a project that wants the doctrine. Written into this source tree it
     # would dirty a clone that the documented install is meant to leave clean (and the plugin
     # source is this folder), so a target at or under it is skipped, never written.
+    # The buistack clone root (the folder holding .claude-plugin/marketplace.json next to this
+    # module) is source too: `python harnessing/install.py` run from there must not write either.
+    resolved = target_dir.resolve()
+    clone_root = HERE.resolve().parent
+    in_source = resolved == clone_root and (clone_root / ".claude-plugin" / "marketplace.json").is_file()
     try:
-        target_dir.resolve().relative_to(HERE.resolve())
-        steps.append(Step("doctrine pointer", "ok",
-                           "target is the harnessing source tree itself; the doctrine lives here, "
-                           "nothing written. Pass --path <your project> to point a project at it"))
-        return steps
+        resolved.relative_to(HERE.resolve())
+        in_source = True
     except ValueError:
         pass
+    if in_source:
+        steps.append(Step("doctrine pointer", "ok",
+                           "target is the buistack source tree itself; the doctrine lives here, "
+                           "nothing written. Pass --path <your project> to point a project at it"))
+        return steps
+    if not resolved.is_dir():
+        steps.append(Step("doctrine pointer", "missing",
+                           f"--path {target_dir} is not an existing directory, nothing written"))
+        return steps
 
     block = doctrine_pointer_block(target_dir)
     for agent, present in agents.items():

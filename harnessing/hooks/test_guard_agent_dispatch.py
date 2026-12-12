@@ -673,15 +673,24 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         """Pointed at the harnessing source tree (the documented bootstrap's cwd), the
         installer writes no doctrine pointer there, and --check does not ask for one."""
         before = sorted(p.name for p in HARNESSING_DIR.iterdir())
-        for target in (HARNESSING_DIR, HOOK_DIR):
+        for target in (HARNESSING_DIR, HOOK_DIR, HARNESSING_DIR.parent):
             r = subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(target), "--skip-skills",
                                  "--skip-agents", "--skip-hook"], env=self.env, cwd=str(target),
                                 capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("harnessing source tree itself", r.stdout)
+            self.assertIn("buistack source tree itself", r.stdout)
         self.assertEqual(before, sorted(p.name for p in HARNESSING_DIR.iterdir()))
         self.assertFalse((HOOK_DIR / "CLAUDE.md").exists())
+        for name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md"):
+            self.assertFalse((HARNESSING_DIR.parent / name).exists(), name)
         self.assertNotIn("harnessing:start", (HARNESSING_DIR / "CLAUDE.md").read_text(encoding="utf-8"))
+
+    def test_a_missing_path_is_reported_not_raised(self):
+        missing = self.project / "does-not-exist"
+        r = self._run("--path", str(missing), "--skip-skills", "--skip-agents", "--skip-hook")
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("not an existing directory", r.stdout)
+        self.assertFalse(missing.exists())
 
     def test_an_unmarked_doctrine_section_is_not_duplicated(self):
         (self.project / "CLAUDE.md").write_text("# mine\n\n## harnessing doctrine\n\nhand written\n", encoding="utf-8")
