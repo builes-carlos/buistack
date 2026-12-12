@@ -210,6 +210,7 @@ AI-Coached-Life/brainia-<yourname>/   # the second brain folder
 │   └── patterns/
 ├── vault/fronts/                    # Loose topics per life domain, one folder per front id
 │   └── people/                      # People CRM profiles
+├── vault/entities.md                # Index of people, organizations and clients, by name and alias
 ├── vault/map.md                     # Projects: slug, working folders, relationship, vault path
 └── 06-templates/              # Markdown templates (incl. people profile)
 ```
@@ -610,11 +611,11 @@ Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so not
 | Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
 | Config (`.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
 | Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
-| | `vault/map.md` (your project map) |
+| | `vault/map.md` (your project map), `vault/entities.md` (your entity index) |
 | | `06-templates/` (your templates) |
 | | `.gitignore` (you edit it) |
 
-The `vault/` skeleton, `06-templates/`, `.gitignore`, and `TO-DO.md` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release therefore reaches new instances only; an existing instance keeps what it has.
+The `vault/` skeleton, `06-templates/`, `.gitignore`, and `TO-DO.md` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release reaches new instances only; an existing instance keeps what it has. The one exception is a starter the release **adds** (`vault/entities.md`, the six note-type and entity templates): the update creates it if it is absent and never overwrites it.
 
 ### Checking Your Version
 

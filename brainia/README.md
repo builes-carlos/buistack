@@ -83,6 +83,12 @@ run from inside the instance) syncs an existing instance's framework files from 
 
 Done, Brainia is personalized and ready in ~2 minutes. See [SETUP.md](SETUP.md) for optional config (Git sync, iCloud, an Obsidian viewer, etc.).
 
+## Light mode: a vault without the machinery
+
+If you only want the vault (a folder, an assistant, no git, no scripts), use light mode: `python buistack/brainia/install.py --instance <your folder> --light`, or, with no shell, hand your assistant [LIGHT.md](LIGHT.md) and the buistack link. It creates `vault/`, `06-templates/` and the folder's `AGENTS.md`, with no mentor and no framework copy. It writes only what is absent and overwrites nothing; your `AGENTS.md` is yours, so a changed brainia block is only reported unless you pass `--update-block`. Updating is re-reading this repository.
+
+Moving to the full mode is not automatic. The vault has the same layout, so the notes need no change, but the full instance is a separate folder: create one with `install.py --instance <container>/brainia-<yourname>`, copy your `vault/` and `06-templates/` files into it (keep yours where a file exists in both, such as `map.md`), and point the container's `AGENTS.md` at the new `vault/` path.
+
 ## Agent Support
 
 Brainia ships a **full Claude Code surface**, with `AGENTS.md` as the common surface for Codex and other markdown-reading agents. It keeps no partial adaptations for other tools.
@@ -159,7 +165,7 @@ Track the people you work with using progressive, evidence-based profiles in `va
 - **Tier 2 (Moderate)** — 3+ mentions: executive snapshot, working style, strengths
 - **Tier 1 (Full)** — 8+ mentions or direct meeting: complete profile with all sections
 
-Every observation includes a source citation with confidence level. See `vault/fronts/people/README.md` for details.
+Every observation includes a source citation with confidence level. Look a person up in `vault/entities.md` by name or alias before creating a profile. In a light vault (no `BRAINIA-VERSION` beside `vault/`) the agent only proposes a profile and you confirm. A client's or patient's real name never enters the vault: an alias does. See `vault/fronts/people/README.md` for details.
 
 ### Front-Local Profiles (Optional Recommendation Ordering)
 
@@ -227,7 +233,8 @@ AI-Coached-Life/brainia-<yourname>/   # the second brain (your instance)
 ├── vault/projects/                # One flat folder per project (listed in map.md)
 ├── vault/cross/                   # What touches several projects
 ├── vault/fronts/                  # Loose topics per life domain
-│   └── people/              # People CRM profiles
+│   └── people/              # People CRM profiles (organizations and clients: vault/cross/entities/)
+├── vault/entities.md              # Index of people, organizations and clients, by name and alias
 ├── vault/map.md                   # Projects: slug, working folders, relationship, vault path
 └── 06-templates/            # Document templates
 ```
@@ -277,7 +284,7 @@ Yes, edit any `SKILL.md` / `AGENTS.md` file. See [SETUP.md](SETUP.md) for detail
 
 <details><summary><strong>Will updating overwrite my customizations?</strong></summary>
 
-Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must not ask the agent first (its old skill adds the original repository as `upstream` and compares versions only): it must first replace its own `brainia-update.sh` with the current one and point `upstream` at buistack, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
+Not your content: `vault/` and `06-templates/` are never modified or overwritten, nor is `.gitignore`; the only thing an update adds there is a starter a release introduces (`vault/entities.md`, new templates), created if absent. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must not ask the agent first (its old skill adds the original repository as `upstream` and compares versions only): it must first replace its own `brainia-update.sh` with the current one and point `upstream` at buistack, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
 </details>
 
 <details><summary><strong>What if I don't use Git?</strong></summary>

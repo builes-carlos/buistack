@@ -63,7 +63,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-brainia tracks its version in `BRAINIA-VERSION` (currently 5.5.0). To check for updates:
+brainia tracks its version in `BRAINIA-VERSION` (currently 5.6.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `bash brainia-update.sh --check`
 - Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`
@@ -74,7 +74,7 @@ Updates only touch framework files (skills, docs, scripts) — your personal con
 
 ## Task Format
 
-All skills generate tasks with [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (optional viewer; the format stays plain text):
+Pending work lives in `todo.md`, one per project or front, with plain `- [ ]` checkboxes. Skills that generate tasks use the [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (optional viewer; the format stays plain text):
 
 ```markdown
 - [ ] Action item 📅 YYYY-MM-DD

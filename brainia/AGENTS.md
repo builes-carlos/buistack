@@ -18,7 +18,7 @@ Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name.
 
 One routing rule picks every destination:
 
-1. Belongs to a project in `vault/map.md`: `vault/projects/<slug>/` (flat: type and date go in the file name).
+1. Belongs to a project in `vault/map.md`: `vault/projects/<slug>/` (flat: type and date go in the file name: `process-`, `context-`, `analysis-`, `braindump-`...). Its pending work is `todo.md` there, plain `- [ ]`.
 2. Belongs to a life domain: `vault/fronts/<front>/`.
 3. Touches several projects: `vault/cross/`.
 4. Cannot tell: `vault/inbox/`.
@@ -31,11 +31,13 @@ A session opened in a brainia instance writes only inside that instance's `vault
 
 Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific, then answer. When the user corrects a fact, write the correction into the note at once.
 
-A fact written into a durable note carries its source inline:
+A fact written into a durable note carries its source inline (a folder or generic description, never a file name that identifies a person):
 
 `[Source: [note](path/to/note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
-A person's profile lives once in `vault/fronts/people/`; project notes link to it instead of repeating it.
+One canonical note per person, organization or client, with `type` and `aliases`: look the name or alias up in `vault/entities.md` before creating another; project notes link to it. A client's or patient's real name never enters the vault: use an alias. Never store third parties' sensitive data.
+
+Only a folder? `LIGHT.md`, or `install.py --instance <dir> --light`.
 
 ## Workers
 
@@ -52,6 +54,6 @@ Core: `/onboarding` (run first), `/braindump`, `/daily-brief`, `/weekly-checkin`
 ## Read when needed
 
 - `docs/commands.md`: which command, where its output lands, the path of its procedure.
-- `docs/vault-structure.md`: full layout, source and project-instruction rules, the people CRM.
+- `docs/vault-structure.md`: full layout, note types, entities, light mode, the people CRM.
 - `docs/workers.md`: worker agents, dispatch, the worker output rule.
 - `docs/configuration.md`: profile files, front packs, updates, task format.

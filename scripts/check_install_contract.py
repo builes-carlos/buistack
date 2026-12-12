@@ -93,11 +93,20 @@ def _brainia_extra_args(work_dir: Path) -> list[str]:
     return ["--instance", str(work_dir / "brainia-instance")]
 
 
+def _brainia_light_extra_args(work_dir: Path) -> list[str]:
+    # Light mode (D26): a folder of its own inside the private working directory.
+    return ["--instance", str(work_dir / "light-folder"), "--light"]
+
+
 # The declarative module list. A module joins it by one entry here, nothing else.
 MODULES: list[Module] = [
     Module("harnessing", REPO_ROOT / "harnessing" / "install.py", "python", _harnessing_extra_args),
     Module("devaing", REPO_ROOT / "devaing" / "install.sh", "bash"),
     Module("brainia", REPO_ROOT / "brainia" / "install.py", "python", _brainia_extra_args),
+    # The same installer with --light: its own item set (vault skeleton, templates, AGENTS.md),
+    # so it gets its own run of the four-step sequence.
+    Module("brainia-light", REPO_ROOT / "brainia" / "install.py", "python",
+           _brainia_light_extra_args),
 ]
 
 
@@ -123,6 +132,22 @@ def _tree_listing(root: Path) -> list[str]:
     for p in sorted(root.rglob("*")):
         out.append(f"{p.relative_to(root).as_posix()}:{p.stat().st_size if p.is_file() else 'dir'}")
     return out
+
+
+def _digest(*roots: Path) -> str:
+    """One hash over every path and byte under the roots: `--check` must leave it unchanged."""
+    import hashlib
+    h = hashlib.sha256()
+    for root in roots:
+        for p in sorted(root.rglob("*")):
+            h.update(p.relative_to(root).as_posix().encode() + b"\0")
+            if p.is_symlink():
+                h.update(b"link:" + os.readlink(p).encode())
+            elif p.is_file():
+                h.update(p.read_bytes())
+            else:
+                h.update(b"dir")
+    return h.hexdigest()
 
 
 def _run(module: Module, args: list[str], env: dict, work_dir: Path) -> subprocess.CompletedProcess:
@@ -160,8 +185,12 @@ def check_module(module: Module) -> list[str]:
         env["USERPROFILE"] = str(fake_home)
 
         # 1. --check on a fresh fake home: nothing installed, must be non-zero.
+        digest = _digest(fake_home, fake_work)
         r = _run(module, ["--check"], env, fake_work)
         print(f"  [1/4] {module.name} --check (fresh): exit {r.returncode}")
+        if _digest(fake_home, fake_work) != digest:
+            failures.append(f"{module.name}: step 1 -- `--check` wrote something (the fake home "
+                            f"or the working folder is not byte-identical afterwards).")
         if r.returncode == 0:
             failures.append(f"{module.name}: step 1 -- `--check` on a fresh install exited 0, "
                              f"expected non-zero (nothing is installed yet).\n{_describe(r)}")
@@ -174,8 +203,12 @@ def check_module(module: Module) -> list[str]:
                              f"expected 0.\n{_describe(r)}")
 
         # 3. --check after install: must now be zero.
+        digest = _digest(fake_home, fake_work)
         r = _run(module, ["--check"], env, fake_work)
         print(f"  [3/4] {module.name} --check (installed): exit {r.returncode}")
+        if _digest(fake_home, fake_work) != digest:
+            failures.append(f"{module.name}: step 3 -- `--check` wrote something (the fake home "
+                            f"or the working folder is not byte-identical afterwards).")
         if r.returncode != 0:
             failures.append(f"{module.name}: step 3 -- `--check` after a real install exited "
                              f"{r.returncode}, expected 0.\n{_describe(r)}")

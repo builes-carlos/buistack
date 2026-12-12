@@ -35,13 +35,15 @@ from check_version_bump import parse_list  # noqa: E402  same parser the version
 # instance and they are the user's from then on (docs promise vault/, 06-templates/ and
 # .gitignore are never touched); a change to one reaches new instances only, and
 # check_version_bump.py still asks for a bump because it counts everything install.py
-# ships. Repository-only files: copied by install.py but of no use to an instance.
+# ships. STARTER_FILES in brainia-update.sh names the starters an update creates when
+# absent (never overwrites). Repository-only files: copied by install.py but of no use to an instance.
 _STARTER = "starter: copied once into a new instance, the user's from then on"
 NOT_FRAMEWORK = {
     "vault/.obsidian/app.json": _STARTER,
     "vault/.obsidian/appearance.json": _STARTER,
     "vault/.obsidian/core-plugins.json": _STARTER,
     "vault/.obsidian/graph.json": _STARTER,
+    "vault/entities.md": _STARTER + " (docs: vault/entities.md never touched)",
     "vault/map.md": _STARTER + " (docs: vault/map.md never touched)",
     "vault/inbox/WELCOME-TO-BRAINIA.md": _STARTER + " (docs: vault/inbox never touched)",
     "vault/me/BRAINIA-MENTOR-CHARTER.md": _STARTER + " (docs: vault/me never touched)",
@@ -54,9 +56,21 @@ NOT_FRAMEWORK = {
     "vault/fronts/people/README.md": _STARTER + " (docs: vault/fronts never touched)",
     "06-templates/.gitkeep": "keeps an empty user folder (06-templates is the user's)",
     "06-templates/people-profile-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/process-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/context-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/analysis-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/project-hub-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/todo-template.md": _STARTER + " (docs: 06-templates never touched)",
+    "06-templates/entity-template.md": _STARTER + " (docs: 06-templates never touched)",
     ".gitignore": _STARTER + " (SETUP.md tells users to edit it)",
     "TO-DO.md": "repository-only: the author's roadmap, no instance needs it updated",
 }
+
+
+def starter_files(text: str) -> list[str]:
+    import re
+    m = re.search(r"^STARTER_FILES=\((.*?)^\)", text, re.S | re.M)
+    return re.findall(r'^\s*"([^"]+)"', m.group(1), re.M) if m else []
 
 
 def tracked() -> set[str]:
@@ -79,6 +93,20 @@ def main() -> int:
                        "NOT_FRAMEWORK: an update would never deliver it")
     for p in sorted(set(NOT_FRAMEWORK) - files):
         bad.append(f"NOT_FRAMEWORK names {p}, which git does not track (stale exclusion)")
+    starters = starter_files(script.read_text(encoding="utf-8"))
+    if not starters:
+        bad.append("STARTER_FILES not found in brainia-update.sh: new starters would never "
+                   "reach an existing instance")
+    for f in starters:
+        if f not in NOT_FRAMEWORK:
+            bad.append(f"STARTER_FILES names {f}, which is not a starter in NOT_FRAMEWORK")
+        if f not in files:
+            bad.append(f"STARTER_FILES names {f}, which git does not track")
+    for f in sorted(files):
+        if (f == "vault/entities.md" or (f.startswith("06-templates/") and f.endswith(".md"))) \
+                and f not in starters:
+            bad.append(f"{f} is a starter new instances get, but is not in STARTER_FILES: "
+                       "an existing instance would never receive it")
     for f in sorted(listed & files):
         if f in NOT_FRAMEWORK:
             bad.append(f"{f} is both in FRAMEWORK_FILES and excluded by NOT_FRAMEWORK")
