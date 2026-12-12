@@ -39,7 +39,6 @@ a project's private knowledge lives" in harnessing/structure/README.md.
 
 > Format: what it is | why it waits | what would bring it back.
 
-## Never stored here
+## Never stored
 
-<!-- the kinds of third-party sensitive data this project handles and
-     keeps out of every file in it -->
+<!-- the list lives in AGENTS.md ("Never store"); it applies to this file too -->
