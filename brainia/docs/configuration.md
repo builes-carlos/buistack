@@ -18,10 +18,9 @@ Before using any external integration in a skill, check `vault/me/MY-INTEGRATION
 ## Configuration
 
 All configuration is stored as readable markdown files:
-- `vault/me/MY-PROFILE.md` - Profile, role pack, agent mode, and active projects
-- `vault/me/MY-INTERESTS.md` - Topics for news curation
+- `vault/me/MY-PROFILE.md` - Profile, role pack, and active projects
+- `vault/me/MY-INTERESTS.md` - Topics the user cares about (optional)
 - `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
-- `vault/me/COMPETITIVE-WATCHLIST.md` - Companies/people to track
 
 Edit these files anytime - changes take effect immediately.
 

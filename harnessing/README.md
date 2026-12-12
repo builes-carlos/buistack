@@ -199,7 +199,7 @@ stages, not after them.
 |---|---|---|
 | Evaluate the idea | `office-hours` | own, lives in harnessing |
 | Understand the domain | `grill-me`, invocable on its own, not only through `devaing-phase-def` | Pocock, external |
-| Research a market or an expansion | `MarcoPolo`, one per question (`auto-research` is being retired, D28) | harnessing's crew; the brainia skill is going away |
+| Research a market or an expansion | `MarcoPolo`, one per question | harnessing's crew |
 | Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
 | Consolidate what was learned | `knowledge-consolidation`, `weekly-checkin` | brainia |
 | Execute | whatever the front declares: `devaing` for code, nobody for a business with no software | the front's declaration (see `structure/README.md`) |

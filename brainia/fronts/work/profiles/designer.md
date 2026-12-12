@@ -10,7 +10,6 @@ aliases: [product designer, ux designer, ui designer, design lead, head of desig
 
 | Skill | Why it matters for you |
 |---|---|
-| daily-brief | Design trends, tool updates, and UX research findings relevant to your focus areas |
 | braindump | Capture design critiques, user research observations, and creative ideas with automatic classification |
 | meeting-transcript | Extract design review decisions, feedback themes, and action items from meetings |
 | url-dump | Save design inspiration, case studies, and research articles with auto-extracted insights |
@@ -25,7 +24,3 @@ aliases: [product designer, ux designer, ui designer, design lead, head of desig
 |---|---|
 | slack | Surface design feedback, stakeholder requests, and team discussions across channels |
 | notion | Pull from design specs, research repos, and team wikis for richer context |
-
-## Suggested Agent Mode
-
-`solo` — Designers typically work in focused creative sessions where direct interaction feels more natural.

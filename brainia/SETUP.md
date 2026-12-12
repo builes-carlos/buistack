@@ -1,645 +1,81 @@
-# Brainia Setup Guide
+# Setup
 
-Complete step-by-step instructions for setting up your Brainia agentic second brain, a vault of plain markdown files, version-controlled with Git and readable in any markdown viewer.
+Brainia needs an agent (Claude Code is the native one) and Python 3.8 or newer for the installer. Git is needed for a full instance so it can be updated. Obsidian is an optional viewer.
 
-## Quick Start (Easiest Way)
+## Full install
 
-### What You Need
-
-1. **AI Agent** (choose one or more):
-   - [Claude Code](https://claude.ai/download) - Uses `.claude/skills/` (12 core skills, full native surface)
-   - Any other markdown-reading agent (Codex, etc.) - Uses `AGENTS.md`
-2. **A markdown viewer** (optional): the vault is plain `.md`, so any editor works. [Obsidian](https://obsidian.md/) is one option
-3. **Git** - Already on your system if you can run clone commands
-
-### Installation (2 Steps)
-
-**Step 1: Create your instance from the clone, as the brain of your life container**
-
-Your second brain is one folder of an `AI-Coached-Life` container: your instance, named `brainia-<yourname>` (any name works, it is found by its contents). It is the only required folder besides the container root. Every life front is a physical sibling folder of it (`Code/`, `Strategy/`, `Health/`, and so on; they vary per person).
 ```bash
 git clone https://github.com/builes-carlos/buistack.git
-mkdir AI-Coached-Life
-python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>
+python3 buistack/brainia/install.py --check      # report only, writes nothing
+python3 buistack/brainia/install.py              # the guard hook, in ~/.claude
+python3 buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>
 cd AI-Coached-Life/brainia-<yourname>
-git init
+git init && git add -A && git commit -m "brainia instance"
 ```
 
-`install.py` copies the framework folder to the instance (the copy is on purpose: the clone is the
-framework and gets updated from upstream, the instance is where your content lives) and, on Claude
-Code, installs the machine-global guard hook. It names every write, a second run reports "no
-change" per item, and `--check` writes nothing and exits non-zero while something is incomplete.
-Without `--instance` it installs the hook alone. Run it from the clone. If the `vault/` of the folder holding `install.py` contains any file the framework does not ship, the instance item is `obstructed` and copies nothing. The copy itself leaves out local state: `.git`, `.env*`, `.claude/settings.local.json`, `CLAUDE.local.md`, `.brainia-update.local`, `fronts/.activated.json`, `__pycache__`, `.trash/`, `tmp/`, `*.tmp`, `.DS_Store`, `Thumbs.db` and Obsidian's gitignored workspace, cache and plugin files. Nothing wider than that is promised.
+Use `python` where `python3` is not on your PATH (Windows). The installer is idempotent and local, and reports each item as ok, written, updated, absent, stale, obstructed or skipped; it exits 1 while anything is incomplete. The guard hook blocks raw reads of LLM-account exports (`LLM memories/` folders, `conversations.json`) in every Claude Code session; without `~/.claude` that item is skipped. The instance is a copy of this folder, created only at an absent or empty path, never overwriting an existing one. Name it as you like: the brain is recognised by its contents, not its name. Siblings next to it become your fronts.
 
-`git init` is part of this step: `brainia-update.sh` only runs inside a git repository, and the
-history of your own vault lives there too. `install.py` never runs git. Two scripts, two verbs:
-`install.py` installs, `brainia-update.sh` syncs an existing instance's framework files from
-upstream and never installs anything.
+The instance needs `git init` once because `brainia-update.sh` runs only inside a git repository; the installer never runs git. For the write boundary on Claude Code, register `hooks/guard-vault-writes.py` in the instance's `.claude/settings.json`: the block is in [docs/vault-structure.md](docs/vault-structure.md).
 
-**Where updates come from, and `.brainia-update.local`.** By default the updater fetches
-`main` of `https://github.com/builes-carlos/buistack.git` under remote name `upstream`, and reads
-the framework files from that repository's `brainia/` folder. To update from a fork, another
-repository or a repo that keeps brainia at its root, create `.brainia-update.local` next to
-`brainia-update.sh` (gitignored, never copied by `install.py`, never overwritten by an update) with any
-of these four variables:
+## Light install
+
+For a folder and an assistant, no framework copy:
+
 ```bash
-BRAINIA_REMOTE_NAME="upstream"
-BRAINIA_REMOTE_URL="https://github.com/<you>/<fork>.git"
-BRAINIA_REMOTE_PATH_PREFIX="brainia/"   # "" for a repository whose root is the framework itself
-BRAINIA_BRANCH="main"
-```
-A remote that already exists keeps the URL it was added with (the updater warns when it differs
-from `BRAINIA_REMOTE_URL`); move it with `git remote set-url <name> <url>`.
-
-**Step 2: Open your AI agent and run onboarding**
-
-**Claude Code:**
-```bash
-claude   # run from the instance folder
-# Ask: "Run onboarding"
+python3 buistack/brainia/install.py --instance <folder> --light
 ```
 
-**Other Agents:**
-- Point the agent to `AGENTS.md` for skill documentation
-- Ask it to run the onboarding workflow
+It writes only inside `<folder>`: `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/` and an `AGENTS.md` carrying the brainia block. It adds a `CLAUDE.md` shell (`@AGENTS.md`) when `~/.claude` exists, or with `--claude-md`. It never overwrites your files: a changed brainia block is reported `stale` until you pass `--update-block`, and an `AGENTS.md` with no brainia block (and none from another module) is `obstructed` and yours to edit. It refuses the clone, a brainia instance, a folder named `vault` and symlinks. Add `--check` to preview.
 
-That's it! You now have a working second brain.
+With no shell, an agent does the same by hand from [LIGHT.md](LIGHT.md). Either way, finish by giving your assistant the line "Before answering, read `AGENTS.md` in <folder name>", because nothing loads the file by itself.
 
-**What just happened?**
-- Your instance, `brainia-<yourname>/`, is the second brain of your `AI-Coached-Life` container
-- Brainia now exposes two surfaces:
-  - `.claude/skills/` - 12 core Claude Code skills (domain-agnostic)
-  - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
-- Onboarding will create your personalized directory structure
-- You can validate the packaged surface anytime with `bash scripts/validate-agent-surface.sh`
+## First run
 
-**Optional: Use with Obsidian**
-
-If you want to view your notes in Obsidian (a viewer, not a requirement):
-1. Open Obsidian
-2. Click "Open folder as vault"
-3. Select the `AI-Coached-Life/brainia-<yourname>` folder
-4. Done. The vault is the same files with or without it
-
-**Optional: Obsidian Tasks plugin**
-
-Brainia generates tasks with [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (`📅 YYYY-MM-DD`). To use task dashboards and date-based queries:
-1. Open Obsidian Settings → Community plugins
-2. Browse and install "Tasks" plugin
-3. Enable the plugin
-4. Brainia tasks will now appear in your Tasks queries (due today, due this week, etc.)
-
-## First Use
-
-### Day 1: Personalize Brainia
-
-**In Claude Code, ask:** "Run onboarding"
-
-Onboarding will ask you:
-- Your name
-- What you do (optional free text, gates nothing)
-- Topics you're interested in (3-5 areas)
-- Where you get your news
-- Active projects (optional)
-- Companies/people to track (optional)
-
-**Takes 2 minutes. Everything is stored as markdown files you can edit.**
-
-Onboarding creates:
-- `vault/me/MY-PROFILE.md` - Your info, active fronts, and projects
-- `vault/me/MY-INTERESTS.md` - Topics for daily briefs
-- `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
-- `vault/me/COMPETITIVE-WATCHLIST.md` - Tracking list (if any)
-- Project folders in `vault/projects/`, each with a row in `vault/map.md`
-
-**Front-based personalization:** Brainia detects your fronts from the sibling folders next to `Brain/` and orders skill and integration recommendations by your active fronts. See `fronts/*.md` for the available front packs.
-
-### Test Your Setup
-
-**Try your first braindump:**
-Ask Claude: "I need to braindump"
-
-Share any thoughts on your mind. The system will:
-- Capture your raw thoughts
-- Analyze themes and patterns
-- Extract action items
-- Save to the folder the routing rule picks (project, life domain, `cross/` or `inbox/`)
-
-**Get your first daily brief:**
-Ask Claude: "Give me my daily brief"
-
-Brainia will generate personalized news based on your interests.
-
-### Week 1: Build the Habit
-
-Use these skills daily:
-- **Morning:** "Give me my daily brief" - Get personalized intelligence
-- **Throughout day:** "I need to braindump" - Capture thoughts
-- **Evening:** Open the vault in your viewer or editor to review your braindumps
-
-### Week 2: Start Reflecting
-
-After a week of braindumps:
-- **Weekly:** "Weekly review" or "Weekly checkin" - Pattern analysis
-- **Monthly:** "Consolidate my knowledge" - Build frameworks
-
-## Understanding the Directory Structure
-
-Your second brain is your instance, `brainia-<yourname>/`, inside an `AI-Coached-Life` container (these docs call it the brain, or `Brain/`, as a role). It is the only required folder besides the container root. Every life front is a physical sibling folder of it; which ones exist varies per person:
-
-```
-AI-Coached-Life/               # your whole life, AI-coached   (required)
-├── brainia-<yourname>/        # the second brain: your instance   (required)
-├── Code/                      # software front — building and shipping
-├── Strategy/                  # strategy front — ventures, intel, GTM
-├── Health/                    # health front
-└── ...                        # whatever fronts your life has
-```
-
-### Where your rules live
-
-If you use an AI assistant with layered instruction files (e.g. Claude Code's `CLAUDE.md`), keep each kind of rule in exactly one place. Brainia only owns the `Brain/CLAUDE.md` layer:
-
-| Layer | File | Holds |
-|-------|------|-------|
-| Personal | `~/.claude/CLAUDE.md` (global) | Rules about *you*, true in every project: authorization, commit/push policy, communication style, security defaults. |
-| Workspace | `AI-Coached-Life/CLAUDE.md` (container) | Rules specific to this container: its structure, who you are to work with. |
-| Engine | `Brain/CLAUDE.md` (your instance) | Brainia framework only: the seven workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
-
-**Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The Brainia `CLAUDE.md` is intentionally free of personal/workspace policy.
-
-Inside your instance, after running onboarding, you'll have this structure:
-
-```
-AI-Coached-Life/brainia-<yourname>/   # the second brain folder
-├── AGENTS.md                  # Common agent documentation
-├── .claude/
-│   ├── agents/                # 7 worker agent definitions
-│   └── skills/                # 12 core Claude Code skills
-│       ├── onboarding/
-│       ├── braindump/
-│       ├── daily-brief/
-│       ├── weekly-checkin/
-│       ├── knowledge-consolidation/
-│       ├── url-dump/
-│       ├── auto-research/
-│       ├── comprehensive-analysis/
-│       ├── meeting-transcript/
-│       ├── scout/
-│       └── update-brainia/
-├── fronts/                    # front packs (optional per front)
-│   ├── code.md
-│   ├── work.md
-│   ├── code/profiles/         # engineer, engineering-lead
-│   └── work/
-│       ├── profiles/          # product-manager, designer, marketer, founder
-│       └── skills/            # create-user-story, generate-prd, generate-release-notes,
-│                               # export-open-issues, publish-to-confluence, update-knowledge-base, team-brief
-├── CLAUDE.md                  # Framework instructions (front packs, integrations)
-├── hooks/                     # Hooks the instance registers (guard-vault-writes.py)
-├── vault/me/                        # Profile, interests, integrations, mentorship (created by onboarding)
-│   ├── daily/                       # Daily briefs and check-ins
-│   │   ├── briefs/
-│   │   └── checkins/
-│   ├── mentorship/
-│   └── timeline/
-├── vault/inbox/                     # What cannot be classified yet
-├── vault/projects/                  # One flat folder per project (created by onboarding)
-├── vault/cross/                     # What touches several projects
-│   ├── consolidated/
-│   └── patterns/
-├── vault/fronts/                    # Loose topics per life domain, one folder per front id
-│   └── people/                      # People CRM profiles
-├── vault/entities.md                # Index of people, organizations and clients, by name and alias
-├── vault/map.md                     # Projects: slug, working folders, relationship, vault path
-└── 06-templates/              # Markdown templates (incl. people profile)
-```
-
-## Optional: Advanced Configuration
-
-### Git Version Control
-
-Your instance is a Git repo once you ran `git init` in it (Step 1). To track your changes:
-
-**Track your personal changes:**
-```bash
-git add .
-git commit -m "Updated my braindumps and profiles"
-```
-
-**Create your own GitHub backup:**
-```bash
-# Add your own GitHub repo (the instance has no `origin` yet; keep the `upstream` remote the updater uses)
-git remote add origin https://github.com/yourusername/my-second-brain.git
-git push -u origin main
-```
-
-**Keep `.gitignore` updated:**
-The repo includes a `.gitignore` that excludes Obsidian cache files. If you notice unwanted files being tracked, add them:
-```bash
-echo "unwanted-folder/" >> .gitignore
-git add .gitignore
-git commit -m "Update gitignore"
-```
-
-### iCloud Sync (Apple Devices)
-
-Want your second brain on iPhone, iPad, and Mac? Any folder synced by iCloud Drive works, because the vault is plain files. If you use Obsidian on your devices, its own iCloud folder is the convenient place; if you do not, any iCloud Drive folder does.
-
-**Step 1: Move the container into iCloud Drive**
-```bash
-# Any iCloud Drive folder works:
-mv AI-Coached-Life ~/Library/Mobile\ Documents/com~apple~CloudDocs/
-# If you use Obsidian, its iCloud folder instead:
-# mv AI-Coached-Life ~/Library/Mobile\ Documents/iCloud~md~obsidian/Documents/
-```
-
-**Step 2 (only if you use Obsidian): open it there**
-- On Mac: "Open folder as vault", then pick the `AI-Coached-Life/brainia-<yourname>` folder
-- On iPhone/iPad: install Obsidian and open the same vault; iCloud syncs it automatically
-- Without Obsidian, open the same files in any markdown editor that can read iCloud Drive
-
-**Step 3: Run your agent from the instance**
-```bash
-cd ~/Library/Mobile\ Documents/com~apple~CloudDocs/AI-Coached-Life/brainia-<yourname>
-claude   # or start your agent of choice here
-```
-
-Now your braindumps sync across all Apple devices!
-
-### Customizing Your Interests
-
-**Option 1: Edit directly**
-Open `vault/me/MY-INTERESTS.md` and edit the topics and sources.
-
-**Option 2: Re-run onboarding**
-In Claude Code, ask: "Run onboarding" and select "Update interests"
-
-### Adding Projects
-
-**Option 1: Via onboarding**
-In Claude Code, ask: "Run onboarding" → "Add new projects"
-
-**Option 2: Manual**
-Create project folder manually:
-```bash
-mkdir -p vault/projects/my-new-project
-```
-
-Then create the hub note `vault/projects/my-new-project/My New Project.md`, named after the project (the project folder is flat: braindumps, research and the rest go in it with the type and date in the file name), and add a row for it to `vault/map.md`:
-```markdown
----
-type: project-overview
-project: My New Project
-created: 2025-01-15
-status: active
----
-
-# My New Project
-
-## What is this project?
-[Brief description]
-
-## Current Status
-[What phase you're in]
-
-## Next Steps
-- [ ] Action 1
-- [ ] Action 2
-```
-
-Update `vault/me/MY-PROFILE.md` to include the new project in your active projects list.
-
-## Customizing Skills
-
-Want to customize how Brainia works? Skills are defined in multiple formats for different agents.
-
-### For Claude Code
-
-**Edit existing skills:**
-```bash
-code .claude/skills/braindump/SKILL.md
-```
-
-Each `SKILL.md` file contains:
-- `name` and `description` (tells Claude when to invoke)
-- `When to Invoke` section (trigger patterns)
-- `Process Flow` (detailed instructions)
-
-**Create new skills:**
-```bash
-mkdir -p .claude/skills/my-skill
-touch .claude/skills/my-skill/SKILL.md
-```
-
-### For Other Agents
-
-Edit `docs/commands.md` to add or modify skill documentation. `AGENTS.md` points to it and stays small because it is loaded in every session.
-
-### Keeping Skills in Sync
-
-When you modify a skill, update every shipped surface:
-1. `.claude/skills/[name]/SKILL.md` - Claude Code (required)
-2. `docs/commands.md` - Common documentation (required)
-3. `.claude-plugin/plugin.json` - Marketplace/package manifest (required)
-4. `README.md` / `SETUP.md` / `docs/AGENT-SUPPORT.md` - when counts change
-
-After changes, run:
-```bash
-bash scripts/validate-agent-surface.sh
-```
-
-## Troubleshooting
-
-### Skills Not Recognized
-
-**Problem:** Agent doesn't recognize skill invocations
-
-**Solutions for Claude Code:**
-1. Check `.claude/skills/` folder exists in your Brainia folder
-2. Verify each skill folder has a `SKILL.md` file
-3. Make sure you're running Claude Code from the instance folder root
-4. Try restarting Claude Code
-
-**Solutions for Other Agents:**
-1. Ensure `AGENTS.md` exists in the root folder
-2. Point the agent to read `AGENTS.md` for available commands
-3. Run `bash scripts/validate-agent-surface.sh` to confirm packaged docs and manifests are aligned
-
-### Files Saving to Wrong Location
-
-**Problem:** Braindumps or briefs save to unexpected directories
-
-**Solutions:**
-1. Make sure you're in the instance folder (`brainia-<yourname>/`) when running Claude Code
-2. Check that all required directories exist (run onboarding if you haven't yet)
-3. The directory structure should match the layout shown above
-
-### Files Not Showing in Your Viewer
-
-**Problem:** Files created by Brainia don't appear in your viewer (if you use Obsidian, this section applies; otherwise check that your editor has the instance folder open)
-
-**Solutions:**
-1. In Obsidian, make sure you opened the instance folder as a vault
-2. Try refreshing Obsidian (Cmd/Ctrl+R)
-3. Check Obsidian settings → Files & Links → "Excluded files" doesn't block Brainia files
-
-### iCloud Sync Issues
-
-**Problem:** Changes don't sync across devices
-
-**Solutions:**
-1. Check iCloud Drive is enabled in System Settings
-2. If you use Obsidian mobile, ensure it points to the same iCloud vault
-3. Wait a few minutes - iCloud can be slow
-4. Check available iCloud storage space
-5. Try turning iCloud sync off and on again
-
-### Git Conflicts
-
-**Problem:** Git shows merge conflicts
-
-**Solutions:**
-Brainia files are just markdown - conflicts are easy to resolve:
-1. Open the conflicted file in a text editor
-2. Look for `<<<<<<<`, `=======`, and `>>>>>>>` markers
-3. Keep the version you want, delete conflict markers
-4. Save the file
-5. Run: `git add [filename] && git commit -m "Resolved conflict"`
-
-## Daily Workflow Examples
-
-### Morning Routine (5 minutes)
-```
-In Claude Code:
-"Give me my daily brief"
-
-Review the intelligence, note any actions needed
-```
-
-### Throughout the Day
-```
-Whenever you have thoughts:
-"I need to braindump"
-
-Just dump your thoughts - no structure needed
-The system will analyze and organize automatically
-```
-
-### End of Week (30 minutes)
-```
-Friday afternoon:
-"Weekly review" or "Let's do my weekly checkin"
-
-Reflect on patterns, plan next week
-```
-
-### Monthly (1 hour)
-```
-First of the month:
-"Consolidate my knowledge" or "Build frameworks from my notes"
-
-Analyze accumulated braindumps, build frameworks
-```
+Open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your fronts from the sibling folders, records your integrations and interviews a first project, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
 
 ## Keeping brainia Updated
 
-When new brainia versions are released (new skills, improved docs, bug fixes), you can safely update framework files without touching your personal content.
+Run from the instance, with `/update-brainia` or by hand:
 
-### Method 1: AI Agent (Recommended)
+| Command | Effect |
+|---|---|
+| `bash brainia-update.sh --check` | Lists changed and new framework files, writes nothing. |
+| `bash brainia-update.sh --dry-run` | The same list as would-update and would-create. |
+| `bash brainia-update.sh --force` | Applies everything; each replaced file first gets a `<file>.backup-<timestamp>`. |
+| `bash brainia-update.sh` | Interactive, in a terminal: per file Enter or `y` to replace, `n` to keep, `d` for the diff, `b` to back up then replace. |
+| `bash brainia-update.sh --validate` | Runs only the packaging validator. |
 
-**An instance made before 5.4.1: do not ask the agent yet.** It would run the old skill, which adds the original repository as `upstream` and compares versions only. Do [Updating from a version before 5.4.1](#updating-from-a-version-before-541) first; after that the agent works as described here.
+It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat BRAINIA-VERSION`).
 
-Ask any supported agent:
-```
-"Update brainia" or /update-brainia
-```
-
-The agent runs `brainia-update.sh` for you and does not redo its work with its own git
-commands:
-1. Checks for updates (`bash brainia-update.sh --check`) and stops if there is nothing new
-2. Previews what would change (`bash brainia-update.sh --dry-run`)
-3. Asks how to apply: all at once (`--force`, each replaced file first copied to
-   `<file>.backup-<timestamp>`), or file by file, which needs a terminal, so you run
-   `bash brainia-update.sh` yourself
-4. Reports the new version and the files updated, and suggests a commit
-
-### Method 2: Shell Script
-
-```bash
-# Check for available updates (no changes made)
-bash brainia-update.sh --check
-
-# Preview what would change (no changes made)
-bash brainia-update.sh --dry-run
-
-# Interactive update — prompts for each file
-bash brainia-update.sh
-
-# Update everything without prompting
-bash brainia-update.sh --force
-
-# Run packaging/support-surface validation only
-bash brainia-update.sh --validate
-
-# Or run the validator directly
-bash scripts/validate-agent-surface.sh
-```
-
-### Method 3: Manual Git
-
-brainia is the `brainia/` folder of buistack, not the root of a repository, so `git checkout
-upstream/main -- <file>` would write each file one level off. Read each file at its path
-in the remote and write it at its path in the instance:
-
-```bash
-# One-time setup: add the upstream remote
-git remote add upstream https://github.com/builes-carlos/buistack.git
-
-# Fetch latest
-git fetch upstream main
-
-# Update one file: remote path brainia/<file>, local path <file>. Written to a temporary
-# file first, so a failed read leaves your file as it was.
-git show upstream/main:brainia/<file> > <file>.new && mv <file>.new <file> || rm -f <file>.new
-
-# Commit the update
-git add -A && git commit -m "Update brainia framework to v$(cat BRAINIA-VERSION)"
-```
-
-Methods 1 and 2 do this for every changed framework file, so prefer them. There are two ways to apply an update, and Method 1 offers both. All at once (`--force`): every file it replaces is first copied to `<file>.backup-<timestamp>`, and nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace).
+An instance made at 5.5.0 or earlier may need `--force` twice: its old script only knows its old file list.
 
 ### Updating from a version before 5.4.1
 
-An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Do not ask the agent yet: the old skill adds the original repository under the name `upstream`, and fetching from it would not find the new script.
-
-Each block below does one thing, so paste only the ones for your case. First see where `upstream` points (this only reads):
+Such an instance has an old script and an old skill. Do not ask the agent first: that skill points `upstream` at the original COG repository and compares versions only. Its old file list would also overwrite `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`. From the instance, in a terminal:
 
 ```bash
-git remote get-url upstream
-```
-
-**1. It prints a fork you keep on purpose.** Do not repoint it, and do not write `.brainia-update.local` yet (if you already did, delete the `BRAINIA_REMOTE_*` lines it holds for now). First read the fork's version, which only reads. If the fork keeps brainia at its root, use `upstream/main:BRAINIA-VERSION`:
-
-```bash
-git fetch upstream main
-git show upstream/main:brainia/BRAINIA-VERSION
-```
-
-**1a. It prints 5.4.1 or later.** The fork can serve the update. Tell the updater about it in `.brainia-update.local` (see the top of `brainia-update.sh`), with the fork's URL and its prefix (`brainia/`, or an empty string for a fork whose root is brainia), then take the new script from the fork (use your prefix in the path; the script replaces the old one only if the extraction worked) and update:
-
-```bash
-cat >> .brainia-update.local <<'EOF'
-BRAINIA_REMOTE_URL="<your fork's URL>"
-BRAINIA_REMOTE_PATH_PREFIX="brainia/"
-EOF
-git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
-  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
-bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
-```
-
-**1b. It prints an older version, or either command failed** (the fork has no brainia, or no `main`). The fork cannot serve this update, and using it would give you the old script and overwrite your starters. Run this one update from buistack instead, without touching `upstream` and with no `.brainia-update.local`: it takes the script from buistack with a one-off fetch, then updates through a second remote named `buistack` that it adds.
-
-```bash
-git fetch https://github.com/builes-carlos/buistack.git main
-git show FETCH_HEAD:brainia/brainia-update.sh > brainia-update.sh.new \
-  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
-BRAINIA_REMOTE_NAME=buistack BRAINIA_REMOTE_URL=https://github.com/builes-carlos/buistack.git \
-  BRAINIA_REMOTE_PATH_PREFIX=brainia/ bash brainia-update.sh --force
-```
-
-Until the fork is current, write a `.brainia-update.local` pointing at buistack, so a later plain `bash brainia-update.sh` or `/update-brainia` updates from buistack (the script also refuses to apply an upstream whose version is older than yours, and says so):
-
-```bash
-cat >> .brainia-update.local <<'EOF'
-BRAINIA_REMOTE_NAME="buistack"
-BRAINIA_REMOTE_URL="https://github.com/builes-carlos/buistack.git"
-BRAINIA_REMOTE_PATH_PREFIX="brainia/"
-EOF
-```
-
-The lines are appended, so what you already had in the file stays, and a later line wins over an earlier one: once the fork is current, delete these three lines to go back to it.
-
-Then bring your fork up to date with buistack's `brainia/` folder, and once it holds 5.4.1 or later replace that file with the one of case 1a and, if you want, `git remote remove buistack`.
-
-**2. It prints "No such remote".** Add buistack:
-
-```bash
-git remote add upstream https://github.com/builes-carlos/buistack.git
-```
-
-**3. It prints another URL that you do not keep on purpose** (the original repository, for example). Repoint it:
-
-```bash
+git remote -v                                   # if upstream is not buistack:
 git remote set-url upstream https://github.com/builes-carlos/buistack.git
-```
-
-**4. It already prints `https://github.com/builes-carlos/buistack.git`.** Change nothing.
-
-**For cases 2, 3 and 4,** get the new script. It is written to a temporary file and replaces the old one only if the extraction worked, so a failed fetch leaves your current script as it was:
-
-```bash
 git fetch upstream main
-git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new \
-  && mv brainia-update.sh.new brainia-update.sh || rm -f brainia-update.sh.new
+git show upstream/main:brainia/brainia-update.sh > brainia-update.sh.new && mv brainia-update.sh.new brainia-update.sh
+bash brainia-update.sh --check
+bash brainia-update.sh --force
 ```
 
-**Then, in every case,** update as usual:
+Use `git remote add upstream <url>` if there is no `upstream`. The script is replaced only if the extraction succeeded. If you already updated and those three files were overwritten, restore each from its oldest `<file>.backup-<timestamp>`.
 
-```bash
-bash brainia-update.sh --force      # or `bash brainia-update.sh` for file by file
-```
+## Syncing the folder across devices
 
-If you already updated with the old script, those three files were overwritten and the originals are beside them as `.backup-<timestamp>`. Restore them from the oldest backup of each, because if the old script ran more than once the newer backups already hold overwritten content:
+The vault is plain files, so any sync works. With iCloud, keep the container (the instance and your fronts) inside iCloud Drive and let it finish syncing before opening an agent. Work on one device at a time so a sync does not collide with git.
 
-```bash
-ts=$(date +%Y%m%d-%H%M%S)
-for f in .gitignore vault/fronts/people/README.md 06-templates/people-profile-template.md; do
-  cp "$f" "$f.pre-restore-$ts"
-  cp "$(ls -1 "$f".backup-* | head -n 1)" "$f"
-done
-```
+## Reset
 
-Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so nothing you wrote after the old update is lost.
+Delete the instance folder to remove brainia; it holds your notes, so copy `vault/` first. To remove the global guard, delete `~/.claude/hooks/guard-bulk-extraction.py` and its `PreToolUse` entry in `~/.claude/settings.json`. To redo your profile, run `/onboarding`; it archives the old one.
 
-### What Gets Updated vs What Doesn't
+## Troubleshooting
 
-| Updated (framework files) | Never touched (your content) |
-|---|---|
-| Skills (`.claude/skills/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
-| Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
-| Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
-| Config (`.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
-| Version (`BRAINIA-VERSION`) | `vault/fronts/` (loose topics per life domain) |
-| | `vault/map.md` (your project map), `vault/entities.md` (your entity index) |
-| | `06-templates/` (your templates) |
-| | `.gitignore` (you edit it) |
-
-The `vault/` skeleton, `06-templates/`, `.gitignore`, and `TO-DO.md` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release reaches new instances only; an existing instance keeps what it has. The one exception is a starter the release **adds** (`vault/entities.md`, the six note-type and entity templates): the update creates it if it is absent and never overwrites it.
-
-### Checking Your Version
-
-```bash
-cat BRAINIA-VERSION
-# or ask any agent: "What version of brainia am I running?"
-```
-
-## Getting Help
-
-- **Brainia issues:** https://github.com/builes-carlos/buistack/issues
-- **Updates:** Watch this repo for improvements
-
-## Next Steps
-
-Once you're comfortable:
-
-1. ✅ Use Brainia daily for 2 weeks to build the habit
-2. ✅ Customize skills to match your workflow
-3. ✅ Set up Git backup to your own GitHub
-4. ✅ Try iCloud sync for multi-device access
-5. ✅ Explore knowledge consolidation features
-6. ✅ Share your improvements with the community
-
----
-
-**Welcome to Brainia!** Your agentic second brain is ready to learn and evolve with you—powered by whichever AI agent you choose.
+- **Not inside a git repository:** run `git init` and commit once in the instance.
+- **Permission denied on the script:** use `bash brainia-update.sh`, not `./`.
+- **Installer reports obstructed:** something it does not own is in the way (an `AGENTS.md` without the block, an unreadable `settings.json`). It touched nothing; fix or move that file and re-run.
+- **Refusing to update, upstream older:** your remote points at a stale fork; point `.brainia-update.local` at buistack.
+- **Validator failed after an update:** a warning only; run `bash scripts/validate-agent-surface.sh` to see why.

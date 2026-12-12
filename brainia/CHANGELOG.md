@@ -3,6 +3,20 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.0.0] - 2026-12-12
+
+### Stage 3: retirements and clean-room rewrites
+
+Breaking: commands are retired, so this is a major release.
+
+- **Retired (D28)**: `/daily-brief`, `/comprehensive-analysis` and `/auto-research`. A wide research sweep is delegated per harnessing doctrine (`MarcoPolo` when harnessing is installed) or done inline.
+- **Retired (D30)**: the seven work-front skills `team-brief`, `create-user-story`, `generate-prd`, `generate-release-notes`, `export-open-issues`, `publish-to-confluence` and `update-knowledge-base`. The work front stays as a life domain with no skills of its own and no commands of its own.
+- **Retired (D31)**: the six `worker-*` agents, `docs/workers.md` and the `agent_mode` profile key. `AGENTS.md` now says only that delegation follows harnessing doctrine when installed (a worker writes to the session scratchpad and returns a path, the lead does every vault write) and is otherwise inline. `brief-people-updater` is renamed `people-updater` (`.claude/agents/people-updater.md`).
+- **Clean-room rewrites (D32)** of the core skills, the people agent and template, the starters, `brainia-update.sh` and the validator and hook scripts, written from behavior rather than from the upstream text.
+- **License notice kept (D33)**: the upstream MIT notice stays in `LICENSE`.
+- Role profiles lose the retired skills and the "Suggested Agent Mode" section; `docs/commands.md` drops the retired rows and the work-front command table; the plugin manifest and marketplace entry list 9 skills.
+- **Update**: `brainia-update.sh` removes the shipped files of the retired items it knows about and delivers `people-updater.md`. Your `vault/` is never modified; an old `vault/me/daily/briefs/` and `COMPETITIVE-WATCHLIST.md` stay where they are, yours to keep or delete.
+
 ## [5.6.0] - 2026-12-12
 
 ### Stage 2: light mode

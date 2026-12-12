@@ -39,9 +39,9 @@ One canonical note per person, organization or client, with `type` and `aliases`
 
 Only a folder? `LIGHT.md`, or `install.py --instance <dir> --light`.
 
-## Workers
+## Delegation
 
-When harnessing is installed (an instruction file carries its `<!-- harnessing:start -->` block, or its doctrine was injected at session start) its doctrine governs dispatch. A worker writes its result to a file in the session scratchpad and returns only a short status and the path. The lead does the synthesis and every write to the vault.
+Delegation follows harnessing doctrine when it is installed (an instruction file carries its `<!-- harnessing:start -->` block, or its doctrine was injected at session start): a worker writes to the session scratchpad and returns a path, and the lead does every vault write. Otherwise work is done inline.
 
 ## Integrations
 
@@ -49,11 +49,10 @@ Before using an external tool, check `vault/me/MY-INTEGRATIONS.md`. Active: use 
 
 ## Commands
 
-Core: `/onboarding` (run first), `/braindump`, `/daily-brief`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/comprehensive-analysis`, `/auto-research`, `/front-sync`, `/update-brainia`. Work-front commands exist only when that front is active. Code is devaing's, not Brainia's.
+Core: `/onboarding` (run first), `/braindump`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/front-sync`, `/update-brainia`. Code is devaing's, not Brainia's.
 
 ## Read when needed
 
 - `docs/commands.md`: which command, where its output lands, the path of its procedure.
 - `docs/vault-structure.md`: full layout, note types, entities, light mode, the people CRM.
-- `docs/workers.md`: worker agents, dispatch, the worker output rule.
 - `docs/configuration.md`: profile files, front packs, updates, task format.

@@ -46,11 +46,10 @@ We welcome ideas for new features or improvements:
 
 #### Making Changes
 
-1. **Worker Agents**: New agents should be added to `.claude/agents/` with this format:
-   - YAML frontmatter with `name`, `description`, and `model` (the working model for I/O workers, in harnessing's tier terms; the YAML carries the concrete model name the runtime needs. Reasoning stays with the lead, not a worker)
+1. **Agents**: New agents should be added to `.claude/agents/` with this format:
+   - YAML frontmatter with `name`, `description`, and `model` (the working model, in harnessing's tier terms; the YAML carries the concrete model name the runtime needs. Reasoning stays with the lead)
    - Clear capability list and output rule
    - Add the file to `FRAMEWORK_FILES` in `brainia-update.sh`
-   - Document in `docs/workers.md`
 2. **Skills**: New skills are added to:
    - `.claude/skills/[name]/SKILL.md` - Claude Code format (required; include `front` and `integrations` in frontmatter)
    - `docs/commands.md` - Common documentation (required)
@@ -149,12 +148,12 @@ integrations: [github, slack]
 [Expected output format]
 ```
 
-### Worker Agents (`.claude/agents/[name].md`)
+### Agents (`.claude/agents/[name].md`)
 
 ```markdown
 ---
-name: worker-name
-description: What this worker does
+name: agent-name
+description: What this agent does
 model: sonnet
 ---
 

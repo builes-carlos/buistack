@@ -406,8 +406,8 @@ class L2CogNaming(Case):
                    sub("brainia/.claude/skills/scout/SKILL.md", "Welcome to Brainia!", "Welcome to COG!"))
 
     def test_a_work_front_title_left_behind_fails(self):
-        self.fails("L2", "brainia/fronts/work/skills/team-brief/SKILL.md",
-                   sub("brainia/fronts/work/skills/team-brief/SKILL.md", "# Brainia Team", "# COG Team"))
+        self.fails("L2", "brainia/fronts/work/profiles/founder.md",
+                   sub("brainia/fronts/work/profiles/founder.md", "# Role Pack: Founder", "# COG Role Pack: Founder"))
 
     def test_a_profile_row_left_behind_fails(self):
         self.fails("L2", "brainia/fronts/code/profiles/engineer.md",

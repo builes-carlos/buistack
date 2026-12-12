@@ -1,64 +1,17 @@
-# Brainia Agent Support
+# Agent support
 
-Brainia ships one native surface and one common one. `AGENTS.md` is the common surface: any agent that reads markdown can follow it. Claude Code is the only runtime with native skills, agents and hooks. Other tools read `AGENTS.md`, so brainia keeps no partial adaptation for them.
+Brainia has two surfaces and nothing else.
 
-## Current Support
+## Claude Code: native
 
-| Surface | Shipped format | Coverage |
-|---|---|---|
-| Claude Code | `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, `hooks/` | 12 core skills |
-| Common surface | `AGENTS.md` + `docs/commands.md` | 12 core commands |
+Claude Code loads brainia's skills from `.claude/skills/` and its agent from `.claude/agents/` on its own, reads `CLAUDE.md` (which imports `AGENTS.md`), and gets the two hooks: the machine-global guard against bulk reads of LLM exports, and the opt-in hook that keeps a session's writes inside `vault/`. Updating is `/update-brainia` or `bash brainia-update.sh`.
 
-The core command set is domain-agnostic by contract:
-- `onboarding`
-- `braindump`
-- `daily-brief`
-- `weekly-checkin`
-- `knowledge-consolidation`
-- `url-dump`
-- `scout`
-- `meeting-transcript`
-- `comprehensive-analysis`
-- `front-sync`
-- `auto-research`
-- `update-brainia`
+## Any other agent: AGENTS.md
 
-**Front-owned commands are not part of this contract.** Skills staged under `fronts/<id>/skills/` only exist in `.claude/skills/` while that front is activated, so their absence is never drift. The Work front currently owns `create-user-story`, `generate-prd`, `generate-release-notes`, `export-open-issues`, `publish-to-confluence`, `update-knowledge-base` and `team-brief`.
+Any agent that reads markdown can use brainia through `AGENTS.md`, which holds the rules (identity, routing, write boundary, citations, entities, privacy), and `docs/commands.md`, which lists each command, where its output lands and the path of its procedure. The agent reads the procedure from that path instead of loading it as a slash command. For an agent with only a folder, [LIGHT.md](../LIGHT.md) builds the light vault by hand.
 
-## Packaging Rules
+Without a hook the write boundary is an instruction, not enforcement, and the machine guard does not apply. The same goes for Bash on Claude Code.
 
-If you add, remove, rename, or materially change a public Brainia skill:
+## Retired
 
-1. Update the **Claude skill** in `.claude/skills/`
-2. Update **`docs/commands.md`** for the universal surface
-3. Update **`.claude-plugin/plugin.json`** so marketplace metadata stays truthful
-4. Update **README / SETUP / this file** if counts change
-5. Add new framework files to `FRAMEWORK_FILES` in `brainia-update.sh`
-6. Run `bash scripts/validate-agent-surface.sh`
-
-## Validation
-
-Run this before tagging a release, opening a packaging PR, or after using `bash brainia-update.sh`:
-
-```bash
-bash scripts/validate-agent-surface.sh
-```
-
-The validator checks:
-- manifest JSON validity
-- declared skill paths in `.claude-plugin/plugin.json`
-- plugin skill count vs actual shipped Claude skills
-- `docs/commands.md` coverage for all manifest skills
-- common packaging drift like `agents.md` vs `AGENTS.md`
-
-## Safe Update Workflow
-
-Recommended maintainer flow:
-
-```bash
-bash brainia-update.sh --check
-bash brainia-update.sh
-bash scripts/validate-agent-surface.sh
-```
-
-If you have local framework customizations, prefer interactive update mode so you can backup per-file before replacing anything.
+The Gemini, Kiro and Cursor adaptations were removed in 5.5.0: they covered part of the skills and drifted from the Claude versions, and those tools read `AGENTS.md` anyway. Use the second surface for them.

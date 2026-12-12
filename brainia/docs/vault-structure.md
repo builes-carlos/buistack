@@ -44,13 +44,13 @@ Brain is the engine that thinks across every front — it is not itself a front.
 3. It touches several projects → `vault/cross/`
 4. You cannot tell → `vault/inbox/`
 
-A project's folder is flat: the type and the date go in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`, `prd-`, and the three business types below), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
+A project's folder is flat: the type and the date go in the file name (`braindump-`, `url-`, `meeting-`, `research-`, `prd-`, and the three business types below), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
 
 Inside the instance:
 
 ```
 AI-Coached-Life/brainia-<yourname>/
-├── .claude/agents/        # Worker agent definitions (7)
+├── .claude/agents/        # The people-updater agent definition
 ├── fronts/                # Front packs, optional per front (+ front-owned skills and profiles)
 ├── global-hooks/          # The machine-global guard hook (guard-bulk-extraction.py) and a shim to install.py
 ├── hooks/                 # Framework hooks the instance registers (guard-vault-writes.py)
@@ -60,9 +60,7 @@ AI-Coached-Life/brainia-<yourname>/
 │   │   ├── MY-PROFILE.md      # User profile with role pack (created by onboarding)
 │   │   ├── MY-INTERESTS.md    # User interests (created by onboarding)
 │   │   ├── MY-INTEGRATIONS.md # Active/disabled integrations (created by onboarding)
-│   │   ├── COMPETITIVE-WATCHLIST.md
 │   │   ├── daily/
-│   │   │   ├── briefs/        # Daily intelligence briefs
 │   │   │   └── checkins/      # Weekly check-ins
 │   │   ├── mentorship/        # Mentor charter and mentorship notes
 │   │   └── timeline/          # Thinking evolution
@@ -103,7 +101,7 @@ A person, organization or client that appears in more than one note has one cano
 
 ### Light mode
 
-For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes every new entity note and the person confirms. `brief-people-updater` tells the two apart by `BRAINIA-VERSION` in the folder that holds `vault/` (present: full instance; absent: light vault).
+For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes every new entity note and the person confirms. `people-updater` tells the two apart by `BRAINIA-VERSION` in the folder that holds `vault/` (present: full instance; absent: light vault).
 
 ### Write boundary
 
@@ -128,7 +126,7 @@ For Claude Code the boundary has teeth. `hooks/guard-vault-writes.py` is a `PreT
 
 The command tries `python3` and falls back to `python`, so it works where only one of them exists. It loads only for sessions opened in that instance. The hook is tested in the framework repo (`python -m unittest discover -s hooks`, run from the `brainia/` folder), and so is the installer.
 
-**A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere. That includes team mode: its workers write their results to the session scratchpad, so in a brain session with the hook on a skill runs solo.
+**A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere. A worker delegated under harnessing doctrine writes to the session scratchpad, so in a brain session with the hook on the work is done inline.
 
 **Bash and other agents are instruction only.** A hook on Edit and Write cannot see a shell redirect (`echo > ../Code/x` passes), and Codex and other agents do not run Claude Code hooks. For them the boundary is this paragraph and nothing else, a known gap.
 
@@ -150,6 +148,6 @@ Brainia tracks the people you work with using progressive, evidence-based profil
 **Citation format:** Every observation must include:
 `[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
-Look the person up in `vault/entities.md` by name or alias first. Create a profile with the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent for batch updates (in a light vault, one with no `BRAINIA-VERSION` beside `vault/`, it only proposes). Never record sensitive data about a third party.
+Look the person up in `vault/entities.md` by name or alias first. Create a profile with the template at `06-templates/people-profile-template.md` or run the `people-updater` agent for batch updates (in a light vault, one with no `BRAINIA-VERSION` beside `vault/`, it only proposes). Never record sensitive data about a third party.
 
 ---
