@@ -43,10 +43,12 @@ machine. Writes only inside <path>, never into the clone, and copies no framewor
 skeleton (map.md, entities.md and the four routing folders), 06-templates/*.md and the
 container's AGENTS.md. The AGENTS.md block is the text between the brainia markers in
 LIGHT.md, the same text a person without a shell pastes. <path> may already hold the
-person's own files: nothing existing is ever overwritten, except the text between the
-markers of an AGENTS.md this installer wrote (a changed block is `stale`, repaired on a
-run). An AGENTS.md with no markers is `obstructed`: it is the person's, and changing it
-needs their confirmation, so the block is theirs to add. A CLAUDE.md shell (`@AGENTS.md`)
+person's own files: nothing existing is ever overwritten. The AGENTS.md is the person's, so
+a changed brainia block is only reported `stale` unless `--update-block` is passed, an
+AGENTS.md holding another module's block (harnessing's pointer) gets the brainia block
+appended, and one with no managed block at all is `obstructed`: changing it needs their
+confirmation, so the block is theirs to add. It refuses the clone, a brainia instance or a
+folder inside or around one, a folder called vault, and any symlink below the folder. A CLAUDE.md shell (`@AGENTS.md`)
 is written only when ~/.claude exists or `--claude-md` asks for it. No mentor charter, no
 surfaces, and no guard hook (the machine's ~/.claude is not touched). Updating is re-reading the repo.
 
@@ -79,6 +81,7 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import shutil
 import sys
 import uuid
@@ -484,22 +487,92 @@ CLAUDE_SHELL = "# CLAUDE.md\n\n@AGENTS.md\n"
 
 def light_block() -> str | None:
     """The AGENTS.md block: the text from the start marker to the end marker in LIGHT.md,
-    markers included. One source, so the installer and a person pasting by hand agree."""
+    markers included, with LF line endings. One source, so the installer and a person
+    pasting by hand agree."""
     if not LIGHT_SPEC.is_file():
         return None
-    text = LIGHT_SPEC.read_text(encoding="utf-8")
+    text = LIGHT_SPEC.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
     a, b = text.find(LIGHT_START), text.find(LIGHT_END)
     if a < 0 or b < a:
         return None
     return text[a:b + len(LIGHT_END)]
 
 
-def _light_group(name: str, dest: Path, wanted: dict[str, bytes], check: bool) -> Step:
+BOM = b"\xef\xbb\xbf"
+# Any other module's managed block in an instruction file (harnessing's pointer, say).
+_OTHER_BLOCK = re.compile(r"<!--\s*[\w.-]+:start\s*-->")
+
+
+def _full_marker(folder: Path) -> bool:
+    return any((folder / m).is_file() for m in (VERSION_FILE, "vault/me/MY-PROFILE.md"))
+
+
+def _holds_light_block(folder: Path) -> bool:
+    f = folder / "AGENTS.md"
+    try:
+        return f.is_file() and LIGHT_START in f.read_bytes().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _is_brainia_folder(folder: Path) -> bool:
+    return _full_marker(folder) or _holds_light_block(folder)
+
+
+def _clone_root() -> Path:
+    """The buistack clone root when this brainia folder sits in one, else this folder."""
+    up = HERE.parent
+    if (up / ".git").exists() or (up / ".claude-plugin" / "marketplace.json").is_file():
+        return up
+    return HERE
+
+
+def _light_refusal(dest: Path) -> str | None:
+    """Why dest cannot take a light vault, or None. A light vault goes in the person's own
+    folder: never in the clone or a parent of it, never in or around a brainia instance."""
+    root = _clone_root()
+    if dest == root or root in dest.parents or dest == HERE or HERE in dest.parents:
+        return (f"{dest} is the framework clone or inside it; light mode writes into the "
+                f"person's own folder, never the clone")
+    if dest in HERE.parents:
+        return f"{dest} holds this framework clone; choose a folder that does not contain it"
+    if "vault" in dest.parts:
+        return f"{dest} is inside a folder called vault; light mode goes in the folder that holds vault/"
+    if _full_marker(dest):
+        return f"{dest} is a full brainia instance; light mode is for a folder without one"
+    for anc in dest.parents:
+        if _is_brainia_folder(anc):
+            return f"{anc} above {dest} is already a brainia folder; never nest one inside another"
+    if dest.is_dir():
+        try:
+            for child in sorted(dest.iterdir()):
+                if child.is_dir() and not child.is_symlink() and _is_brainia_folder(child):
+                    return (f"{child} inside {dest} is already a brainia folder; use that one "
+                            f"or choose another folder")
+        except OSError as e:
+            return f"cannot read {dest}: {e}"
+    return None
+
+
+def _symlink_below(dest: Path, target: Path) -> Path | None:
+    p = target
+    while p != dest and dest in p.parents:
+        if p.is_symlink():
+            return p
+        p = p.parent
+    return None
+
+
+def _light_group(name: str, dest: Path, wanted: dict[str, bytes], check: bool,
+                 also: str = "") -> Step:
     """Files created only when absent. Whatever exists is left exactly as it is, content
     included: these are starters, so a present file is current whatever it says."""
     missing = []
     for rel in wanted:
         target = dest / rel
+        link = _symlink_below(dest, target)
+        if link is not None:
+            return Step(name, "obstructed", f"{link} is a symlink, not following or touching it")
         for anc in [target, *target.parents]:
             if anc == dest.parent:
                 break
@@ -512,19 +585,41 @@ def _light_group(name: str, dest: Path, wanted: dict[str, bytes], check: bool) -
         return Step(name, "ok", f"no change, {len(wanted)} file(s) already in {dest}")
     shown = ", ".join(missing[:3]) + (f" and {len(missing) - 3} more" if len(missing) > 3 else "")
     if check:
-        return Step(name, "absent", f"would write {len(missing)} of {len(wanted)}: {shown}")
+        return Step(name, "absent", f"would write {len(missing)} of {len(wanted)}: {shown}{also}")
     try:
         for rel in missing:
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_bytes(wanted[rel])
     except OSError as e:
         return Step(name, "obstructed", f"could not write under {dest}: {e}")
-    return Step(name, "written", f"wrote {len(missing)} of {len(wanted)}: {shown}")
+    return Step(name, "written", f"wrote {len(missing)} of {len(wanted)}: {shown}{also}")
 
 
-def _light_agents(dest: Path, block: str, check: bool) -> Step:
+def _read_instruction_file(target: Path):
+    """(text, had_bom, eol) of a text file, or a string saying why it cannot be handled."""
+    raw = target.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return f"{target} is not UTF-8 text, so it is not touched"
+    return text, raw.startswith(BOM), ("\r\n" if "\r\n" in text else "\n")
+
+
+def _write_instruction_file(target: Path, text: str, bom: bool) -> None:
+    target.write_bytes((BOM if bom else b"") + text.encode("utf-8"))
+
+
+def _append(text: str, addition: str, eol: str) -> str:
+    sep = "" if text.endswith(("\n", "\r\n")) or not text else eol
+    return text + sep + (eol if text else "") + addition.replace("\n", eol) + eol
+
+
+def _light_agents(dest: Path, block: str, check: bool, update_block: bool) -> Step:
     name = "container AGENTS.md"
     target = dest / "AGENTS.md"
+    link = _symlink_below(dest, target)
+    if link is not None:
+        return Step(name, "obstructed", f"{link} is a symlink, not following or touching it")
     if target.exists() and not target.is_file():
         return Step(name, "obstructed", f"{target} exists and is not a file")
     if not target.is_file():
@@ -532,28 +627,47 @@ def _light_agents(dest: Path, block: str, check: bool) -> Step:
             return Step(name, "absent", f"would write {target}")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("# AGENTS.md\n\n" + block + "\n", encoding="utf-8", newline="\n")
+            _write_instruction_file(target, "# AGENTS.md\n\n" + block + "\n", False)
         except OSError as e:
             return Step(name, "obstructed", f"could not write {target}: {e}")
         return Step(name, "written", f"wrote {target}")
-    text = target.read_bytes().decode("utf-8-sig")
+    got = _read_instruction_file(target)
+    if isinstance(got, str):
+        return Step(name, "obstructed", got + f". The block to add is between the brainia "
+                    f"markers in {LIGHT_SPEC}")
+    text, bom, eol = got
     a, b = text.find(LIGHT_START), text.find(LIGHT_END)
-    if a < 0 or b < a:
-        return Step(name, "obstructed",
-                    f"{target} is the person's and carries no brainia block. Not touching it: "
-                    f"changing it needs their confirmation, and the block to add is in LIGHT.md")
-    have = text[a:b + len(LIGHT_END)]
-    if have == block:
-        return Step(name, "ok", f"no change, brainia block current in {target}")
-    if check:
-        return Step(name, "stale", f"the brainia block in {target} differs from LIGHT.md; "
-                    f"would replace the text between the markers and nothing else")
     try:
-        target.write_text(text[:a] + block + text[b + len(LIGHT_END):], encoding="utf-8",
-                          newline="")
+        if a >= 0 and b >= a:
+            have = text[a:b + len(LIGHT_END)].replace("\r\n", "\n")
+            if have == block:
+                return Step(name, "ok", f"no change, brainia block current in {target}")
+            if check or not update_block:
+                return Step(name, "stale", f"the brainia block in {target} differs from "
+                            f"LIGHT.md. Changing the person's file needs their confirmation: "
+                            f"run again with --update-block to replace only the text between "
+                            f"the markers, or paste the block from {LIGHT_SPEC}")
+            _write_instruction_file(target, text[:a] + block.replace("\n", eol)
+                                    + text[b + len(LIGHT_END):], bom)
+            return Step(name, "updated", f"replaced the brainia block in {target}; the rest "
+                        f"is untouched")
+        if a >= 0:
+            return Step(name, "obstructed", f"{target} has a brainia start marker with no end "
+                        f"marker; fix it by hand, the block is in {LIGHT_SPEC}")
+        if _OTHER_BLOCK.search(text):
+            if check:
+                return Step(name, "absent", f"{target} holds another module's block and no "
+                            f"brainia block; would append the brainia block after it")
+            _write_instruction_file(target, _append(text, block, eol), bom)
+            return Step(name, "updated", f"appended the brainia block to {target}; the rest "
+                        f"is untouched")
     except OSError as e:
         return Step(name, "obstructed", f"could not write {target}: {e}")
-    return Step(name, "updated", f"replaced the brainia block in {target}; the rest is untouched")
+    return Step(name, "obstructed",
+                f"{target} is the person's and carries no brainia block. Not touching it: "
+                f"changing it needs their confirmation. The block to add is between the "
+                f"brainia markers in {LIGHT_SPEC} (brainia/LIGHT.md in the repository): "
+                f"paste it at the end of the file")
 
 
 def _light_claude(dest: Path, asked: bool, check: bool) -> Step:
@@ -562,61 +676,90 @@ def _light_claude(dest: Path, asked: bool, check: bool) -> Step:
         return Step(name, "skipped", "Claude Code not detected (no ~/.claude); pass --claude-md "
                     "to write the shell anyway")
     target = dest / "CLAUDE.md"
+    link = _symlink_below(dest, target)
+    if link is not None:
+        return Step(name, "obstructed", f"{link} is a symlink, not following or touching it")
     if target.exists() and not target.is_file():
         return Step(name, "obstructed", f"{target} exists and is not a file")
-    if target.is_file():
-        if "@AGENTS.md" in target.read_bytes().decode("utf-8-sig", "replace").split():
-            return Step(name, "ok", f"no change, {target} already imports AGENTS.md")
-        return Step(name, "obstructed", f"{target} is the person's and does not import "
-                    f"@AGENTS.md. Not touching it: add that line by hand")
-    if check:
-        return Step(name, "absent", f"would write {target}")
     try:
+        if target.is_file():
+            got = _read_instruction_file(target)
+            if isinstance(got, str):
+                return Step(name, "obstructed", got)
+            text, bom, eol = got
+            if "@AGENTS.md" in text.split():
+                return Step(name, "ok", f"no change, {target} already imports AGENTS.md")
+            if _OTHER_BLOCK.search(text):
+                if check:
+                    return Step(name, "absent", f"would append the @AGENTS.md import to {target}")
+                _write_instruction_file(target, _append(text, "@AGENTS.md", eol), bom)
+                return Step(name, "updated", f"appended @AGENTS.md to {target}")
+            return Step(name, "obstructed", f"{target} is the person's and does not import "
+                        f"@AGENTS.md. Not touching it: add that line by hand")
+        if check:
+            return Step(name, "absent", f"would write {target}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(CLAUDE_SHELL, encoding="utf-8", newline="\n")
+        _write_instruction_file(target, CLAUDE_SHELL, False)
     except OSError as e:
         return Step(name, "obstructed", f"could not write {target}: {e}")
     return Step(name, "written", f"wrote {target}")
 
 
-def install_light(raw_path: str, check: bool, claude_md: bool) -> list[Step]:
+def install_light(raw_path: str, check: bool, claude_md: bool, update_block: bool = False):
+    """A generator, so main prints each step as it completes: a later failure cannot hide
+    an earlier write."""
     dest = Path(raw_path).expanduser().resolve()
     own = _unshipped_vault_files(HERE)
     if own:
-        return [Step("light vault", "obstructed",
-                     f"this folder ({HERE}) holds vault content the framework does not ship "
-                     f"({own[0]}...), so it is an instance in use and not a source for starters; "
-                     f"run install.py from the framework clone")]
-    if dest == HERE or HERE in dest.parents:
-        return [Step("light vault", "obstructed",
-                     f"{dest} is the framework folder or inside it; light mode writes into "
-                     f"the person's own folder, never the clone")]
-    if _is_instance(dest):
-        return [Step("light vault", "obstructed",
-                     f"{dest} is a full brainia instance; light mode is for a folder without one")]
+        yield Step("light vault", "obstructed",
+                   f"this folder ({HERE}) holds vault content the framework does not ship "
+                   f"({own[0]}...), so it is an instance in use and not a source for starters; "
+                   f"run install.py from the framework clone")
+        return
+    why = _light_refusal(dest)
+    if why:
+        yield Step("light vault", "obstructed", why)
+        return
     if dest.exists() and not dest.is_dir():
-        return [Step("light vault", "obstructed", f"{dest} exists and is not a folder")]
+        yield Step("light vault", "obstructed", f"{dest} exists and is not a folder")
+        return
     for ancestor in dest.parents:
         if ancestor.exists():
             if not ancestor.is_dir():
-                return [Step("light vault", "obstructed",
-                             f"{ancestor} exists and is not a folder, so {dest} cannot be created")]
+                yield Step("light vault", "obstructed",
+                           f"{ancestor} exists and is not a folder, so {dest} cannot be created")
+                return
             break
     block = light_block()
     templates = sorted((HERE / "06-templates").glob("*.md"))
     sources = [HERE / r for r in LIGHT_VAULT_COPIES]
     if block is None or not templates or not all(s.is_file() for s in sources):
-        return [Step("light vault", "absent",
-                     f"LIGHT.md (with its brainia markers), 06-templates/*.md or "
-                     f"{', '.join(LIGHT_VAULT_COPIES)} are missing from this clone, so nothing "
-                     f"is written to {dest}")]
+        yield Step("light vault", "absent",
+                   f"LIGHT.md (with its brainia markers), 06-templates/*.md or "
+                   f"{', '.join(LIGHT_VAULT_COPIES)} are missing from this clone, so nothing "
+                   f"is written to {dest}")
+        return
+    made = [str(a) for a in reversed(dest.parents) if not a.exists()]
+    if not dest.exists():
+        made.append(str(dest))
+    also = (f"; {'would create' if check else 'creating'} the missing folder(s) "
+            f"{', '.join(made)}" if made else "")
     vault = {r: (HERE / r).read_bytes() for r in LIGHT_VAULT_COPIES}
     vault.update({r: b"" for r in LIGHT_VAULT_KEEP})
     tpl = {f"06-templates/{f.name}": f.read_bytes() for f in templates}
-    return [_light_group("light vault", dest, vault, check),
-            _light_group("light templates", dest, tpl, check),
-            _light_agents(dest, block, check),
-            _light_claude(dest, claude_md, check)]
+    yield _light_group("light vault", dest, vault, check, also)
+    yield _light_group("light templates", dest, tpl, check)
+    yield _light_agents(dest, block, check, update_block)
+    yield _light_claude(dest, claude_md, check)
+
+
+def light_next_steps(dest: Path) -> list[str]:
+    return ["",
+            "Next, two things for the person:",
+            f"  1. Add this line to your assistant's instructions: Before answering, read "
+            f"`AGENTS.md` in {dest.name}.",
+            "  2. Tell the assistant to interview you into your first project (LIGHT.md, "
+            "step 5: one question at a time, stop when you say enough)."]
 
 
 # ------------------------------------------------------------------------ main
@@ -634,7 +777,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--claude-md", action="store_true",
                         help="with --light: also write the CLAUDE.md shell, even when "
                              "Claude Code is not detected")
+    parser.add_argument("--update-block", action="store_true",
+                        help="with --light: replace a changed brainia block in an existing "
+                             "AGENTS.md (that file is the person's: without this it is only "
+                             "reported as stale)")
     args = parser.parse_args(argv)
+    if args.update_block and not args.light:
+        parser.error("--update-block only applies with --light")
     if args.light and args.instance is None:
         parser.error("--light needs --instance <folder>")
     if args.claude_md and not args.light:
@@ -648,15 +797,15 @@ def main(argv: list[str] | None = None) -> int:
     steps: list[Step] = []
     if args.light:
         # Not the guard hook: light mode writes only inside the folder, never ~/.claude.
-        items = (lambda: install_light(args.instance, args.check, args.claude_md),)
+        items = (lambda: install_light(args.instance, args.check, args.claude_md,
+                                     args.update_block),)
     else:
         items = (lambda: install_guard_hook(args.check),
                  lambda: install_instance(args.instance, args.check))
     for item in items:
-        done = item()
-        for step in done:
+        for step in item():
             print(step.line(), flush=True)
-        steps += done
+            steps.append(step)
     for note in NOTES:
         print(f"  note: {note}")
 
@@ -671,6 +820,8 @@ def main(argv: list[str] | None = None) -> int:
     if incomplete:
         print(f"\n{len(incomplete)} item(s) are not installed or out of date. See detail above.")
         return 1
+    if args.light:
+        print("\n".join(light_next_steps(Path(args.instance).expanduser().resolve())))
     return 0
 
 

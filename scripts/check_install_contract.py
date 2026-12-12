@@ -134,6 +134,22 @@ def _tree_listing(root: Path) -> list[str]:
     return out
 
 
+def _digest(*roots: Path) -> str:
+    """One hash over every path and byte under the roots: `--check` must leave it unchanged."""
+    import hashlib
+    h = hashlib.sha256()
+    for root in roots:
+        for p in sorted(root.rglob("*")):
+            h.update(p.relative_to(root).as_posix().encode() + b"\0")
+            if p.is_symlink():
+                h.update(b"link:" + os.readlink(p).encode())
+            elif p.is_file():
+                h.update(p.read_bytes())
+            else:
+                h.update(b"dir")
+    return h.hexdigest()
+
+
 def _run(module: Module, args: list[str], env: dict, work_dir: Path) -> subprocess.CompletedProcess:
     interp = _interpreter_command(module.interpreter)
     cmd = interp + [str(module.script)] + args + module.extra_args(work_dir)
@@ -169,8 +185,12 @@ def check_module(module: Module) -> list[str]:
         env["USERPROFILE"] = str(fake_home)
 
         # 1. --check on a fresh fake home: nothing installed, must be non-zero.
+        digest = _digest(fake_home, fake_work)
         r = _run(module, ["--check"], env, fake_work)
         print(f"  [1/4] {module.name} --check (fresh): exit {r.returncode}")
+        if _digest(fake_home, fake_work) != digest:
+            failures.append(f"{module.name}: step 1 -- `--check` wrote something (the fake home "
+                            f"or the working folder is not byte-identical afterwards).")
         if r.returncode == 0:
             failures.append(f"{module.name}: step 1 -- `--check` on a fresh install exited 0, "
                              f"expected non-zero (nothing is installed yet).\n{_describe(r)}")
@@ -183,8 +203,12 @@ def check_module(module: Module) -> list[str]:
                              f"expected 0.\n{_describe(r)}")
 
         # 3. --check after install: must now be zero.
+        digest = _digest(fake_home, fake_work)
         r = _run(module, ["--check"], env, fake_work)
         print(f"  [3/4] {module.name} --check (installed): exit {r.returncode}")
+        if _digest(fake_home, fake_work) != digest:
+            failures.append(f"{module.name}: step 3 -- `--check` wrote something (the fake home "
+                            f"or the working folder is not byte-identical afterwards).")
         if r.returncode != 0:
             failures.append(f"{module.name}: step 3 -- `--check` after a real install exited "
                              f"{r.returncode}, expected 0.\n{_describe(r)}")

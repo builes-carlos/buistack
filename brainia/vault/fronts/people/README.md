@@ -51,7 +51,7 @@ Don't force a full profile on first encounter. Let it build naturally.
 
 ## Creating New Profiles
 
-Use the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent.
+Look the person up in `vault/entities.md` by name or alias first, then use the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent (in a light vault, one with no `BRAINIA-VERSION` beside `vault/`, it only proposes).
 
 ## Automated Updates
 

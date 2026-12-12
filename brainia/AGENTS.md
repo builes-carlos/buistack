@@ -31,13 +31,13 @@ A session opened in a brainia instance writes only inside that instance's `vault
 
 Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific, then answer. When the user corrects a fact, write the correction into the note at once.
 
-A fact written into a durable note carries its source inline:
+A fact written into a durable note carries its source inline (a folder or generic description, never a file name that identifies a person):
 
 `[Source: [note](path/to/note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
-One canonical note per person, organization or client, with `type` and `aliases`: look the name or alias up in `vault/entities.md` before creating another; project notes link to it instead of repeating it. Never store third parties' sensitive data.
+One canonical note per person, organization or client, with `type` and `aliases`: look the name or alias up in `vault/entities.md` before creating another; project notes link to it. A client's or patient's real name never enters the vault: use an alias. Never store third parties' sensitive data.
 
-No shell, only a folder? `LIGHT.md` builds the light vault by hand, or `install.py --instance <dir> --light`. There a person's note is proposed and the person confirms.
+Only a folder? `LIGHT.md`, or `install.py --instance <dir> --light`.
 
 ## Workers
 

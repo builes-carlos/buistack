@@ -71,17 +71,19 @@ AI-Coached-Life/brainia-<yourname>/
 │   │   └── [project-slug]/
 │   │       └── <ProjectName>.md   # hub note, named after the project
 │   ├── cross/             # What touches two or more projects
+│   │   ├── entities/          # Organizations and clients, one note each (created with the first)
 │   │   ├── consolidated/      # Frameworks and reports
 │   │   ├── patterns/          # Identified patterns
 │   │   └── stacks/            # Stack findings promoted by front-sync
 │   ├── fronts/            # Loose topics of a life domain, one folder per front id
-│   │   ├── people/            # People CRM profiles
+│   │   ├── people/            # People CRM profiles (one note per person)
 │   │   └── <front>/           # Created with the first topic, never in advance
+│   ├── entities.md        # Index of entities by name and alias, read before creating one
 │   └── map.md             # Projects: slug, working folders, relationship, vault path
 └── 06-templates/          # Document templates (incl. people profile)
 ```
 
-Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/` and `vault/map.md`) are never touched by updates, nor are `06-templates/` and `.gitignore`: they are starters, copied once into a new instance, so a change to one reaches new instances only. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
+Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/`, `vault/map.md` and `vault/entities.md`) are never touched by updates, nor are `06-templates/` and `.gitignore`: they are starters, copied once into a new instance and yours from then on. A starter a release adds (`vault/entities.md`, the note-type templates) is created in an existing instance by the update only if it is absent, and never overwritten. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
 
 ### Note types for business work
 
@@ -101,7 +103,7 @@ A person, organization or client that appears in more than one note has one cano
 
 ### Light mode
 
-For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes and the person confirms.
+For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes every new entity note and the person confirms. `brief-people-updater` tells the two apart by `BRAINIA-VERSION` in the folder that holds `vault/` (present: full instance; absent: light vault).
 
 ### Write boundary
 
@@ -148,6 +150,6 @@ Brainia tracks the people you work with using progressive, evidence-based profil
 **Citation format:** Every observation must include:
 `[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
-Look the person up in `vault/entities.md` by name or alias first. Create a profile with the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent for batch updates (in light mode it only proposes). Never record sensitive data about a third party.
+Look the person up in `vault/entities.md` by name or alias first. Create a profile with the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent for batch updates (in a light vault, one with no `BRAINIA-VERSION` beside `vault/`, it only proposes). Never record sensitive data about a third party.
 
 ---

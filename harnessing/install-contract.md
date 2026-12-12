@@ -111,9 +111,13 @@ violation of anything above.
   only, a completed `skipped` when `~/.claude` is absent), and, with
   `--instance <path>`, a brainia instance, recognised by its contents and never by its
   folder's name. With `--instance <path> --light` it writes only the vault skeleton, the
-  note templates and the container `AGENTS.md` (no framework copy, no guard hook), never
-  overwrites a file, and reports an `AGENTS.md` without its block as `obstructed`; the
-  contract check runs it as its own module. An instance at another version is `stale` and is never overwritten:
+  note templates and the container `AGENTS.md` (no framework copy, no guard hook) and
+  overwrites no existing file. The `AGENTS.md` is the person's: a changed brainia block is
+  `stale` and is replaced only with `--update-block`, another module's block gets the
+  brainia block appended, and a file with no managed block, a non-UTF-8 file or a symlink is
+  `obstructed`. It also refuses the clone, a brainia instance or a folder in, above or around
+  one, and a folder called `vault`. The contract check runs it as its own module and asserts
+  `--check` leaves the tree byte-identical. An instance at another version is `stale` and is never overwritten:
   bringing it forward is the other verb. A non-empty folder that is not an instance is
   `obstructed`. It also refuses to copy when the `vault/` of its own folder holds any file the
   framework does not ship (`obstructed`, nothing copied), and the copy leaves out local and

@@ -549,20 +549,153 @@ class LightMode(InstallerTest):
             self.assertIn("[obstructed", self.line(r, "container AGENTS.md"))
         self.assertEqual((self.folder / "AGENTS.md").read_text(), "my rules\n")
 
-    def test_a_changed_block_is_stale_then_repaired_and_the_rest_survives(self):
+    def test_a_changed_block_is_stale_and_only_repaired_with_update_block(self):
         self.light()
         agents = self.folder / "AGENTS.md"
-        text = agents.read_text(encoding="utf-8")
-        mine = text.replace("Write boundary", "Write line") + "\nMY OWN LINE\n"
+        mine = agents.read_text(encoding="utf-8").replace("Write boundary", "Write line") \
+            + "\nMY OWN LINE\n"
         agents.write_text(mine, encoding="utf-8")
-        r = self.light("--check")
-        self.assertIn("[stale", self.line(r, "container AGENTS.md"))
-        self.assertEqual(agents.read_text(encoding="utf-8"), mine)
-        r = self.light()
+        for args in (["--check"], []):
+            r = self.light(*args)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            ln = self.line(r, "container AGENTS.md")
+            self.assertIn("[stale", ln)
+            self.assertIn("--update-block", ln)
+            self.assertEqual(agents.read_text(encoding="utf-8"), mine)
+        r = self.light("--update-block")
         self.assertIn("[updated", self.line(r, "container AGENTS.md"))
         fixed = agents.read_text(encoding="utf-8")
         self.assertIn("Write boundary", fixed)
         self.assertIn("MY OWN LINE", fixed)
+        self.assertEqual(self.light("--check").returncode, 0)
+
+    def test_update_block_needs_light(self):
+        self.assertEqual(self.run_install("--update-block").returncode, 2)
+
+    def test_another_modules_block_gets_the_brainia_block_appended(self):
+        self.folder.mkdir()
+        other = "# Mine\n\n<!-- harnessing:start -->\npointer\n<!-- harnessing:end -->\n"
+        (self.folder / "AGENTS.md").write_text(other, encoding="utf-8")
+        (self.folder / "CLAUDE.md").write_text(other, encoding="utf-8")
+        check = self.light("--check")
+        self.assertEqual(check.returncode, 1)
+        self.assertEqual((self.folder / "AGENTS.md").read_text(encoding="utf-8"), other)
+        r = self.light()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        got = (self.folder / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertTrue(got.startswith(other))
+        self.assertIn("<!-- brainia:start -->", got)
+        self.assertTrue((self.folder / "CLAUDE.md").read_text(encoding="utf-8").startswith(other))
+        self.assertIn("@AGENTS.md", (self.folder / "CLAUDE.md").read_text(encoding="utf-8"))
+        again = self.light()
+        self.assertNotIn("[updated", again.stdout)
+        self.assertEqual((self.folder / "AGENTS.md").read_text(encoding="utf-8"), got)
+
+    def test_crlf_files_are_compared_and_written_in_their_own_line_ending(self):
+        self.light()
+        agents = self.folder / "AGENTS.md"
+        crlf = agents.read_bytes().replace(b"\n", b"\r\n")
+        agents.write_bytes(crlf)
+        r = self.light("--check")
+        self.assertEqual(r.returncode, 0, r.stdout)  # CRLF alone is not drift
+        other = self.work / "crlf2"
+        other.mkdir()
+        (other / "AGENTS.md").write_bytes(b"<!-- harnessing:start -->\r\nx\r\n<!-- harnessing:end -->\r\n")
+        self.run_install("--instance", str(other), "--light")
+        data = (other / "AGENTS.md").read_bytes()
+        self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
+        self.assertIn(b"brainia:start", data)
+
+    def test_a_non_utf8_agents_md_is_obstructed_not_a_traceback_and_earlier_writes_show(self):
+        self.folder.mkdir()
+        (self.folder / "AGENTS.md").write_bytes(b"caf\xe9 \xff\xfe\n")
+        for args in ([], ["--check"]):
+            r = self.light(*args)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("[obstructed", self.line(r, "container AGENTS.md"))
+            self.assertIn("LIGHT.md", self.line(r, "container AGENTS.md"))
+        self.assertEqual((self.folder / "AGENTS.md").read_bytes(), b"caf\xe9 \xff\xfe\n")
+        self.assertTrue((self.folder / "vault" / "map.md").is_file())  # named earlier, kept
+
+    def test_an_obstructed_agents_md_says_where_the_block_is(self):
+        self.folder.mkdir()
+        (self.folder / "AGENTS.md").write_text("my rules\n")
+        r = self.light()
+        self.assertIn("LIGHT.md", self.line(r, "container AGENTS.md"))
+        self.assertIn("paste", self.line(r, "container AGENTS.md"))
+
+    def test_refuses_instances_around_and_inside_the_folder(self):
+        full = self.fake_instance(self.work / "full", version="1.0.0")
+        profile = self.work / "has-profile"
+        (profile / "vault" / "me").mkdir(parents=True)
+        (profile / "vault" / "me" / "MY-PROFILE.md").write_text("x")
+        parent_full = self.fake_instance(self.work / "pfull", version="1.0.0")
+        container = self.work / "container"
+        (container / "child").mkdir(parents=True)
+        (container / "child" / "AGENTS.md").write_text(
+            "<!-- brainia:start -->\nx\n<!-- brainia:end -->\n")
+        light = self.work / "light-parent"
+        self.light_into(light)
+        cases = (full, profile, parent_full / "sub", container, light / "nested",
+                 self.work / "vault", self.work / "x" / "vault" / "y")
+        for target in cases:
+            before = listing(self.work)
+            r = self.run_install("--instance", str(target), "--light")
+            self.assertIn("[obstructed", r.stdout, str(target))
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(listing(self.work), before, str(target))
+
+    def light_into(self, folder):
+        r = self.run_install("--instance", str(folder), "--light")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_refuses_the_whole_clone_and_a_folder_holding_it(self):
+        root = BRAINIA.parent
+        before = listing(BRAINIA)
+        targets = [root, root / "devaing", root / "harnessing" / "newplace", BRAINIA / "06-templates",
+                   root.parent]
+        for target in targets:
+            r = self.run_install("--instance", str(target), "--light")
+            self.assertIn("[obstructed", r.stdout, str(target))
+        self.assertEqual(listing(BRAINIA), before)
+
+    def test_symlinks_below_the_folder_are_refused(self):
+        outside = self.work / "outside"
+        outside.mkdir()
+        self.folder.mkdir()
+        try:
+            (self.folder / "vault").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks not available")
+        r = self.light()
+        self.assertIn("symlink", self.line(r, "light vault"))
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(list(outside.iterdir()), [])
+        link2 = self.work / "real"
+        link2.mkdir()
+        (link2 / "AGENTS.md").write_text("x")
+        d = self.work / "d"
+        d.mkdir()
+        (d / "AGENTS.md").symlink_to(link2 / "AGENTS.md")
+        r = self.run_install("--instance", str(d), "--light")
+        self.assertIn("symlink", self.line(r, "container AGENTS.md"))
+        self.assertEqual((link2 / "AGENTS.md").read_text(), "x")
+
+    def test_created_parent_folders_are_named_and_next_steps_printed(self):
+        deep = self.work / "a" / "b" / "folder"
+        check = self.run_install("--instance", str(deep), "--light", "--check")
+        self.assertIn(str(self.work / "a"), self.line(check, "light vault"))
+        self.assertFalse((self.work / "a").exists())
+        r = self.run_install("--instance", str(deep), "--light")
+        self.assertIn(str(deep), self.line(r, "light vault"))
+        self.assertIn("Before answering, read `AGENTS.md` in folder", r.stdout)
+        self.assertIn("interview", r.stdout)
+        self.assertIn("step 5", r.stdout)
+        again = self.run_install("--instance", str(deep), "--light")
+        self.assertNotIn("creating", self.line(again, "light vault"))
+        bad = self.run_install("--instance", str(BRAINIA), "--light")
+        self.assertNotIn("Before answering", bad.stdout)
 
     def test_claude_md_only_when_detected_or_asked(self):
         r = self.light()  # ~/.claude exists in this home

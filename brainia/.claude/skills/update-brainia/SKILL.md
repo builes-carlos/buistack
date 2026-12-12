@@ -56,7 +56,11 @@ For all at once:
 bash brainia-update.sh --force
 ```
 It runs the packaging validator afterwards and says whether it passed. If the script prints a
-migration notice, relay it.
+migration notice, relay it. Then run `bash brainia-update.sh --check` again: an instance made at
+5.5.0 or earlier ran its own old script, which replaced itself but only knew its old file list, so
+the files this release adds (`LIGHT.md`, the starters) may show as new. If the check lists any,
+run `--force` once more. From then on one run is enough, because the script reads upstream's
+lists.
 
 ### 5. Summarize
 Report the new version (`cat BRAINIA-VERSION`) and the files updated. Every replaced file left
@@ -74,5 +78,7 @@ it: the script is itself a framework file and an update would undo the edit.
 
 ## What is never touched
 Content: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`,
-`vault/map.md`. Only the files listed in `FRAMEWORK_FILES` inside `brainia-update.sh` are
-updated, and that list is the definition of a framework file.
+`vault/map.md`, `vault/entities.md`, `06-templates/`. Only the files listed in
+`FRAMEWORK_FILES` inside `brainia-update.sh` are updated, and that list is the definition of a
+framework file. The one addition to your content is a starter a release adds (`STARTER_FILES`:
+`vault/entities.md` and the templates): it is created if absent and never overwritten.

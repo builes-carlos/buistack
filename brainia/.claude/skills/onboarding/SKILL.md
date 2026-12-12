@@ -493,10 +493,10 @@ Run it when the person wants to set up a business or project ("organize my busin
 2. Land it as you go, into the vault (`vault/projects/<slug>/`, flat), from `06-templates/`:
    - how something is done: `process-<slug>.md`; constraints and stable facts: `context-<slug>.md`; a diagnosis as of today: `analysis-YYYY-MM-DD-<slug>.md`;
    - the hub `<Project Name>.md` linking them, with the state and the sources;
-   - sources as pointers by path, never copies, and nothing outside the shared folder opened unless they confirm you can;
+   - sources as pointers, never copies: open one only when the task needs it, cite the folder or a generic description and never a file name that identifies a person, and reference only (never open) what lies outside the shared folder;
    - every action as `- [ ]` in `todo.md`;
    - a row in `vault/map.md`.
-3. A person, organization or client that comes up: look in `vault/entities.md` by name and alias first. If it exists, link it. If not, propose a note, and write it only on their yes. Never record sensitive data about a third party; use an alias.
+3. A person, organization or client that comes up: look in `vault/entities.md` by name and alias first. If it exists, link it. If not, propose the note, in light mode and otherwise too, and write it only on their yes. For a client or patient the name and the file name are an alias (`client-a`); the real name never enters the vault, in a note, a path or the index. Never record sensitive data about a third party.
 4. Confirm what you wrote in two lines. They edit freely; do not re-interview.
 
 ## Configuration Update Mode

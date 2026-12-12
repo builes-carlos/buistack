@@ -1,0 +1,135 @@
+"""brainia-update.sh against a two-commit upstream: an instance made at 5.5.0, an upstream
+that then adds files (a framework file, starters). Run: python -m unittest discover -s hooks
+(from brainia/). Needs git and bash; skipped without them. Everything lives in a temp folder
+and the instance's remote is a local path, so nothing touches the network or a real home.
+"""
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+BRAINIA = pathlib.Path(__file__).resolve().parent.parent
+NEW_STARTERS = ("vault/entities.md", "06-templates/process-template.md",
+                "06-templates/entity-template.md")
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd,
+                          check=True, capture_output=True, text=True).stdout
+
+
+def copy_tree(dst):
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "fronts/.activated.json")
+    shutil.copytree(BRAINIA, dst, ignore=ignore)
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "git and bash needed")
+class Fixture:
+    old_script = True  # the 5.5.0 script: it reads its own file list, not upstream's
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = pathlib.Path(tmp.name).resolve()
+        up = self.base / "upstream"
+        (up / "brainia").parent.mkdir(parents=True)
+        git(self.base, "init", "-q", "-b", "main", "upstream")
+        # Commit 1: the 5.5.0 release, as an old script and an old file list knew it.
+        copy_tree(up / "brainia")
+        script = up / "brainia" / "brainia-update.sh"
+        text = script.read_text()
+        text = re.sub(r"^STARTER_FILES=\(.*?^\)\n", "", text, flags=re.S | re.M)
+        text = text.replace('  "LIGHT.md"\n', "")
+        if self.old_script:
+            text = text.replace("  load_upstream_lists\n", "")
+            text = re.sub(r"  # Starters: only when absent here.*?\n  done\n|"
+                          r"  # Starters: only when absent here.*?\n  fi\n  done\n", "", text, flags=re.S)
+        script.write_text(text)
+        (up / "brainia" / "BRAINIA-VERSION").write_text("5.5.0\n")
+        for gone in ("LIGHT.md", "vault/entities.md", *[n for n in NEW_STARTERS if n.startswith("06")]):
+            (up / "brainia" / gone).unlink(missing_ok=True)
+        git(up, "add", "-A"); git(up, "commit", "-qm", "5.5.0")
+        self.inst = self.base / "instance"
+        shutil.copytree(up / "brainia", self.inst, ignore=shutil.ignore_patterns(".git"))
+        git(self.inst, "init", "-q"); git(self.inst, "add", "-A"); git(self.inst, "commit", "-qm", "inst")
+        # Commit 2: the current tree.
+        shutil.rmtree(up / "brainia"); copy_tree(up / "brainia")
+        git(up, "add", "-A"); git(up, "commit", "-qm", "current")
+        (self.inst / ".brainia-update.local").write_text(
+            f'BRAINIA_REMOTE_URL="{up}"\nBRAINIA_REMOTE_PATH_PREFIX="brainia/"\n')
+        self.env = dict(os.environ, HOME=str(self.base / "home"))
+        (self.base / "home").mkdir()
+
+    def update(self, *args):
+        return subprocess.run(["bash", "brainia-update.sh", *args], cwd=self.inst, env=self.env,
+                              capture_output=True, text=True)
+
+    def prepare_user_files(self):
+        mine = self.inst / "vault" / "map.md"
+        mine.write_text("my rows\n")
+        (self.inst / "vault" / "projects").mkdir(exist_ok=True)
+        note = self.inst / "vault" / "projects" / "note.md"
+        note.write_text("mine\n")
+        existing = self.inst / "06-templates" / "people-profile-template.md"
+        existing.write_text("my edited template\n")
+        return {mine: b"my rows\n", note: b"mine\n", existing: b"my edited template\n"}
+
+    def assert_delivered_and_untouched(self, before):
+        self.assertTrue((self.inst / "LIGHT.md").is_file(), "LIGHT.md not delivered")
+        for f in NEW_STARTERS:
+            self.assertTrue((self.inst / f).is_file(), f)
+        self.assertEqual((self.inst / "BRAINIA-VERSION").read_text().strip(),
+                         (BRAINIA / "BRAINIA-VERSION").read_text().strip())
+        for p, data in before.items():
+            self.assertEqual(p.read_bytes(), data, f"{p} was touched")
+
+
+class UpdateWithTheOldScript(Fixture, unittest.TestCase):
+    def test_an_old_script_needs_a_second_run_for_the_new_files(self):
+        before = self.prepare_user_files()
+        r = self.update("--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # The script that ran was the old one, so it only knew its own list; it replaced
+        # itself, and the next run reads upstream's.
+        self.assertFalse((self.inst / "LIGHT.md").exists())
+        self.assertIn("load_upstream_lists", (self.inst / "brainia-update.sh").read_text())
+        r = self.update("--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_delivered_and_untouched(before)
+        self.assertIn("up to date", self.update("--check").stdout)
+
+    def test_a_starter_the_user_edited_is_not_overwritten(self):
+        self.update("--force")
+        starter = self.inst / "vault" / "entities.md"
+        starter.write_text("my index\n")
+        self.update("--force")
+        self.assertEqual(starter.read_text(), "my index\n")
+
+
+class UpdateWithTheNewScript(Fixture, unittest.TestCase):
+    old_script = False
+
+    def test_one_run_delivers_the_new_files_and_touches_no_user_content(self):
+        before = self.prepare_user_files()
+        check = self.update("--check")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+        self.assertIn("LIGHT.md", check.stdout)
+        self.assertIn("vault/entities.md", check.stdout)
+        self.assertFalse((self.inst / "LIGHT.md").exists(), "--check wrote something")
+        r = self.update("--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assert_delivered_and_untouched(before)
+        self.assertIn("up to date", self.update("--check").stdout)
+
+    def test_a_file_added_upstream_after_the_instance_script_was_made_arrives_in_one_run(self):
+        up = self.base / "upstream" / "brainia"
+        script = up / "brainia-update.sh"
+        script.write_text(script.read_text().replace('  "LIGHT.md"\n', '  "LIGHT.md"\n  "ADDED-LATER.md"\n', 1))
+        (up / "ADDED-LATER.md").write_text("later\n")
+        git(self.base / "upstream", "add", "-A"); git(self.base / "upstream", "commit", "-qm", "3")
+        r = self.update("--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.inst / "ADDED-LATER.md").is_file())

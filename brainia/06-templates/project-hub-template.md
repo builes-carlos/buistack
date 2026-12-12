@@ -6,7 +6,7 @@ created: "YYYY-MM-DD"
 status: active
 ---
 
-<!-- File name: <Project Name>.md, in vault/projects/<slug>/. Links only: the detail lives in the notes it points to. -->
+<!-- File name: <Project Name>.md, in vault/projects/<slug>/. Links only: the detail lives in the notes it points to. Write each file name below as a markdown link (title in square brackets, file in parentheses) when the note exists. -->
 
 # {{Project Name}}
 
@@ -14,17 +14,17 @@ status: active
 {{one or two sentences}}
 
 ## Processes
-- `[{{process}}](process-<slug>.md)`
+- {{process name}}: process-{{slug}}.md
 
 ## Constraints
-- `[{{context}}](context-<slug>.md)`
+- {{constraint}}: context-{{slug}}.md
 
 ## State
-{{where it stands, one line, dated YYYY-MM-DD}}. Diagnoses: `[{{analysis}}](analysis-YYYY-MM-DD-<slug>.md)`
+{{where it stands, one line, dated YYYY-MM-DD}}. Diagnoses: analysis-YYYY-MM-DD-{{slug}}.md
 
 ## Sources
 {{pointers, never copies}}
 - [Source: path/to/source | YYYY-MM-DD | confidence: high|medium|low]
 
 ## To do
-`[todo](todo.md)`: plain `- [ ]` checkboxes.
+todo.md: plain `- [ ]` checkboxes.

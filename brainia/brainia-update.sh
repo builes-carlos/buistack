@@ -156,10 +156,25 @@ FRAMEWORK_FILES=(
   "hooks/guard-vault-writes.py"
   "hooks/test_guard_vault_writes.py"
   "hooks/test_install.py"
+  "hooks/test_update.py"
 
   # Plugin metadata
   ".claude-plugin/plugin.json"
   "marketplace-entry.json"
+)
+
+# Starters a release adds. Created in an instance only when absent, never overwritten: from
+# then on they are the user's (the vault skeleton and 06-templates are never updated). Each is
+# in NOT_FRAMEWORK in scripts/check_framework_files.py, which checks this list against it.
+STARTER_FILES=(
+  "vault/entities.md"
+  "06-templates/people-profile-template.md"
+  "06-templates/process-template.md"
+  "06-templates/context-template.md"
+  "06-templates/analysis-template.md"
+  "06-templates/project-hub-template.md"
+  "06-templates/todo-template.md"
+  "06-templates/entity-template.md"
 )
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -199,7 +214,9 @@ How it works:
   4. Refuses, changing nothing, if upstream's version is older than yours (a stale fork)
   5. Warns if your working tree is already dirty before replacing framework files
   6. Runs the packaging validator after updates when available
-  7. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified
+  7. Your content (vault/me, vault/inbox, vault/projects, vault/fronts, vault/cross, vault/map.md) is NEVER modified.
+     Starters a release adds (STARTER_FILES: vault/entities.md and the templates) are created only if absent
+  8. The file lists (FRAMEWORK_FILES, STARTER_FILES) are read from the upstream copy of this script, so one run delivers files this copy does not know yet
 
 Safe to run anytime — your notes, profiles, and braindumps are never touched.
 EOF
@@ -245,6 +262,27 @@ version_lt() {
     (( 10#${a[i]:-0} > 10#${b[i]:-0} )) && return 1
   done
   return 1
+}
+
+# ── The file lists come from upstream ────────────────────────────────
+# This copy's lists describe the release it was installed at. An update that only read them
+# would never see a file added since, and would deliver it one run late (after the script
+# itself was replaced). So the lists are read from the upstream copy of this script, in every
+# mode, and a run delivers everything the new release names. Nothing is written here.
+upstream_list() {
+  git show "${REMOTE_NAME}/${BRANCH}:$(remote_path brainia-update.sh)" 2>/dev/null |
+    awk -v n="$1" '$0 ~ ("^" n "=\\(") {f=1; next} f && /^\)/ {exit}
+                   f && /^[[:space:]]*"/ {s=$0; sub(/^[[:space:]]*"/, "", s); sub(/".*$/, "", s); print s}'
+}
+
+load_upstream_lists() {
+  local line fw=() st=()
+  while IFS= read -r line; do [[ -n "$line" ]] && fw+=("$line"); done < <(upstream_list FRAMEWORK_FILES)
+  while IFS= read -r line; do [[ -n "$line" ]] && st+=("$line"); done < <(upstream_list STARTER_FILES)
+  # An upstream whose script has no such list (or is not readable) leaves this copy's list.
+  if [[ ${#fw[@]} -gt 0 ]]; then FRAMEWORK_FILES=("${fw[@]}"); fi
+  if [[ ${#st[@]} -gt 0 ]]; then STARTER_FILES=("${st[@]}"); fi
+  return 0
 }
 
 # ── Diff a single file ──────────────────────────────────────────────
@@ -401,6 +439,8 @@ main() {
     exit 1
   fi
 
+  load_upstream_lists
+
   # Collect changed files
   local changed=()
   local new_files=()
@@ -411,6 +451,13 @@ main() {
       else
         new_files+=("$file")
       fi
+    fi
+  done
+
+  # Starters: only when absent here, so a user's own copy is never a candidate.
+  for file in ${STARTER_FILES[@]+"${STARTER_FILES[@]}"}; do
+    if [[ ! -e "$file" ]] && file_has_changes "$file"; then
+      new_files+=("$file")
     fi
   done
 

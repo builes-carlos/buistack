@@ -36,7 +36,8 @@ their language. Do this, in order.
      the new session with the module's setup skill, `/harnessing-init`, `/devaing-init`,
      or `/onboarding` inside a brainia instance. For brainia, a person who only wants the
      vault can run `python brainia/install.py --instance <folder> --light` instead: no
-     mentor, no framework copy, then follow `brainia/LIGHT.md` from its interview step.
+     mentor, no framework copy, then follow `brainia/LIGHT.md` from step 4 (the line for their
+     assistant's instructions, then the interview).
    - *With only a connector to a folder (a Drive, for instance):* nothing installs. Read
      [brainia/LIGHT.md](brainia/LIGHT.md) and follow it: it builds brainia's light vault by
      hand in the folder they gave you (`AGENTS.md`, `vault/`, `06-templates/`), says what to do
@@ -45,7 +46,8 @@ their language. Do this, in order.
      first project. Do not copy brainia's full `vault/` or invent a tree of your own.
 4. **Keep to these** whatever the route: ask before installing anything or writing
    outside a folder they named. Never put third parties' sensitive data (patients',
-   clients') in an instruction or note file, and name clients by alias; the person's own
+   clients') in an instruction or note file. A client's or patient's real name never
+   enters a note, a file name or a path either: use an alias. The person's own
    data is theirs to decide. Nothing about them goes back into this repository, which is
    public.
 
