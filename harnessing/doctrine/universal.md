@@ -8,13 +8,13 @@ This is the universal half. What only applies while building software lives in
 `devaing/`.
 
 The layer is chosen by how far a rule reaches, never by where it is convenient to
-write. That is the mother rule, and it is the one most often broken.
+write. That is the mother rule, most often broken.
 
 ## Authorization
 
 **A go is single use and narrow.** It authorizes the change that was asked for.
-Delivered and verified, stop and report. It does not carry over to the next thing, and
-it does not widen to the neighborhood of the thing.
+Delivered and verified, stop and report. It does not carry over to the next thing or
+widen to its neighborhood.
 
 **A question is not a go.** Neither is showing a plan, nor the person saying they like
 something, nor your own report of findings. A findings report is a request for a
@@ -252,16 +252,17 @@ smaller than the dispatch that would carry it: the brief, the report and the ver
 cost more than the two lines. It keeps what a subagent cannot
 run: authorized commits, pushes and database writes.
 
-[Why: a mandate to delegate costs about 55% more per ticket than the same specialist
-merely available, because the specialist repeats the lookups the lead makes anyway
-(Unhobbling agent harnesses, Lance Martin, 2026-12-08).]
+[Why: in the toy support benchmark of Unhobbling agent harnesses (Lance Martin,
+2026-12-08), not a measurement made here, a mandate to delegate cost about 55% more per
+ticket than the same specialist merely available, because it repeats the lookups the lead
+makes anyway.]
 
-**A trivial fix asked for while testing goes to that `Faber` at once,** even with
-another builder in the zone: behind its large work, the person waits too. Small means
+**A trivial fix asked for while testing goes to that `Faber` at once,** unless it is an
+edit the lead makes itself under the rule above, even with another builder in the zone: behind its large work, the person waits too. Small means
 no fresh worktree, clean install, full build or suite: lint the file, run the check
 that covers it.
 
-**An agent never re-delegates.** If it receives a task, it does that task.
+**A dispatched agent never re-delegates.** If it receives a task, it does that task.
 
 **Sensitive work does not change hands, it changes rigor.** A history of incidents in
 an area does not change who types. It makes the lead's specification tighter and its
