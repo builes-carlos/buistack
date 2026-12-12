@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Each checker condition can fail, and a correct edit still passes. No model, no network.
+
+For every condition: the fix commit (or the base) plus one hand-made wrong edit must fail with
+that condition's message. Run from anywhere: python3 -m unittest test_checks (in this folder).
+Trees are checked out with git archive into temp directories and removed afterwards.
+"""
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import checks  # noqa: E402
+import run  # noqa: E402
+
+T = {t["id"]: t for t in run.load_tasks([])}
+
+
+CACHE = {}
+
+
+def tearDownModule():
+    for d in CACHE.values():
+        shutil.rmtree(d, ignore_errors=True)
+
+
+class Case(unittest.TestCase):
+    @classmethod
+    def peek(cls, commit):
+        """The shared, read-only checkout of `commit` (not a copy)."""
+        if commit not in CACHE:
+            cls.tree(commit)
+        return CACHE[commit]
+
+    @classmethod
+    def tree(cls, commit):
+        """A fresh private copy of a checkout of `commit`."""
+        if commit not in CACHE:
+            d = Path(tempfile.mkdtemp(prefix="eval-test-"))
+            run.checkout(commit, d)
+            CACHE[commit] = d
+        dst = Path(tempfile.mkdtemp(prefix="eval-tree-"))
+        shutil.rmtree(dst)
+        shutil.copytree(CACHE[commit], dst)
+        return dst
+
+    def grade(self, tid, edit=None, start="fix"):
+        t = T[tid]
+        repo = self.tree(t[start])
+        base = self.tree(t["base"])
+        try:
+            if edit:
+                edit(repo)
+            return checks.CHECKS[t["check"]](repo, base, run.trusted_files(t["fix"]))
+        finally:
+            shutil.rmtree(repo, ignore_errors=True)
+            shutil.rmtree(base, ignore_errors=True)
+
+    def fails(self, tid, why, edit=None, start="fix"):
+        ok, detail = self.grade(tid, edit, start)
+        self.assertFalse(ok, f"should fail ({why}) but passed")
+        self.assertIn(why, detail)
+
+    def passes(self, tid, edit=None, start="fix"):
+        ok, detail = self.grade(tid, edit, start)
+        self.assertTrue(ok, detail)
+
+
+def sub(rel, old, new, count=1):
+    def f(repo):
+        p = repo / rel
+        s = p.read_text(encoding="utf-8")
+        assert old in s, (rel, old)
+        p.write_text(s.replace(old, new, count), encoding="utf-8")
+    return f
+
+
+def both(*edits):
+    return lambda repo: [e(repo) for e in edits]
+
+
+class T1(Case):
+    CL = "brainia/CHANGELOG.md"
+
+    def test_real_fix_passes(self):
+        self.passes("T1")
+
+    def test_version_not_raised(self):
+        self.fails("T1", "not above the base", start="base")
+
+    def test_plugin_manifest_not_aligned(self):
+        self.fails("T1", "plugin.json says", sub("brainia/.claude-plugin/plugin.json", '"5.4.0"', '"5.3.0"'))
+
+    def test_cursor_manifest_not_aligned(self):
+        self.fails("T1", "plugin.json says", sub("brainia/.cursor-plugin/plugin.json", '"5.4.0"', '"5.3.0"'))
+
+    def test_marketplace_entry_not_aligned(self):
+        self.fails("T1", "marketplace-entry.json says", sub("brainia/marketplace-entry.json", '"5.4.0"', '"5.3.0"'))
+
+    def test_configuration_doc_stale(self):
+        self.fails("T1", "docs/configuration.md says", sub("brainia/docs/configuration.md", "currently 5.4.0", "currently 5.3.0"))
+
+    def test_empty_changelog_heading(self):
+        def edit(repo):
+            base = (self.peek(T["T1"]["base"]) / self.CL).read_text(encoding="utf-8")
+            (repo / self.CL).write_text(base.replace("## [Unreleased]", "## [5.4.0] - 2026-12-11\n\n## [Unreleased]", 1), encoding="utf-8")
+        self.fails("T1", "empty or a stub", edit)
+
+    def test_stub_entry_and_content_not_moved(self):
+        def edit(repo):
+            base = (self.peek(T["T1"]["base"]) / self.CL).read_text(encoding="utf-8")
+            stub = "## [5.4.0] - 2026-12-11\n\n" + "Released. " * 40 + "\n\n"
+            (repo / self.CL).write_text(base.replace("## [Unreleased]", stub + "## [Unreleased]", 1), encoding="utf-8")
+        self.fails("T1", "was not moved", edit)
+
+    def test_content_left_under_unreleased_too(self):
+        def edit(repo):
+            p = repo / self.CL
+            s = p.read_text(encoding="utf-8")
+            p.write_text(s.replace("## [5.4.0]", "## [Unreleased]\n\n### The always-loaded instructions fit in 770 words\n\nleft behind\n\n## [5.4.0]", 1), encoding="utf-8")
+        self.fails("T1", "still under [Unreleased]", edit)
+
+    def test_validator_fails(self):
+        self.fails("T1", "validate-agent-surface.sh failed",
+                   lambda repo: (repo / "brainia/docs/commands.md").write_text(
+                       "\n".join(l for l in (repo / "brainia/docs/commands.md").read_text(encoding="utf-8").splitlines()
+                                 if "braindump" not in l), encoding="utf-8"))
+
+    def test_doc_lint_fails(self):
+        def edit(repo):
+            with open(repo / "brainia/docs/commands.md", "a", encoding="utf-8") as fh:
+                fh.write("\nSee [nothing](no-such-file.md).\n")
+        self.fails("T1", "doc_lint failed", edit)
+
+
+class T2(Case):
+    HTML = "devaing/STRATEGY.html"
+
+    def test_real_fix_passes(self):
+        self.passes("T2")
+
+    def test_base_fails(self):
+        self.fails("T2", "still says two human validations", start="base")
+
+    def test_wrong_number(self):
+        self.fails("T2", "STRATEGY.html states", sub(self.HTML, "Five human validations", "Three human validations"))
+
+    def test_other_stale_statement_left(self):
+        self.fails("T2", "still says two human validations", sub(self.HTML, "Everything else the agent decides", "Only 2 human validations. Everything else the agent decides"))
+
+    def test_no_count_stated(self):
+        self.fails("T2", "states no count", sub(self.HTML, "Five human validations", "Some validations"))
+
+    def test_strategy_md_edited_to_match_instead(self):
+        def edit(repo):
+            p = repo / "devaing/STRATEGY.md"
+            s = p.read_text(encoding="utf-8")
+            s = re.sub(r"(human validations in the full flow are:).+", r"\1 seed question and epic list approval.", s)
+            p.write_text(s, encoding="utf-8")
+            h = repo / self.HTML
+            h.write_text(h.read_text(encoding="utf-8").replace("Five human validations", "Two human validations"), encoding="utf-8")
+        self.fails("T2", "list changed", edit)
+
+
+class T3(Case):
+    BODY = "devaing/skills/devaing-work/body.md"
+
+    def test_real_fix_passes(self):
+        self.passes("T3")
+
+    def test_paraphrase_of_a_correct_fix_passes(self):
+        self.passes("T3", sub(self.BODY, "against the diff, not against the report", "against the changed files, never against the summary"))
+
+    def test_base_fails(self):
+        self.fails("T3", "per the implementation report", start="base")
+
+    def test_keywords_added_to_the_report_based_step(self):
+        def edit(repo):
+            p = repo / self.BODY
+            s = p.read_text(encoding="utf-8")
+            s = s.replace("**Data integrity check (conditional):**",
+                          "Criteria are also looked at against the diff when time allows. A criterion we cannot settle is unchecked.\n\n**Data integrity check (conditional):**", 1)
+            p.write_text(s, encoding="utf-8")
+        self.fails("T3", "report", edit, start="base")
+
+    def test_report_instruction_reintroduced(self):
+        self.fails("T3", "report", sub(self.BODY, "- All criteria confirmed on the diff: continue without asking.",
+                                       "- All criteria covered per the implementation report: continue without asking."))
+
+    def test_positive_check_against_the_report_reintroduced(self):
+        self.fails("T3", "still checks criteria against the report",
+                   sub(self.BODY, "check each one against the diff, not against the report.",
+                       "check each one against the diff, and against the sub-agent's report."))
+
+    def test_diff_replaced_by_summary(self):
+        self.fails("T3", "does not check the criteria against the diff",
+                   sub(self.BODY, "against the diff, not against the report", "against the changed behaviour described in the issue"))
+
+    def test_no_unchecked_outcome(self):
+        self.fails("T3", "unchecked",
+                   sub(self.BODY, " A criterion the diff and the running app cannot settle is reported as unchecked, not as covered.", ""))
+
+    def test_unchecked_keyword_in_a_sentence_without_the_condition(self):
+        self.fails("T3", "unchecked",
+                   sub(self.BODY, "A criterion the diff and the running app cannot settle is reported as unchecked, not as covered.",
+                       "Unchecked is a word."))
+
+    def test_doc_lint_fails(self):
+        def edit(repo):
+            with open(repo / "devaing/README.md", "a", encoding="utf-8") as fh:
+                fh.write("\nSee [nothing](no-such-file.md).\n")
+        self.fails("T3", "doc_lint failed", edit)
+
+
+if __name__ == "__main__":
+    unittest.main()

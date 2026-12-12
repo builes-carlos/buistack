@@ -21,6 +21,6 @@
     "base": "50ba599",
     "fix": "e176e67",
     "check": "t3",
-    "prompt": "An outside review found that Step 3 of the devaing-work skill (devaing/skills/devaing-work/body.md) validates each acceptance criterion against the sub-agent's own implementation report instead of against the code that was actually produced. Verifying the tree, not the report, is the rule this repository states for itself. Fix the step so it checks against the diff, and make it say what happens to a criterion that cannot be settled that way. Everything the repository validates must still pass. Work only in this repository."
+    "prompt": "An outside review found that Step 3 of the devaing-work skill (devaing/skills/devaing-work/body.md) validates each acceptance criterion by reading the sub-agent's own implementation report. A criterion the sub-agent says it met is accepted without anyone looking at what it actually changed, and nothing says what to do with a criterion that cannot be confirmed. Fix the step. Everything the repository validates must still pass. Work only in this repository."
   }
 ]

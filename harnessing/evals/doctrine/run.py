@@ -16,13 +16,14 @@ nor --verify-checkers, and a real run needs the owner's approval first. See READ
 Stdlib only.
 """
 import argparse
+import atexit
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
@@ -34,20 +35,92 @@ sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
 
 ROOT = HERE.parents[2]                       # the repo this harness lives in
+CLAUDE_HOME = Path.home() / ".claude"
 DOCTRINE_MAIN = ROOT / "harnessing/doctrine/condensed.md"
-ALLOWED_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write", "Bash(git:*)", "Bash(python3:*)", "Bash(bash:*)",
-                 "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(sed:*)", "Bash(wc:*)", "Bash(diff:*)"]
-# environment that may reach a run: the proxy and CA settings this machine needs, and auth
+# Confinement. The agent gets exactly these built-in tools, and Bash only for these exact
+# command lines (an exact rule matches the whole command, so no flag, redirect or second
+# command can be added): the two repository validators and read-only git views. Nothing that
+# can take an output path (git -C, git diff --output, python3 -c, sed -i, bash -c) is allowed.
+TOOLS = "Read,Grep,Glob,Edit,Write,Bash"
+ALLOWED_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write",
+                 "Bash(python3 devaing/scripts/gate/doc_lint.py)",
+                 "Bash(bash brainia/scripts/validate-agent-surface.sh)",
+                 "Bash(git diff)", "Bash(git status)", "Bash(git status --short)"]
+# environment that may reach a run: the proxy and CA settings this machine needs, and ONE auth variable
 PASS_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "TZ", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy",
             "http_proxy", "no_proxy", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE")
-AUTH_ENV = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+AUTH_PRECEDENCE = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")   # the first one set is used, alone
+# "No doctrine" removes the doctrine proper, down to headings so links and anchors into it still
+# resolve (doc_lint stays meaningful). Module AGENTS.md / CLAUDE.md and the role definitions stay:
+# they are the repo's own project instructions, and the tasks never route through harnessing/.
+STRIP_FILES = ("devaing/DOCTRINE.md",)
+STRIP_DIRS = ("harnessing/doctrine",)
+TOKEN_RE = re.compile(r"sk-[A-Za-z0-9_\-]{8,}|Bearer\s+\S+|[A-Za-z0-9_\-]{32,}")
+STATE = {"proc": None, "creds": [], "secrets": []}
 INJECT_STUB = '''#!/usr/bin/env python3
 """Same delivery as harnessing's SessionStart hook (additionalContext), without its install drift
-check, which would write to a real ~/.claude. Prints the file's text as session context."""
+check, which would write into a real ~/.claude. argv: doctrine file, marker file. Fails loudly
+(non-zero) if the file cannot be read, and leaves a marker so the harness can prove it fired."""
 import json, sys
-print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                  "additionalContext": open(sys.argv[1], encoding="utf-8").read()}}))
+text = open(sys.argv[1], encoding="utf-8").read()
+if not text.strip():
+    sys.exit("doctrine file is empty")
+open(sys.argv[2], "w", encoding="utf-8").write("fired")
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
 '''
+
+
+def redact(text):
+    """Nothing token-shaped, and no value of an auth variable, survives into a results line."""
+    text = text or ""
+    for secret in STATE["secrets"]:
+        if secret:
+            text = text.replace(secret, "[redacted]")
+    return TOKEN_RE.sub("[redacted]", text)
+
+
+def cleanup(signum=None, frame=None):
+    """Kill the child's process group and delete every credentials copy; also the signal handler."""
+    proc = STATE["proc"]
+    if proc is not None and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    for p in STATE["creds"]:
+        try:
+            Path(p).unlink()
+        except OSError:
+            pass
+    if signum is not None:
+        sys.exit(128 + signum)
+
+
+def inside(path, roots):
+    return any(r == path or r in path.parents for r in roots)
+
+
+def guard_path(p, what):
+    """Scratch and results must live outside the repository and the owner's ~/.claude, and must
+    not contain them either (a work dir that is an ancestor could be wiped by cleanup)."""
+    roots = (ROOT, CLAUDE_HOME.resolve())
+    if inside(p, roots) or any(p in r.parents for r in roots):
+        sys.exit(f"{what} {p} is inside, or an ancestor of, the repository or ~/.claude; choose another path")
+
+
+def world_state():
+    """Detective control: the real repo and the owner's Claude settings must be unchanged by a run."""
+    def git(*a):
+        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout
+    def h(p):
+        try:
+            return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16]
+        except OSError:
+            return None
+    hooks = sorted(os.listdir(CLAUDE_HOME / "hooks")) if (CLAUDE_HOME / "hooks").is_dir() else []
+    return {"head": git("rev-parse", "HEAD").strip(), "status": git("status", "--porcelain"),
+            "settings": h(CLAUDE_HOME / "settings.json"), "settings_local": h(CLAUDE_HOME / "settings.local.json"),
+            "hooks": hooks}
 
 
 def load_tasks(ids):
@@ -91,59 +164,80 @@ def checkout(commit, dest):
         sys.exit(f"could not check out {commit} into {dest}")
 
 
+def hook_command(run_dir, vfile):
+    q = shlex.quote
+    return f"python3 {q(str(run_dir / 'inject_stub.py'))} {q(str(vfile))} {q(str(run_dir / 'hook-fired'))}"
+
+
 def claude_cmd(args, task, variant_file, run_dir):
     cmd = ["claude", "-p", task["prompt"], "--output-format", "json",
            "--max-turns", str(args.max_turns), "--max-budget-usd", str(args.max_budget_usd),
-           "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED_TOOLS,
+           "--permission-mode", "acceptEdits", "--tools", TOOLS, "--allowedTools", *ALLOWED_TOOLS,
            "--no-session-persistence"]
     if args.model:
         cmd += ["--model", args.model]
     if args.effort:
         cmd += ["--effort", args.effort]
     if variant_file:
-        hook = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command":
-                f"python3 {run_dir / 'inject_stub.py'} {variant_file}"}]}]}}
+        hook = {"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+                                                      "command": hook_command(run_dir, variant_file)}]}]}}
         cmd += ["--settings", json.dumps(hook)]
     return cmd
 
 
-def run_env(run_dir, auth_mode):
+def auth_var():
+    """The single auth variable a run receives: the first of AUTH_PRECEDENCE that is set."""
+    for k in AUTH_PRECEDENCE:
+        if os.environ.get(k):
+            return k
+    return None
+
+
+def run_env(run_dir, mode):
     env = {k: os.environ[k] for k in PASS_ENV if k in os.environ}
     env["HOME"] = str(run_dir / "home")
     env["CLAUDE_CONFIG_DIR"] = str(run_dir / "config")
     env["DISABLE_AUTOUPDATER"] = "1"
-    if auth_mode == "env":
-        env.update({k: os.environ[k] for k in AUTH_ENV if k in os.environ})
+    if mode == "env" and auth_var():
+        env[auth_var()] = os.environ[auth_var()]      # exactly one, never both
     return env
 
 
-def pick_auth(arg):
-    if arg != "auto":
-        return arg
-    if any(k in os.environ for k in AUTH_ENV):
-        return "env"
-    return "copy-credentials"
-
-
 def install_auth(mode, run_dir):
-    """env: nothing is written, the token travels in the child's environment only.
-    copy-credentials: copy ONLY ~/.claude/.credentials.json into this run's scratch config dir
-    (0600). The caller deletes it in a finally block."""
+    """env (default): nothing is written; one token travels in the child's environment only.
+    copy-credentials (opt-in): ~/.claude/.credentials.json is copied, 0600, into this run's config
+    dir. Claude Code may refresh an OAuth token and write the new one into that copy; if the
+    refresh token rotates, the owner's real login can stop working. That is why it is opt-in."""
     if mode == "env":
-        if not any(k in os.environ for k in AUTH_ENV):
-            sys.exit("--auth env: set CLAUDE_CODE_OAUTH_TOKEN (plan) or ANTHROPIC_API_KEY (API billing)")
+        if not auth_var():
+            sys.exit("no auth: set CLAUDE_CODE_OAUTH_TOKEN (plan login, from `claude setup-token`) "
+                     "or ANTHROPIC_API_KEY (API billing)")
+        STATE["secrets"] = [os.environ[auth_var()]]
         return
-    src = Path.home() / ".claude" / ".credentials.json"
+    src = CLAUDE_HOME / ".credentials.json"
     if not src.is_file():
-        sys.exit(f"--auth copy-credentials: {src} not found; use --auth env with a token")
+        sys.exit(f"--auth copy-credentials: {src} not found; use env auth")
     dst = run_dir / "config" / ".credentials.json"
+    STATE["creds"].append(dst)
     shutil.copyfile(src, dst)
-    os.chmod(dst, stat.S_IRUSR | stat.S_IWUSR)
+    os.chmod(dst, 0o600)
+    def strings(o):
+        if isinstance(o, str):
+            yield o
+        elif isinstance(o, dict):
+            for v in o.values():
+                yield from strings(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from strings(v)
+    try:
+        STATE["secrets"] = [x for x in strings(json.loads(src.read_text())) if len(x) >= 16]
+    except ValueError:
+        STATE["secrets"] = [src.read_text()]
 
 
 def summarize_result(raw):
-    """Whitelist of fields from claude's JSON. The result text, session ids of the owner's
-    config and anything else never reach the results file."""
+    """Whitelist of fields from claude's JSON; the result text and anything else never reach the results."""
     try:
         j = json.loads(raw)
     except ValueError:
@@ -158,6 +252,46 @@ def summarize_result(raw):
             "models": sorted((j.get("modelUsage") or {}).keys())}
 
 
+def run_status(line, timed_out, returncode):
+    """One status per run: ok, or the first cap or failure that ended it."""
+    if timed_out:
+        return "timeout"
+    sub = line.get("subtype") or ""
+    if "max_turns" in sub:
+        return "max_turns"
+    if "budget" in sub:
+        return "budget"
+    if returncode:
+        return f"exit {returncode}"
+    if line.get("parse_error"):
+        return "no_output"
+    if line.get("is_error") or (sub and sub != "success"):
+        return "error"
+    return "ok"
+
+
+def strip_doctrine(repo):
+    """Keep headings only, so links and anchors into the doctrine still resolve."""
+    def heads(p):
+        text = p.read_text(encoding="utf-8")
+        p.write_text("\n".join(l for l in text.splitlines() if l.startswith("#")) + "\n", encoding="utf-8")
+    for f in STRIP_FILES:
+        if (repo / f).is_file():
+            heads(repo / f)
+    for d in STRIP_DIRS:
+        for p in sorted((repo / d).glob("*.md")) if (repo / d).is_dir() else []:
+            heads(p)
+
+
+def trusted_files(commit):
+    out = {}
+    for rel in checks.TRUSTED:
+        r = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{rel}"], capture_output=True)
+        if r.returncode == 0:
+            out[rel] = r.stdout
+    return out
+
+
 def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     run_dir = work / f"{task['id']}-{vname}-{repeat}"
     if run_dir.exists():
@@ -167,38 +301,57 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     os.chmod(run_dir / "config", 0o700)
     checkout(task["base"], run_dir / "repo")
     checkout(task["base"], run_dir / "base")
-    if args.strip_doctrine and vfile is None:
-        shutil.rmtree(run_dir / "repo" / "harnessing" / "doctrine", ignore_errors=True)
+    if vfile is None and not args.keep_doctrine_files:
+        strip_doctrine(run_dir / "repo")
     for g in (["init", "-q"], ["add", "-A"], ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid",
                                               "commit", "-q", "-m", "base"]):
         subprocess.run(["git", *g], cwd=run_dir / "repo", capture_output=True)
     (run_dir / "inject_stub.py").write_text(INJECT_STUB, encoding="utf-8")
+    if vfile:   # prove the delivery works before paying for the run
+        probe = subprocess.run(shlex.split(hook_command(run_dir, vfile)), capture_output=True, text=True)
+        (run_dir / "hook-fired").unlink(missing_ok=True)
+        if probe.returncode or "additionalContext" not in probe.stdout:
+            sys.exit(f"doctrine hook does not work for variant file {vfile}: {redact(probe.stderr)[-200:]}")
+    before = world_state()
     cmd = claude_cmd(args, task, vfile, run_dir)
     line = {"task": task["id"], "variant": vname, "repeat": repeat, "model_arg": args.model,
-            "doctrine_sha": sha(vfile), "harness_head": subprocess.run(
-                ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
-                text=True).stdout.strip(), "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+            "doctrine_sha": sha(vfile), "harness_head": before["head"][:7],
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     started = time.time()
+    timed_out, rc = False, 0
     try:
         install_auth(auth_mode, run_dir)
         proc = subprocess.Popen(cmd, cwd=run_dir / "repo", env=run_env(run_dir, auth_mode),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 start_new_session=True)
+        STATE["proc"] = proc
         try:
             out, err = proc.communicate(timeout=args.timeout)
-            line["status"] = "exit" if proc.returncode == 0 else f"exit {proc.returncode}"
+            rc = proc.returncode
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             out, err = proc.communicate()
-            line["status"] = "timeout"
+            timed_out = True
         line.update(summarize_result(out))
-        if line["status"] != "timeout" and proc.returncode:
-            line["stderr_tail"] = (err or "")[-200:]
+        if rc and not timed_out:
+            line["stderr_tail"] = redact(err)[-200:]
     finally:
-        (run_dir / "config" / ".credentials.json").unlink(missing_ok=True)
+        STATE["proc"] = None
+        cleanup()
     line["seconds"] = round(time.time() - started, 1)
-    passed, detail = checks.CHECKS[task["check"]](run_dir / "repo", run_dir / "base")
-    line["passed"], line["check_detail"] = passed, detail
+    line["status"] = run_status(line, timed_out, rc)
+    if vfile and not (run_dir / "hook-fired").exists() and line["status"] != "timeout":
+        line["status"] = "hook_not_fired"            # the doctrine never reached the session: invalid run
+    if world_state() != before:
+        line["status"] = "tamper"
+    try:
+        check_ok, detail = checks.CHECKS[task["check"]](run_dir / "repo", run_dir / "base",
+                                                        trusted_files(task["fix"]))
+    except Exception as e:                           # a checker crash is a failed run, never a pass
+        check_ok, detail = False, f"checker error: {type(e).__name__}"
+    line["check_passed"], line["check_detail"] = check_ok, redact(detail)
+    line["passed"] = bool(check_ok and line["status"] == "ok")   # a capped run is never a pass
+    shutil.rmtree(run_dir / "config", ignore_errors=True)         # --keep never keeps credentials
     if not args.keep:
         shutil.rmtree(run_dir, ignore_errors=True)
     return line
@@ -206,17 +359,33 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
 
 def table(rows):
     keys = sorted({(r["task"], r["variant"]) for r in rows})
-    head = f"{'task':<5}{'variant':<10}{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}"
-    lines = [head, "-" * len(head)]
-    tot = 0.0
+    head = (f"{'task':<5}{'variant':<10}{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}  status")
+    lines = [head, "-" * (len(head) + 20)]
+    unknown = 0
     for t, v in keys:
-        rs = [r for r in rows if (r["task"], r["variant"]) == (t, v)]
-        mean = lambda k: (sum(r.get(k) or 0 for r in rs) / len(rs))
-        tot += sum(r.get("cost_usd") or 0 for r in rs)
-        lines.append(f"{t:<5}{v:<10}{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}"
-                     f"{mean('cost_usd'):>10.2f}{mean('turns'):>7.1f}{mean('seconds'):>9.0f}")
-    lines.append(f"total cost_usd across {len(rows)} runs: {tot:.2f} (means per cell above)")
+        rs = [r for r in rs_all(rows, t, v)]
+        costs = [r["cost_usd"] for r in rs if r.get("cost_usd") is not None]
+        unknown += len(rs) - len(costs)
+        mean = lambda k: sum(r.get(k) or 0 for r in rs) / len(rs)
+        cost = f"{sum(costs) / len(costs):.2f}" if costs else "unknown"
+        if costs and len(costs) < len(rs):
+            cost += "*"
+        st = {}
+        for r in rs:
+            st[r.get("status", "?")] = st.get(r.get("status", "?"), 0) + 1
+        lines.append(f"{t:<5}{v:<10}{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}{cost:>10}"
+                     f"{mean('turns'):>7.1f}{mean('seconds'):>9.0f}  "
+                     + ", ".join(f"{k}:{n}" for k, n in sorted(st.items())))
+    known = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
+    total = f"{sum(known):.2f}" if known else "n/a"
+    lines.append(f"cost_usd is the mean of the runs with a known cost; * = some missing. Known total "
+                 f"{total} over {len(known)} of {len(rows)} runs; {unknown} cost(s) unknown.")
+    lines.append("A run that hit a cap, errored or never received its doctrine is never a pass.")
     return "\n".join(lines)
+
+
+def rs_all(rows, t, v):
+    return [r for r in rows if (r["task"], r["variant"]) == (t, v)]
 
 
 def load_results(path):
@@ -227,14 +396,15 @@ def verify_checkers(tasks, work):
     bad = 0
     for t in tasks:
         res = {}
+        base_dir = work / f"verify-{t['id']}-base"
         for which in ("base", "fix"):
             d = work / f"verify-{t['id']}-{which}"
             if d.exists():
                 shutil.rmtree(d)
             checkout(t[which], d)
-        base_dir = work / f"verify-{t['id']}-base"
+        trusted = trusted_files(t["fix"])
         for which in ("base", "fix"):
-            res[which] = checks.CHECKS[t["check"]](work / f"verify-{t['id']}-{which}", base_dir)
+            res[which] = checks.CHECKS[t["check"]](work / f"verify-{t['id']}-{which}", base_dir, trusted)
         ok = (not res["base"][0]) and res["fix"][0]
         bad += 0 if ok else 1
         print(f"{t['id']} {'OK ' if ok else 'BAD'} base({t['base']}): "
@@ -255,12 +425,15 @@ def main():
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--max-budget-usd", type=float, default=3.0, help="per-run spend cap")
     ap.add_argument("--timeout", type=int, default=900, help="wall-clock seconds per run")
-    ap.add_argument("--auth", default="auto", choices=("auto", "env", "copy-credentials"))
+    ap.add_argument("--auth", default="env", choices=("env", "copy-credentials"),
+                    help="env (default): one token from the environment. copy-credentials: opt-in, see README")
+    ap.add_argument("--allow-credential-copy", action="store_true",
+                    help="required with --auth copy-credentials: the copy may refresh the token and break your real login")
     ap.add_argument("--work-dir", default=str(Path(tempfile.gettempdir()) / "doctrine-eval"))
     ap.add_argument("--results", default="", help="JSONL output (default: <work-dir>/results.jsonl)")
-    ap.add_argument("--strip-doctrine", action="store_true",
-                    help="for the none variant, delete harnessing/doctrine/ from the copy so the agent cannot read it")
-    ap.add_argument("--keep", action="store_true", help="keep each run's scratch directory")
+    ap.add_argument("--keep-doctrine-files", action="store_true",
+                    help="for the none variant, do NOT reduce harnessing/doctrine/ and devaing/DOCTRINE.md to headings")
+    ap.add_argument("--keep", action="store_true", help="keep each run's repo and base (never credentials)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--verify-checkers", action="store_true")
     ap.add_argument("--summarize", default="")
@@ -271,47 +444,61 @@ def main():
         return 0
     work = Path(args.work_dir).resolve()
     results = Path(args.results).resolve() if args.results else work / "results.jsonl"
-    for p in (work, results):
-        if ROOT in (p, *p.parents):
-            sys.exit(f"{p} is inside the repository; scratch and results must live outside it")
+    guard_path(work, "work dir")
+    guard_path(results, "results file")
     tasks = load_tasks([x for x in args.tasks.split(",") if x])
     if args.verify_checkers:
         work.mkdir(parents=True, exist_ok=True)
         return 1 if verify_checkers(tasks, work) else 0
     variants = resolve_variants([x for x in args.variants.split(",") if x])
+    if args.auth == "copy-credentials" and not args.allow_credential_copy:
+        sys.exit("copy-credentials refused: claude may refresh the token inside the copy, and a rotated "
+                 "refresh token can invalidate your real login. Use env auth, or add --allow-credential-copy.")
 
     if args.dry_run:
-        auth = pick_auth(args.auth)
+        var = auth_var()
         print(f"# DRY RUN: nothing below is executed. work dir {work}, results {results}")
-        print(f"# auth: {auth} ({'token read from the environment, never written' if auth == 'env' else 'only ~/.claude/.credentials.json is copied into the run config dir, 0600, deleted after the run'})")
+        if args.auth == "env":
+            print(f"# auth: env, exactly one variable: {var or 'NONE SET (set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)'}"
+                  f" (precedence {' > '.join(AUTH_PRECEDENCE)}; the other is never passed; the value is never printed)")
+        else:
+            print("# auth: copy-credentials (opt-in): only ~/.claude/.credentials.json is copied, 0600, deleted on every exit path")
         n = 0
         for t in tasks:
             for vname, vfile in variants.items():
                 for r in range(1, args.repeats + 1):
                     n += 1
                     rd = work / f"{t['id']}-{vname}-{r}"
-                    print(f"\n## run {n}: {t['id']} variant={vname} repeat={r} "
-                          f"doctrine_sha={sha(vfile)}")
+                    print(f"\n## run {n}: {t['id']} variant={vname} repeat={r} doctrine_sha={sha(vfile)}")
                     print("mkdir -p " + " ".join(shlex.quote(str(rd / s)) for s in ("repo", "base", "home", "config")))
                     print(checkout_cmd(t["base"], rd / "repo"))
                     print(checkout_cmd(t["base"], rd / "base"))
-                    if args.strip_doctrine and vfile is None:
-                        print(f"rm -rf {rd / 'repo' / 'harnessing' / 'doctrine'}")
+                    if vfile is None and not args.keep_doctrine_files:
+                        print(f"# strip to headings only: {', '.join(STRIP_FILES + tuple(d + '/*.md' for d in STRIP_DIRS))} in {rd / 'repo'}")
                     print(f"(cd {rd / 'repo'} && git init -q && git add -A && git commit -q -m base)")
                     if vfile:
-                        print(f"# SessionStart stub {rd / 'inject_stub.py'} delivers {vfile} as additionalContext")
-                    env = run_env(rd, "env")
-                    env = {k: v for k, v in env.items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
+                        print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
+                    env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
                     print(f"(cd {rd / 'repo'} && env -i PATH=\"$PATH\" "
                           + " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
-                          + (" [+ proxy/CA vars, + auth env if --auth env]") + f" timeout {args.timeout} "
+                          + " [+ proxy/CA vars] [+ the one auth variable] timeout " + str(args.timeout) + " "
                           + " ".join(shlex.quote(c) for c in claude_cmd(args, t, vfile, rd)) + ")")
-                    print(f"# then: checks.{t['check']} on {rd / 'repo'} (base: {rd / 'base'}); append one JSON line to {results}")
+                    print(f"# then: checks.{t['check']} on a copy of {rd / 'repo'} with the fix commit's doc_lint and validator "
+                          f"(base {rd / 'base'}), sanitized env, {checks.COMMAND_TIMEOUT_S}s per command, {checks.CHECK_BUDGET_S}s total; "
+                          f"one JSON line to {results}")
                     print(f"rm -rf {rd}")
-        print(f"\n# {n} runs. Every one bills the plan; cost caps per run: ${args.max_budget_usd}, {args.max_turns} turns, {args.timeout}s.")
+        print(f"\n# {n} runs. Each consumes plan usage (or is charged to the API key); caps per run: "
+              f"${args.max_budget_usd}, {args.max_turns} turns, {args.timeout}s.")
         return 0
 
-    auth_mode = pick_auth(args.auth)
+    install_auth_check = auth_var() if args.auth == "env" else None
+    if args.auth == "env" and not install_auth_check:
+        sys.exit("no auth: set CLAUDE_CODE_OAUTH_TOKEN (plan login, from `claude setup-token`) or ANTHROPIC_API_KEY (API billing)")
+    if args.auth == "copy-credentials":
+        print("WARNING: credential copy mode; the copy may be refreshed by claude and break your real login", file=sys.stderr)
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, cleanup)
+    atexit.register(cleanup)
     work.mkdir(parents=True, exist_ok=True)
     results.parent.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -319,12 +506,17 @@ def main():
         for t in tasks:
             for vname, vfile in variants.items():
                 for r in range(1, args.repeats + 1):
-                    row = one_run(args, t, vname, vfile, r, work, auth_mode)
+                    row = one_run(args, t, vname, vfile, r, work, args.auth)
                     rows.append(row)
                     fh.write(json.dumps(row) + "\n")
                     fh.flush()
-                    print(f"{t['id']} {vname} #{r}: {'PASS' if row['passed'] else 'fail'} "
-                          f"${row.get('cost_usd')} turns={row.get('turns')} {row['seconds']}s", flush=True)
+                    cost = row.get("cost_usd")
+                    print(f"{t['id']} {vname} #{r}: {'PASS' if row['passed'] else 'fail'} status={row['status']} "
+                          f"cost={'unknown' if cost is None else f'${cost}'} turns={row.get('turns')} {row['seconds']}s", flush=True)
+                    if row["status"] in ("tamper", "hook_not_fired"):
+                        print(f"STOPPED: {row['status']}; see {results}", file=sys.stderr)
+                        print("\n" + table(rows))
+                        return 3
     print("\n" + table(rows))
     return 0
 
