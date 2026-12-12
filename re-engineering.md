@@ -21,7 +21,20 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
 - **Paso pendiente:** las decisiones están cerradas (D1 a D35) y las etapas 1 a 4 de la sesión 2
   están hechas. Lo que sigue es correr la eval 2
   (construida, sin correr; el dueño autorizó hasta 20 USD en total para ella y para las
-  mediciones que piden D14 y D15) y, con su línea base, implementar D14. Límites conocidos del
+  mediciones que piden D14 y D15) y, con su línea base, implementar D14 y decidir D15.
+  **Se corre en un Claude Code local, no en la nube:** en la sesión en la nube no hay token
+  ni archivo de credenciales que el arnés pueda usar (se intentó al cerrar la etapa 4, sin
+  gastar nada). Desde la raíz del repo, en `main` actualizado:
+  `export CLAUDE_CODE_OAUTH_TOKEN=$(claude setup-token)` y después
+  `python3 harnessing/evals/doctrine/run.py --mode lead --variants main,none --repeats 1 --max-total-usd 12 --results eval2-results.jsonl`.
+  Son 4 ejecuciones (tareas L1 y L2, con y sin doctrina): unos 3,80 USD esperados, 7,56 en la
+  estimación alta y 12 de tope duro que el arnés no deja pasar; antes se puede ver el plan sin
+  gastar con `--dry-run` y comprobar los comprobadores con `--verify-checkers`. Con el
+  archivo de resultados: leer la tabla (`run.py --summarize eval2-results.jsonl`), revisar a
+  mano los diffs además del recuento, registrar la medición en D16 y, con ella, implementar
+  D14 en `devaing/skills/devaing-work/body.md` y decidir D15 (el campo `effort` de cada rol en
+  `harnessing/agents/`). Cada cambio, con el proceso de siempre: Faber construye, Testarossa y
+  un revisor nuevo revisan todo el repo, el gate entero en local, PR y fusión. Límites conocidos del
   modo ligero, sin resolver: sin hook, la frontera de escritura y la de datos sensibles son
   instrucción; pasar de ligero a completo es manual; un asistente real sobre el vault ligero no se
   ha probado, solo el instalador y los textos; una instancia en 5.6.0 o antes necesita dos
