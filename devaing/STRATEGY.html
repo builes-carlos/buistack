@@ -872,7 +872,7 @@
           <p class="font-medium text-gray-200">Self-verification</p>
           <div class="mt-2 space-y-1 text-xs text-gray-400">
             <p>Detects and runs the project test suite (<code>npm test</code> / <code>pytest</code> / <code>cargo test</code>).</p>
-            <p>Reads each <code>- [ ]</code> acceptance criterion from the issue — asks for y/n/partial confirmation on each.</p>
+            <p>Reads each <code>- [ ]</code> acceptance criterion from the issue and checks it against the diff, not the sub-agent's report; stops on any criterion not covered or unchecked.</p>
           </div>
         </div>
       </div>

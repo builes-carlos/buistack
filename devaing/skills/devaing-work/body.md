@@ -232,11 +232,12 @@ If there are criteria: check each one against the diff, not against the report. 
   ```
   Acceptance criteria: N/N confirmed on the diff.
   ```
-- Any criterion not covered, or the diff does not settle it: stop and show which:
+- Any criterion not covered, or one the diff does not settle (unchecked): stop and show which:
   ```
   Acceptance criteria check for #<N>:
     [ ] <AC not covered 1>
     [ ] <AC not covered 2>
+    [?] <AC unchecked 1>
     ...
   ```
   Offer Fix now / Document / Revert (same flow as test failure above).

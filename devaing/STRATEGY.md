@@ -111,7 +111,7 @@ Skills run their own checks and commands directly instead of printing a command 
 If Claude can run the check, it runs it. The only time it stops and asks the user is when something fails or the step genuinely requires a human (an interactive browser login, creating an external account, filling in a `.env` with secret credentials). The exit code decides whether something worked, not a user confirmation.
 
 ### Self-verification before closing
-After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output), document in Known limitations, or revert the commit. Then it reads each `- [ ]` acceptance criterion from the issue and asks for a single y/n/partial confirmation before closing.
+After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output), document in Known limitations, or revert the commit. Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
 
 ### Adversarial review
 After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work integrates this as an optional step: default `y` when closing the last issue in a milestone (before auto-merge to main), default `n` for intermediate issues. At epic close, the diff reviewed is `main..epic/<slug>` (the full epic), not just the closing commit. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
@@ -289,7 +289,7 @@ human picks task (or uses /devaing-director to find it)
         sub-agent commits directly to epic branch
     Step 3 — Verify and close:
         self-verification: detect test command (npm test / pytest / cargo test),
-            run it, validate each AC from issue (y/n/partial)
+            run it, check each AC from issue against the diff (confirmed / not covered / unchecked)
             on failure: Fix now (spawn sub-agent with failure output) / Document / Revert
         adversarial review: default y if last issue in epic, default n otherwise
             spawn ce-adversarial-reviewer (or inline prompt for other LLMs)

@@ -87,7 +87,7 @@ Per issue:
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
 3. Spawns a **fresh sub-agent** with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
-5. Self-verification: runs test suite, checks each acceptance criterion (y/n/partial)
+5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
 7. Adversarial review: enabled by default on the last issue in an epic — reviews the full epic diff, constructs failure scenarios
 8. Updates CONTEXT.md, closes issue, moves Project card to Done
