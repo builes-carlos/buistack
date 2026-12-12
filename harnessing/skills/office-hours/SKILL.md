@@ -110,8 +110,8 @@ is code.
 - The fuller version, if the test succeeds.
 - Optionally, a lateral way to frame the problem.
 
-Give each a short list of pros and cons and an effort estimate. Recommend one, tied to
-what the person said they want.
+For each, note what it gains, what it costs and roughly how much work it takes. Pick one
+and say which of the person's stated goals it serves.
 
 ## Step 5: verdict and where it lands
 
