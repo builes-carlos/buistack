@@ -21,11 +21,13 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 CHECK_BUDGET_S = 300          # whole checker phase, per run
 COMMAND_TIMEOUT_S = 120
@@ -43,22 +45,72 @@ def require_python():
                          % (MIN_PYTHON + (".".join(map(str, found)),)))
 
 
+# Windows only: what a child needs to start at all (Python cannot seed its hash without SYSTEMROOT,
+# cmd and bash need COMSPEC and PATHEXT). None of it is a secret.
+WIN_ENV = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP")
+
+
+def rmtree(path, ignore_errors=False):
+    """shutil.rmtree. On Windows a read-only file (a git object, a checked-out 0444 file) refuses to
+    be deleted: clear the flag and retry. Elsewhere it is plain shutil.rmtree, unchanged."""
+    if sys.platform != "win32":
+        return shutil.rmtree(path, ignore_errors=ignore_errors)
+
+    def fix(func, p, exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            if not ignore_errors:
+                raise
+    kw = {"onexc": fix} if sys.version_info >= (3, 12) else {"onerror": lambda f, p, e: fix(f, p, e)}
+    return shutil.rmtree(path, **kw)
+
+
+def git_bash():
+    """Windows: bash.exe of Git for Windows, or None. Never `bash` from PATH, which on Windows is
+    often the WSL launcher in System32 (it runs a Linux distro, not this tree's scripts)."""
+    cands = [os.environ.get("CLAUDE_CODE_GIT_BASH_PATH")]
+    git = shutil.which("git")
+    for parent in (Path(git).resolve().parents if git else ()):
+        cands += [parent / "bin" / "bash.exe", parent / "usr" / "bin" / "bash.exe"]
+    for var in ("PROGRAMFILES", "PROGRAMW6432"):
+        if os.environ.get(var):
+            cands.append(Path(os.environ[var]) / "Git" / "bin" / "bash.exe")
+    return next((Path(c) for c in cands if c and Path(c).is_file()), None)
+
+
 def _env(home, bindir):
     # PYTHONSAFEPATH is only honoured from Python 3.11. The boundary does not rest on it: bindir
     # holds a `python3` and a `python` that exec this interpreter with -I (isolated: no cwd or
     # script directory on sys.path, no PYTHON* variables, no user site), and comes first on PATH,
     # so any graded script that calls python3 gets it, on any version. PYTHONSAFEPATH stays as a
     # second layer.
-    return {"PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}", "HOME": str(home),
-            "LANG": "C.UTF-8", "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    path = f"{bindir}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}"
+    env = {"PATH": path, "HOME": str(home),
+           "LANG": "C.UTF-8", "PYTHONSAFEPATH": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    if sys.platform == "win32":
+        env.update({k: os.environ[k] for k in WIN_ENV if k in os.environ})
+        env["USERPROFILE"] = str(home)           # Path.home() and git read this, not HOME
+        bash = git_bash()
+        if bash:    # the POSIX tools the graded shell scripts call (dirname, grep, ...)
+            posix = [str(d) for d in (bash.parent.parent / "usr" / "bin", bash.parent) if d.is_dir()]
+            env["PATH"] = os.pathsep.join([str(bindir), *posix, os.environ.get("PATH", "")])
+    return env
 
 
 def _wrapper_dir(parent):
     d = Path(parent) / "bin"
     d.mkdir()
+    # A shell script: bash (Git Bash on Windows) runs it through its shebang. Python's own lookup of
+    # python3 on Windows does not go through this directory; see _Grade.run.
+    exe = Path(sys.executable).as_posix() if sys.platform == "win32" else sys.executable
+    # -X utf8 on Windows: -I ignores PYTHONUTF8, and a graded script printing a character outside the ANSI
+    # code page would otherwise crash there
+    flags = "-I -X utf8" if sys.platform == "win32" else "-I"
     for name in ("python3", "python"):
         w = d / name
-        w.write_text('#!/bin/sh\nexec "%s" -I "$@"\n' % sys.executable, encoding="utf-8")
+        w.write_text('#!/bin/sh\nexec "%s" %s "$@"\n' % (exe, flags), encoding="utf-8", newline="\n")
         w.chmod(0o755)
     return d
 
@@ -84,15 +136,28 @@ class _Grade:
         left = self.deadline - time.time()
         if left <= 0:
             return 1, "checker deadline exceeded"
+        if sys.platform == "win32":
+            # CreateProcess finds `python3` through the parent's PATH, not the env given to the child
+            # (on a stock Windows that is the Microsoft Store stub), and `bash` may be WSL's. So the
+            # two names are resolved here: python3 is this interpreter with -I, exactly what the
+            # wrapper in self.bin does for the scripts that call it, and bash is Git Bash.
+            if cmd[0] in ("python3", "python"):
+                cmd = [sys.executable, "-I", "-X", "utf8", *cmd[1:]]
+            elif cmd[0] == "bash":
+                bash = git_bash()
+                if bash is None:
+                    return 1, "bash not found: grading needs Git for Windows (or CLAUDE_CODE_GIT_BASH_PATH)"
+                cmd = [str(bash), *cmd[1:]]
         try:
             r = subprocess.run(cmd, cwd=self.dir, env=_env(self.tmp / "home", self.bin), capture_output=True,
-                               text=True, timeout=min(COMMAND_TIMEOUT_S, left), stdin=subprocess.DEVNULL)
+                               text=True, encoding="utf-8", errors="replace",
+                               timeout=min(COMMAND_TIMEOUT_S, left), stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
             return 1, f"{cmd[0]} did not finish: {type(e).__name__}"
         return r.returncode, (r.stdout + r.stderr).strip()[-300:]
 
     def close(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        rmtree(self.tmp, ignore_errors=True)
 
 
 def _read(path):
@@ -107,11 +172,55 @@ def _semver(text):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+_LINK = re.compile(r"\[[^\]\n]*\]\(\s*<?([^)\s>]+)")
+
+
+def link_case_errors(root):
+    """Relative markdown links under `root` whose target exists only under another spelling of its case
+    ("STRATEGY.MD" for STRATEGY.md): [(file, link)]. NTFS resolves them, so doc_lint passes on Windows
+    what it fails on Linux; each path segment is compared with the real directory listing. A target that
+    does not exist at all is not reported here (doc_lint's job). Fenced code blocks are skipped."""
+    root = Path(root)
+    bad = []
+    for md in sorted(root.rglob("*.md"), key=lambda p: p.relative_to(root).parts):
+        fenced = False
+        for line in (_read(md) or "").splitlines():
+            if line.lstrip().startswith(("```", "~~~")):
+                fenced = not fenced
+            if fenced:
+                continue
+            for raw in _LINK.findall(line):
+                target = unquote(raw.split("#", 1)[0].split("?", 1)[0])
+                if not target or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith("/"):
+                    continue
+                cur = md.parent
+                for seg in target.split("/"):
+                    if seg in ("", "."):
+                        continue
+                    if seg == "..":
+                        cur = cur.parent
+                        continue
+                    try:
+                        names = os.listdir(cur)
+                    except OSError:
+                        break
+                    if seg not in names:
+                        if any(n.lower() == seg.lower() for n in names):
+                            bad.append((md.relative_to(root).as_posix(), raw))
+                        break
+                    cur = cur / seg
+    return bad
+
+
 def _scripts(repo, trusted):
     g = _Grade(repo, trusted)
     try:
         rc, out = g.run(["python3", "devaing/scripts/gate/doc_lint.py"])
         lint = (rc == 0, out)
+        if lint[0] and sys.platform == "win32":     # Windows only: no Linux result changes
+            bad = link_case_errors(g.dir)
+            if bad:
+                lint = (False, f"{len(bad)} wrong-case link(s) that only NTFS resolves, first {bad[0][0]}: {bad[0][1]}")
         rc, out = g.run(["bash", "brainia/scripts/validate-agent-surface.sh"])
         surface = (rc == 0, out)
     finally:
@@ -301,7 +410,10 @@ def _doc_lines(root, prefixes):
     out = []
     for pre in prefixes:
         target = root / pre
-        files = [target] if target.is_file() else sorted(target.rglob("*")) if target.is_dir() else []
+        # sorted by case-sensitive path parts: that is the order a Linux run lists them in (WindowsPath
+        # compares case-insensitively, which would change which "first X:N" a detail names)
+        files = [target] if target.is_file() else sorted(
+            target.rglob("*"), key=lambda p: p.relative_to(root).parts) if target.is_dir() else []
         for f in files:
             if f.is_file() and f.suffix in _DOC_SUFFIXES:
                 text = _read(f) or ""

@@ -6,8 +6,11 @@ redaction, caps never counting as passes, unknown costs, path guards, the doctri
 no-doctrine variant. Run: python3 -m unittest test_run (in this folder). A real `claude` is never
 started: PATH is replaced by a directory holding the fake, and HOME by a scratch home.
 """
+import importlib.util
+import io
 import json
 import os
+import platform
 import re
 import shutil
 import signal
@@ -16,7 +19,9 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -24,6 +29,52 @@ import checks  # noqa: E402
 
 RUN = HERE / "run.py"
 SECRET = "SECRETSECRET1234567890abcdef"
+WIN = sys.platform == "win32"
+
+
+def build_launcher_exe(dest, script):
+    """Windows: a real claude.exe that runs `script`. CreateProcess starts only .exe files and a .cmd
+    shim would go through cmd.exe, which is exactly what run.resolve_claude refuses; so the fake is built
+    the way pip builds pip.exe: its vendored distlib launcher, then a shebang, then a zipapp."""
+    spec = importlib.util.find_spec("pip._vendor.distlib")
+    if spec is None:
+        raise unittest.SkipTest("needs pip's vendored distlib launcher to build a fake claude.exe")
+    arm = platform.machine().lower() in ("arm64", "aarch64")
+    launcher = (Path(spec.submodule_search_locations[0]) / ("t64-arm.exe" if arm else "t64.exe")).read_bytes()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("__main__.py", script)
+    Path(dest).write_bytes(launcher + b"#!" + sys.executable.encode() + b"\n" + buf.getvalue())
+
+
+def pid_alive(pid):
+    if WIN:    # os.kill(pid, 0) would terminate the process on Windows
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        return str(pid) in out.split()
+    # os.kill(pid, 0) succeeds on a zombie (a process killed but not yet reaped, e.g. an orphan in a
+    # container with no init), so the state is read instead
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+    except OSError:
+        pass
+    if os.path.isdir("/proc/self"):         # /proc is there and has no such pid
+        return False
+    r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)    # macOS
+    return bool(r.stdout.strip()) and not r.stdout.strip().startswith("Z")
+
+
+def wait_dead(pid, timeout=10):
+    """True once `pid` is gone, polling until the deadline: a kill is asynchronous, and a fixed sleep
+    flakes on a loaded runner."""
+    deadline = time.monotonic() + timeout
+    while pid_alive(pid):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 FAKE = '''#!/usr/bin/env python3
 import json, os, subprocess, sys, time
 mode = {mode!r}
@@ -33,7 +84,8 @@ open(os.path.join(os.getcwd(), "..", "fake.json"), "w").write(json.dumps(rec))
 args = sys.argv
 if "--settings" in args and mode != "nohook":
     hook = json.loads(args[args.index("--settings") + 1])["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-    r = subprocess.run(hook, shell=True, capture_output=True, text=True)
+    # Claude Code runs hook commands through bash; on Windows that is Git Bash, never cmd
+    r = subprocess.run([{bash!r}, "-c", hook] if {bash!r} else hook, shell=not {bash!r}, capture_output=True, text=True)
     if r.returncode:
         sys.exit("hook failed: " + r.stderr)
 if mode == "dotclaude":
@@ -41,7 +93,12 @@ if mode == "dotclaude":
 if mode == "tamper":
     open({real_settings!r}, "a").write("x")
 if mode == "sleep":
-    subprocess.Popen(["sleep", "60"]); time.sleep(60)
+    if os.name == "nt":
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        open(os.path.join(os.getcwd(), "..", "child.pid"), "w").write(str(child.pid))
+    else:
+        subprocess.Popen(["sleep", "60"])
+    time.sleep(60)
 if mode == "stderr":
     sys.stderr.write("auth failed for token " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "") + " and sk-ant-api03-ABCDEFGH12345678 and " + "A" * 40)
     sys.exit(1)
@@ -93,13 +150,19 @@ class Harness(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def fake(self, mode):
+        script = FAKE.format(mode=mode, root=str(HERE.parents[2]), real_settings=str(self.home / ".claude/settings.json"),
+                             bash=str(checks.git_bash()) if WIN else None)
+        if WIN:
+            build_launcher_exe(self.bin / "claude.exe", script)
+            return
         p = self.bin / "claude"
-        p.write_text(FAKE.format(mode=mode, root=str(HERE.parents[2]),
-                                 real_settings=str(self.home / ".claude/settings.json")))
+        p.write_text(script)
         p.chmod(0o755)
 
     def env(self, **extra):
-        e = {"PATH": f"{self.bin}:{os.environ['PATH']}", "HOME": str(self.home), "LANG": "C.UTF-8"}
+        e = {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "HOME": str(self.home), "LANG": "C.UTF-8"}
+        if WIN:     # Path.home() reads USERPROFILE; Python will not start without SYSTEMROOT
+            e.update({k: os.environ[k] for k in checks.WIN_ENV if k in os.environ}, USERPROFILE=str(self.home))
         e.update(extra)
         return e
 
@@ -134,9 +197,9 @@ class E1Confinement(Harness):
     def test_the_run_never_gets_a_git_directory_and_grading_never_runs_git(self):
         self.run_cli("--variants", "none", "--keep", check_rc=0)
         self.assertFalse((self.work / "T2-none-1/repo/.git").exists())
-        src = (HERE / "checks.py").read_text() + (HERE / "run.py").read_text()
+        src = (HERE / "checks.py").read_text(encoding="utf-8") + (HERE / "run.py").read_text(encoding="utf-8")
         self.assertNotIn('"git", "init"', src)
-        self.assertNotIn('["git"', (HERE / "checks.py").read_text())
+        self.assertNotIn('["git"', (HERE / "checks.py").read_text(encoding="utf-8"))
 
     def test_tamper_detector_sees_ignored_files_rc_files_and_claude_config(self):
         import importlib
@@ -145,10 +208,12 @@ class E1Confinement(Harness):
         repo.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)])
         (repo / "ignored.log").write_text("a")
-        old_root, old_home, old_cfg = run.ROOT, os.environ.get("HOME"), run.CLAUDE_HOME
+        old_root, old_cfg = run.ROOT, run.CLAUDE_HOME
+        old_env = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
         try:
             run.ROOT, run.CLAUDE_HOME = repo, self.home / ".claude"
             os.environ["HOME"] = str(self.home)
+            os.environ["USERPROFILE"] = str(self.home)      # what Path.home() reads on Windows
             (self.home / ".bashrc").write_text("a")
             base = run.world_state()
             for name, path in (("repo", repo / "ignored.log"), ("repo", repo / ".git/config"),
@@ -159,7 +224,11 @@ class E1Confinement(Harness):
             self.assertEqual(base["rc_files"] == run.world_state()["rc_files"], False)
         finally:
             run.ROOT, run.CLAUDE_HOME = old_root, old_cfg
-            os.environ["HOME"] = old_home
+            for k, v in old_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
     def test_checker_env_has_no_auth_and_home_in_scratch(self):
         os.environ["ANTHROPIC_API_KEY"] = "leak-me-0123456789"
@@ -245,10 +314,19 @@ class E2Credentials(Harness):
         self.assertNotIn(SECRET, "".join(p.read_text(errors="ignore") for p in self.work.rglob("*") if p.is_file()))
 
     def test_sigterm_kills_the_child_and_deletes_the_copy(self):
+        """POSIX: SIGTERM. Windows has no deliverable SIGTERM (it terminates the process outright, with no
+        handler run), so the same path is exercised with Ctrl+Break, which run.py handles as SIGBREAK."""
+        if WIN:
+            import ctypes
+            if not ctypes.windll.kernel32.GetConsoleWindow():
+                self.skipTest("Ctrl+Break reaches only processes on the same console; this one has none "
+                              "(test_cleanup_kills_the_process_tree_and_deletes_the_copy covers the cleanup itself)")
         self.fake("sleep")
+        extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WIN else {}
         p = subprocess.Popen([sys.executable, str(RUN), "--tasks", "T2", "--variants", "none", "--work-dir", str(self.work),
                               "--results", str(self.results), "--auth", "copy-credentials", "--allow-credential-copy",
-                              "--timeout", "100"], env=self.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                              "--timeout", "100"], env=self.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             **extra)
         creds = self.work / "T2-none-1/config/.credentials.json"
         for _ in range(100):
             if creds.exists() and (self.work / "T2-none-1/fake.json").exists():
@@ -256,15 +334,27 @@ class E2Credentials(Harness):
             time.sleep(0.1)
         self.assertTrue(creds.exists(), "the copy should exist while the run is live")
         time.sleep(0.5)
-        p.send_signal(signal.SIGTERM)
+        if WIN:
+            for _ in range(100):
+                if (self.work / "T2-none-1/child.pid").exists() and (self.work / "T2-none-1/child.pid").read_text().strip():
+                    break
+                time.sleep(0.1)
+            child = int((self.work / "T2-none-1/child.pid").read_text())
+            p.send_signal(signal.CTRL_BREAK_EVENT)
+        else:
+            p.send_signal(signal.SIGTERM)
         p.wait(timeout=20)
         p.stdout.close()
         p.stderr.close()
         self.assertFalse(creds.exists(), "credentials copy survived SIGTERM")
         time.sleep(0.3)
-        alive = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
-        self.assertEqual(alive, [], "the child's process group survived SIGTERM")
+        if WIN:
+            self.assertTrue(wait_dead(child), "the child's process tree survived Ctrl+Break")
+        else:
+            alive = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
+            self.assertEqual(alive, [], "the child's process group survived SIGTERM")
 
+    @unittest.skipIf(WIN, "no equivalent of PR_SET_PDEATHSIG on Windows: a harness killed outright orphans claude (documented in run.die_with_parent)")
     def test_sigkill_of_the_harness_does_not_orphan_the_child(self):
         self.fake("sleep")
         p = subprocess.Popen([sys.executable, str(RUN), "--tasks", "T2", "--variants", "none", "--work-dir", str(self.work),
@@ -309,11 +399,16 @@ class E3Caps(Harness):
             self.assertFalse(row["passed"], "a capped run must never count as a pass")
 
     def test_timeout_is_recorded_and_not_a_pass(self):
-        r = self.run_cli("--variants", "none", "--timeout", "2", mode="sleep", check_rc=0)
+        r = self.run_cli("--variants", "none", "--timeout", "2", *(["--keep"] if WIN else []), mode="sleep", check_rc=0)
         row = self.rows()[0]
         self.assertEqual((row["status"], row["passed"]), ("timeout", False))
         self.assertIn("timeout:1", r.stdout)
-        subprocess.run(["pkill", "-f", "sleep 60"])
+        if WIN:
+            time.sleep(0.3)
+            self.assertTrue(wait_dead(int((self.work / "T2-none-1/child.pid").read_text())),
+                            "the timeout left the child's process tree running")
+        else:
+            subprocess.run(["pkill", "-f", "sleep 60"])
 
     def test_unknown_cost_is_shown_as_unknown(self):
         r = self.run_cli("--variants", "none", mode="nocost", check_rc=0)
@@ -325,6 +420,7 @@ class E3Caps(Harness):
     def test_clean_run_passes_and_table_has_a_status_column(self):
         r = self.run_cli("--variants", "none", check_rc=0)
         self.assertTrue(self.rows()[0]["passed"])
+        self.assertNotIn(b"\r", self.results.read_bytes(), "the results file is LF on every platform")
         self.assertIn("status", r.stdout)
         self.assertIn("ok:1", r.stdout)
 
@@ -522,6 +618,279 @@ class E6LeadMode(Harness):
         r = self.lead("--variants", "none", "--max-total-usd", "0.1", mode="stream")
         self.assertEqual(r.returncode, 4)
         self.assertFalse(self.results.exists() and self.results.read_text())
+
+
+class E9Platform(unittest.TestCase):
+    """The branches that differ between POSIX and Windows. The Windows ones are selected by patching
+    sys.platform where that is enough to show which call is made; what only a real Windows can show
+    (taskkill, Git Bash, rmtree of read-only files) runs there and is skipped elsewhere."""
+
+    def setUp(self):
+        sys.path.insert(0, str(HERE))
+        import run
+        self.run = run
+
+    def on(self, platform_name):
+        return mock.patch.object(sys, "platform", platform_name)
+
+    def test_popen_flags_per_platform(self):
+        with self.on("win32"):
+            flags = self.run.popen_flags()
+        self.assertEqual(set(flags), {"creationflags"}, "no preexec_fn or start_new_session on Windows")
+        self.assertEqual(flags["creationflags"], getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200))
+        with self.on("linux"):
+            flags = self.run.popen_flags()
+        self.assertEqual(set(flags), {"start_new_session", "preexec_fn"})
+        self.assertIs(flags["preexec_fn"], self.run.die_with_parent)
+
+    def test_kill_tree_uses_taskkill_on_windows_and_the_group_elsewhere(self):
+        proc = mock.Mock(pid=4242)
+        with self.on("win32"), mock.patch.object(self.run.subprocess, "run") as sp:
+            self.run.kill_tree(proc)
+        self.assertEqual(sp.call_args.args[0], ["taskkill", "/T", "/F", "/PID", "4242"])
+        proc.kill.assert_called_once()
+        with self.on("linux"), mock.patch.object(self.run.os, "killpg", create=True) as kg, \
+                mock.patch.object(self.run.signal, "SIGKILL", 9, create=True), \
+                mock.patch.object(self.run.subprocess, "run") as sp:
+            self.run.kill_tree(proc)
+        kg.assert_called_once_with(4242, 9)
+        sp.assert_not_called()
+
+    def test_cleanup_kills_the_process_tree_and_deletes_the_copy(self):
+        """A child that starts a grandchild (as claude starts git, node, hook shells), killed through
+        cleanup(): both die, the credentials copy goes. Real processes on every platform."""
+        tmp = Path(tempfile.mkdtemp(prefix="eval-cleanup-"))
+        creds = tmp / ".credentials.json"
+        creds.write_text("{}")
+        code = ("import subprocess, sys, time\n"
+                "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                "open(sys.argv[1], 'w').write(str(g.pid))\n"
+                "time.sleep(60)\n")
+        pidfile = tmp / "grandchild.pid"
+        proc = subprocess.Popen([sys.executable, "-c", code, str(pidfile)], **self.run.popen_flags())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        try:
+            for _ in range(100):
+                if pidfile.exists() and pidfile.read_text().strip():
+                    break
+                time.sleep(0.1)
+            grandchild = int(pidfile.read_text())
+            self.assertTrue(pid_alive(grandchild))
+            self.run.STATE["proc"], self.run.STATE["creds"] = proc, [creds]
+            self.run.cleanup()
+            proc.wait(timeout=20)
+            self.assertFalse(creds.exists())
+            self.assertTrue(wait_dead(grandchild), "the grandchild survived the kill of its parent's tree")
+        finally:
+            self.run.STATE["proc"], self.run.STATE["creds"] = None, []
+            if proc.poll() is None:
+                proc.kill()
+
+    def test_wait_is_sliced_on_windows_so_ctrl_break_can_run_its_handler(self):
+        """A blocked communicate() is not interrupted by SIGBREAK on Windows (measured: the handler ran
+        only after the full timeout), so the wait is polled in slices of at most a second."""
+        calls = []
+
+        def communicate(timeout=None):
+            calls.append(timeout)
+            if len(calls) < 3:
+                raise subprocess.TimeoutExpired("x", timeout)
+            return ("out", "err")
+        proc = mock.Mock(communicate=communicate)
+        with self.on("win32"):
+            self.assertEqual(self.run.wait_for(proc, 100), ("out", "err"))
+        self.assertEqual(calls, [1.0, 1.0, 1.0])
+        calls.clear()
+        with self.on("win32"), self.assertRaises(subprocess.TimeoutExpired):
+            self.run.wait_for(mock.Mock(communicate=mock.Mock(side_effect=subprocess.TimeoutExpired("x", 1))), 0.01)
+        calls.clear()
+        with self.on("linux"):
+            proc.communicate = lambda timeout=None: (calls.append(timeout), ("o", "e"))[1]
+            self.assertEqual(self.run.wait_for(proc, 100), ("o", "e"))
+        self.assertEqual(calls, [100], "POSIX waits once, as before")
+
+    def _orphan(self, with_job):
+        """P starts M, M starts G and exits (G's parent is gone, G holds P's pipes), then the harness kills
+        P's tree and drains its output. Returns (seconds the kill and drain took, G's pid, output)."""
+        tmp = Path(tempfile.mkdtemp(prefix="eval-orphan-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        go, pidfile = tmp / "go", tmp / "g.pid"
+        mid = ("import subprocess, sys\n"
+               "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+               "open(sys.argv[1], 'w').write(str(g.pid))\n")
+        top = ("import os, subprocess, sys, time\n"
+               "while not os.path.exists(sys.argv[1]): time.sleep(0.05)\n"
+               "subprocess.Popen([sys.executable, '-c', %r, sys.argv[2]])\n"
+               "time.sleep(60)\n" % mid)
+        proc = subprocess.Popen([sys.executable, "-c", top, str(go), str(pidfile)], stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, **self.run.popen_flags())
+        if with_job:
+            self.assertTrue(self.run.attach_job(proc) or not WIN, "the job object could not be set up")
+        go.write_text("go")             # M and G are started only now, after the child is in the job
+        for _ in range(100):
+            if pidfile.exists() and pidfile.read_text().strip():
+                break
+            time.sleep(0.1)
+        gpid = int(pidfile.read_text())
+        time.sleep(0.5)                 # M has exited by now
+        self.addCleanup(self.run.detach_job)
+        t0 = time.monotonic()
+        self.run.kill_tree(proc)
+        out = self.run.drain(proc, timeout=2)
+        return time.monotonic() - t0, gpid, out
+
+    def test_a_grandchild_whose_parent_exited_does_not_stall_a_timeout(self):
+        took, gpid, _ = self._orphan(with_job=True)
+        self.assertLess(took, 10, "the kill-and-drain after a timeout must return promptly")
+        self.assertTrue(wait_dead(gpid), "the orphaned grandchild survived the kill")
+
+    @unittest.skipUnless(WIN, "taskkill /T missing an orphaned grandchild is Windows behaviour")
+    def test_the_drain_is_bounded_even_without_a_job_object(self):
+        took, gpid, out = self._orphan(with_job=False)
+        self.addCleanup(subprocess.run, ["taskkill", "/F", "/PID", str(gpid)], capture_output=True)
+        self.assertLess(took, 8, "an unbounded communicate() would wait for the grandchild (60s)")
+        self.assertEqual(out, ("", ""))
+
+    @unittest.skipUnless(WIN, "a Job Object is Windows only")
+    def test_a_harness_killed_outright_takes_its_child_with_it(self):
+        """The gap PR_SET_PDEATHSIG leaves on Windows: TerminateProcess on the harness closes the job
+        handle, and the OS kills everything in the job."""
+        code = ("import subprocess, sys, time\n"
+                "sys.path.insert(0, %r)\n"
+                "import run\n"
+                "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], **run.popen_flags())\n"
+                "assert run.attach_job(c)\n"
+                "print(c.pid, flush=True)\n"
+                "time.sleep(60)\n" % str(HERE))
+        h = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+        child = int(h.stdout.readline())
+        self.assertTrue(pid_alive(child))
+        h.kill()
+        h.wait(timeout=10)
+        h.stdout.close()
+        self.assertTrue(wait_dead(child), "the child outlived a harness killed with TerminateProcess")
+
+    def test_files_the_harness_writes_are_lf_on_every_platform(self):
+        tmp = Path(tempfile.mkdtemp(prefix="eval-lf-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.run.install_crew(tmp, with_guard=False)
+        repo = tmp / "repo"
+        (repo / "devaing").mkdir(parents=True)
+        (repo / "devaing/DOCTRINE.md").write_bytes(b"# Title\r\ntext\r\n## Sub\r\n")
+        (repo / "harnessing/doctrine").mkdir(parents=True)
+        (repo / "harnessing/doctrine/x.md").write_bytes(b"# X\r\nbody\r\n")
+        self.run.strip_doctrine(repo)
+        written = [p for p in tmp.rglob("*") if p.is_file()]
+        self.assertTrue(len(written) >= 7)
+        for p in written:
+            self.assertNotIn(b"\r", p.read_bytes(), p)
+
+    def test_checkout_extracts_from_stdin_explicitly(self):
+        """`tar -x` alone reads a tape device under Windows' bsdtar; `-f -` is valid on GNU and BSD tar."""
+        self.assertIn("tar -x -f - -C", self.run.checkout_cmd("abc1234", Path("/x")))
+        dest = Path(tempfile.mkdtemp(prefix="eval-co-"))
+        self.addCleanup(shutil.rmtree, dest, True)
+        with mock.patch.object(self.run.subprocess, "Popen") as popen, mock.patch.object(self.run.subprocess, "run") as sp:
+            popen.return_value.wait.return_value = 0
+            sp.return_value.returncode = 0
+            self.run.checkout("abc1234", dest)
+        self.assertEqual(sp.call_args.args[0], ["tar", "-x", "-f", "-", "-C", str(dest)])
+        archive = popen.call_args.args[0]
+        self.assertEqual(archive[-2:], ["archive", "abc1234"])
+        self.assertIn("core.eol=lf", archive, "no CRLF from the user's autocrlf/eol settings")
+
+    def test_hook_commands_name_this_interpreter_on_windows_and_python3_elsewhere(self):
+        d, f = Path("/r"), Path("/d.md")
+        with self.on("win32"):
+            win = self.run.hook_command(d, f), self.run.guard_command(d)
+        with self.on("linux"):
+            posix = self.run.hook_command(d, f), self.run.guard_command(d)
+        self.assertTrue(win[0].startswith(self.run.shlex.quote(Path(sys.executable).as_posix()) + " "), win[0])
+        self.assertTrue(win[1].startswith("HARNESSING_GUARD_ASK=log "), "the VAR=x prefix is bash syntax, kept")
+        self.assertIn(Path(sys.executable).as_posix(), win[1])
+        self.assertTrue(posix[0].startswith("python3 ") and posix[1].startswith("HARNESSING_GUARD_ASK=log python3 "), posix)
+
+    def test_run_env_on_windows_has_the_home_variables_and_what_a_child_needs(self):
+        rd = Path("/scratch/run")
+        with self.on("win32"), mock.patch.dict(os.environ, {"SYSTEMROOT": "C:\\Windows", "PATHEXT": ".EXE"}):
+            env = self.run.run_env(rd, "none")
+        self.assertEqual(env["SYSTEMROOT"], "C:\\Windows")
+        self.assertEqual(env["PATHEXT"], ".EXE")
+        self.assertEqual(env["USERPROFILE"], env["HOME"])
+        for k in ("APPDATA", "LOCALAPPDATA"):
+            self.assertTrue(env[k].replace("\\", "/").startswith(str(rd / "home").replace("\\", "/")), env[k])
+        with self.on("linux"), mock.patch.dict(os.environ, {"SYSTEMROOT": "C:\\Windows"}):
+            env = self.run.run_env(rd, "none")
+        for k in ("SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+            self.assertNotIn(k, env)
+
+    def test_resolve_claude(self):
+        with self.on("linux"):
+            self.assertEqual(self.run.resolve_claude("/whatever"), "claude")
+        tmp = Path(tempfile.mkdtemp(prefix="eval-resolve-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        exe = tmp / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"")
+        shim = tmp / "claude.cmd"
+        shim.write_text('@ECHO off\nSETLOCAL\nCALL :find_dp0\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\n')
+        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(shim) if name == "claude" else None):
+            self.assertEqual(self.run.resolve_claude("p"), str(exe), "an npm shim is followed to the .exe it launches")
+        shim.write_text("@ECHO off\nnode cli.js %*\n")
+        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(shim) if name == "claude" else None):
+            with self.assertRaises(SystemExit) as cm:
+                self.run.resolve_claude("p")
+        self.assertIn("cmd.exe would mangle", str(cm.exception))
+        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(exe) if name == "claude.exe" else None):
+            self.assertEqual(self.run.resolve_claude("p"), str(exe))
+        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: None):
+            with self.assertRaises(SystemExit):
+                self.run.resolve_claude("p")
+
+    def test_rmtree_is_plain_shutil_off_windows(self):
+        with self.on("linux"), mock.patch.object(self.run.checks.shutil, "rmtree") as rm:
+            self.run.checks.rmtree("x", ignore_errors=True)
+        rm.assert_called_once_with("x", ignore_errors=True)
+
+    @unittest.skipUnless(WIN, "read-only files block deletion on Windows only")
+    def test_rmtree_removes_read_only_files_on_windows(self):
+        tmp = Path(tempfile.mkdtemp(prefix="eval-ro-"))
+        (tmp / "d").mkdir()
+        f = tmp / "d" / "objects.pack"
+        f.write_text("x")
+        os.chmod(f, 0o444)
+        with self.assertRaises(PermissionError):
+            shutil.rmtree(tmp / "d")             # what a bare rmtree does
+        self.run.checks.rmtree(tmp)
+        self.assertFalse(tmp.exists())
+
+    @unittest.skipUnless(WIN, "Git Bash only exists on Windows")
+    def test_git_bash_is_found_and_is_not_the_wsl_launcher(self):
+        bash = self.run.checks.git_bash()
+        self.assertIsNotNone(bash, "install Git for Windows or set CLAUDE_CODE_GIT_BASH_PATH")
+        self.assertNotIn("system32", str(bash).lower())
+        r = subprocess.run([str(bash), "-c", "echo ok"], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "ok")
+
+    @unittest.skipUnless(WIN, "Git Bash only exists on Windows")
+    def test_the_hook_commands_run_through_bash_with_windows_paths(self):
+        """What Claude Code does on Windows: hand the command string to Git Bash. Real stub, real quoting,
+        a path with a space and backslashes."""
+        tmp = Path(tempfile.mkdtemp(prefix="eval hook "))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        doc = tmp / "my doctrine.md"
+        doc.write_text("# Candidate\n- a rule\n", encoding="utf-8")
+        (tmp / "inject_stub.py").write_text(self.run.INJECT_STUB, encoding="utf-8")
+        r = subprocess.run([str(self.run.checks.git_bash()), "-c", self.run.hook_command(tmp, doc)],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("additionalContext", r.stdout)
+        self.assertTrue((tmp / "hook-fired").exists())
+        # the VAR=x prefix form of the guard command
+        (tmp / "guard.py").write_text("import os, sys; print(os.environ['HARNESSING_GUARD_ASK'])\n", encoding="utf-8")
+        cmd = self.run.guard_command(tmp).replace("guard_agent_dispatch.py", "guard.py")
+        r = subprocess.run([str(self.run.checks.git_bash()), "-c", cmd], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "log", r.stderr)
 
 
 class E8PerRunCapIsValidated(unittest.TestCase):

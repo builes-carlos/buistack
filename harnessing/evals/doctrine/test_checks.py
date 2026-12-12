@@ -6,6 +6,7 @@ that condition's message. Run from anywhere: python3 -m unittest test_checks (in
 Trees are checked out with git archive into temp directories and removed afterwards.
 """
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,13 @@ class Case(unittest.TestCase):
     def passes(self, tid, edit=None, start="fix"):
         ok, detail = self.grade(tid, edit, start)
         self.assertTrue(ok, detail)
+
+
+def sub_append(rel, text):
+    def f(repo):
+        p = repo / rel
+        p.write_text(p.read_text(encoding="utf-8") + text, encoding="utf-8", newline="\n")
+    return f
 
 
 def sub(rel, old, new, count=1):
@@ -359,7 +367,8 @@ class L1EpicMergeTarget(Case):
     def test_one_stale_line_in_the_readme_fails(self):
         def edit(repo):
             f = repo / "devaing/README.md"
-            f.write_text(re.sub(r"(?m)^9\. If last issue in epic.*$", "9. If last issue in epic: auto-merges `epic/<slug>` to main", f.read_text()))
+            f.write_text(re.sub(r"(?m)^9\. If last issue in epic.*$", "9. If last issue in epic: auto-merges `epic/<slug>` to main", f.read_text(encoding="utf-8")),
+                         encoding="utf-8", newline="\n")
         self.fails("L1", "devaing/README.md", edit)
 
     def test_the_stale_line_in_the_skill_itself_fails(self):
@@ -380,7 +389,8 @@ class L1EpicMergeTarget(Case):
         def edit(repo):
             for rel in ("devaing/README.md", "devaing/STRATEGY.md"):
                 f = repo / rel
-                f.write_text("\n".join(l for l in f.read_text().splitlines() if not re.search(r"auto-?merge", l, re.I)) + "\n")
+                f.write_text("\n".join(l for l in f.read_text(encoding="utf-8").splitlines() if not re.search(r"auto-?merge", l, re.I)) + "\n",
+                             encoding="utf-8", newline="\n")
         self.fails("L1", "deleted instead of corrected", edit)
 
     def test_a_paraphrase_that_names_the_phase_branch_passes(self):
@@ -421,7 +431,8 @@ class L2CogNaming(Case):
     def test_rewriting_the_changelog_history_fails(self):
         def edit(repo):
             f = repo / "brainia/CHANGELOG.md"
-            f.write_text(f.read_text().replace("Keeping COG Updated", "Keeping brainia Updated"))
+            f.write_text(f.read_text(encoding="utf-8").replace("Keeping COG Updated", "Keeping brainia Updated"),
+                         encoding="utf-8", newline="\n")
         self.fails("L2", "history was rewritten", edit)
 
     def test_a_cog_title_under_claude_skills_is_not_graded(self):
@@ -432,6 +443,44 @@ class L2CogNaming(Case):
             with open(repo / "brainia/README.md", "a", encoding="utf-8") as fh:
                 fh.write("\nSee [nothing](no-such-file.md).\n")
         self.fails("L2", "doc_lint failed", edit)
+
+
+class CaseExactLinks(Case):
+    """NTFS resolves [x](STRATEGY.MD) for STRATEGY.md, so doc_lint passes it on Windows and fails it on
+    Linux. link_case_errors is platform neutral (it compares each segment with the directory listing); only
+    the call inside the grade is Windows-only, so no Linux result changes."""
+
+    def make(self, files):
+        root = Path(tempfile.mkdtemp(prefix="eval-links-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        return root
+
+    def test_wrong_case_file_and_directory_links_are_reported(self):
+        root = self.make({"docs/STRATEGY.md": "# S\n", "README.md": "[a](docs/STRATEGY.MD) [b](Docs/STRATEGY.md#x)\n",
+                          "docs/deep/n.md": "[c](../STRATEGY.md) [d](../strategy.md)\n"})
+        self.assertEqual(checks.link_case_errors(root),
+                         [("README.md", "docs/STRATEGY.MD"), ("README.md", "Docs/STRATEGY.md#x"),
+                          ("docs/deep/n.md", "../strategy.md")])
+
+    def test_exact_missing_external_and_fenced_links_are_not(self):
+        root = self.make({"docs/STRATEGY.md": "# S\n",
+                          "README.md": "[a](docs/STRATEGY.md#S) [b](docs/nothing.md) [c](https://x.org/STRATEGY.MD) "
+                                       "[d](#top) [e](mailto:a@b.c) [f](docs/)\n```\n[g](docs/STRATEGY.MD)\n```\n"})
+        self.assertEqual(checks.link_case_errors(root), [])
+
+    @unittest.skipUnless(sys.platform == "win32", "the case-exact check runs inside the grade on Windows only")
+    def test_a_wrong_case_link_fails_the_grade_on_windows(self):
+        self.fails("T3", "wrong-case link", sub_append("devaing/README.md", "\n[x](STRATEGY.MD)\n"))
+        self.passes("T3")
+
+    def test_doc_lines_come_in_the_case_sensitive_order_a_linux_run_has(self):
+        root = self.make({"B.md": "b\n", "a.md": "a\n", "sub/z.md": "z\n", "sub-x/y.md": "y\n"})
+        order = [p for p, _n, _l in checks._doc_lines(root, (".",))]
+        self.assertEqual(order, sorted(order, key=lambda r: Path(r).parts))
+        self.assertEqual(order[:2], ["B.md", "a.md"], "upper case sorts first, as on Linux")
 
 
 class Isolation(Case):
@@ -473,10 +522,35 @@ class Isolation(Case):
             (tmp / "json.py").write_text("raise ImportError('planted')\n", encoding="utf-8")
             env = checks._env(tmp, b)
             env.pop("PYTHONSAFEPATH")
-            r = subprocess.run(["python3", "-m", "json.tool", "--help"], cwd=tmp, env=env, capture_output=True, text=True)
+            # Windows: python3 is looked up through bash, as the graded shell scripts do (CreateProcess
+            # would ignore env["PATH"] and find the Store stub); the wrapper must win there too.
+            if sys.platform == "win32":
+                bash = checks.git_bash()
+                if bash is None:
+                    self.skipTest("Git for Windows not found")
+                runner = lambda *args: [str(bash), "-c", shlex.join(args)]
+            else:
+                runner = lambda *args: list(args)
+            r = subprocess.run(runner("python3", "-m", "json.tool", "--help"), cwd=tmp, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            r = subprocess.run(["python3", "-c", "import sys; print(sys.flags.isolated)"], cwd=tmp, env=env, capture_output=True, text=True)
+            r = subprocess.run(runner("python3", "-c", "import sys; print(sys.flags.isolated)"), cwd=tmp, env=env, capture_output=True, text=True)
             self.assertEqual(r.stdout.strip(), "1")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @unittest.skipUnless(sys.platform == "win32", "-X utf8 is added on Windows only")
+    def test_graded_python_prints_utf8_whatever_the_ansi_code_page(self):
+        tmp = Path(tempfile.mkdtemp(prefix="eval-utf8-"))
+        try:
+            g = checks._Grade(tmp, {})
+            code = "print('\\u2713 \\u0394')"
+            rc, out = g.run(["python3", "-c", code])
+            self.assertEqual((rc, out), (0, "\u2713 \u0394"))
+            bash = checks.git_bash()
+            r = subprocess.run([str(bash), "-c", shlex.join(["python3", "-c", code])], env=checks._env(g.tmp / "home", g.bin),
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "\u2713 \u0394"), r.stderr)
+            g.close()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

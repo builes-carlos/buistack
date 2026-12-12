@@ -17,7 +17,7 @@ files call no model.
    must be outside the repository and `~/.claude`, and must not contain them.
 2. Starts `claude -p <prompt> --output-format json --max-turns 40 --max-budget-usd 3
    --permission-mode acceptEdits --no-session-persistence` in `repo/` with a 900 s wall-clock
-   timeout that kills the process group. `--max-turns` is absent from `claude --help` in
+   timeout that kills the process tree (process group on POSIX, Job Object on Windows). `--max-turns` is absent from `claude --help` in
    2.1.346 but present in the binary; if a version rejects it the run fails at once, before
    any model call.
 3. Grades the final tree with the task's checker, however the run ended.
@@ -71,10 +71,12 @@ tamper. Each run has its own `HOME` and `CLAUDE_CONFIG_DIR` in scratch, so none 
 hooks, skills or memory apply.
 
 If the harness is killed with SIGKILL, the kernel kills the `claude` child with it
-(`PR_SET_PDEATHSIG`, Linux only; on other systems there is no equivalent here and the child
-can be orphaned). Its descendants are not covered, which is acceptable because the agent can
-spawn none. In opt-in copy mode a SIGKILL leaves the credentials copy on disk, because nothing
-can run after it; the other exits and signals delete it.
+(`PR_SET_PDEATHSIG`, Linux only; on macOS there is no equivalent here and the child can be
+orphaned). Its descendants are not covered, which is acceptable because the agent can spawn
+none. On Windows the child and all its descendants sit in a Job Object that the OS kills when
+the harness dies, even by TerminateProcess. In opt-in copy mode a SIGKILL or TerminateProcess
+leaves the credentials copy on disk, because nothing can run after it; the other exits and
+signals delete it.
 
 ## Auth, and what never reaches the repo or the results
 
@@ -88,8 +90,9 @@ There is no login prompt in a headless run, so a real run needs one of these:
   `~/.claude/.credentials.json`, mode 0600, into the run's config dir. Claude Code may refresh
   an OAuth token inside the copy, and if the refresh token rotates the owner's real login can
   stop working. Use env auth unless you accept that.
-- The copy is deleted in a `finally`, at exit, and on SIGTERM, SIGINT and SIGHUP (which also
-  kill the child's process group), but not on SIGKILL (see above). `--keep` removes the run's
+- The copy is deleted in a `finally`, at exit, and on SIGTERM, SIGINT and SIGHUP (Windows: SIGINT
+  and Ctrl+Break; SIGTERM cannot be caught there), which also kill the child's process tree, but not
+  on SIGKILL or TerminateProcess (see above). `--keep` removes the run's
   config dir too, so it never keeps credentials.
 - Results are built from a whitelist of fields (no prompts, no output text, no environment).
   The only free text is `stderr_tail` and `check_detail`, both redacted: any auth value and
@@ -125,6 +128,15 @@ injected and its files emptied", not "the agent has never seen these rules".
     python3 -m unittest test_checks test_run                     # (in this folder) no model
     python3 harnessing/evals/doctrine/run.py                     # REAL, consumes plan usage
     python3 harnessing/evals/doctrine/run.py --summarize <work-dir>/results.jsonl
+
+**Windows** (native) runs the same commands with `python`. It needs Git for Windows (graders and hooks
+run through Git Bash) and a `claude.exe` on `PATH` (an npm `claude.cmd` is followed to its `.exe`; other
+batch shims are refused, as `cmd.exe` mangles the arguments). Residual limits: the credentials copy in
+copy mode has no 0600 there and relies on the work dir's ACL; grading adds a case-exact check of
+relative markdown links (NTFS resolves wrong-case ones, Linux does not), but no other case
+difference is modelled; a child's first milliseconds, before it joins the Job Object, are
+uncovered. Archives and every file the harness writes are LF. The real-run path is tested with a
+fake `claude.exe`, never the real one.
 
 Other flags: `--tasks T1,T3`, `--repeats N`, `--model` (default `sonnet`), `--effort`,
 `--max-turns`, `--max-budget-usd`, `--timeout`, `--work-dir`, `--results`, `--keep`.
