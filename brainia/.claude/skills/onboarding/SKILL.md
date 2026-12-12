@@ -1,6 +1,6 @@
 ---
 name: onboarding
-description: Personalize Brainia for your workflow - creates profile, interests, and watchlist files with guided setup (run this first!)
+description: Personalize Brainia for your workflow - creates profile, interests, and watchlist files with guided setup, and interviews you into a project (run this first!)
 front: all
 integrations: []
 ---
@@ -14,6 +14,7 @@ Welcome new users and collect essential information to personalize their Brainia
 - User explicitly requests `/onboarding` or mentions "onboarding" or "setup Brainia"
 - User is new and hasn't completed onboarding yet
 - User wants to update their profile or add new projects
+- User wants a business or project interviewed into the vault (see Project interview)
 - Any time profile customization is needed
 
 ## Core Design Principle: Smart, Low-Friction Onboarding
@@ -314,38 +315,9 @@ tags: ["#competitive", "#intelligence", "#tracking"]
 
 #### For Each Project: `vault/projects/[project-slug]/[Project Name].md`
 
-This is the project's hub note, named after the project (`[Project Name].md`, not a generic name like `README.md` or `index.md`), so it is recognizable by its file name in any listing, link or viewer.
+This is the project's hub note, named after the project (`[Project Name].md`, not a generic name like `README.md` or `index.md`), so it is recognizable by its file name in any listing, link or viewer. Fill `06-templates/project-hub-template.md`: it collects the project's processes, constraints, state, sources and to do. Create `todo.md` beside it from `06-templates/todo-template.md` (plain `- [ ]` checkboxes). The project's other notes are flat, with the type in the file name: `process-`, `context-`, `analysis-YYYY-MM-DD-`, plus `braindump-`, `competitive-`, `url-`, `meeting-`, `research-`.
 
-Also add one row for the project to `vault/map.md` (slug, working folders, relationship, vault path `vault/projects/[project-slug]/`), because the routing rule looks projects up there.
-```markdown
----
-type: project-overview
-project: [project-name]
-slug: [project-slug]
-created: YYYY-MM-DD
-status: active
-tags: ["#project", "#overview"]
----
-
-# [Project Name]
-
-## What is this project?
-[Brief description - leave for user to fill in]
-
-## Current Status
-*What phase are you in? What's happening now?*
-
-## Project Files
-Everything about this project lives in this one folder, with the type and date in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`). There are no subfolders.
-
-## Next Steps
-- [ ] [Action item 1]
-- [ ] [Action item 2]
-
----
-
-*This overview helps Brainia organize your project-related thoughts and updates.*
-```
+Also add one row for the project to `vault/map.md` (slug, working folders, relationship, vault path `vault/projects/[project-slug]/`), because the routing rule looks projects up there. `vault/entities.md` already exists in the scaffold: do not recreate it.
 
 ### 7. Create Directory Structure
 Based on configuration, create personalized structure:
@@ -512,6 +484,20 @@ If you want to jump right in, try a braindump - just tell me what's on your mind
 ```
 
 **Don't present a numbered menu of next actions.** Just suggest one or two natural things and let them decide.
+
+## Project interview
+
+Run it when the person wants to set up a business or project ("organize my business", "interview me"), and in light mode (`LIGHT.md`) after the folder exists. It is this skill's own inline interview and needs no other skill.
+
+1. Ask one question at a time, open and in their words. Start with what the project is and who it is for. Walk each branch to its end before the next (how it is done, what limits it, where it stands, where the records are, what worries them), and skip a branch they say does not apply. Do not give a list to choose from. Stop when they say enough, and say what is still open.
+2. Land it as you go, into the vault (`vault/projects/<slug>/`, flat), from `06-templates/`:
+   - how something is done: `process-<slug>.md`; constraints and stable facts: `context-<slug>.md`; a diagnosis as of today: `analysis-YYYY-MM-DD-<slug>.md`;
+   - the hub `<Project Name>.md` linking them, with the state and the sources;
+   - sources as pointers by path, never copies, and nothing outside the shared folder opened unless they confirm you can;
+   - every action as `- [ ]` in `todo.md`;
+   - a row in `vault/map.md`.
+3. A person, organization or client that comes up: look in `vault/entities.md` by name and alias first. If it exists, link it. If not, propose a note, and write it only on their yes. Never record sensitive data about a third party; use an alias.
+4. Confirm what you wrote in two lines. They edit freely; do not re-interview.
 
 ## Configuration Update Mode
 

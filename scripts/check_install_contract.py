@@ -93,11 +93,20 @@ def _brainia_extra_args(work_dir: Path) -> list[str]:
     return ["--instance", str(work_dir / "brainia-instance")]
 
 
+def _brainia_light_extra_args(work_dir: Path) -> list[str]:
+    # Light mode (D26): a folder of its own inside the private working directory.
+    return ["--instance", str(work_dir / "light-folder"), "--light"]
+
+
 # The declarative module list. A module joins it by one entry here, nothing else.
 MODULES: list[Module] = [
     Module("harnessing", REPO_ROOT / "harnessing" / "install.py", "python", _harnessing_extra_args),
     Module("devaing", REPO_ROOT / "devaing" / "install.sh", "bash"),
     Module("brainia", REPO_ROOT / "brainia" / "install.py", "python", _brainia_extra_args),
+    # The same installer with --light: its own item set (vault skeleton, templates, AGENTS.md),
+    # so it gets its own run of the four-step sequence.
+    Module("brainia-light", REPO_ROOT / "brainia" / "install.py", "python",
+           _brainia_light_extra_args),
 ]
 
 

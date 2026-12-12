@@ -85,6 +85,7 @@ FRAMEWORK_FILES=(
   "docs/vault-structure.md"
   "docs/workers.md"
   "docs/configuration.md"
+  "LIGHT.md"
   "global-hooks/README.md"
   "scripts/validate-agent-surface.sh"
   "scripts/check_version_bump.py"

@@ -470,6 +470,142 @@ class RunFromAnInstance(FrameworkFolder):
         self.assertFalse(inst.exists())
 
 
+class LightMode(InstallerTest):
+    """--light (D26): the vault skeleton, the templates and the container AGENTS.md, written
+    only inside the folder, no mentor, no surfaces, no framework copy, no guard hook."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = self.work / "shared-folder"
+
+    def light(self, *args):
+        return self.run_install("--instance", str(self.folder), "--light", *args)
+
+    def test_needs_an_instance_path(self):
+        self.assertEqual(self.run_install("--light").returncode, 2)
+        self.assertEqual(self.run_install("--claude-md").returncode, 2)
+
+    def test_creates_only_the_light_tree(self):
+        before_clone = listing(BRAINIA)
+        r = self.light()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        files = {p.relative_to(self.folder).as_posix() for p in self.folder.rglob("*") if p.is_file()}
+        templates = {f"06-templates/{p.name}" for p in (BRAINIA / "06-templates").glob("*.md")}
+        for want in ("AGENTS.md", "vault/map.md", "vault/entities.md", "vault/projects/.gitkeep",
+                     "06-templates/process-template.md", "06-templates/todo-template.md",
+                     "06-templates/project-hub-template.md"):
+            self.assertIn(want, files)
+        self.assertTrue(templates <= files)
+        for banned in ("BRAINIA-VERSION", "brainia-update.sh", "install.py"):
+            self.assertNotIn(banned, files)
+        self.assertFalse([f for f in files if "mentor" in f.lower() or f.startswith(
+            (".claude", ".gemini", ".kiro", ".cursor", "fronts", "docs", "hooks"))], files)
+        self.assertFalse(self.hook.exists(), "light mode must not touch ~/.claude")
+        self.assertFalse(self.settings.exists())
+        self.assertEqual(listing(BRAINIA), before_clone)
+
+    def test_agents_block_is_the_one_in_light_md(self):
+        self.light()
+        text = (self.folder / "AGENTS.md").read_text(encoding="utf-8")
+        spec = (BRAINIA / "LIGHT.md").read_text(encoding="utf-8")
+        block = spec[spec.index("<!-- brainia:start -->"):spec.index("<!-- brainia:end -->") + 20]
+        self.assertIn(block, text)
+        for must in ("Write boundary", "only inside `vault/`", "confirmation", "never copy",
+                     "Outside this folder", "sensitive data", "not enforcement",
+                     "vault/entities.md", "todo.md", "- [ ]"):
+            self.assertIn(must, block)
+
+    def test_second_run_is_no_change_and_check_agrees(self):
+        self.light()
+        again = self.light()
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertNotIn("[written", again.stdout)
+        self.assertNotIn("[updated", again.stdout)
+        check = self.light("--check")
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertIn("install is complete", check.stdout)
+
+    def test_check_writes_nothing(self):
+        r = self.light("--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(self.folder.exists())
+        self.assertEqual(listing(self.home), {".claude": None})
+
+    def test_existing_files_are_never_overwritten(self):
+        (self.folder / "vault").mkdir(parents=True)
+        (self.folder / "vault" / "map.md").write_text("my rows\n")
+        (self.folder / "thesis.pdf").write_text("source\n")
+        self.light()
+        self.assertEqual((self.folder / "vault" / "map.md").read_text(), "my rows\n")
+        self.assertEqual((self.folder / "thesis.pdf").read_text(), "source\n")
+        self.assertTrue((self.folder / "vault" / "entities.md").is_file())
+
+    def test_a_persons_agents_md_without_the_block_is_obstructed_and_untouched(self):
+        self.folder.mkdir()
+        (self.folder / "AGENTS.md").write_text("my rules\n")
+        for args in ([], ["--check"]):
+            r = self.light(*args)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("[obstructed", self.line(r, "container AGENTS.md"))
+        self.assertEqual((self.folder / "AGENTS.md").read_text(), "my rules\n")
+
+    def test_a_changed_block_is_stale_then_repaired_and_the_rest_survives(self):
+        self.light()
+        agents = self.folder / "AGENTS.md"
+        text = agents.read_text(encoding="utf-8")
+        mine = text.replace("Write boundary", "Write line") + "\nMY OWN LINE\n"
+        agents.write_text(mine, encoding="utf-8")
+        r = self.light("--check")
+        self.assertIn("[stale", self.line(r, "container AGENTS.md"))
+        self.assertEqual(agents.read_text(encoding="utf-8"), mine)
+        r = self.light()
+        self.assertIn("[updated", self.line(r, "container AGENTS.md"))
+        fixed = agents.read_text(encoding="utf-8")
+        self.assertIn("Write boundary", fixed)
+        self.assertIn("MY OWN LINE", fixed)
+
+    def test_claude_md_only_when_detected_or_asked(self):
+        r = self.light()  # ~/.claude exists in this home
+        self.assertIn("@AGENTS.md", (self.folder / "CLAUDE.md").read_text())
+        self.assertIn("[written", self.line(r, "container CLAUDE.md"))
+        other = self.work / "no-claude"
+        (self.home / ".claude").rmdir()
+        r = self.run_install("--instance", str(other), "--light")
+        self.assertIn("[skipped", self.line(r, "container CLAUDE.md"))
+        self.assertFalse((other / "CLAUDE.md").exists())
+        self.assertEqual(r.returncode, 0, r.stdout)
+        r = self.run_install("--instance", str(other), "--light", "--claude-md")
+        self.assertTrue((other / "CLAUDE.md").is_file())
+
+    def test_a_claude_md_that_is_not_ours_is_obstructed(self):
+        self.folder.mkdir()
+        (self.folder / "CLAUDE.md").write_text("mine\n")
+        r = self.light()
+        self.assertIn("[obstructed", self.line(r, "container CLAUDE.md"))
+        self.assertEqual((self.folder / "CLAUDE.md").read_text(), "mine\n")
+
+    def test_the_clone_a_full_instance_and_a_file_are_obstructed(self):
+        for target in (BRAINIA / "newplace", ):
+            r = self.run_install("--instance", str(target), "--light")
+            self.assertIn("[obstructed", r.stdout)
+        inst = self.fake_instance(self.work / "full", version="1.0.0")
+        r = self.run_install("--instance", str(inst), "--light")
+        self.assertIn("[obstructed", r.stdout)
+        afile = self.work / "afile"
+        afile.write_text("x")
+        r = self.run_install("--instance", str(afile), "--light")
+        self.assertIn("[obstructed", r.stdout)
+        self.assertEqual(afile.read_text(), "x")
+
+    def test_light_note_types_have_templates_and_docs_name_them(self):
+        for name in ("process", "context", "analysis", "project-hub", "todo", "entity"):
+            self.assertTrue((BRAINIA / "06-templates" / f"{name}-template.md").is_file(), name)
+        todo = (BRAINIA / "06-templates" / "todo-template.md").read_text()
+        self.assertIn("- [ ]", todo)
+        index = (BRAINIA / "vault" / "entities.md").read_text()
+        self.assertIn("aliases", index)
+
+
 class StaleMessage(InstallerTest):
     def test_a_newer_instance_is_told_to_update_the_clone_not_to_run_the_updater(self):
         inst = self.fake_instance(self.work / "ahead", version="99.0.0")

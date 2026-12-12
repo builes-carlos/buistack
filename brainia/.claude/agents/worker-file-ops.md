@@ -11,7 +11,7 @@ You are a file operations worker. Read, write, organize, and maintain vault file
 - Write new files with proper vault conventions
 - Update YAML frontmatter fields
 - Move/organize files between vault directories
-- Update people profiles in `vault/fronts/people/`
+- Update people profiles in `vault/fronts/people/`, resolving the person in `vault/entities.md` first; create one only when told to
 
 ## Output Rule
 - If returning extracted data or read results > 2K tokens, **write to `{task-slug}.md` in the session scratchpad** and return only the file path

@@ -1,11 +1,13 @@
 ---
-type: reference
-domain: shared
+type: person
+aliases: []
 updated: "YYYY-MM-DD"
 tags:
   - people
   - crm
 ---
+
+<!-- One canonical note per person. Look the name and its aliases up in vault/entities.md before creating this, and add the row after. In light mode, propose it and wait for the person's yes. Never record sensitive data about a third party. -->
 
 # {{full-name}}
 

@@ -83,6 +83,10 @@ run from inside the instance) syncs an existing instance's framework files from 
 
 Done, Brainia is personalized and ready in ~2 minutes. See [SETUP.md](SETUP.md) for optional config (Git sync, iCloud, an Obsidian viewer, etc.).
 
+## Light mode: a vault without the machinery
+
+If you only want the vault (a folder, an assistant, no git, no scripts), use light mode: `python buistack/brainia/install.py --instance <your folder> --light`, or, with no shell, hand your assistant [LIGHT.md](LIGHT.md) and the buistack link. It creates `vault/`, `06-templates/` and the folder's `AGENTS.md`, no mentor and no framework copy; updating is re-reading this repository, and your files are never touched. It is the same vault as the full mode, so adding the machinery later reorganizes nothing.
+
 ## Agent Support
 
 Brainia ships a **full Claude Code surface**, with `AGENTS.md` as the common surface for Codex and other markdown-reading agents. It keeps no partial adaptations for other tools.

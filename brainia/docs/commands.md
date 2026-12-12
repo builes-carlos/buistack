@@ -9,7 +9,7 @@ unless the line says otherwise.
 
 | Command | Use it when | Output | Procedure |
 |---|---|---|---|
-| `/onboarding` | New user, or the profile needs redoing. Say "get started", "setup my profile". Run first. | `vault/me/MY-PROFILE.md`, `MY-INTERESTS.md`, `MY-INTEGRATIONS.md`, optional project folders and a `vault/map.md` row | `.claude/skills/onboarding/SKILL.md` |
+| `/onboarding` | New user, or the profile needs redoing. Say "get started", "setup my profile". Run first. | `vault/me/MY-PROFILE.md`, `MY-INTERESTS.md`, `MY-INTEGRATIONS.md`, optional project folders and a `vault/map.md` row; also the project interview (one question at a time, lands as hub, `process-`, `context-`, `analysis-` notes, source pointers and `todo.md`) | `.claude/skills/onboarding/SKILL.md` |
 | `/braindump` | Raw thoughts to capture: "brain dump", "write down ideas". | routing rule | `.claude/skills/braindump/SKILL.md` |
 | `/daily-brief` | "news", "what's happening", "morning brief". | `vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md` | `.claude/skills/daily-brief/SKILL.md` |
 | `/weekly-checkin` | "weekly review", "reflect on my week". | `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md` | `.claude/skills/weekly-checkin/SKILL.md` |
@@ -59,9 +59,8 @@ Writing code is not Brainia's: the software front hands off to devaing, starting
 How work that is not code moves through Brainia. Capture and consolidation run continuously,
 alongside the other steps.
 
-1. Evaluate the idea and understand the domain: an inline interview, in which the assistant asks
-   one question at a time until the idea and its context are clear (brainia's own step, being
-   written; until then, ask the questions in the conversation).
+1. Evaluate the idea and understand the domain: the project interview in `/onboarding`, in which the
+   assistant asks one question at a time until the person says enough, and lands the answers in the vault.
 3. Research a market or an expansion: `/auto-research`.
 4. Capture: `/braindump`, `/meeting-transcript`, `/url-dump`.
 5. Consolidate what was learned: `/knowledge-consolidation`, `/weekly-checkin`.

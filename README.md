@@ -19,39 +19,30 @@ their language. Do this, in order.
 
    | They want | Module | What you need |
    |---|---|---|
-   | To organize their work or life and keep what they learn | brainia | a shell; without one, step 3's second route |
+   | To organize their work or life and keep what they learn | brainia | a shell, or only a folder (light mode, step 3) |
    | To build software | devaing | a shell, git and `gh` |
    | Their agent to stop overdoing, forgetting or overspending | harnessing | a shell, and Claude Code, Codex or Gemini |
 
    Take only what the need asks for; two needs, two modules. A module they do not need is
    not installed. "Start here" below is advice for a person choosing alone, not for you.
 2. **Look before creating.** A brainia instance is any folder holding
-   `vault/me/MY-PROFILE.md`; if one exists, use it and never start a parallel one.
+   `vault/me/MY-PROFILE.md`, or an `AGENTS.md` with a `brainia:start` block (light mode);
+   if one exists, use it and never start a parallel one.
    harnessing reports its own state with `python install.py --check`.
 3. **Pick the route your tools allow.**
    - *With a shell and a filesystem:* clone this repository and run the module's
      installer from its README (in Claude Code, the plugin marketplace works too).
      Installers take effect after the agent restarts: tell the person, and continue in
      the new session with the module's setup skill, `/harnessing-init`, `/devaing-init`,
-     or `/onboarding` inside a brainia instance.
-   - *With only a connector to a folder (a Drive, for instance):* nothing installs, and
-     a guided path for this is planned but does not exist yet. Until then, a tree of
-     `.md` files is what has worked. Do not copy brainia's `vault/` layout: that is the
-     full module and needs a shell. Write one file first to check the connector can create
-     files; if it cannot, give the person the text to paste instead. Ask how they work
-     (what they do, for whom, where their records live, what worries them), never to pick a
-     role from a list. Then write, inside the folder they gave you:
-     - `AGENTS.md` at the top: who they are, what applies everywhere, and the reading
-       order (this file, then the area's, then the project's).
-     - One subfolder per area of their life or work (`business/`, `personal-finances/`),
-       each with an `AGENTS.md` holding only what is true for that area.
-     - One subfolder per project inside its area, the same way.
-
-     A level never repeats the one above; the full rules are the layer contract in
-     [harnessing/structure/README.md](harnessing/structure/README.md). Data files
-     (spreadsheets, PDFs) stay where they are and a note points to them. Nothing loads the
-     top file on its own, so ask the person to add "read `<folder>/AGENTS.md` before
-     answering" to their assistant's instructions.
+     or `/onboarding` inside a brainia instance. For brainia, a person who only wants the
+     vault can run `python brainia/install.py --instance <folder> --light` instead: no
+     mentor, no framework copy, then follow `brainia/LIGHT.md` from its interview step.
+   - *With only a connector to a folder (a Drive, for instance):* nothing installs. Read
+     [brainia/LIGHT.md](brainia/LIGHT.md) and follow it: it builds brainia's light vault by
+     hand in the folder they gave you (`AGENTS.md`, `vault/`, `06-templates/`), says what to do
+     if the connector cannot write (give the person the text to paste), gives the one line
+     they add to their assistant's instructions, and ends with an interview that lands their
+     first project. Do not copy brainia's full `vault/` or invent a tree of your own.
 4. **Keep to these** whatever the route: ask before installing anything or writing
    outside a folder they named. Never put third parties' sensitive data (patients',
    clients') in an instruction or note file, and name clients by alias; the person's own

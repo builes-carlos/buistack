@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.5.0",
+  "version": "5.6.0",
   "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
     "name": "buistack",
@@ -52,7 +52,7 @@
     {
       "name": "onboarding",
       "path": ".claude/skills/onboarding/SKILL.md",
-      "description": "Personalize Brainia for your workflow - creates profile, interests, and watchlist files (run this first!)"
+      "description": "Personalize Brainia for your workflow - creates profile, interests, and watchlist files, and interviews you into a project (run this first!)"
     },
     {
       "name": "braindump",

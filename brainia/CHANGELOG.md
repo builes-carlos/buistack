@@ -3,6 +3,17 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.6.0] - 2026-12-12
+
+### Stage 2: light mode
+
+- **`install.py --instance <dir> --light`** creates only the vault skeleton (`map.md`, `entities.md`, the four routing folders), `06-templates/` and the container's `AGENTS.md` block, plus a `CLAUDE.md` shell when Claude Code is detected or `--claude-md` asks for it. No mentor charter, no surfaces, no framework copy, no guard hook. Idempotent, `--check` writes nothing, an existing `AGENTS.md` with no brainia block is left alone (`obstructed`). The contract harness covers it.
+- **`LIGHT.md`**: the same tree by hand for an assistant with only a folder connector, what to do if it cannot write, the one line for the assistant's instructions, and the `AGENTS.md` block the installer also uses. Updating is re-reading the repository.
+- **The block states the write boundary, sources and sensitive data** (inside the folder open and never copy, outside reference only; without a hook it is an instruction).
+- **Three note types** `process-`, `context-`, `analysis-YYYY-MM-DD-` and a project hub template that collects processes, constraints, state, sources and to do; **`todo.md`** per project or front with plain `- [ ]`.
+- **Entities**: one canonical note per person, organization or client with `type` and `aliases`, and `vault/entities.md` consulted by name or alias first. `brief-people-updater` resolves through it and, in light mode, only proposes.
+- **Project interview** in `/onboarding`: one question at a time, lands as hub, typed notes, source pointers and `todo.md`.
+
 ## [5.5.0] - 2026-12-12
 
 ### Stage 1 of the cleanup: one native surface, markdown links, no COG residue
