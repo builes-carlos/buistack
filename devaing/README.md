@@ -143,7 +143,7 @@ Branch lifecycle: created lazily on first issue claim. Auto-merged to main when 
 After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
-2. Reads each `- [ ]` acceptance criterion from the issue, asks for y/n/partial confirmation
+2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
 3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. On failure: fix now (new sub-agent), document in Known limitations, or revert.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.

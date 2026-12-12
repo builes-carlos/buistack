@@ -226,13 +226,13 @@ Wait for response.
 
 If the issue has no Acceptance criteria section, or the extraction is empty: skip this step silently.
 
-If there are criteria: cross-check each one against `<implementation-report>` from Step 2 — what the sub-agent reported as built vs. left incomplete.
+If there are criteria: check each one against the diff, not against the report. `git show` and the changed files settle it; `<implementation-report>` only says where to look. A criterion the diff and the running app cannot settle is reported as unchecked, not as covered.
 
-- All criteria covered per the report: continue without asking.
+- All criteria confirmed on the diff: continue without asking.
   ```
-  Acceptance criteria: N/N covered per the implementation report.
+  Acceptance criteria: N/N confirmed on the diff.
   ```
-- Any criterion not covered, or the report doesn't make it possible to tell: stop and show which:
+- Any criterion not covered, or the diff does not settle it: stop and show which:
   ```
   Acceptance criteria check for #<N>:
     [ ] <AC not covered 1>

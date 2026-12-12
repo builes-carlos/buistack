@@ -46,8 +46,10 @@ Full text: `doctrine/universal.md`.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`
   building, `Testarossa` verification, `Janus` CI/branches. `Gaudi` on the top of the
   range, the rest on the working model, enforced at dispatch.
-- Lead is `Gaudi`: judgment, synthesis and architecture stay, and it never builds.
-  A wide sweep is delegated, because its cost is context.
+- Lead is `Gaudi`: judgment and architecture stay, and building is delegated. By
+  judgment, not reflex: an edit smaller than its dispatch is the lead's own. A wide
+  sweep is delegated, because its cost is context.
+- A dispatch carries the goal, the reason and what done means, not the route.
 - An agent never re-delegates.
 - Sensitive work does not change hands, it changes rigor.
 - Whoever verifies did not build it, and looks for the failure. Give it the

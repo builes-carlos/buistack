@@ -92,7 +92,7 @@ measured rather than estimated.
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
 | Every installed skill's name and description | ~150 harnessing alone, ~810 with all three | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
-| `doctrine/universal.md` | ~2,600 | Only when an agent follows the pointer, which is the point of the condensed version |
+| `doctrine/universal.md` | ~3,100 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,400 | Only while building software |
 
 **The standing cost is about 950 words with harnessing alone and about 1,610 with all

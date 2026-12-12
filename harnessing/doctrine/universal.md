@@ -195,9 +195,8 @@ reintroduces something that had been taken out: the clearest sign of degradation
 is. Or it closed a stretch and the stretch is documented, the cheapest moment of all.
 
 **The counterweight.** A large agent that knows its zone intimately and is halfway
-through a stretch is worth more than a fresh one, however expensive it looks. Killing it
-there costs the handoff plus the relearning, and risks the new one undoing decisions
-nobody wrote down.
+through a stretch is worth more than a fresh one. Killing it there costs the handoff plus
+the relearning, and risks the new one undoing decisions nobody wrote down.
 
 **The criterion is never a token count.** It is how useful the agent still is. The
 token figure reported when a run ends is that run's consumption, not the agent's context
@@ -217,8 +216,7 @@ legitimate new work trips no kill reason while it grows without limit, so the sl
 closing is itself the moment: the only cut that loses nothing.
 
 **Compaction is not a choice, so it is not the way out either.** An agent that fills its
-window compacts on its own, and the lead does not see it: the agent goes on answering as
-before. What compaction destroys is what reuse was for, the located knowledge of which
+window compacts on its own, silently, and goes on answering as before. What compaction destroys is what reuse was for, the located knowledge of which
 file, which line, which path was already ruled out and why. **So the handoff is written
 as the work happens, not when the agent dies.** A handoff written at the kill has
 already lost to a compaction that announced nothing. Once nothing of value lives only in
@@ -242,9 +240,21 @@ inline, because dispatching it pays the exploration cost again.
 
 **Several small fixes go in one dispatch, not one each.**
 
-**The lead never builds.** It works as `Gaudi`: judges, designs, dispatches, verifies.
-A located change goes to a small-changes `Faber` with file and line. It keeps what a
-subagent cannot run: authorized commits, pushes and database writes.
+**A dispatch carries the goal, the reason behind it and what done means.** Not the
+route. A prescribed sequence is a decision taken before the work was read, and it
+outlives the reading. Prescribe an order only where the order or the completeness is
+itself the requirement.
+
+**The lead delegates the building, by judgment rather than by reflex.** It works as
+`Gaudi`: judges, designs, dispatches, verifies. A located change goes to a small-changes
+`Faber` with file and line, unless the lead is already in that file and the edit is
+smaller than the dispatch that would carry it: the brief, the report and the verification
+cost more than the two lines. It keeps what a subagent cannot
+run: authorized commits, pushes and database writes.
+
+[Why: a mandate to delegate costs about 55% more per ticket than the same specialist
+merely available, because the specialist repeats the lookups the lead makes anyway
+(Unhobbling agent harnesses, Lance Martin, 2026-12-08).]
 
 **A trivial fix asked for while testing goes to that `Faber` at once,** even with
 another builder in the zone: behind its large work, the person waits too. Small means
@@ -273,9 +283,10 @@ one needs to know. Nobody is left to rediscover the repository.
 
 The lead's context is the scarce resource, and the topology is chosen to protect it.
 
-**Degradation is predictable, so work with the number in view** rather than when it
-starts to feel off. Quality peaks through the first 30% of the window, rushes past 50%,
-and hallucinates past 70%.
+**Degradation is real enough to plan against, so work with a number in view** rather
+than when it starts to feel off. The working figures are 30% for peak quality, 50% for
+rushing and 70% for hallucination. They come from a practitioner framework, not a
+measurement of this model: a heuristic to design around, not a law.
 
 **Reusing a builder is the main form of compression,** and beats any summary. For
 reconnaissance the compression is the finding written down.
@@ -292,8 +303,8 @@ kill by name silently takes the person's own servers and every parallel agent's 
 with it. A port held by a process you did not start is not yours to free. Use another
 port or say so.
 
-**The first tool call is the payload.** No speculative existence checks against a path
-you already know. A rejected call is information, not a reason to abort the task.
+**The first tool call is the payload.** No existence checks against a path you already
+know.
 
 ## Where things get written
 
