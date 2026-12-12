@@ -81,7 +81,7 @@ AI-Coached-Life/brainia-<yourname>/
 └── 06-templates/          # Document templates (incl. people profile)
 ```
 
-Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/`, `vault/map.md` and `vault/entities.md`) are never touched by updates, nor are `06-templates/` and `.gitignore`: they are starters, copied once into a new instance and yours from then on. A starter a release adds (`vault/entities.md`, the note-type templates) is created in an existing instance by the update only if it is absent, and never overwritten. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`, per-agent surfaces such as `.kiro/powers/` and `.gemini/commands/`) are updated via `brainia-update.sh` or `/update-brainia`.
+Content directories (`vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/`, `vault/map.md` and `vault/entities.md`) are never touched by updates, nor are `06-templates/` and `.gitignore`: they are starters, copied once into a new instance and yours from then on. A starter a release adds (`vault/entities.md`, the note-type templates) is created in an existing instance by the update only if it is absent, and never overwritten. Framework files (skills, agents, `fronts/`, `hooks/`, `AGENTS.md`) are updated via `brainia-update.sh` or `/update-brainia`.
 
 ### Note types for business work
 
