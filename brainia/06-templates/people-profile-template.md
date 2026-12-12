@@ -14,26 +14,26 @@ tags: ["people", "crm"]
 Current best understanding. Amend a field when the evidence changes; the history stays in the timeline.
 
 ### Snapshot
-- {{two or three points you are confident of}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
+- {{two or three points you are confident of}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
 
 ### Role and responsibilities
-- {{what they do and for whom}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
+- {{what they do and for whom}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
 
 ### Working style
-- {{how they work and communicate, as observed}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
+- {{how they work and communicate, as observed}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
 
 ### Strengths
-- {{a strength, tied to work you saw}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
+- {{a strength, tied to work you saw}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
 
 ### How to work well with them
-- {{a practical note}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
+- {{a practical note}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]
 
 ### Open threads
-- {{a claim you are unsure of}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: low]
+- {{a claim you are unsure of}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: low]
 
 ## Timeline
 
 Append only. Newest last. Never delete an entry.
 
-- YYYY-MM-DD: {{what happened or was learned}} [Source: [note](../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
-- YYYY-MM-DD: {{what happened or was learned}} [Source: [note](../cross/note.md) | YYYY-MM-DD | confidence: low]
+- YYYY-MM-DD: {{what happened or was learned}} [Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]
+- YYYY-MM-DD: {{what happened or was learned}} [Source: [note](../../cross/note.md) | YYYY-MM-DD | confidence: low]
