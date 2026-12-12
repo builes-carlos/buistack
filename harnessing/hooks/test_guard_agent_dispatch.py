@@ -99,7 +99,7 @@ def definition_dir(**agents: str):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def run_hook(stdin_text: str, register_dir: Path) -> subprocess.CompletedProcess:
+def run_hook(stdin_text: str, register_dir: Path, extra_env: dict | None = None) -> subprocess.CompletedProcess:
     """Run the hook as a real subprocess (the actual invocation contract), pointed
     at an isolated register directory via monkeypatched REGISTER_DIR -- done by
     running a tiny wrapper script rather than patching the user's real
@@ -123,6 +123,8 @@ sys.exit(guard.main())
             shutil.copy(f, agents / f.name)
         env = {k: v for k, v in os.environ.items() if k not in ("HOME", "USERPROFILE")}
         env["HOME"] = env["USERPROFILE"] = str(home)
+        env.pop("HARNESSING_GUARD_ASK", None)
+        env.update(extra_env or {})
         return subprocess.run(
             [sys.executable, "-c", wrapper],
             input=stdin_text, capture_output=True, text=True, env=env,
@@ -399,6 +401,25 @@ class TestEndToEnd(unittest.TestCase):
         out = json.loads(result.stdout)
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
         self.assertIn("issue 98 distributors", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_log_mode_records_the_would_ask_and_allows(self):
+        log = {"HARNESSING_GUARD_ASK": "log"}
+        run_hook(agent_input(session_id="sess-l", description="Faber: issue 98", model="sonnet"), self.tmp, log)
+        result = run_hook(agent_input(session_id="sess-l", description="Faber: issue 101", model="sonnet"), self.tmp, log)
+        self.assertEqual(result.stdout.strip(), "", "log mode never asks")
+        entries = guard.load_register(self.tmp / "sess-l.jsonl")
+        self.assertEqual([e.get("would_ask") for e in entries], [None, True])
+
+    def test_log_mode_still_denies_an_undetermined_model(self):
+        result = run_hook(agent_input(session_id="sess-m", description="Faber: x", model=""), self.tmp,
+                          {"HARNESSING_GUARD_ASK": "log"})
+        self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_any_other_value_keeps_the_ask(self):
+        for v in ("", "ask", "0"):
+            run_hook(agent_input(session_id=f"s{v}", description="Faber: a", model="sonnet"), self.tmp, {"HARNESSING_GUARD_ASK": v})
+            r = run_hook(agent_input(session_id=f"s{v}", description="Faber: b", model="sonnet"), self.tmp, {"HARNESSING_GUARD_ASK": v})
+            self.assertEqual(json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"], "ask", v)
 
     def test_repeated_marcopolo_is_silent_and_still_recorded(self):
         for n in (1, 2, 3):

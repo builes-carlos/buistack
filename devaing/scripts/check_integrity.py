@@ -15,6 +15,7 @@ Usage:
   python -m scripts.check_integrity skills/devaing-ship  # single skill
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -46,6 +47,7 @@ DEVAING_MD_CONTRACT = {
     "project":     "devaing-init",
     "prod_url":    "devaing-ship",
     "prod_db_url": "devaing-ship",
+    "subagent_cli": "devaing-init",
 }
 
 # Placeholders that come from shell/CLI or are computed inline — never "Stored as" in prose
@@ -80,9 +82,10 @@ class Issue:
     level: str   # ERROR | WARN
     line: int
     message: str
+    file: str = "SKILL.md"
 
     def __str__(self) -> str:
-        return f"  {self.level:<5}  line {self.line:4d}  {self.message}"
+        return f"  {self.level:<5}  {self.file}:{self.line:<4d}  {self.message}"
 
 
 @dataclass
@@ -101,8 +104,16 @@ class SkillResult:
 
 # ── file reading ──────────────────────────────────────────────────────────────
 
-def read_lines(skill_path: Path) -> list[str]:
-    return (skill_path / "SKILL.md").read_text(encoding="utf-8").splitlines()
+def skill_files(skill_path: Path) -> list[Path]:
+    """The files that carry a skill's steps: SKILL.md, plus body.md when it exists.
+
+    Most skills are a thin SKILL.md that delegates to body.md, so the steps live
+    in body.md and checking SKILL.md alone checks nothing."""
+    return [f for f in (skill_path / "SKILL.md", skill_path / "body.md") if f.exists()]
+
+
+def read_lines(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8").splitlines()
 
 
 # ── check 1: step references ─────────────────────────────────────────────────
@@ -267,7 +278,11 @@ def _skill_present(name: str) -> bool:
 
 
 def _ce_plugin_status() -> str:
-    """'present', 'absent', or 'unknown' (no `claude` CLI on PATH — e.g. CI)."""
+    """'present', 'absent', or 'unknown'. Unknown when the check is off (CI is set, or
+    DEVAING_SKIP_PLUGIN_LIST=1) or no `claude` CLI is on PATH: shelling out to a real
+    `claude` is non-deterministic and can write into HOME, so it never runs in CI."""
+    if os.environ.get("CI") or os.environ.get("DEVAING_SKIP_PLUGIN_LIST"):
+        return "unknown"
     claude_bin = shutil.which("claude")
     if not claude_bin:
         return "unknown"
@@ -291,7 +306,7 @@ def check_dependencies() -> str:
     ce_label = {
         "present": "present",
         "absent":  "absent — fallback active",
-        "unknown": "unknown (claude CLI not found)",
+        "unknown": "unknown (not checked: CI, opt-out, or no claude CLI)",
     }[ce_status]
 
     lines = ["", "Third-party dependencies (suggestion with fallback, never required):"]
@@ -309,16 +324,18 @@ def check_dependencies() -> str:
 
 def check_skill(skill_path: Path) -> SkillResult:
     result = SkillResult(name=skill_path.name)
-    try:
-        lines = read_lines(skill_path)
-    except Exception as e:
-        result.issues.append(Issue("ERROR", 0, f"Cannot read SKILL.md: {e}"))
-        return result
-
-    result.issues += check_step_refs(lines)
-    result.issues += check_bash_vars(lines)
-    result.issues += check_devaing_contract(skill_path.name, lines)
-    result.issues.sort(key=lambda i: i.line)
+    for path in skill_files(skill_path):
+        try:
+            lines = read_lines(path)
+        except Exception as e:
+            result.issues.append(Issue("ERROR", 0, f"Cannot read {path.name}: {e}", path.name))
+            continue
+        found = (check_step_refs(lines) + check_bash_vars(lines)
+                 + check_devaing_contract(skill_path.name, lines))
+        for i in found:
+            i.file = path.name
+        result.issues += found
+    result.issues.sort(key=lambda i: (i.file, i.line))
     return result
 
 

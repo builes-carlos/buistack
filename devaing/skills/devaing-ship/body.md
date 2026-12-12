@@ -15,7 +15,7 @@ Ship what's ready in dev to production, safely and in order.
 Read `CONTEXT.md` and `.devaing.md`. Extract:
 - Stack (framework, ORM, deploy target) from `## Architecture`
 - Project name from `## Project`
-- Current phase from `## Phases`: the live row (not an archived comment) with the highest phase number, if there is one. Store its phase number as `<phase-num>` and its Status. A project with no `## Phases` section, or whose rows are all archived, has no current phase: that is normal (Direct work), not an error. Store `<phase-num>` = none.
+- Current phase from `## Phases`: the live row (not an archived comment) with the highest phase number, if there is one. Store as `<phase-num>` the phase number, and note its Status. A project with no `## Phases` section, or whose rows are all archived, has no current phase: that is normal (Direct work), not an error. Set `<phase-num>` = `none`.
 - `prod_url:` line from `.devaing.md` if present → store as `<prod-url>`
 - `prod_db_url:` line from `.devaing.md` if present → store as `<prod-db-url>`
 
@@ -25,7 +25,7 @@ Store stack as `<stack>`, deploy target as `<deploy-target>` (infer from `## Arc
 
 Set `<ship-mode>`:
 
-- **No current phase** (no `## Phases`, or every row archived): `<ship-mode>` = `main-only`. Ship what is on main (Direct work, hotfixes). Skip Step 0c.
+- **No current phase** (no `## Phases`, or every row archived): `<ship-mode>` = `main-only`. Ship what is on main (Direct work, hotfixes). Run `git fetch origin && git checkout main && git pull` so every later step (`git log`, diffs, tag) works on main, not on whatever branch is checked out. Skip Step 0c.
 - **Current phase Status = `Complete`**: `<ship-mode>` = `phase`. Step 1 distinguishes "first ship" (no tag) from "incremental ship" (tag exists + new commits since tag).
 - **Current phase Status = `In Progress`**: the phase is unfinished and is never merged to main by ship. Count open issues for the phase:
   ```bash
@@ -37,7 +37,7 @@ Set `<ship-mode>`:
   Ship what is already on main only (a hotfix or Direct work), without the unfinished phase? Afterwards main is merged into phase-<n> to keep it current. (y/n)
   ```
   If n: stop. Tell the person to finish with `/devaing-work` or cut scope with `/devaing-phase-revise`. Do not proceed to Step 1.
-  If y: `<ship-mode>` = `main-only`. Skip Step 0c.
+  If y: `<ship-mode>` = `main-only`. Run `git fetch origin && git checkout main && git pull` so every later step (`git log`, diffs, tag) works on main, not on whatever branch is checked out. Skip Step 0c.
 
 ## Step 0c — Merge phase branch to main (phase mode only)
 
@@ -280,7 +280,7 @@ From here, only new seeds (added after today) will run on the next ship.
 Continue to deploy any pending code changes? (y/n)
 ```
 
-If yes: go to Step 2b (detect changes from baseline). If no: skip to Closing — the ship/baseline tag was already created above.
+If yes: go to Step 2b (detect changes from baseline). If no: go to Step 8 (it ends at Closing) — the ship/baseline tag was already created above.
 
 ## Step 5 — Deploy checklist
 
@@ -434,8 +434,13 @@ Only when `<ship-mode>` = `main-only` AND Step 0b found the current phase `In Pr
 ```bash
 git fetch origin
 if git ls-remote --exit-code --heads origin phase-<phase-num> >/dev/null 2>&1; then
-  git checkout phase-<phase-num> && git pull origin phase-<phase-num>
-  git merge origin/main --no-ff -m "chore: merge main into phase-<phase-num> after ship"
+  git checkout phase-<phase-num> && git pull origin phase-<phase-num> || exit 1
+  git merge origin/main --no-ff -m "chore: merge main into phase-<phase-num> after ship" || {
+    git diff --name-only --diff-filter=U   # the conflicting files, for the report
+    git merge --abort
+    git checkout main
+    exit 1                                  # nothing is pushed on a conflict
+  }
   git push origin phase-<phase-num>
   git checkout main
 else
@@ -443,7 +448,7 @@ else
 fi
 ```
 
-If the merge reports conflicts: stop. Run `git merge --abort`, list the conflicting files, and hand them to the person to resolve on `phase-<phase-num>`. Never resolve a conflict yourself or pick a side silently. The deploy and the tag are already done and stand; say so in the report.
+If the merge stops on conflicts (the block above aborts it and pushes nothing): list the conflicting files and hand them to the person to resolve on `phase-<phase-num>`. Never resolve a conflict yourself or pick a side silently. The deploy and the tag are already done and stand; say so in the report.
 
 ## Closing
 

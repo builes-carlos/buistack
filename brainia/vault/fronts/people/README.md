@@ -39,7 +39,7 @@ Each entry includes:
 
 ## Tiered Enrichment
 
-Profiles auto-escalate based on interaction density (inspired by [garrytan/gbrain](https://github.com/garrytan/gbrain)):
+Profiles auto-escalate based on interaction density :
 
 | Tier | Trigger | What gets created |
 |------|---------|-------------------|

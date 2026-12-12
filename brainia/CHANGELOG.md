@@ -25,6 +25,11 @@ All notable changes are documented in this file. Entries from `4.0.0` on are **B
   discussion links and funding file are gone, `[CUSTOMIZE: ...]` markers are plain
   placeholders, and examples with concrete names (a project in the onboarding and tests,
   companies in `auto-research`) are generic. The licence and copyright notices are untouched.
+- **Plugin author is the project** (`buistack`, no personal email); the gstack and gbrain
+  descriptions and keywords are gone from the manifests and from the worker and people docs
+  (the README keeps them as acknowledged inspiration). The instance is documented as
+  `brainia-<yourname>/` everywhere. The iCloud steps no longer assume Obsidian.
+  `docs/commands.md` describes the idea step as an inline interview instead of naming external skills.
 - Updating: `bash brainia-update.sh` brings the changes. Files removed from the framework
   (`.gemini/`, `.kiro/`, `.cursorrules`, `.cursor-plugin/`, `GEMINI.md`,
   `.surface-provenance.json`, `scripts/check_surface_provenance.py`) are no longer updated

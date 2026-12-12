@@ -137,12 +137,12 @@ with open('marketplace-entry.json') as f:
     print(json.load(f)['version'])
 PY
 )
-cog_version=$(tr -d '[:space:]' < BRAINIA-VERSION)
+framework_version=$(tr -d '[:space:]' < BRAINIA-VERSION)
 
-if [[ "$plugin_version" == "$marketplace_version" && "$plugin_version" == "$cog_version" ]]; then
-  ok "Version is aligned across plugin.json, marketplace-entry.json, and BRAINIA-VERSION ($cog_version)"
+if [[ "$plugin_version" == "$marketplace_version" && "$plugin_version" == "$framework_version" ]]; then
+  ok "Version is aligned across plugin.json, marketplace-entry.json, and BRAINIA-VERSION ($framework_version)"
 else
-  record_failure "Version mismatch: plugin.json=$plugin_version marketplace-entry.json=$marketplace_version BRAINIA-VERSION=$cog_version"
+  record_failure "Version mismatch: plugin.json=$plugin_version marketplace-entry.json=$marketplace_version BRAINIA-VERSION=$framework_version"
 fi
 
 # .github/MARKETPLACE.md is gitignored, so listing it here made rg fail on a fresh

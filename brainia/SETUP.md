@@ -55,7 +55,7 @@ from `BRAINIA_REMOTE_URL`); move it with `git remote set-url <name> <url>`.
 
 **Claude Code:**
 ```bash
-code .
+claude   # run from the instance folder
 # Ask: "Run onboarding"
 ```
 
@@ -66,7 +66,7 @@ code .
 That's it! You now have a working second brain.
 
 **What just happened?**
-- Your instance is the `Brain/` of your `AI-Coached-Life` container, the second brain
+- Your instance, `brainia-<yourname>/`, is the second brain of your `AI-Coached-Life` container
 - Brainia now exposes two surfaces:
   - `.claude/skills/` - 12 core Claude Code skills (domain-agnostic)
   - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
@@ -78,7 +78,7 @@ That's it! You now have a working second brain.
 If you want to view your notes in Obsidian (a viewer, not a requirement):
 1. Open Obsidian
 2. Click "Open folder as vault"
-3. Select the `AI-Coached-Life/Brain` folder
+3. Select the `AI-Coached-Life/brainia-<yourname>` folder
 4. Done. The vault is the same files with or without it
 
 **Optional: Obsidian Tasks plugin**
@@ -145,11 +145,11 @@ After a week of braindumps:
 
 ## Understanding the Directory Structure
 
-Your second brain is the `Brain/` of an `AI-Coached-Life` container. `Brain/` is the only required folder besides the container root. Every life front is a physical sibling folder of `Brain/`; which ones exist varies per person:
+Your second brain is your instance, `brainia-<yourname>/`, inside an `AI-Coached-Life` container (these docs call it the brain, or `Brain/`, as a role). It is the only required folder besides the container root. Every life front is a physical sibling folder of it; which ones exist varies per person:
 
 ```
 AI-Coached-Life/               # your whole life, AI-coached   (required)
-├── Brain/                     # the second brain: your instance, any name   (required)
+├── brainia-<yourname>/        # the second brain: your instance   (required)
 ├── Code/                      # software front — building and shipping
 ├── Strategy/                  # strategy front — ventures, intel, GTM
 ├── Health/                    # health front
@@ -168,10 +168,10 @@ If you use an AI assistant with layered instruction files (e.g. Claude Code's `C
 
 **Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The Brainia `CLAUDE.md` is intentionally free of personal/workspace policy.
 
-Inside `Brain/`, after running onboarding, you'll have this structure:
+Inside your instance, after running onboarding, you'll have this structure:
 
 ```
-AI-Coached-Life/Brain/         # the second brain folder
+AI-Coached-Life/brainia-<yourname>/   # the second brain folder
 ├── AGENTS.md                  # Common agent documentation
 ├── .claude/
 │   ├── agents/                # 7 worker agent definitions
@@ -243,28 +243,25 @@ git commit -m "Update gitignore"
 
 ### iCloud Sync (Apple Devices)
 
-Want your second brain on iPhone, iPad, and Mac?
+Want your second brain on iPhone, iPad, and Mac? Any folder synced by iCloud Drive works, because the vault is plain files. If you use Obsidian on your devices, its own iCloud folder is the convenient place; if you do not, any iCloud Drive folder does.
 
-**Step 1: Move to iCloud**
+**Step 1: Move the container into iCloud Drive**
 ```bash
-# Move the AI-Coached-Life container to the iCloud Obsidian folder
-mv AI-Coached-Life ~/Library/Mobile\ Documents/iCloud~md~obsidian/Documents/
+# Any iCloud Drive folder works:
+mv AI-Coached-Life ~/Library/Mobile\ Documents/com~apple~CloudDocs/
+# If you use Obsidian, its iCloud folder instead:
+# mv AI-Coached-Life ~/Library/Mobile\ Documents/iCloud~md~obsidian/Documents/
 ```
 
-**Step 2: Update Obsidian**
-- Open Obsidian on Mac
-- "Open folder as vault" → Navigate to iCloud location
-- Select the `AI-Coached-Life/Brain` folder
+**Step 2 (only if you use Obsidian): open it there**
+- On Mac: "Open folder as vault", then pick the `AI-Coached-Life/brainia-<yourname>` folder
+- On iPhone/iPad: install Obsidian and open the same vault; iCloud syncs it automatically
+- Without Obsidian, open the same files in any markdown editor that can read iCloud Drive
 
-**Step 3: Install Obsidian Mobile**
-- Install Obsidian on iPhone/iPad
-- Open the same vault
-- iCloud will sync automatically
-
-**Step 4: Claude Code on Mac**
+**Step 3: Run your agent from the instance**
 ```bash
-cd ~/Library/Mobile\ Documents/iCloud~md~obsidian/Documents/AI-Coached-Life/Brain
-code .
+cd ~/Library/Mobile\ Documents/com~apple~CloudDocs/AI-Coached-Life/brainia-<yourname>
+claude   # or start your agent of choice here
 ```
 
 Now your braindumps sync across all Apple devices!
@@ -360,7 +357,7 @@ bash scripts/validate-agent-surface.sh
 **Solutions for Claude Code:**
 1. Check `.claude/skills/` folder exists in your Brainia folder
 2. Verify each skill folder has a `SKILL.md` file
-3. Make sure you're running Claude Code from the `Brain/` folder root
+3. Make sure you're running Claude Code from the instance folder root
 4. Try restarting Claude Code
 
 **Solutions for Other Agents:**
@@ -373,16 +370,16 @@ bash scripts/validate-agent-surface.sh
 **Problem:** Braindumps or briefs save to unexpected directories
 
 **Solutions:**
-1. Make sure you're in the `Brain/` folder when running Claude Code
+1. Make sure you're in the instance folder (`brainia-<yourname>/`) when running Claude Code
 2. Check that all required directories exist (run onboarding if you haven't yet)
 3. The directory structure should match the layout shown above
 
-### Obsidian Not Showing Files
+### Files Not Showing in Your Viewer
 
-**Problem:** Files created by Brainia don't appear in Obsidian
+**Problem:** Files created by Brainia don't appear in your viewer (if you use Obsidian, this section applies; otherwise check that your editor has the instance folder open)
 
 **Solutions:**
-1. In Obsidian, make sure you opened the `Brain/` folder as a vault
+1. In Obsidian, make sure you opened the instance folder as a vault
 2. Try refreshing Obsidian (Cmd/Ctrl+R)
 3. Check Obsidian settings → Files & Links → "Excluded files" doesn't block Brainia files
 
@@ -392,7 +389,7 @@ bash scripts/validate-agent-surface.sh
 
 **Solutions:**
 1. Check iCloud Drive is enabled in System Settings
-2. Ensure Obsidian mobile points to the same iCloud vault
+2. If you use Obsidian mobile, ensure it points to the same iCloud vault
 3. Wait a few minutes - iCloud can be slow
 4. Check available iCloud storage space
 5. Try turning iCloud sync off and on again
@@ -617,7 +614,7 @@ Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so not
 | | `06-templates/` (your templates) |
 | | `.gitignore` (you edit it) |
 
-The `vault/` skeleton, `06-templates/`, `.gitignore`, `TO-DO.md` and `.github/FUNDING.yml` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release therefore reaches new instances only; an existing instance keeps what it has.
+The `vault/` skeleton, `06-templates/`, `.gitignore`, and `TO-DO.md` are **starters**: `install.py --instance` copies them once into a new instance, and from then on they are yours, so an update never touches them. A change to a starter in a new release therefore reaches new instances only; an existing instance keeps what it has.
 
 ### Checking Your Version
 

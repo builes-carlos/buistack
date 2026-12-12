@@ -2,10 +2,10 @@
   "name": "brainia",
   "displayName": "Brainia",
   "version": "5.5.0",
-  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
+  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
-    "name": "Huy Tieu",
-    "url": "https://github.com/huytieu"
+    "name": "buistack",
+    "url": "https://github.com/builes-carlos/buistack"
   },
   "contributors": [
     {
@@ -22,12 +22,8 @@
   "keywords": [
     "second-brain",
     "knowledge-management",
-    "obsidian",
     "ai-agents",
     "productivity",
-    "garry-tan",
-    "gstack",
-    "gbrain",
     "worker-agents",
     "people-crm",
     "braindump",
@@ -44,13 +40,9 @@
   "category": "productivity",
   "tags": [
     "knowledge-management",
-    "obsidian",
     "second-brain",
     "ai-agents",
     "productivity",
-    "garry-tan",
-    "gstack",
-    "gbrain",
     "worker-agents",
     "people-crm",
     "claude-code",
@@ -140,7 +132,7 @@
       "agentsMd": "Common surface for Codex and other markdown-reading agents"
     },
     "installation": {
-      "quickStart": "Clone https://github.com/builes-carlos/buistack, then use its brainia/ folder as the Brain/ of your AI-Coached-Life container, then run onboarding in your agent of choice",
+      "quickStart": "Clone https://github.com/builes-carlos/buistack, then run `python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>`, then run onboarding in your agent of choice",
       "setupTime": "2-5 minutes",
       "onboardingTime": "2 minutes",
       "validation": "Run bash scripts/validate-agent-surface.sh before publishing or after framework updates"

@@ -18,13 +18,13 @@ A **front** is a **life domain**, the highest level at which the user organizes 
 
 ## Vault Structure
 
-This repo is the `Brain/` of an `AI-Coached-Life` container, the engine for a person's whole life. `Brain/` is the only required folder besides the container root.
+This repo is the brain of an `AI-Coached-Life` container (your instance, `brainia-<yourname>/`; `Brain/` below names that role), the engine for a person's whole life. It is the only required folder besides the container root.
 
-> **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/me/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
+> **`Brain/` is a role, not a required name.** The install docs name it `brainia-<yourname>/`, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/me/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
 
 Every life front is a **physical sibling folder** of `Brain/` (`Code/`, `Strategy/`, `Health/`, … — they vary per person). **`.md` knowledge lives ONLY in `Brain/vault/`.** Instructions for agents (`AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`) are not knowledge and live outside the vault, at the folder they instruct. The boundary between the vault and the sibling folders goes by type and by reader, not by "distilled versus raw":
 
-- **Private `.md` knowledge goes in the vault:** notes, research, verdicts (from `office-hours`, when installed), negotiation, drafts, working notes. When it belongs to a project it goes in that project's own folder, `vault/projects/<slug>/`.
+- **Private `.md` knowledge goes in the vault:** notes, research, verdicts, negotiation, drafts, working notes. When it belongs to a project it goes in that project's own folder, `vault/projects/<slug>/`.
 - **Sources and artifacts stay in the sibling folder:** PDFs, decks, datasets, exports, records, code. A vault note cites them (`[Source: ../../People/<x>/file.pdf | YYYY-MM-DD | confidence]`) instead of duplicating them. A source holding third parties' sensitive data (patient records, for instance) stays there too, and no note or instruction file quotes that data.
 - **What a project commits in its own repo for its collaborators stays in that repo:** `CONTEXT.md`, `docs/`, `adr/`. Brainia reads those live, where they are, and never copies the technical state of a project into the vault.
 - **What the agent must have loaded in every session of a project stays in that project's `CLAUDE.local.md`** (gitignored when the folder is a repo): credentials, account names and standing directives. A directive may rest on something sensitive about someone: write the directive without the reason (do not assign work to this person for now), and the reason is not written down anywhere new, vault included. `CLAUDE.local.md` is a Claude Code file; for agents with no local instruction file that loads on its own, this tier is a known gap. The project's knowledge itself is in the vault.
@@ -46,10 +46,10 @@ Brain is the engine that thinks across every front — it is not itself a front.
 
 A project's folder is flat: the type and the date go in the file name (`braindump-`, `competitive-`, `url-`, `meeting-`, `research-`, `prd-`), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
 
-Inside `Brain/`:
+Inside the instance:
 
 ```
-AI-Coached-Life/Brain/
+AI-Coached-Life/brainia-<yourname>/
 ├── .claude/agents/        # Worker agent definitions (7)
 ├── fronts/                # Front packs, optional per front (+ front-owned skills and profiles)
 ├── global-hooks/          # The machine-global guard hook (guard-bulk-extraction.py) and a shim to install.py

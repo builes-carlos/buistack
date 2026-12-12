@@ -29,11 +29,11 @@ graph LR
 
 ## Where this fits — your AI-coached life
 
-This second brain is the **`Brain/`** of a larger container: your whole life, coached by AI. `Brain/` is the engine that thinks across everything. Every life front is a **physical sibling folder** of `Brain/`: they vary per person.
+This second brain is your instance, `brainia-<yourname>/`, inside a larger container: your whole life, coached by AI. These docs call it the brain (`Brain/` in prose): the engine that thinks across everything. Every life front is a **physical sibling folder** of it: they vary per person.
 
 ```
 AI-Coached-Life/        # your whole life, AI-coached   (required)
-├── Brain/              # the second brain: your instance, any name   (required)
+├── brainia-<yourname>/ # the second brain: your instance   (required)
 ├── Code/               # software front — building and shipping
 ├── Strategy/           # strategy front — ventures, intel, GTM
 ├── Health/             # health front
@@ -78,7 +78,7 @@ run from inside the instance) syncs an existing instance's framework files from 
 
 | Agent | Command | How it finds skills |
 |---|---|---|
-| Claude Code | `code .` → "Run onboarding" | `.claude/skills/` |
+| Claude Code | `claude` in the instance folder → "Run onboarding" | `.claude/skills/` |
 | Other agents (Codex, etc.) | Point at `AGENTS.md` → "Run onboarding" | `AGENTS.md` |
 
 Done, Brainia is personalized and ready in ~2 minutes. See [SETUP.md](SETUP.md) for optional config (Git sync, iCloud, an Obsidian viewer, etc.).
@@ -135,7 +135,7 @@ Every other front (`health`, `finances`, `people`, `learning`, `career`, `strate
 
 ### Worker Agents (Specialist Sessions)
 
-Seven agents specialized by the kind of work they do (I/O and bounded intermediate analysis), inspired by [garrytan/gstack](https://github.com/garrytan/gstack) specialist sessions and [garrytan/gbrain](https://github.com/garrytan/gbrain) knowledge patterns. They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](https://github.com/builes-carlos/buistack/tree/main/harnessing)'s to declare**, and this table does not restate it.
+Seven agents specialized by the kind of work they do (I/O and bounded intermediate analysis). They are a division of labour over vault work, not a second set of the generic roles: **how agents get dispatched at all, how long one lives, and which tier of model each runs on is [harnessing](https://github.com/builes-carlos/buistack/tree/main/harnessing)'s to declare**, and this table does not restate it.
 
 All seven run on the working model and the lead on the top of the range (harnessing's tier terms). They are task workers, outside harnessing's five crew roles; harnessing's dispatch rules apply to them as to any sub-agent (the final judgment stays with the lead, state-changing work runs only when pre-approved).
 
@@ -204,14 +204,14 @@ graph TD
 |---|---|---|
 | **Self-Evolving** — Learns your patterns, auto-organizes content, builds frameworks | **Self-Healing** — Rename files or restructure; cross-references update automatically | **Verification-First** — Sources required, 7-day freshness, confidence levels on all analysis |
 | **Privacy-First**: Local `.md` files, strict domain separation, no external servers | **Multi-Device**: iCloud sync to iPhone/iPad/Mac; Git for version history | **Task format**: `📅 YYYY-MM-DD` emoji dates, which the optional Obsidian Tasks plugin can query |
-| **Garry Tan Inspired**: gstack specialist sessions + gbrain knowledge patterns | **Any agent**: Claude Code natively, anything that reads markdown through `AGENTS.md` | **Worker Agents**: workers handle I/O, the lead does the thinking |
+| **Plain files, one engine**: markdown vault, skills, workers | **Any agent**: Claude Code natively, anything that reads markdown through `AGENTS.md` | **Worker Agents**: workers handle I/O, the lead does the thinking |
 
 ## Your Vault
 
-Your instance is the `Brain/` of the container. Inside it:
+Your instance is `brainia-<yourname>/`, the brain of the container. Inside it:
 
 ```
-AI-Coached-Life/Brain/       # the second brain (your instance)
+AI-Coached-Life/brainia-<yourname>/   # the second brain (your instance)
 ├── .claude/skills/          # core skills, domain-agnostic only (12)
 ├── .claude/agents/          # Worker agent definitions (7)
 ├── fronts/                  # Front packs (optional per front)
@@ -272,7 +272,7 @@ Yes. Everything is local markdown files. The AI agent's API is only called when 
 
 <details><summary><strong>Can I customize or add skills?</strong></summary>
 
-Yes — edit any `SKILL.md` / `POWER.md` / `AGENTS.md` file. See [SETUP.md](SETUP.md) for details on creating new skills.
+Yes, edit any `SKILL.md` / `AGENTS.md` file. See [SETUP.md](SETUP.md) for details on creating new skills.
 </details>
 
 <details><summary><strong>Will updating overwrite my customizations?</strong></summary>
@@ -311,8 +311,8 @@ Bugs in Brainia belong in this repo's issues.
 Built with [Claude Code](https://claude.ai/code). Notes read well in any markdown viewer, [Obsidian](https://obsidian.md/) among them.
 
 **Key inspirations:**
-- [**Garry Tan's gstack**](https://github.com/garrytan/gstack): specialist sessions, clear operating gears, repo-local skill distribution. Brainia's worker agent architecture borrows directly from gstack's explicit mode separation.
-- [**Garry Tan's gbrain**](https://github.com/garrytan/gbrain) — Compiled Truth + Timeline pattern, tiered enrichment for people profiles, brain-first lookup protocol. Brainia's people CRM and knowledge-first approach are adapted from gbrain's design.
+- [**Garry Tan's gstack**](https://github.com/garrytan/gstack): specialist sessions, clear operating gears, repo-local skill distribution. Its explicit separation of modes inspired how Brainia splits worker agents by kind of work.
+- [**Garry Tan's gbrain**](https://github.com/garrytan/gbrain): Compiled Truth + Timeline pattern, tiered enrichment for people profiles, brain-first lookup protocol. Its design inspired Brainia's people profiles and its look-in-the-vault-first habit.
 - **Zettelkasten** — atomic, interlinked notes as the foundation of knowledge
 - **Building a Second Brain (Tiago Forte)** — PARA organization, progressive summarization
 - **GTD (David Allen)** — capture everything, process systematically

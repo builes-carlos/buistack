@@ -130,7 +130,7 @@ Fronts are detected from the **filesystem**, never from a job interview. **Never
 
 1. List the sibling folders of the brain in the container root. Skip dotfiles.
 
-   **Identify the brain by its contents, not by its name.** The README shows it cloned as `Brain/`, but a real instance may be named anything (`brainia-alex/`, `my-brain/`). The brain is the sibling that contains a `vault/` directory alongside `.claude/skills/`. Excluding it matters because **Brain is not a front**: it is the engine that thinks across all of them. A name-only check silently turns the brain into an eleventh front.
+   **Identify the brain by its contents, not by its name.** The install docs name it `brainia-<yourname>/`, but a real instance may be named anything (`brainia-alex/`, `my-brain/`). The brain is the sibling that contains a `vault/` directory alongside `.claude/skills/`. Excluding it matters because **Brain is not a front**: it is the engine that thinks across all of them. A name-only check silently turns the brain into an eleventh front.
 
    Anything else at the container root is a candidate front, including things that look like stray repos or tooling. Do not filter them out on your own judgment: list them and let the user say what to ignore in step 4. A folder you think is "not a life domain" may be exactly how they organize one.
 2. For each sibling, scan `fronts/*.md` and match the folder name (case-insensitive) against `front_id` and `aliases` in the pack's YAML frontmatter.

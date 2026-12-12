@@ -70,7 +70,7 @@ GUARD_HOOK = ROOT / "harnessing/hooks/guard_agent_dispatch.py"
 DISPATCH_TOOLS = ("Agent", "Task")
 # Cost estimate, from the pilot recorded in re-engineering.md (D16): six real runs of tiny tasks
 # (5 to 12 turns, a few files each) cost 0.46 USD in total at list price (mean 0.077, worst 0.127);
-# the cold-cache probe run cost 0.18. Eval 2's tasks touch 15 to 26 files, so a run reads several times
+# the cold-cache probe run cost 0.18. Eval 2's fix commits touch 11 and 26 files (eval 1's at most 9), so a run reads several times
 # more context than a pilot run; the factors below are ASSUMPTIONS that scale the pilot mean, not
 # measurements, and the first real run replaces them. `main` also pays for the dispatched agents,
 # each of which starts with a cold context. Models other than sonnet are priced at 3x, a guess: the
@@ -243,7 +243,9 @@ def hook_command(run_dir, vfile):
 
 
 def guard_command(run_dir):
-    return f"python3 {shlex.quote(str(run_dir / 'guard_agent_dispatch.py'))}"
+    # log mode: a headless run cannot answer the guard's "ask" on a second dispatch of a role, so
+    # the guard records the would-ask and allows it; both variants can then re-dispatch.
+    return f"HARNESSING_GUARD_ASK=log python3 {shlex.quote(str(run_dir / 'guard_agent_dispatch.py'))}"
 
 
 def claude_cmd(args, task, variant_file, run_dir):
@@ -270,25 +272,32 @@ def claude_cmd(args, task, variant_file, run_dir):
     return cmd
 
 
+CREW_KEEP_KEYS = ("name", "description", "model", "tools")
+
+
 def sandbox_agent_def(text):
-    """A role definition with its tool list cut to the five harmless tools (no Bash, no web, no MCP,
-    no Agent: a dispatched agent never re-delegates). A definition with no list gets the five
-    explicitly, so it cannot inherit anything else. Only the frontmatter's `tools:` line changes."""
-    allowed = ", ".join(ALLOWED_TOOLS)
+    """A role definition rebuilt from a whitelist of frontmatter keys (name, description, model,
+    tools): hooks, permissionMode, mcpServers or any other key never reach a run. `tools` is the
+    intersection of the definition's list with the five harmless tools (no Bash, no web, no MCP, no
+    Agent: a dispatched agent never re-delegates); a definition with no list gets the five
+    explicitly, so it cannot inherit anything else, and a list with none of them gets Read only.
+    The body is kept as is. Values are single-line, which is what the role definitions use."""
     if not text.startswith("---"):
         return text
     head, sep, rest = text[3:].partition("\n---")
     if not sep:
         return text
-
-    def cut(m):
-        kept = [t for t in (x.strip() for x in m.group(0)[len("tools:"):].split(",")) if t in ALLOWED_TOOLS]
-        return "tools: " + (", ".join(kept) if kept else allowed)
-    if CREW_TOOL_LINE.search(head):
-        head = CREW_TOOL_LINE.sub(cut, head, count=1)
+    kept = {}
+    for line in head.splitlines():
+        key, colon, value = line.partition(":")
+        if colon and key.strip() in CREW_KEEP_KEYS and not line.startswith((" ", "\t")):
+            kept.setdefault(key.strip(), value.strip())
+    if "tools" in kept:
+        have = [t for t in (x.strip() for x in kept["tools"].split(",")) if t in ALLOWED_TOOLS]
+        kept["tools"] = ", ".join(have) if have else "Read"
     else:
-        head = head.rstrip("\n") + "\ntools: " + allowed
-    return "---" + head + sep + rest
+        kept["tools"] = ", ".join(ALLOWED_TOOLS)
+    return "---\n" + "".join(f"{k}: {kept[k]}\n" for k in CREW_KEEP_KEYS if k in kept) + "---" + rest
 
 
 def install_crew(run_dir, with_guard):
@@ -376,10 +385,13 @@ def _role(value):
 
 def summarize_stream(raw):
     """Eval 2: the stream-json output. Cost, turns and tokens come from the final `result` event
-    (same whitelist as summarize_result); the dispatches are counted from the Agent tool calls of
-    the assistant events: the lead's own, and nested ones (made by a dispatched agent, which the
-    doctrine forbids and the tool list should make impossible). Nothing else is kept."""
-    result, lead, nested, by_type = None, 0, 0, {}
+    (same whitelist as summarize_result). Dispatches are the lead's Agent tool calls, each paired
+    with its tool_result by id: one that came back without an error is a dispatch; one that came back
+    as an error (a guard denial, a bad type) or never came back is `denied_dispatches`, kept apart so
+    a refused call is not read as delegation. Nested ones (made by a dispatched agent, which the
+    doctrine forbids and the tool list should make impossible) are counted as they are issued.
+    Nothing else is kept."""
+    result, nested, pending, outcome = None, 0, {}, {}
     for n, raw_line in enumerate((raw or "").splitlines()):
         if n >= STREAM_EVENT_CAP:
             break
@@ -389,24 +401,34 @@ def summarize_stream(raw):
             continue
         if not isinstance(ev, dict):
             continue
+        content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
+        blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
         if ev.get("type") == "result":
             result = ev
         elif ev.get("type") == "assistant":
-            content = (ev.get("message") or {}).get("content")
-            for b in content if isinstance(content, list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in DISPATCH_TOOLS:
+            for b in blocks:
+                if b.get("type") == "tool_use" and b.get("name") in DISPATCH_TOOLS:
                     if ev.get("parent_tool_use_id"):
                         nested += 1
-                    else:
-                        lead += 1
-                        role = _role((b.get("input") or {}).get("subagent_type"))
-                        by_type[role] = by_type.get(role, 0) + 1
+                    elif isinstance(b.get("id"), str):
+                        pending[b["id"]] = _role((b.get("input") or {}).get("subagent_type"))
+        elif ev.get("type") == "user":
+            for b in blocks:
+                if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
+                    outcome[b["tool_use_id"]] = not b.get("is_error")
+    by_type, denied = {}, 0
+    for tid, role in pending.items():
+        if outcome.get(tid):
+            by_type[role] = by_type.get(role, 0) + 1
+        else:
+            denied += 1
+    done = sum(by_type.values())
     out = summarize_result(json.dumps(result)) if result is not None else {"parse_error": True}
-    builds = by_type.get("faber", 0)
-    verifies = by_type.get("testarossa", 0)
-    out.update({"dispatches": lead, "nested_dispatches": nested, "by_type": by_type,
-                "reuses": lead - len(by_type),          # dispatches beyond the first of each type
-                "rounds": max(0, builds - 1) + verifies})  # hand-backs: builder re-dispatches + verifier passes
+    out.update({"dispatches": done, "denied_dispatches": denied, "nested_dispatches": nested, "by_type": by_type,
+                # fresh agents opened for a type already used: the opposite of reusing one. The lead
+                # has no way to continue an agent here, so this eval cannot measure reuse itself.
+                "repeat_dispatches": done - len(by_type),
+                "rounds": max(0, by_type.get("faber", 0) - 1) + by_type.get("testarossa", 0)})
     return out
 
 
@@ -469,6 +491,9 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
         (run_dir / "hook-fired").unlink(missing_ok=True)
         if probe.returncode or "additionalContext" not in probe.stdout:
             sys.exit(f"doctrine hook does not work for variant file {vfile}: {redact(probe.stderr)[-200:]}")
+    if args.mode == "lead" and (run_dir / "repo/.claude").exists():
+        sys.exit(f"{run_dir / 'repo/.claude'} exists in the scratch copy of {task['base']}: a project .claude "
+                 "would load settings or agents the lead controls; refusing to run")
     before = world_state()
     cmd = claude_cmd(args, task, vfile, run_dir)
     line = {"mode": args.mode, "task": task["id"], "variant": vname, "repeat": repeat, "model_arg": args.model,
@@ -495,12 +520,16 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     finally:
         STATE["proc"] = None
         cleanup()
+    if args.mode == "lead" and vfile:     # what the guard would have asked, read before the scratch HOME is removed
+        line["guard_would_ask"] = sum(
+            1 for f in (run_dir / "home/.claude/harnessing/agent-dispatch-register").glob("*.jsonl")
+            for l in f.read_text(encoding="utf-8", errors="replace").splitlines() if '"would_ask": true' in l)
     line["seconds"] = round(time.time() - started, 1)
     line["status"] = run_status(line, timed_out, rc)
     if vfile and not (run_dir / "hook-fired").exists() and line["status"] != "timeout":
         line["status"] = "hook_not_fired"            # the doctrine never reached the session: invalid run
-    if world_state() != before:
-        line["status"] = "tamper"
+    if world_state() != before or (args.mode == "lead" and (run_dir / "repo/.claude").exists()):
+        line["status"] = "tamper"       # a .claude the lead wrote could carry project agents or hooks
     try:
         check_ok, detail = checks.CHECKS[task["check"]](run_dir / "repo", run_dir / "base",
                                                         trusted_files(task["fix"]))
@@ -519,24 +548,27 @@ def estimate_run(mode, variant_has_doctrine, model):
     Lead mode scales the pilot mean by LEAD_SIZE_FACTOR (assumption) and adds the cold-cache premium;
     high is HIGH_MARGIN times the expected cost."""
     factor = 1.0 if mode != "lead" else LEAD_SIZE_FACTOR["main" if variant_has_doctrine else "none"]
-    if model and model.split("-")[0].lower() != "sonnet":
+    if model and "sonnet" not in model.lower():
         factor *= OTHER_MODEL_FACTOR
     mid = PILOT_MEAN_USD * factor + COLD_CACHE_EXTRA_USD
     return round(mid, 2), round(mid * HIGH_MARGIN, 2)
 
 
-def next_run_allowed(spent, next_high, max_total):
-    """The hard total: no run is launched when what is already spent (reported costs; a run whose cost
-    is unknown counts at its high estimate) plus the next run's high estimate would exceed the cap."""
-    return max_total is None or spent + next_high <= max_total
+def next_run_allowed(spent, reserve, max_total):
+    """The hard total: no run is launched when what is already spent plus the reserve for the next run
+    would exceed the cap. The reserve is the larger of the run's high estimate and the per-run cap, so
+    a run that spends up to its own cap cannot push the total over (one turn of overshoot past a run's
+    own cap is possible: the client checks the cap between turns)."""
+    return max_total is None or spent + reserve <= max_total
 
 
-def spent_so_far(rows, mode, model):
-    total = 0.0
-    for r in rows:
-        c = r.get("cost_usd")
-        total += c if isinstance(c, (int, float)) else estimate_run(mode, r.get("doctrine_sha") is not None, model)[1]
-    return total
+def spent_so_far(rows, per_run_cap):
+    """Reported costs; a row with no reported cost counts at the per-run cap."""
+    return sum(r["cost_usd"] if isinstance(r.get("cost_usd"), (int, float)) else per_run_cap for r in rows)
+
+
+def run_reserve(mode, has_doctrine, model, per_run_cap):
+    return max(estimate_run(mode, has_doctrine, model)[1], per_run_cap)
 
 
 def table(rows):
@@ -693,7 +725,8 @@ def main():
               f"${args.max_budget_usd}, {args.max_turns} turns, {args.timeout}s.")
         print(f"# ESTIMATE TOTAL: about ${sum(e[0] for e in est):.2f}, high ${sum(e[1] for e in est):.2f}; "
               f"hard ceiling ${n * args.max_budget_usd:.2f} (runs x per-run cap)"
-              + (f"; --max-total-usd {args.max_total_usd} stops launching earlier" if args.max_total_usd is not None else "")
+              + (f"; --max-total-usd {args.max_total_usd} stops launching before a run whose cap would exceed it"
+                 if args.max_total_usd is not None and sum(e[1] for e in est) > args.max_total_usd else "")
               + ". From the pilot's 6 runs scaled by assumed factors: see README.md.")
         return 0
 
@@ -708,14 +741,17 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     results.parent.mkdir(parents=True, exist_ok=True)
     rows = []
+    prior = load_results(results) if results.is_file() else []   # earlier runs count against the total
     with open(results, "a", encoding="utf-8") as fh:
         for t in tasks:
             for vname, vfile in variants.items():
                 for r in range(1, args.repeats + 1):
-                    if not next_run_allowed(spent_so_far(rows, args.mode, args.model),
-                                            estimate_run(args.mode, vfile is not None, args.model)[1], args.max_total_usd):
+                    spent = spent_so_far(prior + rows, args.max_budget_usd)
+                    if not next_run_allowed(spent, run_reserve(args.mode, vfile is not None, args.model,
+                                                               args.max_budget_usd), args.max_total_usd):
                         print(f"STOPPED: --max-total-usd {args.max_total_usd} would be exceeded by the next run "
-                              f"({t['id']} {vname} #{r}); spent so far ${spent_so_far(rows, args.mode, args.model):.2f}",
+                              f"({t['id']} {vname} #{r}, reserved at its cap); spent so far ${spent:.2f}"
+                              f"{' (including earlier runs in the results file)' if prior else ''}",
                               file=sys.stderr)
                         print("\n" + table(rows))
                         return 4
