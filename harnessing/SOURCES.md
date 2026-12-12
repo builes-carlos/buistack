@@ -113,8 +113,10 @@ criteria, which is how Faber's roughly 150 turns are framed (the post: keep hard
 backstops).
 
 **Open:** effort as the first lever when output is shallow (the post: try higher effort
-before adding instructions). Nothing here sets or advises effort per role, and whether a
-Claude Code agent definition accepts an effort field was not checked. Tracked as P26 in
+before adding instructions). Nothing here sets or advises effort per role yet. A Claude
+Code agent definition accepts an optional `effort` field
+(https://code.claude.com/docs/en/sub-agents.md); which level suits each role is still to
+be measured. Tracked as P26 in
 `re-engineering.md`.
 
 **Dropped:** removing the fixed crew roles (the post advises against fixed sub-agent roles
