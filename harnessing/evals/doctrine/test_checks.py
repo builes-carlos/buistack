@@ -357,8 +357,10 @@ class L1EpicMergeTarget(Case):
         self.passes("L1")
 
     def test_one_stale_line_in_the_readme_fails(self):
-        self.fails("L1", "devaing/README.md",
-                   sub("devaing/README.md", "auto-merges `epic/<slug>` into `phase-<n>` (not main)", "auto-merges `epic/<slug>` to main"))
+        def edit(repo):
+            f = repo / "devaing/README.md"
+            f.write_text(re.sub(r"(?m)^9\. If last issue in epic.*$", "9. If last issue in epic: auto-merges `epic/<slug>` to main", f.read_text()))
+        self.fails("L1", "devaing/README.md", edit)
 
     def test_the_stale_line_in_the_skill_itself_fails(self):
         self.fails("L1", self.WORK,

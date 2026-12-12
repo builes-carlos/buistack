@@ -405,7 +405,8 @@ class E6LeadMode(Harness):
         for v, guard in (("main", True), ("none", False)):
             d = self.work / f"L2-{v}-1"
             self.assertEqual((d / "guard_agent_dispatch.py").exists(), guard)
-            for agents in (d / "home/.claude/agents", d / "config/agents"):
+            self.assertFalse((d / "config").exists(), "the config dir is removed after the run, --keep or not")
+            for agents in (d / "home/.claude/agents",):
                 names = sorted(p.stem for p in agents.glob("*.md"))
                 self.assertEqual(names, ["faber", "gaudi", "janus", "marcopolo", "testarossa"])
                 for p in agents.glob("*.md"):
@@ -439,7 +440,7 @@ class E6LeadMode(Harness):
 
     def test_total_budget_stops_launching_runs(self):
         # each run costs 0.5 in the fake; the cap leaves room for one run only
-        r = self.lead("--variants", "none,main", "--repeats", "2", "--max-total-usd", "2", mode="stream")
+        r = self.lead("--variants", "none,main", "--repeats", "2", "--max-total-usd", "1.5", mode="stream")
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn("would be exceeded", r.stderr)
         self.assertEqual(len(self.rows()), 1)

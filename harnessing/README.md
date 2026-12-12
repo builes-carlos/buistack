@@ -223,7 +223,7 @@ harnessing/
   install-contract.md what any module's own install step has to guarantee
   SOURCES.md          where each idea came from, and what was taken or dropped
   doctrine/           the doctrine itself: universal.md, condensed.md
-  evals/doctrine/     the pilot eval of the doctrine: a harness, its checkers and its tests
+  evals/doctrine/     the doctrine evals: eval 1 (one agent) and eval 2 (a lead with the crew, `--mode lead`): harness, checkers, tests
   scripts/            context_weight.py, which measures what a project's instruction files cost
   install.py          idempotent installer, --check mode; the contract's reference
                       implementation
