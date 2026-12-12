@@ -304,7 +304,7 @@ with it. A port held by a process you did not start is not yours to free. Use an
 port or say so.
 
 **The first tool call is the payload.** No existence checks against a path you already
-know.
+know. A rejected call is information, not a reason to abort the task.
 
 ## Where things get written
 

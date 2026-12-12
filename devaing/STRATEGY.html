@@ -418,7 +418,7 @@
         <span class="text-green-400 text-xl mt-0.5">✓</span>
         <div>
           <p class="font-semibold text-white">Fresh sub-agent per issue</p>
-          <p class="text-gray-400 text-sm">Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md plus the full issue body. Sub-agents run at 0-30% context fill on every issue regardless of how long the phase has been running. Context rot eliminated structurally, not by discipline.</p>
+          <p class="text-gray-400 text-sm">Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md plus the full issue body. Each sub-agent starts its issue with a fresh window, however long the phase has been running, so it works in the low band of the 30/50/70 heuristic (a practitioner figure, not a measurement). Context rot is handled structurally, not by discipline.</p>
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-4">
@@ -860,7 +860,7 @@
           <div class="mt-2 space-y-2">
             <div class="bg-indigo-950/50 border border-indigo-800/50 rounded p-3 text-xs">
               <p class="font-medium text-indigo-300 mb-1">Clean context window per issue</p>
-              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. Sub-agent runs at 0-30% context fill regardless of how long the phase has been running.</p>
+              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. Each sub-agent starts with a fresh window, however long the phase has been running.</p>
             </div>
             <div class="bg-gray-800 rounded p-3 text-xs text-gray-400">Sub-agent commits to <code class="text-indigo-400">epic/&lt;slug&gt;</code>, reports back to orchestrator.</div>
           </div>

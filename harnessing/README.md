@@ -98,8 +98,8 @@ measured rather than estimated.
 **The standing cost is about 950 words with harnessing alone and about 1,750 with all
 three installed.** The ceiling, if an agent reads every pointer, is around 5,800 with
 harnessing alone and around 6,600 with all three. These sums come from what the gate
-prints: condensed 796, harnessing's skills 151, every announced skill across the
-surfaces 952, `universal.md` 3,188, `devaing/DOCTRINE.md` 1,692.
+prints: condensed 798, harnessing's skills 151, every announced skill across the
+surfaces 952, `universal.md` 3,200, `devaing/DOCTRINE.md` 1,692.
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
