@@ -43,9 +43,9 @@ Three things prevent context rot:
 | `/devaing-director` | Every session | Project state + health audit + next step recommendation. Type `y` to execute the recommended skill. Full workflow navigable from a single command. |
 | `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, seeds infrastructure. Kicks off Phase 1 via discovery interview. |
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
-| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, optional adversarial review. Auto-merges epic to main on last issue. |
-| `/devaing-phase-revise` | During implementation | Adjust scope, prototype, or business logic. Add a net-new feature area mid-phase. |
-| `/devaing-ship` | Phase complete or hotfix ready | Deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. |
+| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
+| `/devaing-phase-revise` | During implementation, or after the phase completes and before it ships | Adjust scope, prototype, or business logic. Add a net-new feature area. Reopens a Complete phase that has not shipped. After a ship, additions go Direct (`/devaing-work`) or into a new phase. |
+| `/devaing-ship` | Phase complete, or hotfix / Direct work ready | Merge `phase-<n>` to main (phase complete only), then deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. A hotfix or Direct ship works with no phase, or while a phase is In Progress, and does not merge the unfinished phase. |
 | `/devaing-bug "..."` | When something breaks | Bug description → structured GitHub issue with diagnosis and regression test criteria. |
 | `/devaing-help` | When disoriented | Framework reference: all 8 skills, typical flow, where to learn more. |
 
@@ -87,12 +87,12 @@ Per issue:
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
 3. Spawns a **fresh sub-agent** with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
-5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked)
+5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked). Fix loops share a cap of two fix rounds per issue in total, then the person decides (fix by hand, known limitation, revert)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
-7. Adversarial review: enabled by default on the last issue in an epic — reviews the full epic diff, constructs failure scenarios
+7. Adversarial review: runs automatically, without asking, when the issue being closed is the last open one in the epic; skipped otherwise. Reviews the full epic diff (`origin/phase-<n>...epic/<slug>` (three-dot, after a fetch)), constructs failure scenarios
 8. Updates CONTEXT.md, closes issue, moves Project card to Done
-9. If last issue in epic: auto-merges `epic/<slug>` to main, deletes branch
-10. If last issue in phase: compresses phase notes in CONTEXT.md
+9. If last issue in epic: auto-merges `epic/<slug>` into `phase-<n>` (not main), deletes branch. `phase-<n>` reaches main only when `/devaing-ship` merges it
+10. If last issue in phase: sets the phase Status to Complete in CONTEXT.md. QA on `phase-<n>`; `/devaing-ship` merges it to main
 
 ### Deploy
 
@@ -102,7 +102,7 @@ Per issue:
 
 Reads last ship tag (`git tag --list "ship/*"`). First deploy: provisions prod, runs migrations + seeds, sets env vars. Incremental: diffs from last tag — code only = quick deploy; migrations or seeds or env var changes = full ordered checklist with DB snapshot first.
 
-Tags the release (`ship/phase-1`), archives the phase to CONTEXT_ARCHIVE.md.
+Tags the release (`ship/phase-1`, or `ship/hotfix-<date>` for a hotfix or Direct ship), archives a shipped phase to CONTEXT_ARCHIVE.md.
 
 ### Navigate without remembering commands
 
@@ -124,7 +124,7 @@ Three skills move phase state. The other five operate within it.
 | setup-interrupted | `devaing-phase-def` interrupted before prototype | ✓ resumes at prototype step | ✗ no issues yet |
 | prototype-pending | `devaing-phase-def` complete, prototype awaiting approval | ✓ resumes review loop | ✗ no issues yet |
 | implementing | `devaing-phase-def` generates issues and closes | ✗ definition closed | ✓ opens |
-| phase-complete | `devaing-work` closes last issue in phase | ✗ | ✓ add something before ship |
+| phase-complete | `devaing-work` closes last issue in phase | ✗ | ✓ add something before ship (reopens the phase; after ship it is archived and additions go Direct or a new phase) |
 
 `/devaing-phase-def` is available while no issues exist. The moment it generates issues, it closes — and `/devaing-phase-revise` opens. They never overlap.
 
@@ -136,7 +136,7 @@ Three skills move phase state. The other five operate within it.
 
 Each GitHub milestone maps to a `epic/<slug>` branch. The first developer to claim an issue in the milestone becomes the owner — enforced via GitHub issue assignment. One person per epic eliminates merge conflicts within the epic while parallel work happens across epics (Dev A on `epic/auth`, Dev B on `epic/billing`).
 
-Branch lifecycle: created lazily on first issue claim. Auto-merged to main when the last issue closes. Deleted after merge.
+Branch lifecycle: created lazily on first issue claim. Auto-merged into the phase branch `phase-<n>` when the last issue closes (main only receives the phase later, at `/devaing-ship`). Deleted after merge.
 
 ### Self-verification + adversarial review
 
@@ -144,7 +144,7 @@ After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
 2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
-3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. On failure: fix now (new sub-agent), document in Known limitations, or revert.
+3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (new sub-agent) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.
 

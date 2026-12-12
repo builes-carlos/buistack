@@ -278,7 +278,7 @@ a verifier told where to look finds only there.
 person up front is the level of risk.
 
 **When an agent is killed, the lead writes the handoff.** Ten lines with what the next
-one needs to know.
+one needs to know. Nobody is left to rediscover the repository.
 
 ## Context
 
@@ -309,7 +309,8 @@ know. A rejected call is information, not a reason to abort the task.
 
 ## Where things get written
 
-**A finding gets written when it appears, not when the session closes.**
+**A finding gets written when it appears, not when the session closes.** What only
+exists in a transcript dies with it.
 
 **An agent's private memory is not a knowledge store.** It is indexed by the literal
 path the session was opened in and does not cascade, so renaming a folder orphans it
@@ -328,7 +329,7 @@ sequence gets flattened into the rule in force. History lives in the history.
 
 **Admission filter for a finding.** It enters only if all three hold: it is not
 discoverable by reading the source, it generalizes beyond one component, and the obvious
-approach is wrong.
+approach is wrong. A store that accepts everything is a store nobody reads.
 
 **What a verifier discovers, the verifier does not write.** It reports. Whoever
 orchestrates decides whether it generalizes into doctrine, and into which layer.

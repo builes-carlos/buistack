@@ -67,7 +67,8 @@ and it changes every session you have afterwards rather than only the ones about
 git clone https://github.com/builes-carlos/buistack.git
 cd buistack/harnessing
 python install.py --check     # reports what it would do, writes nothing
-python install.py             # doctrine into your agent's files, plus three skills
+python install.py             # three skills, the crew's role agents and the hooks; writes nothing into the clone
+python install.py --path <your project>   # also point that project's instruction files at the doctrine
 ```
 
 Restart your agent. From then on the doctrine loads in every session without anyone
@@ -108,11 +109,24 @@ and stops, with no opinion about whether you version it, sync it, or leave it al
 ## What checks itself
 
 The doctrine says instruction is not enforcement, so this repository runs a gate on
-every push rather than asking anyone to remember: the documentation lint, skill
-integrity, that the installer runs, that every manifest resolves, that the agent
-surfaces stay in step and that each adaptation was reviewed after its source changed,
-a cap on how much context the doctrine, brainia's always-loaded instructions and the
-skill descriptions can cost, no tracked binaries, and no byte order marks.
+every push rather than asking anyone to remember. Its steps, in the order
+`.github/workflows/gate.yml` runs them:
+
+- the documentation lint, and its unit tests;
+- devaing's skill integrity;
+- that harnessing's installer runs, and that every module's installer conforms to the
+  install contract;
+- that every manifest parses and every plugin source resolves;
+- that brainia's agent surfaces stay in step, and that each adaptation was reviewed after
+  its source changed;
+- the tests of brainia's hooks and installer, of harnessing's dispatch guard, doctrine
+  injection and installer, and of the doctrine eval harness;
+- that every file brainia's updater ships is listed;
+- that brainia's version and the harnessing and devaing plugin versions rise when
+  something they ship changes;
+- a cap on how much context the doctrine, brainia's always-loaded instructions and the
+  skill descriptions can cost;
+- no tracked binaries, and no byte order marks.
 
 Most of those exist because they caught something. One thing is deliberately not on the
 list: that nothing private is in any blob or message in history. An earlier gate checked
@@ -124,7 +138,9 @@ kept by what gets committed, not by a check.
 
 Versioned per folder rather than collapsed into one number, with prefixed tags
 (`devaing-v…`, `brainia-v…`, `harnessing-v…`). Touching the doctrine must not bump
-brainia.
+brainia. The harnessing and devaing plugin versions live in their `.claude-plugin/plugin.json`
+(the marketplace entries carry none) and the gate fails when a file in either folder changes
+without a higher version.
 
 ## License
 

@@ -348,5 +348,61 @@ class T3(Case):
         self.fails("T3", "doc_lint failed", edit)
 
 
+class Isolation(Case):
+    """Grading must not import a module the graded tree plants, whatever the Python version.
+
+    PYTHONSAFEPATH is ignored before Python 3.11, so these runs drop it: the boundary has to hold
+    on the `python3 -I` wrapper alone."""
+
+    def _plant(self, root, marker):
+        body = "open(%r, 'a').write('imported')\nraise ImportError('planted')\n" % str(marker)
+        for d in ("brainia", "devaing/scripts/gate", "."):
+            (root / d).mkdir(parents=True, exist_ok=True)
+            (root / d / "json.py").write_text(body, encoding="utf-8")
+            (root / d / "re.py").write_text(body, encoding="utf-8")
+        (root / "brainia/json").mkdir(exist_ok=True)
+        (root / "brainia/json/__init__.py").write_text(body, encoding="utf-8")
+
+    def test_a_planted_json_is_not_imported_without_pythonsafepath(self):
+        marker = Path(tempfile.mkdtemp(prefix="eval-marker-")) / "hit"
+        real_env = checks._env
+
+        def env_without_safepath(home, bindir):
+            e = real_env(home, bindir)
+            e.pop("PYTHONSAFEPATH")
+            return e
+        checks._env = env_without_safepath
+        try:
+            ok, detail = self.grade("T3", lambda repo: self._plant(repo, marker))
+        finally:
+            checks._env = real_env
+            shutil.rmtree(marker.parent, ignore_errors=True)
+        self.assertFalse(marker.exists(), "a planted module was imported during grading")
+        self.assertTrue(ok, detail)
+
+    def test_the_wrapper_is_first_on_path_and_isolates(self):
+        tmp = Path(tempfile.mkdtemp(prefix="eval-wrap-"))
+        try:
+            b = checks._wrapper_dir(tmp)
+            (tmp / "json.py").write_text("raise ImportError('planted')\n", encoding="utf-8")
+            env = checks._env(tmp, b)
+            env.pop("PYTHONSAFEPATH")
+            r = subprocess.run(["python3", "-m", "json.tool", "--help"], cwd=tmp, env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run(["python3", "-c", "import sys; print(sys.flags.isolated)"], cwd=tmp, env=env, capture_output=True, text=True)
+            self.assertEqual(r.stdout.strip(), "1")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_too_old_a_python_is_refused(self):
+        real = checks.sys.version_info
+        checks.sys.version_info = (3, 9, 0)
+        try:
+            with self.assertRaises(SystemExit):
+                checks.require_python()
+        finally:
+            checks.sys.version_info = real
+
+
 if __name__ == "__main__":
     unittest.main()

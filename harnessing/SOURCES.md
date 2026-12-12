@@ -107,7 +107,7 @@ the post measured a specialist for fact-finding lookups). A dispatch that carrie
 the reason and what done means, not the route (the post: goal, reasons and completion
 criteria, no prescribed steps unless order or completeness matters). Checks on finished
 work against criteria, and in `devaing-work` against the diff and not the sub-agent's
-report. A cap on retries: two rounds on one finding, then the person decides (the post:
+report. A cap on retries: two fix rounds per issue in total, across every fix loop, then the person decides (the post:
 send specific failures back and limit retries). Hard limits as backstops and not as
 criteria, which is how Faber's roughly 150 turns are framed (the post: keep hard limits as
 backstops).

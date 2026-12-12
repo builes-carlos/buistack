@@ -43,8 +43,14 @@ itself.
 git clone https://github.com/builes-carlos/buistack.git
 cd buistack/harnessing
 python install.py --check     # see what's missing, writes nothing
-python install.py             # bootstrap: skills + doctrine pointer + hooks
+python install.py             # bootstrap: skills, role agents and hooks (the clone stays clean)
+python install.py --path <your project>   # also write the doctrine pointer into that project
 ```
+
+The doctrine pointer is written at the directory you name with `--path` (or at the current
+directory), never inside this folder: from a fresh clone, `python install.py` writes nothing
+into the clone itself, and reports that it skipped the pointer there. A file that already has
+a hand-written `## harnessing doctrine` section without the markers is left as it is.
 
 Bare `install.py` is the idempotent primitive: it detects which agents are on
 the machine (`~/.claude`, `~/.codex`, `~/.gemini`) and writes only to those,
@@ -91,28 +97,31 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~150 harnessing alone, ~720 with the skills of all three modules, ~950 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| Every installed skill's name and description | ~150 harnessing alone, ~740 with the skills of all three modules, ~970 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,200 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
-**The standing cost is about 950 words with harnessing alone and about 1,750 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 5,800 with
-harnessing alone and around 6,600 with all three. These sums come from what the gate
+**The standing cost is about 950 words with harnessing alone and about 1,800 with all
+three installed.** The ceiling, if an agent reads every pointer, is around 4,200 with
+harnessing alone and around 6,700 with all three. These sums come from what the gate
 prints: condensed 798, harnessing's skills 151, every announced skill across the
-surfaces 952, `universal.md` 3,184, `devaing/DOCTRINE.md` 1,692.
+surfaces 974, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
+798 + 151 + 3,210 = 4,159. All three: 798 + 974 + 3,210 + 1,739 = 6,721. (Standing:
+798 + 151 = 949, and 798 + 974 = 1,772.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
 they are the routing surface, they are always resident, and they grow every time a
 skill is added.
 
-devaing pays the most there, roughly 46 words per skill against brainia's 16. Whether
+devaing pays the most there, roughly 49 words per skill against brainia's 17. Whether
 that is waste or the minimum a router needs is not obvious, since a description too
 thin means the skill never fires, so it is measured and left alone rather than trimmed
 on instinct.
 
-Counting the whole repository gives roughly 108,000 words, which is the wrong number:
-most of it is skill bodies, and a body only enters a window when its skill fires.
+Counting the whole repository (`git ls-files '*.md' | xargs cat | wc -w`) gives a six-digit
+figure that only grows, which is the wrong number: most of it is documentation, plans and
+skill bodies, and a body only enters a window when its skill fires.
 
 Every row above has a cap enforced in CI: one per doctrine file, and one on the total
 words announced by every installed skill across all five surfaces, front packs
@@ -120,7 +129,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 952 words against a cap of 1,000. That is 48
+The announced budget currently sits at 974 words against a cap of 1,000. That is 26
 words of headroom on purpose: adding a skill to the stack should require a decision
 about what it costs everyone, not just the person adding it.
 
@@ -212,7 +221,10 @@ recommended answer, until the domain's terms and decisions are settled.
 harnessing/
   README.md          this file
   install-contract.md what any module's own install step has to guarantee
-  doctrine/           the doctrine itself: universal.md, condensed.md, SOURCES.md
+  SOURCES.md          where each idea came from, and what was taken or dropped
+  doctrine/           the doctrine itself: universal.md, condensed.md
+  evals/doctrine/     the pilot eval of the doctrine: a harness, its checkers and its tests
+  scripts/            context_weight.py, which measures what a project's instruction files cost
   install.py          idempotent installer, --check mode; the contract's reference
                       implementation
   hooks/              two hook scripts installed into ~/.claude/hooks/: SessionStart
@@ -220,9 +232,11 @@ harnessing/
                       registrations and skill links every session -- reports,
                       but never fixes, a stale doctrine pointer block, since
                       only a person knows which directory it belongs at) and
-                      PreToolUse on the Agent tool (denies a
-                      Faber/MarcoPolo/Testarossa/Janus dispatch that leaves the model
-                      to inheritance, asks before a same-session role repeat)
+                      PreToolUse on the Agent tool (denies every dispatch whose
+                      model is not determined, whatever its type: no `model`
+                      argument, or `inherit`, and no model in the agent type's
+                      own definition, where a model set counts; asks before a
+                      same-session role repeat)
   agents/             the five crew roles as agent types, copied into
                       ~/.claude/agents/. The role stops being a string inside a
                       prompt: the model comes from the definition, and usage is

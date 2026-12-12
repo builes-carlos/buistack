@@ -35,9 +35,12 @@ Four independent operations, each safe to re-run:
                         session, regardless of which directory the agent was
                         opened in. A PreToolUse hook matching the Agent tool
                         enforces the two dispatch rules doctrine text alone
-                        wasn't enough for: it denies an Agent call for Faber,
-                        MarcoPolo, Testarossa or Janus that omits an explicit working
-                        model, and it asks (rather than silently allowing or
+                        wasn't enough for: it denies every Agent call whose model
+                        is not determined (no `model` argument, or `inherit`, and
+                        no model in the agent type's own definition; a model set
+                        in the definition counts; `fork` is exempt), with a
+                        role-specific reason for Faber, MarcoPolo, Testarossa and
+                        Janus, and it asks (rather than silently allowing or
                         blocking) when a role already dispatched this session is
                         dispatched again.
 
@@ -45,8 +48,12 @@ Stdlib only. Runs on Windows and Linux.
 
 Usage:
   python install.py --check              # report only, write nothing, exit 1 if incomplete
-  python install.py                      # run all three operations at cwd
+  python install.py                      # run all operations; the doctrine pointer goes at cwd
   python install.py --path <dir>         # write the doctrine pointer at <dir> instead of cwd
+
+The pointer is for a project. At or under this source tree (the folder holding this
+file) it is never written, so the documented bootstrap from a fresh clone leaves the
+clone clean; run it with --path <your project> to point a project at the doctrine.
   python install.py --skip-skills
   python install.py --skip-agents
   python install.py --skip-doctrine
@@ -77,6 +84,7 @@ HOOKS_SRC_DIR = HERE / "hooks"
 
 MARKER_START = "<!-- harnessing:start -->"
 MARKER_END = "<!-- harnessing:end -->"
+DOCTRINE_HEADING = "## harnessing doctrine"
 
 # agent key -> (home marker dir, file this agent reads natively)
 AGENT_FILES = {
@@ -200,6 +208,29 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
                            f"{UNIVERSAL_DOCTRINE} does not exist, nothing to point to"))
         return steps
 
+    # The pointer is for a project that wants the doctrine. Written into this source tree it
+    # would dirty a clone that the documented install is meant to leave clean (and the plugin
+    # source is this folder), so a target at or under it is skipped, never written.
+    # The buistack clone root (the folder holding .claude-plugin/marketplace.json next to this
+    # module) is source too: `python harnessing/install.py` run from there must not write either.
+    resolved = target_dir.resolve()
+    clone_root = HERE.resolve().parent
+    in_source = resolved == clone_root and (clone_root / ".claude-plugin" / "marketplace.json").is_file()
+    try:
+        resolved.relative_to(HERE.resolve())
+        in_source = True
+    except ValueError:
+        pass
+    if in_source:
+        steps.append(Step("doctrine pointer", "ok",
+                           "target is the buistack source tree itself; the doctrine lives here, "
+                           "nothing written. Pass --path <your project> to point a project at it"))
+        return steps
+    if not resolved.is_dir():
+        steps.append(Step("doctrine pointer", "missing",
+                           f"--path {target_dir} is not an existing directory, nothing written"))
+        return steps
+
     block = doctrine_pointer_block(target_dir)
     for agent, present in agents.items():
         if not present:
@@ -207,6 +238,12 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
         filename = AGENT_FILES[agent]
         path = target_dir / filename
         existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+
+        if MARKER_START not in existing and DOCTRINE_HEADING in existing:
+            # A hand-written section with the same heading and no markers: appending the marked
+            # block would duplicate the rule in one file, so leave the file alone.
+            steps.append(Step(filename, "ok", "has a '## harnessing doctrine' section without markers; not touched"))
+            continue
 
         if MARKER_START not in existing:
             inherited = inherits_block(target_dir, filename)

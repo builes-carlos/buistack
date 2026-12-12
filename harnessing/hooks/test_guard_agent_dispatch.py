@@ -11,8 +11,10 @@ each piece was added, run directly:
   python harnessing/hooks/test_guard_agent_dispatch.py
 
 Every test that touches "the machine" points HOME/USERPROFILE (or Path.home()
-via mock) at a temporary directory first. Nothing here ever writes to the real
-~/.claude.
+via mock) at a temporary directory first, and run_hook() gives the hook a temporary
+HOME holding the repo's own role definitions (harnessing/agents/*.md). Nothing here
+reads or writes the real ~/.claude, so the suite passes on a machine with no agents
+installed.
 """
 import contextlib
 import json
@@ -36,6 +38,29 @@ import install as harnessing_install  # noqa: E402
 INJECT_DOCTRINE = HOOK_DIR / "inject_doctrine.py"
 CONDENSED = HARNESSING_DIR / "doctrine" / "condensed.md"
 INSTALL_PY = HARNESSING_DIR / "install.py"
+
+
+_SAVED_HOME = {}
+_MODULE_HOME = []
+
+
+def setUpModule():
+    """In-process tests (Path.home() in guard.declared_model) get an empty HOME too."""
+    home = tempfile.mkdtemp(prefix="guard-module-home-")
+    _MODULE_HOME.append(home)
+    for k in ("HOME", "USERPROFILE"):
+        _SAVED_HOME[k] = os.environ.get(k)
+        os.environ[k] = home
+
+
+def tearDownModule():
+    for k, v in _SAVED_HOME.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    for h in _MODULE_HOME:
+        shutil.rmtree(h, ignore_errors=True)
 
 
 def agent_input(session_id="sess-1", description="Faber: issue 98 distributors",
@@ -88,10 +113,22 @@ from pathlib import Path
 guard.REGISTER_DIR = Path({str(register_dir)!r})
 sys.exit(guard.main())
 """
-    return subprocess.run(
-        [sys.executable, "-c", wrapper],
-        input=stdin_text, capture_output=True, text=True,
-    )
+    # A hermetic HOME holding the repo's own role definitions: declared_model() reads
+    # ~/.claude/agents, so a test must not depend on what the machine running it has installed.
+    home = Path(tempfile.mkdtemp(prefix="guard-home-"))
+    try:
+        agents = home / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        for f in (HARNESSING_DIR / "agents").glob("*.md"):
+            shutil.copy(f, agents / f.name)
+        env = {k: v for k, v in os.environ.items() if k not in ("HOME", "USERPROFILE")}
+        env["HOME"] = env["USERPROFILE"] = str(home)
+        return subprocess.run(
+            [sys.executable, "-c", wrapper],
+            input=stdin_text, capture_output=True, text=True, env=env,
+        )
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
 
 
 class TestRoleExtraction(unittest.TestCase):
@@ -581,13 +618,17 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         self.env = dict(os.environ)
         self.env["HOME"] = str(self.fake_home)
         self.env["USERPROFILE"] = str(self.fake_home)
+        # The doctrine pointer goes to a throwaway project, never to the cwd the suite
+        # happens to run from (that was harnessing/ or harnessing/hooks/, tracked files).
+        self.project = Path(tempfile.mkdtemp(prefix="fakeproject_link_"))
 
     def tearDown(self):
         shutil.rmtree(self.fake_home, ignore_errors=True)
+        shutil.rmtree(self.project, ignore_errors=True)
 
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(INSTALL_PY), *args], env=self.env,
-                               capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(self.project), *args],
+                               env=self.env, cwd=str(self.project), capture_output=True, text=True)
 
     def test_fresh_install_produces_links_not_copies(self):
         r = self._run()
@@ -626,7 +667,38 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         # TestSkillLinking -- forcing "dangling" here would mean deleting a real
         # skill directory out of this checkout, which is not a trade worth making
         # just to repeat coverage this suite already has. Nothing above touched
-        # anything outside self.fake_home, which tearDown removes wholesale.
+        # anything outside self.fake_home and self.project, which tearDown removes.
+
+    def test_the_source_tree_is_never_written_to(self):
+        """Pointed at the harnessing source tree (the documented bootstrap's cwd), the
+        installer writes no doctrine pointer there, and --check does not ask for one."""
+        before = sorted(p.name for p in HARNESSING_DIR.iterdir())
+        for target in (HARNESSING_DIR, HOOK_DIR, HARNESSING_DIR.parent):
+            r = subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(target), "--skip-skills",
+                                 "--skip-agents", "--skip-hook"], env=self.env, cwd=str(target),
+                                capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("buistack source tree itself", r.stdout)
+        self.assertEqual(before, sorted(p.name for p in HARNESSING_DIR.iterdir()))
+        self.assertFalse((HOOK_DIR / "CLAUDE.md").exists())
+        for name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md"):
+            self.assertFalse((HARNESSING_DIR.parent / name).exists(), name)
+        self.assertNotIn("harnessing:start", (HARNESSING_DIR / "CLAUDE.md").read_text(encoding="utf-8"))
+
+    def test_a_missing_path_is_reported_not_raised(self):
+        missing = self.project / "does-not-exist"
+        r = self._run("--path", str(missing), "--skip-skills", "--skip-agents", "--skip-hook")
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("not an existing directory", r.stdout)
+        self.assertFalse(missing.exists())
+
+    def test_an_unmarked_doctrine_section_is_not_duplicated(self):
+        (self.project / "CLAUDE.md").write_text("# mine\n\n## harnessing doctrine\n\nhand written\n", encoding="utf-8")
+        before = (self.project / "CLAUDE.md").read_text(encoding="utf-8")
+        r = self._run("--skip-skills", "--skip-agents", "--skip-hook")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(before, (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertIn("without markers", r.stdout)
 
 
 class TestRoleAgentsInstall(unittest.TestCase):

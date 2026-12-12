@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2   # the version bump check diffs a PR's merge commit against its first parent
+          fetch-depth: 0   # full history: the eval harness tests check out the pilot tasks' commits (git archive); the version bump check diffs a PR's merge commit against its first parent
 
       - uses: actions/setup-python@v5
         with:
@@ -106,6 +106,25 @@ jobs:
         working-directory: brainia
         run: python -m unittest discover -s hooks
 
+      - name: harnessing hook and installer tests
+        # The dispatch guard refuses a dispatch whose model is not determined, and the installer links skills
+        # and writes hooks into a user's ~/.claude. The suite runs the hook under a temporary
+        # HOME holding the repo's own role definitions, so it never reads or writes a real
+        # home and passes on a runner with no agents installed. It covers the doctrine-injection
+        # hook and the installer too, which writes its pointer only into a temporary project,
+        # never into the checkout. Only brainia/global-hooks has no tests: see CONTEXT.md.
+        working-directory: harnessing
+        run: python -m unittest discover -s hooks -p "test_*.py"
+
+      - name: Doctrine eval harness tests
+        # The harness that will grade doctrine changes is code like any other, and nobody
+        # ran its tests. They use a stub `claude` (no model, no network) and check out the
+        # task commits from history, hence the full checkout above. They cover the
+        # checkers (each condition fails on a hand-made wrong edit), the confinement flags,
+        # the credential handling and the grading boundary (a planted json.py is not imported).
+        working-directory: harnessing/evals/doctrine
+        run: python -m unittest test_checks test_run
+
       - name: brainia FRAMEWORK_FILES matches the tracked files
         # brainia-update.sh delivers only what FRAMEWORK_FILES names, and the version
         # check above reads the same list, so a framework file missing from it reaches no
@@ -114,14 +133,19 @@ jobs:
         # listed nor in the documented exclusions inside the script.
         run: python brainia/scripts/check_framework_files.py
 
-      - name: brainia version moves when a shipped file changes
+      - name: brainia and plugin versions move when a shipped file changes
         # BRAINIA-VERSION is how an instance tells releases apart, and the update-brainia
         # skill before 5.4.1 stopped when versions matched: instances still carrying it
         # skip an unbumped change. It happened once (the 5.4.0 context cut sat at 5.3.0). On a PR the
         # checkout is the merge commit, so its first parent is the base the PR actually
-        # merges into, even after main moved. On a push the base is the previous tip,
-        # fetched alone because the checkout is shallow; if it is gone (a force-push), the
-        # check says so and skips instead of failing on a git error.
+        # merges into, even after main moved. On a push the base is the previous tip. The
+        # checkout is full (fetch-depth 0), so the tip is normally already there and is not
+        # fetched: a `--depth=1` fetch would turn the clone shallow and cut history that later
+        # steps may read. Only a tip the clone lacks is fetched, alone; if it is gone (a
+        # force-push), the check says so and skips instead of failing on a git error.
+        # The same base feeds the plugin check below: harnessing and devaing are plugins
+        # whose source is the whole module folder, and their plugin.json version has to rise
+        # when anything in the folder changes (scripts/check_plugin_version_bump.py).
         if: github.event_name != 'workflow_dispatch'
         env:
           EVENT: ${{ github.event_name }}
@@ -132,13 +156,14 @@ jobs:
           else
             BASE="$BEFORE"
             if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
-              git fetch --no-tags --depth=1 origin "$BASE" || {
+              git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || {
                 echo "previous tip $BASE cannot be fetched (force-push?); version bump check skipped"
                 BASE=""
               }
             fi
           fi
           python brainia/scripts/check_version_bump.py "$BASE"
+          python scripts/check_plugin_version_bump.py "$BASE"
 
       - name: Context footprint stays honest
         # A framework about the economy of context has to account for its own. These are
@@ -149,7 +174,7 @@ jobs:
           import pathlib, sys
           import glob, re
           limits = {"harnessing/doctrine/condensed.md": 800,
-                    "harnessing/doctrine/universal.md": 3200,
+                    "harnessing/doctrine/universal.md": 3300,
                     "devaing/DOCTRINE.md": 2000}
           bad = []
           for f, cap in limits.items():

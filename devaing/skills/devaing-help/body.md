@@ -48,9 +48,9 @@ process (too slow for early-stage). Built for Claude Code.
                           new area not in the current plan.       when plans change.
 
   /devaing-work           Implement the next GitHub issue via     After phase-def
-                          sub-agent. Self-verifies AC, optional   generates issues.
-                          adversarial review, auto-merges epic    One call per issue
-                          when milestone closes.                  (or Cascade mode).
+                          sub-agent. Self-verifies AC, runs an    generates issues.
+                          adversarial review on the last          One call per issue
+                          issue, auto-merges epic to phase.       (or Cascade mode).
 
   /devaing-ship           Deploy to prod: detect changes since   When a phase or
                           last tag, run migrations/seeds,         hotfix is ready
@@ -76,7 +76,7 @@ process (too slow for early-stage). Built for Claude Code.
        ↓
   /devaing-work #N  (×N)     ← one per issue until epic done
        ↓
-  /devaing-ship              ← when phase is complete
+  /devaing-ship              ← when phase is complete (merges phase-<n> to main), or for a hotfix
        ↓
   /devaing-phase-def         ← start next phase
 

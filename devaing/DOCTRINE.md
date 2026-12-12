@@ -112,10 +112,13 @@ commit as the code.** Not in a follow-up.
 report says what it meant to do. The acceptance criterion is confirmed on the diff or in
 the running app, and reading the report and agreeing with it is paraphrase.
 
-**Two rounds on one finding, then the person.** A specific failure goes back to the
-builder with the case that failed. If the same finding is still open after the second
-round, the lead takes the fork to the person: fix now, record it as a known limitation,
-or revert. A third round usually means the fix is not the problem.
+**Two rounds, then the person.** A specific failure goes back to the builder with the
+case that failed. The cap is two fix rounds per issue in total, counted across every fix
+loop, so a fix that only trades one failure for another still spends a round. When the
+second round leaves something open, the lead takes the fork to the person: fix it by
+hand, record it as a known limitation, or revert. A known risk in what the change touches
+(a HIGH finding) cannot be recorded as a limitation, only fixed or reverted, as below. A
+third round usually means the fix is not the problem.
 
 **A test has to die with the mutant.** Break by hand the thing it claims to protect,
 confirm the test fails, put it back. A test that passes against broken code is worse

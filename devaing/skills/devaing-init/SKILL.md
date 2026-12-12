@@ -1,6 +1,6 @@
 ---
 name: devaing-init
-description: Initialize a new devaing project OR show current status if already initialized. Reads CONTEXT.md first to detect existing setup before doing anything else. Use when starting a new project or re-running setup. Invoked with /devaing-init <project-name> or /devaing-init (uses current folder name).
+description: Initialize a new devaing project OR show current status if already initialized. Reads CONTEXT.md first to detect existing setup before doing anything else. Use when starting a new project or re-running setup. Invoked with /devaing-init and a project name, or /devaing-init alone (uses current folder name).
 ---
 
 # devaing-init

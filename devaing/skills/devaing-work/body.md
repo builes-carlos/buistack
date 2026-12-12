@@ -153,6 +153,10 @@ REMOTE=$(git ls-remote --heads origin epic/<slug>)
 
 ## Step 2 — Implement via sub-agent
 
+Before spawning the sub-agent, record the base of this issue and keep it in a file so later steps can re-read it even if they run in a separate shell: `ISSUE_BASE=$(git rev-parse HEAD); echo "$ISSUE_BASE" > .git/devaing-issue-base-<N>`. If `$ISSUE_BASE` is unset later, re-read it with `ISSUE_BASE=$(cat .git/devaing-issue-base-<N>)`, or re-derive it as the parent of the issue's first commit (`git rev-parse <first-commit>^`, the first commit being the one whose message ends `(closes #<N>)`). Every Revert below resets to `ISSUE_BASE`, the commit before the issue's first commit, however many fix commits came after it. Every per-issue diff below is `git diff $ISSUE_BASE..HEAD`.
+
+**Fix-round cap (one rule for all of Step 3):** an issue gets two fix rounds in total, counted across every fix loop in Step 3 (tests, acceptance criteria, data integrity and adversarial findings). A fix that trades one failure for another still uses a round. After the second round there is no third: stop and the person decides. For a test failure or an unmet criterion the person chooses fix by hand, Document, or Revert. For a HIGH finding the person chooses fix by hand or Revert, never Document. MEDIUM/LOW findings may be documented.
+
 Check for prototype and design system:
 
 ```bash
@@ -214,13 +218,13 @@ If a test command is detected, run it. If exit code ≠ 0:
 Options:
   1. Fix now    — spawn sub-agent to fix the failures
   2. Document   — add to CONTEXT.md Known limitations and continue
-  3. Revert     — git reset --hard HEAD~1 (discards the commit)
+  3. Revert     — git reset --hard $ISSUE_BASE (discards all of this issue's commits)
 ```
 
 Wait for response.
-- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. Repeat up to 2 times.
+- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. This uses one of the issue's two fix rounds (see the cap above); when both are used and it still fails, stop and give the person the fork instead of a third round.
 - "Document": continue — the failure will go into Known limitations below.
-- "Revert": run `git reset --hard HEAD~1`. Stop and return to issue selection.
+- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Stop and return to issue selection.
 
 **AC validation:** read the issue body with `gh issue view <N>`. Extract all `- [ ]` lines from `## Acceptance criteria`.
 
@@ -240,18 +244,18 @@ If there are criteria: check each one against the diff, not against the report. 
     [?] <AC unchecked 1>
     ...
   ```
-  Offer Fix now / Document / Revert (same flow as test failure above).
+  Offer Fix now / Document / Revert (same flow as test failure above, same issue-wide cap of two fix rounds in total; Revert resets to `$ISSUE_BASE`).
 
 **Data integrity check (conditional):**
 
 ```bash
-MIGRATION_FILES=$(git diff HEAD~1..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)" | wc -l)
+MIGRATION_FILES=$(git diff $ISSUE_BASE..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)" | wc -l)
 ```
 
 If `MIGRATION_FILES` > 0:
 
 ```bash
-MIGRATION_DIFF=$(git diff HEAD~1..HEAD -- $(git diff HEAD~1..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)"))
+MIGRATION_DIFF=$(git diff $ISSUE_BASE..HEAD -- $(git diff $ISSUE_BASE..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)"))
 ```
 
 Build the review prompt:
@@ -286,25 +290,25 @@ SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/
 INTEGRITY_REPORT=$(echo "$INTEGRITY_PROMPT" | $SUBAGENT_CLI)
 ```
 
-Process findings the same way as adversarial review findings below (HIGH per-finding, MEDIUM/LOW as table).
+Process findings the same way as adversarial review findings below (HIGH per-finding: fix or revert, never documented away; MEDIUM/LOW as table).
 
 **Adversarial review:**
 
-Check whether this is the last open issue in the milestone:
+Check whether this is the last open issue in the milestone. The current issue is still open here (it is closed at the end of this step), so count the open issues other than this one:
 
 ```bash
 OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \
-  --json number --jq 'length')
+  --json number --jq '[.[] | select(.number != <N>)] | length')
 ```
 
 Decide automatically from `OPEN_IN_MILESTONE` — do not ask:
-- `OPEN_IN_MILESTONE` = 0 (last issue in the milestone): run the review.
+- `OPEN_IN_MILESTONE` = 0 (this is the only open issue left: the last one in the milestone): run the review.
   ```
   Adversarial review: running (last issue in milestone).
   ```
 - `OPEN_IN_MILESTONE` > 0: skip it.
   ```
-  Adversarial review: skipped (<OPEN_IN_MILESTONE> issues still open in milestone).
+  Adversarial review: skipped (<OPEN_IN_MILESTONE> other issues still open in milestone).
   ```
 
 The user can still ask for it explicitly at any point, even when it would otherwise be skipped.
@@ -313,12 +317,13 @@ If running: get the full epic diff:
 
 ```bash
 # For epic close (OPEN_IN_MILESTONE = 0): review the entire epic
-REVIEW_DIFF=$(git diff phase-<phase-num>..epic/<slug>)
+git fetch origin
+REVIEW_DIFF=$(git diff origin/phase-<phase-num>...epic/<slug>)
 REVIEW_SCOPE="the full epic branch `epic/<slug>` (all commits, not just the last)"
 
-# For intermediate issues (OPEN_IN_MILESTONE > 0): review only this commit
-REVIEW_DIFF=$(git diff HEAD~1..HEAD)
-REVIEW_SCOPE="the commit closing GitHub issue #<N>"
+# For intermediate issues (OPEN_IN_MILESTONE > 0): review only this issue's commits
+REVIEW_DIFF=$(git diff $ISSUE_BASE..HEAD)
+REVIEW_SCOPE="the commits for GitHub issue #<N>"
 ```
 
 Build the review prompt:
@@ -360,12 +365,13 @@ ADVERSARIAL_REPORT=$(echo "$ADVERSARIAL_PROMPT" | $SUBAGENT_CLI)
 ```
 
 Process findings:
-- HIGH findings: for each one, ask:
+- HIGH findings: a HIGH finding is a known risk in what this change touches, so it cannot be documented away (DOCTRINE: no PR ships a known risk in what it changes). For each one, ask:
   ```
   HIGH: <finding>
-  Fix now / Document in Known limitations / Ignore? (f/d/i)
+  Fix now / Revert? (f/r)
   ```
-  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`.
+  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. This uses one of the issue's two fix rounds (see the cap above). When both are used and the finding is still open, stop: the person fixes it by hand or chooses Revert; Document is never offered for a HIGH finding.
+  "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection.
 - MEDIUM/LOW findings: show as a table, ask once:
   ```
   MEDIUM/LOW findings:
@@ -436,7 +442,7 @@ git rev-parse --short HEAD | xargs -I{} gh issue close <N> --comment "Implemente
 
 ## Closing — Epic complete check
 
-Check if the milestone has 0 open issues:
+Check if the milestone has 0 open issues (the issue was closed at the end of Step 3, so here the plain count is right):
 
 ```bash
 OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \
@@ -455,7 +461,7 @@ If 0 (epic complete):
 
    If there are no entries: skip this step silently.
 
-   If there are entries: spawn a sub-agent with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff phase-<phase-num>..epic/<slug>` if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
+   If there are entries: spawn a sub-agent with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff origin/phase-<phase-num>...epic/<slug>` (after `git fetch origin`) if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
 
    If the sub-agent finds none resolved: continue silently.
 
@@ -475,7 +481,7 @@ If 0 (epic complete):
    git push
    ```
 
-3. Create PR from `epic/<slug>` to main:
+2. Create PR from `epic/<slug>` to the phase integration branch `phase-<phase-num>`:
    ```bash
    CLOSED_ISSUES=$(gh issue list --milestone "<milestone>" --state closed \
      --json number --jq '[.[] | "#\(.number)"] | join(", ")')
@@ -484,15 +490,15 @@ If 0 (epic complete):
      --body "Closes milestone '<milestone>'. Issues: $CLOSED_ISSUES")
    ```
 
-4. Auto-merge the PR to main (one dev owns the epic, no peer review by default — real QA happens at phase end):
+3. Auto-merge the PR to `phase-<phase-num>` (not to main; `devaing-ship` merges the phase branch to main; one dev owns the epic, no peer review by default — real QA happens at phase end):
    ```bash
    PR_NUMBER=$(echo "$PR_URL" | grep -o '[0-9]*$')
    gh pr merge $PR_NUMBER --merge --delete-branch
    ```
 
-5. Sync local main:
+4. Sync the local phase branch (main is untouched here):
    ```bash
-   git checkout main && git pull
+   git checkout phase-<phase-num> && git pull
    ```
 
 ## Closing — Phase complete check
@@ -540,10 +546,10 @@ Output:
 ║  Phase "<phase-name>" complete.                              ║
 ╚══════════════════════════════════════════════════════════════╝
 
-QA en main local antes de shipear. Todo el código de la fase ya está mergeado.
+QA on the local phase-<phase-num> branch before shipping. All the phase's code is merged there, but not in main yet: /devaing-ship merges it to main.
 
-  → Findings: /devaing-bug "..." o /devaing-phase-revise
-  → Cuando estés listo: /devaing-ship
+  → Findings: /devaing-bug "..." or /devaing-phase-revise
+  → When ready: /devaing-ship
 ```
 
 ## Direct flow
@@ -563,7 +569,7 @@ SLUG=$(echo "<direct-description>" | tr '[:upper:]' '[:lower:]' \
 git checkout -b hotfix/$SLUG
 ```
 
-Spawn a sub-agent (same structure as Step 2) but pass `<direct-description>` instead of an issue. Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
+Spawn a sub-agent (same structure as Step 2) but pass `<direct-description>` instead of an issue. Record `ISSUE_BASE` as in Step 2 (use `direct-$SLUG` in the file name instead of `<N>`). Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
 
 After sub-agent completes: run Step 3 (CONTEXT.md update + push). Push hotfix branch:
 

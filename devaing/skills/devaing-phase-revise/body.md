@@ -45,7 +45,7 @@ Last shipped: <last-ship-tag> / not yet shipped to prod
 
 ## Step 0 — Verify phase is open and definition is closed
 
-Read CONTEXT.md `## Phases`. Find the phase with status `In Progress`.
+Read CONTEXT.md `## Phases`. Find the live phase row with status `In Progress`, or `Complete` and not yet shipped (no `ship/phase-<N>` tag; a shipped phase is archived out of `## Phases`, so it has no row).
 
 If none:
 
@@ -53,6 +53,7 @@ If none:
 No open phase to revise.
 
   → To start a new phase: /devaing-phase-def
+  → To add something small to a phase that already shipped: /devaing-work (Direct)
 ```
 
 Stop.
@@ -193,7 +194,7 @@ gh api repos/{owner}/{repo}/milestones --method POST \
 
 Generate vertical slices in natural implementation order (foundations first, features on top — the issue number captures the order). Publish each as a GitHub issue with `ready-for-agent` label, using the same `## What to build / ## Acceptance criteria / ## Part of epic` body format as other issues. No `## Blocked by`, no REST API dependency registration.
 
-If `<last-ship-tag>` is set and is not 'none' (i.e., at least one actual ship tag exists), add a note at the top of each issue body: `> Post-ship addition — not in prod as of <last-ship-tag>.`
+If `<last-ship-tag>` is set and is not 'none' (i.e., at least one actual ship tag exists), add a note at the top of each issue body: `> Not in prod as of <last-ship-tag>.`
 
 Update `CONTEXT.md` if the new area introduces domain terms, architectural components, or constraints not already documented.
 
@@ -208,7 +209,7 @@ Before committing, check whether this revision needs to revert the phase Status:
    PHASE_NUM=$(grep -E "^\| [0-9]+ \| .* \| Complete \|" CONTEXT.md | awk -F'|' '{print $2}' | tr -d ' ' | head -1)
    git tag --list "ship/phase-${PHASE_NUM}"
    ```
-4. If the tag exists (phase is **Shipped**): do NOT revert Status. The new issues are post-ship additions and remain marked as such.
+4. If the tag exists (phase is **Shipped**, its row was left behind): do NOT reopen it. Additions to a shipped phase go Direct (`/devaing-work`) or into a new phase (`/devaing-phase-def`), not through phase-revise.
 5. If no tag (phase is **Complete pre-ship**) AND this revision added new issues: revert Status to `In Progress` in `CONTEXT.md ## Phases`. The phase reopens for the new work.
 
 ## Step 4 — Confirm changes

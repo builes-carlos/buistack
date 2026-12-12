@@ -12,8 +12,8 @@ A hyper-agile framework for building products with AI. Targets solo builders, de
 |-------|---------|
 | `/devaing-init` | Bootstrap: repo, CI, CONTEXT.md, CHECKPOINTS.md, `.devaing/skills/` portable layer, Phase 1 via phase-def. For existing projects: RE scan + grill-me + dev env validation + seeds scaffold. |
 | `/devaing-phase-def` | Define a phase end-to-end: epics, prototype, review loop, issue generation. Generates seed migration issues for epics with reference data. |
-| `/devaing-phase-revise` | Adjust scope, prototype, or business logic during implementation. Reads ship tags to mark new issues as post-ship additions. |
-| `/devaing-work` | Implement GitHub issues on epic branches via sub-agent. Self-verify (tests + AC), optional adversarial review, auto-merge epic to main at close. Hotfix flow included. |
+| `/devaing-phase-revise` | Adjust scope, prototype, or business logic during implementation. Reads ship tags to note what is not in prod yet. Reopens a Complete pre-ship phase; additions to a shipped phase go Direct or into a new phase. |
+| `/devaing-work` | Implement GitHub issues on epic branches via sub-agent. Self-verify (tests + AC), adversarial review on the last issue of the epic, auto-merge epic into its phase branch at close (`devaing-ship` merges the phase branch to main). Hotfix flow included. |
 | `/devaing-ship` | Ship to prod: first deploy (new or adopt existing), incremental deploys from git diff, ordered checklist, git tagging, archive shipped phases to CONTEXT_ARCHIVE.md. |
 | `/devaing-bug` | Bug in natural language → structured issue with diagnosis + regression test criteria → CONTEXT.md |
 | `/devaing-director` | Project state, health audit (CHECKPOINTS), next step recommendation, thin orchestrator. Invokes the next skill on y/n confirmation. |
@@ -46,7 +46,7 @@ GitHub milestones group issues by epic. Human navigates by milestone, not flat l
 ### CONTEXT.md is the single source of truth
 Updated after every operation: devaing-work, devaing-bug, devaing-phase-revise. Never stale because it grows with the product.
 
-To prevent context rot from accumulated slice-by-slice notes, CONTEXT.md is compressed at milestone close: verbose operational detail is replaced with a 3-line summary block (what was built, decisions made, known limitations introduced). ADRs and Known limitations entries are never removed — only deduplicated into their canonical sections.
+To prevent context rot from accumulated slice-by-slice notes, devaing-work edits CONTEXT.md surgically (it rewrites the affected sentence, it never appends), keeps feature implementation detail in `docs/features/<slug>.md`, and at epic close removes the Known limitations the epic resolved. Sub-agents only get a filtered CONTEXT.md. Shipped phase rows are archived by devaing-ship. Nothing compresses CONTEXT.md automatically.
 
 ### Known limitations section in CONTEXT.md
 Distinct from ADRs (decisions made) and key constraints (non-negotiable limits). Captures problems we are aware of and consciously not fixing yet: what the problem is, why it's deferred, what would trigger the fix, and operational guidance for the current state. devaing-work prompts for this at close alongside the ADR question.
@@ -56,7 +56,7 @@ One branch per milestone (`epic/<slug>`). One person per epic — the first deve
 
 Parallelism happens between epics, not within them: Dev A on `epic/auth`, Dev B on `epic/billing`. This eliminates merge conflicts within the epic — only one person commits to the branch.
 
-Branch lifecycle: created lazily when the first issue of the epic is claimed. Auto-merged to main when the last issue closes. Branch deleted after merge.
+Branch lifecycle: created lazily when the first issue of the epic is claimed. Auto-merged into the phase integration branch `phase-<n>` when the last issue closes; `phase-<n>` reaches main when `devaing-ship` merges it at ship time. Branch deleted after merge.
 
 A session that dies mid-slice loses nothing structural: the epic branch and the issue assignment are exactly where they were. The next `/devaing-work` run finds the existing branch (Step 1's local/remote check) and resumes on it instead of starting the epic over.
 
@@ -68,7 +68,7 @@ The gate is the one layer that doesn't depend on a skill running at all: `.githu
 Off by default because most devaing projects are solo, where the skill runs every time and the gate adds process for no benefit. Exists for the moment a second committer (human or agent) starts landing changes outside the skill.
 
 ### Working mode choice
-After the opening issue list, the user picks: One (single issue), All (all issues in the epic), Cascade (implement all epics in sequence), or Hotfix (off-backlog fix). Cascade repeats until zero open issues remain in the phase. Hotfix uses a separate `hotfix/<slug>` branch and auto-merges without issue tracking (retroactive issue optional).
+After the opening issue list, the user picks: One (single issue), All (all issues in the epic), Cascade (implement all epics in sequence), or Direct (off-backlog work). Cascade repeats until zero open issues remain in the phase. Direct uses a separate `hotfix/<slug>` branch cut from main and auto-merges to main without issue tracking; `devaing-ship` deploys it.
 
 ### Prototype as living skeleton
 UI prototypes are not deleted after UX validation. They survive as navigation skeletons. Each devaing-work slice replaces one mock screen with real implementation. The rest stays intact as scaffolding for future slices. UX decisions persist in CONTEXT.md under `## UX conventions`.
@@ -111,10 +111,10 @@ Skills run their own checks and commands directly instead of printing a command 
 If Claude can run the check, it runs it. The only time it stops and asks the user is when something fails or the step genuinely requires a human (an interactive browser login, creating an external account, filling in a `.env` with secret credentials). The exit code decides whether something worked, not a user confirmation.
 
 ### Self-verification before closing
-After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output), document in Known limitations, or revert the commit. Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
+After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output; two fix rounds per issue in total, counted across all its fix loops (tests, acceptance criteria, review findings); after that the person decides), document in Known limitations, or revert (reset to the commit before the issue's first commit, discarding any fix commits too). Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
 
 ### Adversarial review
-After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work integrates this as an optional step: default `y` when closing the last issue in a milestone (before auto-merge to main), default `n` for intermediate issues. At epic close, the diff reviewed is `main..epic/<slug>` (the full epic), not just the closing commit. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
+After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work decides automatically, without asking: it runs when the issue being closed is the only open one left in the milestone (before the auto-merge into the phase branch), and skips otherwise (the person can still ask for it explicitly). The diff reviewed at epic close is `origin/phase-<n>...epic/<slug>` (three-dot, after a fetch) (the full epic), not just the issue's commits; for intermediate issues, only the issue's commits. A HIGH finding cannot be documented away: fix now (it uses one of the issue's two fix rounds; after the cap the person fixes it by hand or reverts); MEDIUM/LOW findings can go to Known limitations. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
 
 When the diff touches migration or seed files, `ce-data-integrity-guardian` runs first (before adversarial review), also with a Claude Code / inline-prompt dual path.
 
@@ -163,7 +163,7 @@ Two DB environments: local dev + prod. No staging. No test users in prod.
 
 Reference data (predefined messages, catalogs, configs) lives as versioned seed migrations with upsert. The `_seed_migrations` table tracks what ran, identical to how Prisma handles schema migrations. The seed runner compares files in repo vs. executed rows in the table.
 
-**devaing-ship** is the single ship command regardless of trigger (phase complete, revise additions, hotfix). It derives everything it needs from git state and DB state — no other skill needs to feed it data, with one exception: devaing-work must keep `.env.example` updated when new env vars are added.
+**devaing-ship** is the single ship command regardless of trigger (phase complete, hotfix, Direct work). A phase-complete ship merges `phase-<n>` into main first, only if that branch still exists and has commits main lacks; a hotfix or Direct ship works with no phase, or while a phase is In Progress, and never merges the unfinished phase. It derives everything it needs from git state and DB state — no other skill needs to feed it data, with one exception: devaing-work must keep `.env.example` updated when new env vars are added.
 
 Ship tags (`ship/*`) are the deploy markers. The diff from the last ship tag tells devaing-ship exactly what changed. First deploys have no tag and branch into two cases: provision fresh prod, or adopt an existing prod (establish baseline without re-running anything already live).
 
@@ -274,9 +274,9 @@ STRATEGY.html is a generated companion for human consumption. It is a periodic s
 ```
 human picks task (or uses /devaing-director to find it)
 → /devaing-work (no arg):
-    → choice: One / All / Cascade / Hotfix
-    → Hotfix: describe fix → sub-agent via subagent_cli → optional retroactive issue
-→ /devaing-work <milestone> or #N (Structured path)
+    → first choice: Backlog / Direct; then in Backlog: One / All / Cascade / Direct
+    → Direct: describe the work → sub-agent via subagent_cli → hotfix/<slug> branch → PR to main, auto-merged (no issue)
+→ /devaing-work <milestone> or #N (Backlog path)
     Step 1 — Claim:
         fetch open issues for milestone, show READY vs BLOCKED table
         user picks (or Cascade picks next unblocked)
@@ -290,15 +290,15 @@ human picks task (or uses /devaing-director to find it)
     Step 3 — Verify and close:
         self-verification: detect test command (npm test / pytest / cargo test),
             run it, check each AC from issue against the diff (confirmed / not covered / unchecked)
-            on failure: Fix now (spawn sub-agent with failure output) / Document / Revert
-        adversarial review: default y if last issue in epic, default n otherwise
+            on failure: Fix now (spawn sub-agent with failure output; two fix rounds per issue in total, then the person decides) / Document / Revert (reset to the issue's first-commit parent)
+        adversarial review: runs automatically if this is the last open issue in the epic, skipped otherwise (no prompt)
             spawn ce-adversarial-reviewer (or inline prompt for other LLMs)
-            triage HIGH per-finding, MEDIUM/LOW as table → document in Known limitations
+            triage HIGH per-finding (fix now, within the issue's two rounds / revert; never documented), MEDIUM/LOW as table → document in Known limitations
         CONTEXT.md update + .env.example if new env vars added
         push epic branch, close issue, move Project card to Done
     Closing checks:
-        if last issue in epic: auto-merge epic branch to main, delete branch
-        if last issue in phase: compress phase in CONTEXT.md
+        if last issue in epic: auto-merge epic branch into phase-<n>, delete branch (devaing-ship later merges phase-<n> to main)
+        if last issue in phase: set the phase Status to Complete in CONTEXT.md (QA on phase-<n>; devaing-ship merges it to main)
 ```
 
 ### Ship to prod
@@ -328,7 +328,7 @@ human picks task (or uses /devaing-director to find it)
   → reads ship tags (what's already in prod)
   → 4 scope questions (problem, user, out-of-scope, constraints)
   → evaluate milestone (existing or new)
-  → generate issues marked as post-ship additions
+  → generate issues (noted as not in prod yet if ship tags exist)
   → CONTEXT.md update
   → closing: reminder to /devaing-ship when implemented in dev
 ```
