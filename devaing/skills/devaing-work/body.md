@@ -218,7 +218,7 @@ Options:
 ```
 
 Wait for response.
-- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. Repeat up to 2 times.
+- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. Two rounds at most on the same failure: if it still fails after the second, stop and give the person the fork (Document, or Revert) instead of a third round.
 - "Document": continue — the failure will go into Known limitations below.
 - "Revert": run `git reset --hard HEAD~1`. Stop and return to issue selection.
 
@@ -240,7 +240,7 @@ If there are criteria: check each one against the diff, not against the report. 
     [?] <AC unchecked 1>
     ...
   ```
-  Offer Fix now / Document / Revert (same flow as test failure above).
+  Offer Fix now / Document / Revert (same flow as test failure above, with the same two-round cap: after two failed rounds on the same criterion, only Document or Revert remain).
 
 **Data integrity check (conditional):**
 
@@ -363,9 +363,10 @@ Process findings:
 - HIGH findings: for each one, ask:
   ```
   HIGH: <finding>
-  Fix now / Document in Known limitations / Ignore? (f/d/i)
+  Fix now / Document in Known limitations / Revert? (f/d/r)
   ```
-  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`.
+  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. Two rounds at most on the same finding: if it is still open after the second, stop and give the person the fork (Document, or Revert) instead of a third round.
+  "Document": add it to Known limitations. "Revert": discard the issue's commits (`git reset --hard` to the commit before the first one) and return to issue selection.
 - MEDIUM/LOW findings: show as a table, ask once:
   ```
   MEDIUM/LOW findings:
