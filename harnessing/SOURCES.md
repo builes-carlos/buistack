@@ -92,3 +92,35 @@ and an agent lives a whole slice.
 [Why: on one session, four files were touched by six different agents, each reading
 them from scratch. The waste was invisible per dispatch and only showed up when the
 bill was added together.]
+
+## Unhobbling agent harnesses (Lance Martin, 2026-12-08)
+
+https://claude.dev/blog/unhobbling-agent-harnesses/. Its thesis: structure added to cover
+a model's weaknesses becomes an anti-pattern when the model improves. Its figures come
+from a toy support-desk benchmark, so none of them is a measurement of this stack, and it
+asks each reader to run their own evals. The `[Why]` on delegation in `doctrine/universal.md`
+cites it and says so.
+
+**Kept:** delegation by judgment, not mandate (the post: tell Claude when delegation is
+worthwhile, avoid mandatory delegation; applying it to building is our inference, because
+the post measured a specialist for fact-finding lookups). A dispatch that carries the goal,
+the reason and what done means, not the route (the post: goal, reasons and completion
+criteria, no prescribed steps unless order or completeness matters). Checks on finished
+work against criteria, and in `devaing-work` against the diff and not the sub-agent's
+report. A cap on retries: two rounds on one finding, then the person decides (the post:
+send specific failures back and limit retries). Hard limits as backstops and not as
+criteria, which is how Faber's roughly 150 turns are framed (the post: keep hard limits as
+backstops).
+
+**Open:** effort as the first lever when output is shallow (the post: try higher effort
+before adding instructions). Nothing here sets or advises effort per role, and whether a
+Claude Code agent definition accepts an effort field was not checked. Tracked as P26 in
+`re-engineering.md`.
+
+**Dropped:** removing the fixed crew roles (the post advises against fixed sub-agent roles
+that mirror an org chart, and reports that a single agent using skills often beat a
+pre-defined team across several enterprise deployments). The roles stay. The post's own
+numbers come from a support-desk benchmark, and this repo measured the named crew at 4% of
+a week's usage against 32% for the anonymous catch-all, with the role carrying its model
+tier so that a dispatch cannot inherit the top of the range by omission. Also not taken
+from it: the 30/50/70% context thresholds, which come from GSD above.
