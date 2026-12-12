@@ -38,9 +38,10 @@ MIN_PYTHON = (3, 10)
 
 def require_python():
     """Refuse an interpreter older than the minimum the isolation below was shown on."""
-    if sys.version_info < MIN_PYTHON:
+    found = tuple(sys.version_info[:3])
+    if found < MIN_PYTHON:
         raise SystemExit("the eval harness needs Python %d.%d or newer, found %s"
-                         % (MIN_PYTHON + (platform.python_version(),)))
+                         % (MIN_PYTHON + (".".join(map(str, found)),)))
 
 
 def _env(home, bindir):

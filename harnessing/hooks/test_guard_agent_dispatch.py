@@ -11,8 +11,10 @@ each piece was added, run directly:
   python harnessing/hooks/test_guard_agent_dispatch.py
 
 Every test that touches "the machine" points HOME/USERPROFILE (or Path.home()
-via mock) at a temporary directory first. Nothing here ever writes to the real
-~/.claude.
+via mock) at a temporary directory first, and run_hook() gives the hook a temporary
+HOME holding the repo's own role definitions (harnessing/agents/*.md). Nothing here
+reads or writes the real ~/.claude, so the suite passes on a machine with no agents
+installed.
 """
 import contextlib
 import json
@@ -36,6 +38,29 @@ import install as harnessing_install  # noqa: E402
 INJECT_DOCTRINE = HOOK_DIR / "inject_doctrine.py"
 CONDENSED = HARNESSING_DIR / "doctrine" / "condensed.md"
 INSTALL_PY = HARNESSING_DIR / "install.py"
+
+
+_SAVED_HOME = {}
+_MODULE_HOME = []
+
+
+def setUpModule():
+    """In-process tests (Path.home() in guard.declared_model) get an empty HOME too."""
+    home = tempfile.mkdtemp(prefix="guard-module-home-")
+    _MODULE_HOME.append(home)
+    for k in ("HOME", "USERPROFILE"):
+        _SAVED_HOME[k] = os.environ.get(k)
+        os.environ[k] = home
+
+
+def tearDownModule():
+    for k, v in _SAVED_HOME.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    for h in _MODULE_HOME:
+        shutil.rmtree(h, ignore_errors=True)
 
 
 def agent_input(session_id="sess-1", description="Faber: issue 98 distributors",
@@ -88,10 +113,22 @@ from pathlib import Path
 guard.REGISTER_DIR = Path({str(register_dir)!r})
 sys.exit(guard.main())
 """
-    return subprocess.run(
-        [sys.executable, "-c", wrapper],
-        input=stdin_text, capture_output=True, text=True,
-    )
+    # A hermetic HOME holding the repo's own role definitions: declared_model() reads
+    # ~/.claude/agents, so a test must not depend on what the machine running it has installed.
+    home = Path(tempfile.mkdtemp(prefix="guard-home-"))
+    try:
+        agents = home / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        for f in (HARNESSING_DIR / "agents").glob("*.md"):
+            shutil.copy(f, agents / f.name)
+        env = {k: v for k, v in os.environ.items() if k not in ("HOME", "USERPROFILE")}
+        env["HOME"] = env["USERPROFILE"] = str(home)
+        return subprocess.run(
+            [sys.executable, "-c", wrapper],
+            input=stdin_text, capture_output=True, text=True, env=env,
+        )
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
 
 
 class TestRoleExtraction(unittest.TestCase):

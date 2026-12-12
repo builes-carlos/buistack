@@ -61,6 +61,11 @@ delivers on its own. What each one is, and how to install it, is in
   destroying what it does not own) are not asserted | they need sandboxing CI does not
   have | an installer that breaks one of them in practice | a person reads each
   installer against the contract when it changes.
+- The hook that injects the doctrine at session start (`harnessing/hooks/inject_doctrine.py`,
+  apart from its drift check) and `brainia/global-hooks/` (`guard-bulk-extraction.py`, its
+  `install.py`) have no tests | the gate suites cover the dispatch guard, the harnessing
+  installer and brainia's vault guard | a regression there reaches sessions silently | a
+  person reads them when they change; no suite is written until one of them breaks.
 - The gate runs on Linux, so link case is checked case-sensitively | it matches where the
   docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,
   not the gate.

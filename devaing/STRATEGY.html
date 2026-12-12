@@ -278,7 +278,7 @@
         <span class="text-2xl">⚙️</span>
         <div>
           <code class="text-indigo-400 font-bold">/Devaing-work</code>
-          <p class="text-gray-400 text-sm mt-1">Implement issue via fresh sub-agent. Self-verify AC + tests. Optional adversarial review. Auto-merges epic on last issue.</p>
+          <p class="text-gray-400 text-sm mt-1">Implement issue via fresh sub-agent. Self-verify AC + tests. Adversarial review on the last issue of the epic. Auto-merges epic on last issue.</p>
         </div>
       </div>
     </div>
@@ -425,7 +425,7 @@
         <span class="text-green-400 text-xl mt-0.5">✓</span>
         <div>
           <p class="font-semibold text-white">Adversarial review on epic close</p>
-          <p class="text-gray-400 text-sm">When the last issue in an epic closes, <code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff. It constructs failure scenarios rather than pattern-matching against known issues. For diffs touching migrations or seeds, <code class="text-indigo-400">ce-data-integrity-guardian</code> runs first. If CE is not installed, an inline adversarial prompt runs as fallback.</p>
+          <p class="text-gray-400 text-sm">When the last issue in an epic closes, <code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff (<code class="text-indigo-400">phase-&lt;n&gt;..epic/&lt;slug&gt;</code>), decided automatically. It constructs failure scenarios rather than pattern-matching against known issues. For diffs touching migrations or seeds, <code class="text-indigo-400">ce-data-integrity-guardian</code> runs first. If CE is not installed, an inline adversarial prompt runs as fallback.</p>
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-4">
@@ -882,7 +882,7 @@
           <p class="font-medium text-gray-200">Adversarial review (last issue in epic)</p>
           <div class="mt-2 space-y-1 text-xs text-gray-400">
             <p>If diff touches migrations or seeds: <code class="text-indigo-400">ce-data-integrity-guardian</code> runs first.</p>
-            <p><code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff — constructs failure scenarios, not pattern-matching. On failure: fix now (new sub-agent, two rounds at most on the same failure), document in Known limitations, or revert. Falls back to inline adversarial prompt if CE not installed.</p>
+            <p><code class="text-indigo-400">ce-adversarial-reviewer</code> reviews the full epic diff — constructs failure scenarios, not pattern-matching. Runs automatically on the last open issue of the epic, no prompt. On a HIGH finding: fix now (new sub-agent, two rounds at most per finding, counted per issue), or revert; a HIGH finding is never documented away. MEDIUM/LOW findings can be documented in Known limitations. Revert resets to the commit before the issue's first commit. Falls back to inline adversarial prompt if CE not installed.</p>
           </div>
         </div>
       </div>

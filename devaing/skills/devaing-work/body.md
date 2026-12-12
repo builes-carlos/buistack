@@ -153,6 +153,8 @@ REMOTE=$(git ls-remote --heads origin epic/<slug>)
 
 ## Step 2 — Implement via sub-agent
 
+Before spawning the sub-agent, record the base of this issue: `ISSUE_BASE=$(git rev-parse HEAD)`. Every Revert below resets to `ISSUE_BASE`, the commit before the issue's first commit, however many fix commits came after it. Every per-issue diff below is `git diff $ISSUE_BASE..HEAD`.
+
 Check for prototype and design system:
 
 ```bash
@@ -214,13 +216,13 @@ If a test command is detected, run it. If exit code ≠ 0:
 Options:
   1. Fix now    — spawn sub-agent to fix the failures
   2. Document   — add to CONTEXT.md Known limitations and continue
-  3. Revert     — git reset --hard HEAD~1 (discards the commit)
+  3. Revert     : git reset --hard $ISSUE_BASE (discards all of this issue's commits)
 ```
 
 Wait for response.
-- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. Two rounds at most on the same failure: if it still fails after the second, stop and give the person the fork (Document, or Revert) instead of a third round.
+- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. Two rounds at most on the same failure: if it still fails after the second, stop and give the person the fork (Document, or Revert) instead of a third round. The cap also counts rounds per issue across all its fix loops (tests, acceptance criteria, review findings), not only per identical failure: a fix that trades one failure for another still uses a round. Once the issue has used two fix rounds in total, a new failure goes straight to the person (Document, or Revert, or for a HIGH finding fix or Revert) instead of another round. So the loop is bounded: two rounds per finding, and the person decides after that.
 - "Document": continue — the failure will go into Known limitations below.
-- "Revert": run `git reset --hard HEAD~1`. Stop and return to issue selection.
+- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Stop and return to issue selection.
 
 **AC validation:** read the issue body with `gh issue view <N>`. Extract all `- [ ]` lines from `## Acceptance criteria`.
 
@@ -240,18 +242,18 @@ If there are criteria: check each one against the diff, not against the report. 
     [?] <AC unchecked 1>
     ...
   ```
-  Offer Fix now / Document / Revert (same flow as test failure above, with the same two-round cap: after two failed rounds on the same criterion, only Document or Revert remain).
+  Offer Fix now / Document / Revert (same flow as test failure above, with the same two-round cap: after two failed rounds on the same criterion, only Document or Revert remain; Revert resets to `$ISSUE_BASE`).
 
 **Data integrity check (conditional):**
 
 ```bash
-MIGRATION_FILES=$(git diff HEAD~1..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)" | wc -l)
+MIGRATION_FILES=$(git diff $ISSUE_BASE..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)" | wc -l)
 ```
 
 If `MIGRATION_FILES` > 0:
 
 ```bash
-MIGRATION_DIFF=$(git diff HEAD~1..HEAD -- $(git diff HEAD~1..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)"))
+MIGRATION_DIFF=$(git diff $ISSUE_BASE..HEAD -- $(git diff $ISSUE_BASE..HEAD --name-only | grep -E "(migration|prisma/|db/seeds)"))
 ```
 
 Build the review prompt:
@@ -286,25 +288,25 @@ SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/
 INTEGRITY_REPORT=$(echo "$INTEGRITY_PROMPT" | $SUBAGENT_CLI)
 ```
 
-Process findings the same way as adversarial review findings below (HIGH per-finding, MEDIUM/LOW as table).
+Process findings the same way as adversarial review findings below (HIGH per-finding: fix or revert, never documented away; MEDIUM/LOW as table).
 
 **Adversarial review:**
 
-Check whether this is the last open issue in the milestone:
+Check whether this is the last open issue in the milestone. The current issue is still open here (it is closed at the end of this step), so count the open issues other than this one:
 
 ```bash
 OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \
-  --json number --jq 'length')
+  --json number --jq '[.[] | select(.number != <N>)] | length')
 ```
 
 Decide automatically from `OPEN_IN_MILESTONE` — do not ask:
-- `OPEN_IN_MILESTONE` = 0 (last issue in the milestone): run the review.
+- `OPEN_IN_MILESTONE` = 0 (this is the only open issue left: the last one in the milestone): run the review.
   ```
   Adversarial review: running (last issue in milestone).
   ```
 - `OPEN_IN_MILESTONE` > 0: skip it.
   ```
-  Adversarial review: skipped (<OPEN_IN_MILESTONE> issues still open in milestone).
+  Adversarial review: skipped (<OPEN_IN_MILESTONE> other issues still open in milestone).
   ```
 
 The user can still ask for it explicitly at any point, even when it would otherwise be skipped.
@@ -316,9 +318,9 @@ If running: get the full epic diff:
 REVIEW_DIFF=$(git diff phase-<phase-num>..epic/<slug>)
 REVIEW_SCOPE="the full epic branch `epic/<slug>` (all commits, not just the last)"
 
-# For intermediate issues (OPEN_IN_MILESTONE > 0): review only this commit
-REVIEW_DIFF=$(git diff HEAD~1..HEAD)
-REVIEW_SCOPE="the commit closing GitHub issue #<N>"
+# For intermediate issues (OPEN_IN_MILESTONE > 0): review only this issue's commits
+REVIEW_DIFF=$(git diff $ISSUE_BASE..HEAD)
+REVIEW_SCOPE="the commits for GitHub issue #<N>"
 ```
 
 Build the review prompt:
@@ -360,13 +362,13 @@ ADVERSARIAL_REPORT=$(echo "$ADVERSARIAL_PROMPT" | $SUBAGENT_CLI)
 ```
 
 Process findings:
-- HIGH findings: for each one, ask:
+- HIGH findings: a HIGH finding is a known risk in what this change touches, so it cannot be documented away (DOCTRINE: no PR ships a known risk in what it changes). For each one, ask:
   ```
   HIGH: <finding>
-  Fix now / Document in Known limitations / Revert? (f/d/r)
+  Fix now / Revert? (f/r)
   ```
-  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. Two rounds at most on the same finding: if it is still open after the second, stop and give the person the fork (Document, or Revert) instead of a third round.
-  "Document": add it to Known limitations. "Revert": discard the issue's commits (`git reset --hard` to the commit before the first one) and return to issue selection.
+  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. Two rounds at most on the same finding: if it is still open after the second, stop and bring it to the person instead of a third round.
+  If it is still open after the second round, only Revert remains for a HIGH finding (or the person takes that part out of the change). "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection.
 - MEDIUM/LOW findings: show as a table, ask once:
   ```
   MEDIUM/LOW findings:
@@ -437,7 +439,7 @@ git rev-parse --short HEAD | xargs -I{} gh issue close <N> --comment "Implemente
 
 ## Closing — Epic complete check
 
-Check if the milestone has 0 open issues:
+Check if the milestone has 0 open issues (the issue was closed at the end of Step 3, so here the plain count is right):
 
 ```bash
 OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \

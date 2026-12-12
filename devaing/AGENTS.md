@@ -54,7 +54,7 @@ Every skill is a folder under `skills/` with a `SKILL.md` holding `name` and `de
 | `devaing-director` | Project state dashboard, health audit (CHECKPOINTS C1-C5), next step recommendation, thin orchestrator (invokes target skill on y/n) |
 | `devaing-init` | Bootstrap: repo, GitHub Project, CI, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, `.devaing/skills/` portable layer, Phase 1 via devaing-phase-def |
 | `devaing-phase-def` | Full phase definition loop: discovery, epics, prototype, review, issue generation. Does not exit until issues are created. Blocks devaing-phase-revise while open. |
-| `devaing-work` | Implement issues on epic branches via sub-agent. Self-verify (tests + AC) and optional adversarial review before closing. Auto-merge epic to main when milestone closes. |
+| `devaing-work` | Implement issues on epic branches via sub-agent. Self-verify (tests + AC) and adversarial review (automatic, on the last issue of the epic) before closing. Auto-merge epic to main when milestone closes. |
 | `devaing-phase-revise` | Adjust scope, prototype, or business logic during implementation. Blocked until devaing-phase-def has generated issues. |
 | `devaing-ship` | Deploy main to prod: detect changes since last tag, run migrations/seeds, verify env vars, tag release, archive shipped phases to CONTEXT_ARCHIVE.md. |
 | `devaing-bug` | Convert a bug description into a structured issue with diagnosis and regression test criteria |

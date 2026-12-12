@@ -558,6 +558,7 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
     `body.md` de las skills de devaing, las skills del frente `work` y los agentes de
     brainia salvo `brief-people-updater`, `CHANGELOG.md` más allá de 120 líneas, y las
     demás adaptaciones de Gemini y Kiro.
+- **Hooks sin pruebas.** El hook de inyección de la doctrina (`harnessing/hooks/inject_doctrine.py`, salvo su chequeo de deriva) y `brainia/global-hooks/` no tienen pruebas; el gate cubre el guardia de despacho, el instalador de harnessing y el guardia del vault de brainia. Está en `CONTEXT.md`, en las limitaciones conocidas.
 - **Qué hizo exactamente el usuario del caso con la entrevista.** Probablemente usó un
   `grill-me` externo, pero no se sabe. La skill `office-hours` del repo cubre negocios que
   ya funcionan (sus etapas incluyen usuarios y clientes que pagan), aunque su `HARD GATE`

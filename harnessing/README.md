@@ -111,8 +111,9 @@ that is waste or the minimum a router needs is not obvious, since a description 
 thin means the skill never fires, so it is measured and left alone rather than trimmed
 on instinct.
 
-Counting the whole repository gives roughly 108,000 words, which is the wrong number:
-most of it is skill bodies, and a body only enters a window when its skill fires.
+Counting the whole repository (`git ls-files '*.md' | xargs cat | wc -w`) gives a six-digit
+figure that only grows, which is the wrong number: most of it is documentation, plans and
+skill bodies, and a body only enters a window when its skill fires.
 
 Every row above has a cap enforced in CI: one per doctrine file, and one on the total
 words announced by every installed skill across all five surfaces, front packs

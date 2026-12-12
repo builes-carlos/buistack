@@ -43,7 +43,7 @@ Three things prevent context rot:
 | `/devaing-director` | Every session | Project state + health audit + next step recommendation. Type `y` to execute the recommended skill. Full workflow navigable from a single command. |
 | `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, seeds infrastructure. Kicks off Phase 1 via discovery interview. |
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
-| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, optional adversarial review. Auto-merges epic to main on last issue. |
+| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges epic to main on last issue. |
 | `/devaing-phase-revise` | During implementation | Adjust scope, prototype, or business logic. Add a net-new feature area mid-phase. |
 | `/devaing-ship` | Phase complete or hotfix ready | Deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. |
 | `/devaing-bug "..."` | When something breaks | Bug description → structured GitHub issue with diagnosis and regression test criteria. |
@@ -87,9 +87,9 @@ Per issue:
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
 3. Spawns a **fresh sub-agent** with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
-5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked)
+5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked). Fix loops are capped at two rounds, then the person decides (fix, known limitation, revert)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
-7. Adversarial review: enabled by default on the last issue in an epic — reviews the full epic diff, constructs failure scenarios
+7. Adversarial review: runs automatically, without asking, when the issue being closed is the last open one in the epic; skipped otherwise. Reviews the full epic diff (`phase-<n>..epic/<slug>`), constructs failure scenarios
 8. Updates CONTEXT.md, closes issue, moves Project card to Done
 9. If last issue in epic: auto-merges `epic/<slug>` to main, deletes branch
 10. If last issue in phase: compresses phase notes in CONTEXT.md
@@ -144,7 +144,7 @@ After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
 2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
-3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. On failure: fix now (new sub-agent), document in Known limitations, or revert. Every fix loop (tests, acceptance criteria, adversarial findings) is capped at two rounds on the same failure; after that only document or revert remain, and the person decides.
+3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (new sub-agent) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) is capped at two rounds per finding, counted per issue across its fix loops; after that the person decides (for tests and criteria: document or revert; for a HIGH finding: revert). Revert resets to the commit before the issue's first commit.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.
 

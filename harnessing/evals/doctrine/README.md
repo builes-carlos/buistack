@@ -1,10 +1,10 @@
 # Doctrine pilot eval
 
 Measures what one headless Claude Code run costs, with and without the doctrine, on three
-real tasks taken from this repository's history. The pilot has one purpose: a measured
-cost per run, so the owner can approve a budget for the full eval (D16 in
-`re-engineering.md`). It is not a verdict on the doctrine: three tasks and one repeat per
-cell cannot support one.
+real tasks taken from this repository's history. It exists to give a measured cost per run
+so a budget for the full eval can be approved (D16 in `re-engineering.md`, which also holds
+the pilot's results and what they do and do not show). It is not a verdict on the doctrine:
+three tasks and one repeat per cell cannot support one.
 
 **Running it consumes the owner's plan usage (or is charged to an API key). Do not start a
 real run without the owner's approval.** `--dry-run`, `--verify-checkers` and both test

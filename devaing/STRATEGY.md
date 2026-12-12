@@ -13,7 +13,7 @@ A hyper-agile framework for building products with AI. Targets solo builders, de
 | `/devaing-init` | Bootstrap: repo, CI, CONTEXT.md, CHECKPOINTS.md, `.devaing/skills/` portable layer, Phase 1 via phase-def. For existing projects: RE scan + grill-me + dev env validation + seeds scaffold. |
 | `/devaing-phase-def` | Define a phase end-to-end: epics, prototype, review loop, issue generation. Generates seed migration issues for epics with reference data. |
 | `/devaing-phase-revise` | Adjust scope, prototype, or business logic during implementation. Reads ship tags to mark new issues as post-ship additions. |
-| `/devaing-work` | Implement GitHub issues on epic branches via sub-agent. Self-verify (tests + AC), optional adversarial review, auto-merge epic to main at close. Hotfix flow included. |
+| `/devaing-work` | Implement GitHub issues on epic branches via sub-agent. Self-verify (tests + AC), adversarial review on the last issue of the epic, auto-merge epic to main at close. Hotfix flow included. |
 | `/devaing-ship` | Ship to prod: first deploy (new or adopt existing), incremental deploys from git diff, ordered checklist, git tagging, archive shipped phases to CONTEXT_ARCHIVE.md. |
 | `/devaing-bug` | Bug in natural language → structured issue with diagnosis + regression test criteria → CONTEXT.md |
 | `/devaing-director` | Project state, health audit (CHECKPOINTS), next step recommendation, thin orchestrator. Invokes the next skill on y/n confirmation. |
@@ -111,10 +111,10 @@ Skills run their own checks and commands directly instead of printing a command 
 If Claude can run the check, it runs it. The only time it stops and asks the user is when something fails or the step genuinely requires a human (an interactive browser login, creating an external account, filling in a `.env` with secret credentials). The exit code decides whether something worked, not a user confirmation.
 
 ### Self-verification before closing
-After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output), document in Known limitations, or revert the commit. Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
+After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output; two rounds at most, counted per issue across its fix loops, then the person decides), document in Known limitations, or revert (reset to the commit before the issue's first commit, discarding any fix commits too). Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
 
 ### Adversarial review
-After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work integrates this as an optional step: default `y` when closing the last issue in a milestone (before auto-merge to main), default `n` for intermediate issues. At epic close, the diff reviewed is `main..epic/<slug>` (the full epic), not just the closing commit. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
+After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work decides automatically, without asking: it runs when the issue being closed is the only open one left in the milestone (before auto-merge), and skips otherwise (the person can still ask for it explicitly). The diff reviewed at epic close is `phase-<n>..epic/<slug>` (the full epic), not just the issue's commits; for intermediate issues, only the issue's commits. A HIGH finding cannot be documented away: fix now (two rounds at most) or revert; MEDIUM/LOW findings can go to Known limitations. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
 
 When the diff touches migration or seed files, `ce-data-integrity-guardian` runs first (before adversarial review), also with a Claude Code / inline-prompt dual path.
 
@@ -291,9 +291,9 @@ human picks task (or uses /devaing-director to find it)
         self-verification: detect test command (npm test / pytest / cargo test),
             run it, check each AC from issue against the diff (confirmed / not covered / unchecked)
             on failure: Fix now (spawn sub-agent with failure output; two rounds at most, then only Document / Revert) / Document / Revert
-        adversarial review: default y if last issue in epic, default n otherwise
+        adversarial review: runs automatically if this is the last open issue in the epic, skipped otherwise (no prompt)
             spawn ce-adversarial-reviewer (or inline prompt for other LLMs)
-            triage HIGH per-finding (fix now, two rounds at most / document / revert), MEDIUM/LOW as table → document in Known limitations
+            triage HIGH per-finding (fix now, two rounds at most / revert; never documented), MEDIUM/LOW as table → document in Known limitations
         CONTEXT.md update + .env.example if new env vars added
         push epic branch, close issue, move Project card to Done
     Closing checks:

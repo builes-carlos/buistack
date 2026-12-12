@@ -123,14 +123,19 @@ jobs:
         # listed nor in the documented exclusions inside the script.
         run: python brainia/scripts/check_framework_files.py
 
-      - name: brainia version moves when a shipped file changes
+      - name: brainia and plugin versions move when a shipped file changes
         # BRAINIA-VERSION is how an instance tells releases apart, and the update-brainia
         # skill before 5.4.1 stopped when versions matched: instances still carrying it
         # skip an unbumped change. It happened once (the 5.4.0 context cut sat at 5.3.0). On a PR the
         # checkout is the merge commit, so its first parent is the base the PR actually
-        # merges into, even after main moved. On a push the base is the previous tip,
-        # fetched alone because the checkout is shallow; if it is gone (a force-push), the
-        # check says so and skips instead of failing on a git error.
+        # merges into, even after main moved. On a push the base is the previous tip. The
+        # checkout is full (fetch-depth 0), so the tip is normally already there and is not
+        # fetched: a `--depth=1` fetch would turn the clone shallow and cut history that later
+        # steps may read. Only a tip the clone lacks is fetched, alone; if it is gone (a
+        # force-push), the check says so and skips instead of failing on a git error.
+        # The same base feeds the plugin check below: harnessing and devaing are plugins
+        # whose source is the whole module folder, and their plugin.json version has to rise
+        # when anything in the folder changes (scripts/check_plugin_version_bump.py).
         if: github.event_name != 'workflow_dispatch'
         env:
           EVENT: ${{ github.event_name }}
@@ -141,13 +146,14 @@ jobs:
           else
             BASE="$BEFORE"
             if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
-              git fetch --no-tags --depth=1 origin "$BASE" || {
+              git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || {
                 echo "previous tip $BASE cannot be fetched (force-push?); version bump check skipped"
                 BASE=""
               }
             fi
           fi
           python brainia/scripts/check_version_bump.py "$BASE"
+          python scripts/check_plugin_version_bump.py "$BASE"
 
       - name: Context footprint stays honest
         # A framework about the economy of context has to account for its own. These are
