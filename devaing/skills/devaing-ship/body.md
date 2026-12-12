@@ -163,7 +163,7 @@ Wait. Store as `<prod-db-url>`.
    (The prod branch was created by devaing-init. devaing-work never pushes to it.)
 
    For other deploy targets: connect to a dedicated deploy branch, not to your
-   working branch (main). devaing-work merges to main constantly.
+   working branch (main). devaing-work Direct flow merges to main constantly.
 
    Paste the prod app URL when ready (e.g., https://myapp.up.railway.app):
 ```

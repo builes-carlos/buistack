@@ -111,7 +111,9 @@ The doctrine says instruction is not enforcement, so this repository runs a gate
 every push rather than asking anyone to remember: the documentation lint, skill
 integrity, that the installer runs, that every manifest resolves, that the agent
 surfaces stay in step and that each adaptation was reviewed after its source changed,
-a cap on how much context the doctrine, brainia's always-loaded instructions and the
+the tests of the dispatch guard and of the doctrine eval harness, that every file
+brainia's updater ships is listed, that brainia's version and the harnessing and devaing
+plugin versions rise when something they ship changes, a cap on how much context the doctrine, brainia's always-loaded instructions and the
 skill descriptions can cost, no tracked binaries, and no byte order marks.
 
 Most of those exist because they caught something. One thing is deliberately not on the
@@ -124,7 +126,9 @@ kept by what gets committed, not by a check.
 
 Versioned per folder rather than collapsed into one number, with prefixed tags
 (`devaing-v…`, `brainia-v…`, `harnessing-v…`). Touching the doctrine must not bump
-brainia.
+brainia. The harnessing and devaing plugin versions live in their `.claude-plugin/plugin.json`
+(the marketplace entries carry none) and the gate fails when a file in either folder changes
+without a higher version.
 
 ## License
 

@@ -43,7 +43,7 @@ Three things prevent context rot:
 | `/devaing-director` | Every session | Project state + health audit + next step recommendation. Type `y` to execute the recommended skill. Full workflow navigable from a single command. |
 | `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, seeds infrastructure. Kicks off Phase 1 via discovery interview. |
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
-| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges epic to main on last issue. |
+| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
 | `/devaing-phase-revise` | During implementation | Adjust scope, prototype, or business logic. Add a net-new feature area mid-phase. |
 | `/devaing-ship` | Phase complete or hotfix ready | Deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. |
 | `/devaing-bug "..."` | When something breaks | Bug description → structured GitHub issue with diagnosis and regression test criteria. |
@@ -91,7 +91,7 @@ Per issue:
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
 7. Adversarial review: runs automatically, without asking, when the issue being closed is the last open one in the epic; skipped otherwise. Reviews the full epic diff (`phase-<n>..epic/<slug>`), constructs failure scenarios
 8. Updates CONTEXT.md, closes issue, moves Project card to Done
-9. If last issue in epic: auto-merges `epic/<slug>` to main, deletes branch
+9. If last issue in epic: auto-merges `epic/<slug>` into `phase-<n>` (not main), deletes branch. `phase-<n>` reaches main only when `/devaing-ship` merges it
 10. If last issue in phase: compresses phase notes in CONTEXT.md
 
 ### Deploy
@@ -136,7 +136,7 @@ Three skills move phase state. The other five operate within it.
 
 Each GitHub milestone maps to a `epic/<slug>` branch. The first developer to claim an issue in the milestone becomes the owner — enforced via GitHub issue assignment. One person per epic eliminates merge conflicts within the epic while parallel work happens across epics (Dev A on `epic/auth`, Dev B on `epic/billing`).
 
-Branch lifecycle: created lazily on first issue claim. Auto-merged to main when the last issue closes. Deleted after merge.
+Branch lifecycle: created lazily on first issue claim. Auto-merged into the phase branch `phase-<n>` when the last issue closes (main only receives the phase later, at `/devaing-ship`). Deleted after merge.
 
 ### Self-verification + adversarial review
 

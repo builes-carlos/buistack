@@ -278,7 +278,7 @@
         <span class="text-2xl">⚙️</span>
         <div>
           <code class="text-indigo-400 font-bold">/Devaing-work</code>
-          <p class="text-gray-400 text-sm mt-1">Implement issue via fresh sub-agent. Self-verify AC + tests. Adversarial review on the last issue of the epic. Auto-merges epic on last issue.</p>
+          <p class="text-gray-400 text-sm mt-1">Implement issue via fresh sub-agent. Self-verify AC + tests. Adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch on last issue.</p>
         </div>
       </div>
     </div>
@@ -831,7 +831,7 @@
       <span class="text-3xl">⚙️</span>
       <div>
         <h2 class="text-2xl font-bold text-white">/Devaing-work</h2>
-        <p class="text-gray-400">Implement an issue end-to-end via a fresh sub-agent. Self-verify, adversarial review on epic close, auto-merge.</p>
+        <p class="text-gray-400">Implement an issue end-to-end via a fresh sub-agent. Self-verify, adversarial review on epic close, auto-merge into the phase branch.</p>
       </div>
     </div>
     <div class="bg-gray-900 rounded-lg p-4 border border-gray-800 font-mono text-sm space-y-1">
@@ -887,7 +887,7 @@
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-3"><span class="bg-gray-800 text-gray-400 text-xs px-2 py-0.5 rounded font-mono h-fit mt-0.5">6</span><div><p class="font-medium text-gray-200">Update CONTEXT.md and ADRs</p><p class="text-sm text-gray-400 mt-1">Evaluate changes in glossary, architecture, constraints. Create ADR for non-obvious decisions. Prompt for Known limitations section.</p></div></div>
-      <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-3"><span class="bg-green-900 text-green-300 text-xs px-2 py-0.5 rounded font-mono h-fit mt-0.5">7</span><div><p class="font-medium text-gray-200">Close issue + auto-merge epic if last</p><p class="text-sm text-gray-400 mt-1">Closes issue. Moves Project card to Done. If last issue in epic: auto-merges <code class="text-indigo-400">epic/&lt;slug&gt;</code> to main, deletes branch. If last issue in phase: compresses phase notes in CONTEXT.md.</p></div></div>
+      <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-3"><span class="bg-green-900 text-green-300 text-xs px-2 py-0.5 rounded font-mono h-fit mt-0.5">7</span><div><p class="font-medium text-gray-200">Close issue + auto-merge epic if last</p><p class="text-sm text-gray-400 mt-1">Closes issue. Moves Project card to Done. If last issue in epic: auto-merges <code class="text-indigo-400">epic/&lt;slug&gt;</code> into its <code class="text-indigo-400">phase-&lt;n&gt;</code> branch (not main; <code class="text-indigo-400">devaing-ship</code> merges the phase branch to main), deletes branch. If last issue in phase: compresses phase notes in CONTEXT.md.</p></div></div>
     </div>
   </div>
 

@@ -478,7 +478,7 @@ If 0 (epic complete):
    git push
    ```
 
-3. Create PR from `epic/<slug>` to main:
+3. Create PR from `epic/<slug>` to the phase integration branch `phase-<phase-num>`:
    ```bash
    CLOSED_ISSUES=$(gh issue list --milestone "<milestone>" --state closed \
      --json number --jq '[.[] | "#\(.number)"] | join(", ")')
@@ -487,7 +487,7 @@ If 0 (epic complete):
      --body "Closes milestone '<milestone>'. Issues: $CLOSED_ISSUES")
    ```
 
-4. Auto-merge the PR to main (one dev owns the epic, no peer review by default — real QA happens at phase end):
+4. Auto-merge the PR to `phase-<phase-num>` (not to main; `devaing-ship` merges the phase branch to main; one dev owns the epic, no peer review by default — real QA happens at phase end):
    ```bash
    PR_NUMBER=$(echo "$PR_URL" | grep -o '[0-9]*$')
    gh pr merge $PR_NUMBER --merge --delete-branch
