@@ -98,9 +98,31 @@ if state_file.is_file():
         warn("fronts/.activated.json is not valid JSON; treating no front as active")
 front_owned = {name: fid for fid, names in active.items() for name in names}
 
+# Retired framework files: the list brainia-update.sh removes. One still on disk is either
+# waiting for the next update run or kept because the person edited it, and the validator
+# cannot tell which. Either way it is a warning that names the file, not a failure, and it
+# is left out of the counts below.
+retired_present = set()
+updater = ROOT / "brainia-update.sh"
+if updater.is_file():
+    block = re.search(r"^RETIRED_FILES=\((.*?)^\)", read(updater), re.M | re.S)
+    for entry in re.findall(r'"([^"]+)"', block.group(1) if block else ""):
+        for path in entry.split():
+            if (ROOT / path).is_file():
+                retired_present.add(path)
+for path in sorted(retired_present):
+    warn(f"retired file still present: {path} (the next update run removes it unless you edited it; then delete it yourself)")
+
 skills_dir = ROOT / ".claude" / "skills"
+
+
+def retired_skill(name):
+    return any(f"{base}/{name}/SKILL.md" in retired_present
+               for base in (".claude/skills", *(f"fronts/{p.name}/skills" for p in (ROOT / "fronts").glob("*") if p.is_dir())))
+
+
 core = sorted(p.parent.name for p in skills_dir.glob("*/SKILL.md")
-              if p.parent.name not in front_owned)
+              if p.parent.name not in front_owned and not retired_skill(p.parent.name))
 
 # 2. Manifest and shipped skills agree in number.
 declared = plugin.get("skills", []) if isinstance(plugin.get("skills"), list) else []
@@ -201,7 +223,7 @@ for pack in sorted((ROOT / "fronts").glob("*.md")):
     staged = ROOT / "fronts" / stem / "skills"
     if staged.is_dir():
         for d in sorted(x for x in staged.iterdir() if x.is_dir()):
-            if d.name not in skills:
+            if d.name not in skills and f"fronts/{stem}/skills/{d.name}/SKILL.md" not in retired_present:
                 problems.append(f"orphan staged skill fronts/{stem}/skills/{d.name}/")
     prof = ROOT / "fronts" / stem / "profiles"
     if prof.is_dir():
@@ -220,7 +242,8 @@ for stem, fm in packs.items():
     for s in fm.get("skills", []) if isinstance(fm.get("skills"), list) else []:
         staged_names.setdefault(s, []).append(stem)
 bad = 0
-for name in sorted(p.parent.name for p in skills_dir.glob("*/SKILL.md")):
+for name in sorted(p.parent.name for p in skills_dir.glob("*/SKILL.md")
+                   if f".claude/skills/{p.parent.name}/SKILL.md" not in retired_present):
     fm_lines, _ = split_frontmatter(read(skills_dir / name / "SKILL.md"))
     fm = parse_frontmatter(fm_lines or [])
     owner = front_owned.get(name)
@@ -269,14 +292,11 @@ if hits:
 else:
     ok("no job-title identifiers under .claude/skills/")
 
-# 11. The worker agents were retired together with the workers doc.
-leftovers = sorted(str(p) for p in (ROOT / ".claude" / "agents").glob("worker-*.md"))
-if (ROOT / "docs" / "workers.md").exists():
-    leftovers.append("docs/workers.md")
-if leftovers:
-    fail("retired files are still present: " + ", ".join(leftovers))
+# 11. Retired files are reported above as warnings; say so once when there are any.
+if retired_present:
+    print(f"note: {len(retired_present)} retired file(s) remain, listed as warnings above")
 else:
-    ok("no worker-* agents or docs/workers.md remain")
+    ok("no retired framework files remain")
 
 print()
 if fails:

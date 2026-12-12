@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hook for PreToolUse: denies Read on a raw conversation export from another assistant.
+"""Hook for PreToolUse: blocks the Read tool on raw LLM-export artifacts.
 
 A raw export of another assistant's conversation history can be megabytes of text. Reading
 it into a reasoning session burns the context on noise. This hook denies a Read of such a

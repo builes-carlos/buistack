@@ -23,7 +23,6 @@ This is the mechanism that lets Brainia learn what happened downstream **without
 - User says "sync my fronts", "front sync", "which projects have a CONTEXT.md", "what durable findings came out of my projects"
 - After a work session in a front whose methodology wrote artifacts (a phase shipped, a checkpoint changed)
 - Before a question that depends on a project's state, to see whether its `CONTEXT.md` can be trusted. The state itself is then read from the repo, not from this skill
-- As a step inside `weekly-checkin`
 
 ## The rule this skill must never break
 

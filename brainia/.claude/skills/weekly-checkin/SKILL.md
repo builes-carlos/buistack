@@ -13,7 +13,7 @@ A conversation about the week, backed by what the vault already holds. Use it fo
 
 Read everything new in the last 7 days from all four places: every project folder listed in `vault/map.md` (`vault/projects/<slug>/`), `vault/fronts/*/`, `vault/cross/` and `vault/inbox/`. Reading only one of them and reporting "nothing new" is a defect. Also read earlier check-ins in `vault/me/daily/checkins/`, `vault/me/MY-PROFILE.md` (name, `active_fronts`, active projects) and, if present, the open threads in `vault/me/mentorship/`. Count the braindumps and the other notes you reviewed. A very wide week may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise read it inline.
 
-Without a profile, offer `/onboarding` once and carry on with the folders you find.
+Without a profile, offer `/onboarding` once and carry on with the folders you find. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no profile: take the fronts from `vault/fronts/*/` and the projects from `vault/map.md`, and do not offer `/onboarding`.
 
 ## Interview
 
@@ -23,7 +23,7 @@ Be warm and honest: name specific wins, do not pad a hard week, do not judge a r
 
 ## Write the check-in
 
-Path: `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`. Take the date and time from `date`. `week_of` is the Monday of the week reviewed.
+Path: `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`; in a light vault, create `vault/me/daily/checkins/` the first time you run (LIGHT.md says so). Take the date and time from `date`. `week_of` is the Monday of the week reviewed.
 
 Frontmatter (valid YAML, strings quoted): `type: weekly-checkin`, `domain: integrated`, `date`, `week_of`, `created`, `tags`, `domains_analyzed`, `rating`, `braindumps_reviewed`, `notes_reviewed`.
 

@@ -31,8 +31,7 @@
     "agentic",
     "self-evolving",
     "personal-intelligence",
-    "note-taking",
-    "specialist-sessions"
+    "note-taking"
   ],
   "category": "productivity",
   "tags": [
@@ -41,14 +40,13 @@
     "ai-agents",
     "productivity",
     "people-crm",
-    "claude-code",
-    "specialist-sessions"
+    "claude-code"
   ],
   "skills": [
     {
       "name": "onboarding",
       "path": ".claude/skills/onboarding/SKILL.md",
-      "description": "Personalize Brainia for your workflow - creates profile, interests, and watchlist files, and interviews you into a project (run this first!)"
+      "description": "Personalize Brainia for your workflow - creates your profile, interests and integrations files, and interviews you into a project (run this first!)"
     },
     {
       "name": "braindump",

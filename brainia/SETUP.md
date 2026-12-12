@@ -47,7 +47,7 @@ Run from the instance, with `/update-brainia` or by hand:
 
 It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat BRAINIA-VERSION`).
 
-An instance made at 5.5.0 or earlier may need `--force` twice: its old script only knows its old file list.
+An instance at 5.6.0 or earlier needs `--force` twice: the first run is made by its old script, which does not know the files a release retired, so those stay until the second run. The validator may list them between the two runs (as warnings, or as FAIL lines); the second run clears them. If `python3 scripts/front.py status` then reports a front whose skills no longer ship, run `python3 scripts/front.py deactivate <front>`.
 
 ### Updating from a version before 5.4.1
 

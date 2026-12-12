@@ -18,7 +18,7 @@ Before using any external integration in a skill, check `vault/me/MY-INTEGRATION
 ## Configuration
 
 All configuration is stored as readable markdown files:
-- `vault/me/MY-PROFILE.md` - Profile, role pack, and active projects
+- `vault/me/MY-PROFILE.md` - Profile, active fronts and active projects
 - `vault/me/MY-INTERESTS.md` - Topics the user cares about (optional)
 - `vault/me/MY-INTEGRATIONS.md` - Active/disabled external service integrations
 
@@ -58,11 +58,11 @@ When a front needs execution machinery, the pack names an external tool and Brai
 
 A front may carry job-level sub-profiles under `fronts/<id>/profiles/` for recommendation ordering *inside* that front. These are reachable only when the front is active. Use `fronts/_profile-template.md` to add one. They are never a gate and never a prerequisite.
 
-Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live from the project's folder; `fronts/work.md` owns the seven PM and delivery skills. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
+Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live from the project's folder; `fronts/work.md` is a life domain with no skills of its own. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
 
 ## Version & Updates
 
-brainia tracks its version in `BRAINIA-VERSION` (currently 5.6.0). To check for updates:
+brainia tracks its version in `BRAINIA-VERSION` (read it with `cat BRAINIA-VERSION`). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `bash brainia-update.sh --check`
 - Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`

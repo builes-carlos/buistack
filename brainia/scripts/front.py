@@ -402,8 +402,11 @@ def cmd_status(args):
         skills = state[front_id]
         print(f"{front_id}: active, {len(skills)} skill(s) installed")
         pack = packs.get(front_id)
+        no_longer_ships = False
         for name in sorted(skills):
             installed_path = CLAUDE_SKILLS_DIR / name
+            if not (FRONTS_DIR / front_id / "skills" / name).is_dir():
+                no_longer_ships = True
             if not installed_path.is_dir():
                 print(f"  DRIFT: {name} recorded as installed but missing from .claude/skills/")
                 drift_found = True
@@ -421,6 +424,10 @@ def cmd_status(args):
             else:
                 print(f"  DRIFT: {name} installed but differs from staged source")
                 drift_found = True
+        if no_longer_ships:
+            print(f"  {front_id} lists skills that no longer ship: run "
+                  f"`python3 scripts/front.py deactivate {front_id}` (and `activate {front_id}` "
+                  "again if you want the front)")
     return 1 if drift_found else 0
 
 

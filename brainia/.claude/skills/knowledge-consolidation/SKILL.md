@@ -37,6 +37,8 @@ All frontmatter is valid YAML with quoted strings; dates come from `date`.
 - Timeline: `vault/me/timeline/<topic>-evolution-YYYY-MM.md`. Frontmatter `type: timeline-entry`, `topic`, `date_range`, `created`, `tags`. Body: starting and ending state, catalysts with sources, evidence by phase, impact, lessons.
 - Report: `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`. Frontmatter `type: knowledge-consolidation`, `domain: integrated`, `date`, `consolidation_period`, `created`, `sources_analyzed`, `frameworks_updated`, `frameworks_created`, `patterns_identified`, `tags`. Body: counts, themes, what changed per framework, new frameworks, patterns, evolution, contradictions, maintenance actions, and a short quality check (completeness, coherence, traceability, actionability).
 
+In a light vault (no `BRAINIA-VERSION` file in the instance root), create `vault/me/timeline/` the first time a timeline is written (LIGHT.md says so); there are no mentorship threads to read.
+
 When a run concerns a single project or a single domain, route by the rule in `AGENTS.md` instead of defaulting to `vault/cross/`.
 
 ## Effects on sources

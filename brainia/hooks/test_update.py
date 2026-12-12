@@ -175,6 +175,85 @@ class RetiredFiles(Fixture, unittest.TestCase):
         self.assertEqual((self.inst / self.MINE).read_text(), "mine\n")
 
 
+REPO = BRAINIA.parent
+V560 = "efc5061"  # main when brainia was 5.6.0: its script has no RETIRED_FILES
+
+
+def has_commit(rev):
+    return subprocess.run(["git", "cat-file", "-e", rev + "^{commit}"], cwd=REPO,
+                          capture_output=True).returncode == 0
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("bash") and has_commit(V560),
+                     "git, bash and the 5.6.0 commit needed")
+class FromFiveSixZero(unittest.TestCase):
+    """An instance made at 5.6.0 updates to the current tree in two runs: the first is run by
+    the 5.6.0 script, which does not know about retired files, the second by the new one."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = pathlib.Path(tmp.name).resolve()
+        up = base / "upstream"
+        up.mkdir()
+        git(base, "init", "-q", "-b", "main", "upstream")
+        self.inst = base / "instance"
+        self.inst.mkdir()
+        archive = subprocess.run(["git", "archive", V560, "brainia"], cwd=REPO, check=True,
+                                 capture_output=True).stdout
+        for dest in (up, base / "old"):
+            dest.mkdir(exist_ok=True)
+            subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
+        git(up, "add", "-A"); git(up, "commit", "-qm", "5.6.0")
+        shutil.copytree(base / "old" / "brainia", self.inst, dirs_exist_ok=True)
+        git(self.inst, "init", "-q"); git(self.inst, "add", "-A"); git(self.inst, "commit", "-qm", "inst")
+        shutil.rmtree(up / "brainia"); copy_tree(up / "brainia")
+        git(up, "add", "-A"); git(up, "commit", "-qm", "current")
+        (self.inst / ".brainia-update.local").write_text(
+            f'BRAINIA_REMOTE_URL="{up}"\nBRAINIA_REMOTE_PATH_PREFIX="brainia/"\n')
+        self.env = dict(os.environ, HOME=str(base / "home"))
+        (base / "home").mkdir()
+        self.retired = [".claude/agents/brief-people-updater.md", ".claude/skills/daily-brief/SKILL.md",
+                        "docs/workers.md"]
+
+    def update(self):
+        return subprocess.run(["bash", "brainia-update.sh", "--force"], cwd=self.inst, env=self.env,
+                              capture_output=True, text=True)
+
+    def test_second_run_ends_clean(self):
+        for rel in self.retired:
+            self.assertTrue((self.inst / rel).is_file(), rel + " missing from the 5.6.0 fixture")
+        first = self.update()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        second = self.update()
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertNotIn("FAIL", second.stdout)
+        self.assertNotIn("Packaging validation reported issues", second.stdout)
+        for rel in self.retired:
+            self.assertFalse((self.inst / rel).exists(), rel + " still present after the second run")
+        self.assertEqual((self.inst / "BRAINIA-VERSION").read_text(),
+                         (BRAINIA / "BRAINIA-VERSION").read_text())
+        self.assertTrue((self.inst / ".claude/agents/people-updater.md").is_file())
+        check = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.inst,
+                               capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertNotIn("warn:", check.stdout)
+
+    def test_an_edited_retired_file_is_a_warning_naming_it_not_a_failure(self):
+        self.assertEqual(self.update().returncode, 0)
+        kept = self.inst / ".claude/skills/team-brief/SKILL.md"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text("---\nname: team-brief\ndescription: mine\nfront: work\n---\nmy edit\n")
+        r = self.update()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(kept.is_file())
+        check = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.inst,
+                               capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertRegex(check.stdout, r"warn: .*\.claude/skills/team-brief/SKILL\.md")
+        self.assertNotIn("FAIL", check.stdout)
+
+
 class Refusals(Fixture, unittest.TestCase):
     old_script = False
 

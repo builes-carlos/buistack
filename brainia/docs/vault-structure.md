@@ -44,7 +44,7 @@ Brain is the engine that thinks across every front — it is not itself a front.
 3. It touches several projects → `vault/cross/`
 4. You cannot tell → `vault/inbox/`
 
-A project's folder is flat: the type and the date go in the file name (`braindump-`, `url-`, `meeting-`, `research-`, `prd-`, and the three business types below), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
+A project's folder is flat: the type and the date go in the file name (`braindump-`, `url-`, `meeting-`, and the three business types below), not in subfolders. `vault/map.md` has one row per project: slug, working folders, relationship, vault path. It carries no state: a project's technical state is read from the `CONTEXT.md` of its repo when needed, and the state of its business lives in its hub note.
 
 Inside the instance:
 
@@ -57,7 +57,7 @@ AI-Coached-Life/brainia-<yourname>/
 ├── install.py             # The install verb: guard hook into ~/.claude, and --instance to create an instance
 ├── vault/
 │   ├── me/                # What is the user's and nobody else's
-│   │   ├── MY-PROFILE.md      # User profile with role pack (created by onboarding)
+│   │   ├── MY-PROFILE.md      # User profile: name, active fronts, active projects (created by onboarding)
 │   │   ├── MY-INTERESTS.md    # User interests (created by onboarding)
 │   │   ├── MY-INTEGRATIONS.md # Active/disabled integrations (created by onboarding)
 │   │   ├── daily/
@@ -101,7 +101,7 @@ A person, organization or client that appears in more than one note has one cano
 
 ### Light mode
 
-For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes every new entity note and the person confirms. `people-updater` tells the two apart by `BRAINIA-VERSION` in the folder that holds `vault/` (present: full instance; absent: light vault).
+For a person with a folder and an assistant, with or without a shell. `python install.py --instance <folder> --light` (or `LIGHT.md`, done by hand) creates only `vault/` with `map.md`, `entities.md` and the four routing folders, `06-templates/`, and the folder's `AGENTS.md` with the light block (read order, write boundary, sources, entities); a `CLAUDE.md` shell only when Claude Code is detected or asked for. `/weekly-checkin` and `/knowledge-consolidation` create `vault/me/daily/checkins/` and `vault/me/timeline/` when run. It is the same vault as the full mode: no mentor charter, no surfaces, no framework copy, no hook. Without a hook the write boundary is an instruction, and the block says so. Updating is re-reading this repository: the person's files are never touched. Automatic people notes are off: the assistant proposes every new entity note and the person confirms. `people-updater` tells the two apart by `BRAINIA-VERSION` in the folder that holds `vault/` (present: full instance; absent: light vault).
 
 ### Write boundary
 

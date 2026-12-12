@@ -11,7 +11,7 @@ Take unstructured thoughts (typed, rambling, dictated) and file them with the le
 
 ## Capture
 
-Ask one open question and collect the text without judging or filtering it. The raw text is kept verbatim in the note; it is never summarized away or edited.
+Ask one open question and collect the text without judging or filtering it. The raw text is kept as the person wrote it, not summarized away or edited, with two exceptions: a client's or patient's real name is replaced by its alias, and a third party's sensitive details (health, family, finances) are left out.
 
 ## Route
 
@@ -31,9 +31,9 @@ Body sections: raw thoughts; analysis (themes, ideas, questions, decisions); ins
 
 ## Privacy and entities
 
-- Flag sensitive content (health, money, third parties) with a privacy level and never quote it into instruction files. Clients and patients appear by alias only; a real name never enters the vault, not even in the file name. Store no sensitive data about third parties.
+- Flag sensitive content (health, money, third parties) about the person with a privacy level and never quote it into instruction files; a third party's sensitive details are not recorded at all. Clients and patients appear by alias only; a real name never enters the vault, not even in the file name. Store no sensitive data about third parties.
 - Look people and organizations up in `vault/entities.md` by name or alias before treating them as new, and link to the canonical note rather than creating another. Propose any new entity note and wait for a yes.
-- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault (no `BRAINIA-VERSION` file, `LIGHT.md` present) there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
+- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
 
 ## Close
 

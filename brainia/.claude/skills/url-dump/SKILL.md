@@ -41,7 +41,7 @@ In the front-based layout, each category has `vault/fronts/<front>/booklets/<cat
 
 ## Light vault
 
-A light vault (no `BRAINIA-VERSION` file, `LIGHT.md` present) has the same `vault/` folders, so the same destinations apply. Without a shell and without web-fetch, you cannot read the page: judge from the URL and what the person tells you, mark `confidence: low` and `status: unread` with a processing note that the content was not fetched, and take date and time from whatever clock the assistant offers, asking the person if there is none.
+A light vault (no `BRAINIA-VERSION` file in the instance root) has the same `vault/` folders, so the same destinations apply. Without a shell and without web-fetch, you cannot read the page: judge from the URL and what the person tells you, mark `confidence: low` and `status: unread` with a processing note that the content was not fetched, and take date and time from whatever clock the assistant offers, asking the person if there is none.
 
 ## Batch and close
 

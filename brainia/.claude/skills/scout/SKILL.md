@@ -41,4 +41,4 @@ Never save without the person's confirmation. On a yes, continue with `/url-dump
 
 ## Light vault
 
-In a light vault (no `BRAINIA-VERSION` file, `LIGHT.md` present) the coverage search and the verdict work the same, over the files you can read. If you cannot fetch pages, say so and decide from what you have. If `/url-dump` is not available, offer to write the note by hand following the bookmark shape in `06-templates/` and the routing rule, after the person's yes.
+In a light vault (no `BRAINIA-VERSION` file in the instance root) the coverage search and the verdict work the same, over the files you can read. If you cannot fetch pages, say so and decide from what you have. If `/url-dump` is not available, offer to write the note by hand in the note format `/url-dump` describes and following the routing rule, after the person's yes.

@@ -36,11 +36,11 @@ Sections: overview (date, participants and roles, purpose, duration, type); deci
 
 ## Privacy
 
-Personal meetings (a 1-on-1 about career, health or family) keep strict privacy: nothing sensitive leaves the vault note. Clients and patients appear by alias only, in the text and in the file name. Observations about people are neutral and work-related.
+Never record a third party's health, family or other sensitive details, in the notes, the key quotes or the participants list. In a personal meeting (a 1-on-1 about career, health or family) keep only what concerns the person and the work. Clients and patients appear by alias only, in the text, the quotes, the participants and the file name. Observations about people are neutral and work-related.
 
 ## People
 
-For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/fronts/people/`. In a light vault (no `BRAINIA-VERSION` file, `LIGHT.md` present) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
+For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/fronts/people/`. In a light vault (no `BRAINIA-VERSION` file in the instance root) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
 
 ## Close
 

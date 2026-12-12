@@ -1,6 +1,6 @@
 ---
 name: update-brainia
-description: Check for and apply upstream brainia framework updates without touching personal content. Use for "update brainia", "check for updates", "which version am I on".
+description: Find out whether a newer brainia release exists and install it over the framework files, leaving your notes alone. Use for "update brainia", "check for updates", "which version am I on".
 front: all
 ---
 
@@ -17,12 +17,14 @@ Drive `brainia-update.sh` to bring the framework files (skills, agents, docs, sc
    - Any other error: relay it as printed.
 2. Run `bash brainia-update.sh --dry-run` and show what would be updated, created or removed.
 3. Ask: everything at once, or file by file. At once, every replaced file first gets a `<file>.backup-<timestamp>` copy. File by file is interactive and needs a terminal, so the person runs the script themselves.
-4. Apply with `bash brainia-update.sh --force`. It runs the validator afterwards; relay the result and any layout notice. Run `--check` again: an instance made at 5.5.0 or earlier may need a second `--force`, because its old script only knew its old file list.
+4. Apply with `bash brainia-update.sh --force`. It runs the validator afterwards; relay the result and any layout notice. Run `--check` again. An instance at 5.6.0 or earlier needs a second `--force`: the first run is made by its old script, which does not know the files a release retired, so it leaves them behind. The validator may list those files (as warnings, or as FAIL lines if it counts them) between the two runs. That is expected: do not relay it as an error, say that the second run clears it, then run it. After the second run, any remaining line is a real problem to relay.
 5. Report the new version (`cat BRAINIA-VERSION`) and the files updated. Ask about the files that got backups before the person deletes them, and suggest committing with a message naming the new version.
 
 ## Retired files
 
-When a release drops a framework file, the script removes it only if it is identical to a version upstream shipped. A retired file the person edited is kept and listed; tell them and let them decide.
+When a release drops a framework file, the script removes it only if it is identical to a version upstream shipped. A retired file the person edited is kept and listed; tell them and let them decide. The validator reports such a file as a warning that names it, never as a failure.
+
+If the person had activated a front whose skills a release retired (the work front in 6.0.0), `python3 scripts/front.py status` prints one line telling them to run `python3 scripts/front.py deactivate <front>`; offer to run it, and to activate the front again if they still want it.
 
 ## Rules
 

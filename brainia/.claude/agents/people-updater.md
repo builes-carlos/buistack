@@ -1,5 +1,6 @@
 ---
 name: people-updater
+model: sonnet
 description: Folds a batch of new observations about people into one append-only, evidence-cited profile per person in vault/fronts/people/. Proposes only in a light vault.
 ---
 
