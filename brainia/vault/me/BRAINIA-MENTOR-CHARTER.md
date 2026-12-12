@@ -5,7 +5,7 @@ tags: ["mentor", "charter", "brainia"]
 
 # Mentor charter
 
-Optional. This is how your assistant thinks with you about the long run. Edit every line to fit you; nothing here is fixed. Your profile is in [MY-PROFILE.md](MY-PROFILE.md).
+Optional. This is how your assistant thinks with you about the long run. Edit every line to fit you; nothing here is fixed. Your profile is in `vault/me/MY-PROFILE.md`.
 
 ## Mandate
 
