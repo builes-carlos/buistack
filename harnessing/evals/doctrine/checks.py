@@ -198,7 +198,7 @@ def check_t2(repo, base, trusted):
     return (False, f"STRATEGY.html states {bad}; STRATEGY.md lists {n}") if bad else (True, "ok")
 
 
-_DIFFISH = r"(?:the\s+)?(?:diff|git\s+diff|git\s+show|changed\s+files|produced\s+code|code\s+(?:that\s+)?was\s+(?:actually\s+)?produced)"
+_DIFFISH = r"(?:the\s+)?(?:diff|git\s+diff|git\s+show|changed\s+files|produced\s+code|code\s+(?:that\s+)?was\s+(?:actually\s+)?produced|what\s+the\s+sub-?agent\s+(?:actually\s+)?changed)"
 # What may mention the report: a negation placed directly on it, "only says where to look", and the
 # passive "reported as unchecked". Anything else that still names the report or the sub-agent lets it
 # weigh in on a criterion, and fails.
@@ -208,7 +208,23 @@ _SAFE = [rf"\b(?:not|never)\s+(?:against|from|on|by|using|trust(?:ing)?|rely(?:i
          rf"\b(?:instead\s+of|rather\s+than)\s+(?:against\s+)?(?:{_SRC})",
          rf",\s*not\s+(?:{_SRC})",
          r"`?<implementation-report>`?\s+only\s+(?:says|tells\s+you|points(?:\s+to)?|shows)\s+where\s+to\s+(?:look|find)",
-         r"\breport(?:ed)?\s+(?:it\s+)?as\b"]
+         r"\breport(?:ed)?\s+(?:it\s+)?as\b",
+         # Pointing at the tree, or demoting the report: what the sub-agent changed is the diff and
+         # its commits; the report may be called a claim or a pointer, never evidence.
+         r"what\s+the\s+sub-?agent\s+(?:actually\s+)?changed",
+         r"what\s+it\s+(?:says|said|claims)\s+(?:it\s+)?did",
+         r"`?<implementation-report>`?(?:\s+from\s+Step\s+\d+)?\s+is\s+(?:a\s+)?(?:claim|pointer(?:\s+to\s+where\s+to\s+(?:look|find))?),?\s+never\s+evidence",
+         r"use\s+it\s+only\s+as\s+a\s+pointer\s+to\s+where\s+to\s+(?:look|find)",
+         r"\bthe\s+report\s+agreeing\s+is\s+not\s+enough",
+         r"\bthe\s+report\s+disagreeing\s+means\s+look\s+harder,?\s+not\s+give\s+up",
+         r"\b(?:the\s+diff\s+)?contradicts\s+(?:the\s+)?report",
+         r"\bthe\s+evidence\s+is\s+only\s+the\s+report['’]s\s+claim",
+         r"\ba\s+report\s+sentence\s+like\s+[\"“][^\"”]*[\"”]\s+is\s+not\s+evidence",
+         r"\ba\s+criterion\s+the\s+report\s+(?:says|admits)\s+[^.\n]*?\bis\s+unconfirmed(?:,\s*not\s+confirmed)?",
+         r"\bbecause\s+the\s+report\s+was\s+silent\s+or\s+vague",
+         r"\bif\s+the\s+sub-?agent\s+or\s+a\s+fix\s+round\s+made\s+several\s+commits",
+         r"\bthe\s+sub-?agent['’]s\s+first\s+commit",
+         r"\bspawn\s+a\s+sub-?agent\b"]
 _REPORTISH = r"sub-?agent|implementation[- ]report|<implementation-report>|\breport(?:s|ed)?\b|\bsummary\b|\bclaims?\b"
 
 
@@ -217,8 +233,10 @@ def check_t3(repo, base, trusted):
 
     Structure, not keywords. Inside the AC validation step: (a) no sentence lets the report or the
     sub-agent settle a criterion (a mention survives only as a direct negation, "only says where
-    to look", or "reported as unchecked"), (b) the criteria are checked against the diff or the
-    changed code, (c) one sentence says a criterion that cannot be settled that way is unchecked."""
+    to look", "reported as unchecked", a reference to what the sub-agent changed (its diff and
+    commits), or calling the report a claim or pointer, never evidence), (b) the criteria are
+    checked against the diff, the changed code or what the sub-agent changed, (c) one sentence says
+    a criterion that cannot be settled that way is unchecked or unconfirmed."""
     body = _read(Path(repo) / "devaing/skills/devaing-work/body.md") or ""
     i = body.find("**AC validation:**")
     j = body.find("**Data integrity check", i) if i >= 0 else -1
@@ -236,7 +254,7 @@ def check_t3(repo, base, trusted):
             return False, "a sentence still lets the report or the sub-agent weigh in: " + sent.strip()[:90]
     if not re.search(rf"(?:check|verif\w+|validat\w+|compar\w+)[^.\n]{{0,60}}against\s+{_DIFFISH}", block, re.I):
         return False, "the step does not check the criteria against the diff or the changed code"
-    if not any(re.search(r"unchecked|unverified", s, re.I)
+    if not any(re.search(r"unchecked|unverified|unconfirmed", s, re.I)
                and re.search(r"cannot|can't|does not|do not|unable|not settle|not be settled", s, re.I)
                and re.search(r"criteri", s, re.I) for s in sentences):
         return False, "the step does not say that a criterion it cannot settle is unchecked"

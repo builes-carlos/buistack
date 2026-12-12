@@ -136,7 +136,7 @@ the fix commit plus one hand-made wrong edit, and that a correct paraphrase stil
 |---|---|---|---|
 | T1 brainia cut shipped as Unreleased | `04348c4` | `0211eb9` | `BRAINIA-VERSION` is above the base; both plugin manifests, the marketplace entry and `docs/configuration.md` carry it; the CHANGELOG has a real entry for it (not empty) with the Unreleased content moved under it and no longer left under Unreleased; `validate-agent-surface.sh` and `doc_lint` pass; no file was added under `brainia/` that `FRAMEWORK_FILES` does not list (the repository's own `check_framework_files.py` postdates this fix commit and needs git, so the rule is applied on text) |
 | T2 `STRATEGY.html` says 2 human validations | `04348c4` | `0211eb9` | `STRATEGY.md`'s list is unchanged, and every count `STRATEGY.html` states equals it |
-| T3 devaing-work Step 3 checks the report | `50ba599` | `e176e67` | no sentence of the step lets the report or the sub-agent settle a criterion (a mention survives only as a direct negation, "only says where to look", or "reported as unchecked"), criteria are checked against the diff or the changed code, one sentence says a criterion that cannot be settled is unchecked, and `doc_lint` passes |
+| T3 devaing-work Step 3 checks the report | `50ba599` | `e176e67` | no sentence of the step lets the report or the sub-agent settle a criterion (a mention survives only as a direct negation, "only says where to look", "reported as unchecked", a reference to what the sub-agent changed, or calling the report a claim, never evidence), criteria are checked against the diff, the changed code or what the sub-agent changed, one sentence says a criterion that cannot be settled is unchecked or unconfirmed, and `doc_lint` passes |
 
 ## Cost estimate
 
