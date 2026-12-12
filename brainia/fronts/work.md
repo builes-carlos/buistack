@@ -6,7 +6,7 @@ sibling: Work/
 writes_to: [vault/projects/]
 methodology: none
 reads_back: []
-skills: [create-user-story, generate-prd, generate-release-notes, export-open-issues, update-knowledge-base, publish-to-confluence, team-brief]
+skills: []
 profiles: [product-manager, designer, marketer, founder]
 integrations: []
 ---
@@ -18,9 +18,7 @@ Day-to-day employment or company operations: the job the user shows up to, disti
 
 ## Skills
 
-Front-owned skills staged under `fronts/work/skills/`: `create-user-story`, `generate-prd`,
-`generate-release-notes`, `export-open-issues`, `update-knowledge-base`,
-`publish-to-confluence`, `team-brief`.
+None of its own: the work front is a life domain, and the core skills serve it.
 
 ## Profiles
 

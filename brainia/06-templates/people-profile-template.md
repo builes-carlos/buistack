@@ -2,42 +2,38 @@
 type: person
 aliases: []
 updated: "YYYY-MM-DD"
-tags:
-  - people
-  - crm
+tags: ["people", "crm"]
 ---
 
-<!-- One canonical note per person. Look the name and its aliases up in vault/entities.md before creating this, and add the row after. In light mode, propose it and wait for the person's yes. Never record sensitive data about a third party. -->
+<!-- One note per person in vault/fronts/people/, file name <firstname>-<lastname>.md. Look the name and its aliases up in vault/entities.md before creating this, and add the row after. In a light vault, propose the note and wait for a yes. For a client or patient the title and file name are an alias. Record no sensitive data about a third party. Every bullet ends with its citation (written without the backticks shown here). A stub may leave sections empty. -->
 
-# {{full-name}}
+# {{Full name or alias}}
 
-## Compiled Truth
+## Compiled truth
 
-### Executive Snapshot
-- [Current high-confidence summary point] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: high]
-- [Current high-confidence summary point] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: high]
+Current best understanding. Amend a field when the evidence changes; the history stays in the timeline.
 
-### Role & Responsibilities
-- [What they currently own/scope] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: high]
+### Snapshot
+- {{two or three points you are confident of}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]`
 
-### Working Style
-- [Communication and collaboration patterns] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: medium]
+### Role and responsibilities
+- {{what they do and for whom}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]`
+
+### Working style
+- {{how they work and communicate, as observed}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]`
 
 ### Strengths
-- [Observed strengths tied to evidence] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: medium]
+- {{a strength, tied to work you saw}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]`
 
-### Collaboration Notes
-- [How to work effectively with this person] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: medium]
+### How to work well with them
+- {{a practical note}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: medium]`
 
-### Open Threads
-- [Unresolved question / uncertain claim] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: low]
+### Open threads
+- {{a claim you are unsure of}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: low]`
 
----
+## Timeline
 
-## Timeline (Append-Only)
+Append only. Newest last. Never delete an entry.
 
-### YYYY-MM-DD
-- [What happened, concise factual update] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: high]
-
-### YYYY-MM-DD
-- [What changed / what was observed] [Source: `[note](path/to/source-note.md)` | YYYY-MM-DD | confidence: medium]
+- YYYY-MM-DD: {{what happened or was learned}} `[Source: [note](../../projects/slug/note.md) | YYYY-MM-DD | confidence: high]`
+- YYYY-MM-DD: {{what happened or was learned}} `[Source: [note](../../cross/note.md) | YYYY-MM-DD | confidence: low]`

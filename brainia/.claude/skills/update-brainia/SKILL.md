@@ -1,84 +1,33 @@
 ---
 name: update-brainia
-description: Check for and apply upstream brainia framework updates (skills, docs, scripts) without touching personal content
+description: Find out whether a newer brainia release exists and install it over the framework files, leaving your notes alone. Use for "update brainia", "check for updates", "which version am I on".
 front: all
-integrations: [git]
 ---
 
-# Brainia Update Skill
+# Update Brainia
 
-## Purpose
-Bring an instance's framework files (skills, docs, scripts, agent surfaces) up to date from
-upstream without touching personal content.
+Drive `brainia-update.sh` to bring the framework files (skills, agents, docs, scripts) up to date. Run from the instance folder, the one holding `BRAINIA-VERSION`. Use `bash brainia-update.sh`, not `./brainia-update.sh`: the file mode may not be executable.
 
-## When to Invoke
-- User asks to "update brainia", "check for updates", or "get the latest version"
-- User mentions wanting new skills or features from upstream
-- User asks about their brainia version
+## Flow
 
-## Process Flow
+1. Run `bash brainia-update.sh --check`.
+   - Up to date: say so and stop.
+   - Not inside a git repository: the instance needs `git init` and one commit (the installer never runs git). Tell the person and stop.
+   - A remote named `upstream` already points elsewhere: ask. If they agree, run the `git remote set-url` command the script printed, then check again.
+   - Any other error: relay it as printed.
+2. Run `bash brainia-update.sh --dry-run` and show what would be updated, created or removed.
+3. Ask: everything at once, or file by file. At once, every replaced file first gets a `<file>.backup-<timestamp>` copy. File by file is interactive and needs a terminal, so the person runs the script themselves.
+4. Apply with `bash brainia-update.sh --force`. It runs the validator afterwards; relay the result and any layout notice. Run `--check` again. An instance at 5.6.0 or earlier needs a second `--force`: the first run is made by its old script, which does not know the files a release retired, so it leaves them behind. The validator may list those files (as warnings, or as FAIL lines if it counts them) between the two runs. That is expected: do not relay it as an error, say that the second run clears it, then run it. After the second run, any remaining line is a real problem to relay.
+5. Report the new version (`cat BRAINIA-VERSION`) and the files updated. Ask about the files that got backups before the person deletes them, and suggest committing with a message naming the new version.
 
-Run everything from the instance folder, the one that holds `BRAINIA-VERSION`. The work is
-done by `brainia-update.sh`; this procedure drives it and talks to the user. Do not redo it with
-your own git commands: the script knows where brainia lives in the upstream repository
-(`brainia/` inside buistack by default, or whatever `.brainia-update.local` says) and it
-compares every framework file, not just the version number.
+## Retired files
 
-### 1. Check
-```bash
-bash brainia-update.sh --check
-```
-- Nothing to update: say the instance is up to date and stop.
-- "Not inside a git repository": an instance needs `git init` and a first commit, once (the
-  installer never runs git). Tell the user, and stop.
-- "Remote upstream already points at ...": the instance was set up against another
-  repository (older versions of this procedure pointed it at the original repo). Ask the
-  user, and if they agree move it with the exact command the warning prints, then check
-  again.
-- Any other error: report it as printed.
+When a release drops a framework file, the script removes it only if it is identical to a version upstream shipped. A retired file the person edited is kept and listed; tell them and let them decide. The validator reports such a file as a warning that names it, never as a failure.
 
-### 2. Preview
-```bash
-bash brainia-update.sh --dry-run
-```
-Show the user the files that would be updated and created.
+If the person had activated a front whose skills a release retired (the work front in 6.0.0), `python3 scripts/front.py status` prints one line telling them to run `python3 scripts/front.py deactivate <front>`; offer to run it, and to activate the front again if they still want it.
 
-### 3. Ask
-Two ways to apply, and the user chooses:
-- **All at once.** Every file the script replaces is first copied to
-  `<file>.backup-<timestamp>`, so a customized file is never lost.
-- **File by file.** The script's interactive mode asks about each file and needs a terminal,
-  so the user runs `bash brainia-update.sh` themselves.
+## Rules
 
-### 4. Apply
-For all at once:
-```bash
-bash brainia-update.sh --force
-```
-It runs the packaging validator afterwards and says whether it passed. If the script prints a
-migration notice, relay it. Then run `bash brainia-update.sh --check` again: an instance made at
-5.5.0 or earlier ran its own old script, which replaced itself but only knew its old file list, so
-the files this release adds (`LIGHT.md`, the starters) may show as new. If the check lists any,
-run `--force` once more. From then on one run is enough, because the script reads upstream's
-lists.
-
-### 5. Summarize
-Report the new version (`cat BRAINIA-VERSION`) and the files updated. Every replaced file left
-a `.backup-<timestamp>` copy; the ones that matter are those of files the user had customized,
-so ask which those were before they delete the backups. Then suggest committing:
-```bash
-git add -A && git commit -m "Update brainia framework to v<version>"
-```
-
-## Pointing at another upstream
-To update from a fork, or from a repository where brainia sits at the root, create a
-gitignored `.brainia-update.local` next to the script (`BRAINIA_REMOTE_URL`,
-`BRAINIA_REMOTE_PATH_PREFIX`; the script's header has an example). Never edit the script for
-it: the script is itself a framework file and an update would undo the edit.
-
-## What is never touched
-Content: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`,
-`vault/map.md`, `vault/entities.md`, `06-templates/`. Only the files listed in
-`FRAMEWORK_FILES` inside `brainia-update.sh` are updated, and that list is the definition of a
-framework file. The one addition to your content is a starter a release adds (`STARTER_FILES`:
-`vault/entities.md` and the templates): it is created if absent and never overwritten.
+- Do not redo the update with your own git commands. The script knows the upstream path and compares every framework file.
+- To follow another upstream, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL` and `BRAINIA_REMOTE_PATH_PREFIX` (optionally `BRAINIA_REMOTE_NAME`, `BRAINIA_BRANCH`). Never edit the script.
+- Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. Only the files the script lists as framework files are replaced; starters are created when absent and never overwritten.

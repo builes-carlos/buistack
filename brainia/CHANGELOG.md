@@ -3,6 +3,22 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.0.0] - 2026-12-12
+
+### Stage 3: retirements and clean-room rewrites
+
+Breaking: commands are retired, so this is a major release.
+
+- **Retired (D28)**: `/daily-brief`, `/comprehensive-analysis` and `/auto-research`. A wide research sweep is delegated per harnessing doctrine (`MarcoPolo` when harnessing is installed) or done inline.
+- **Retired (D30)**: the seven work-front skills `team-brief`, `create-user-story`, `generate-prd`, `generate-release-notes`, `export-open-issues`, `publish-to-confluence` and `update-knowledge-base`. The work front stays as a life domain with no skills of its own and no commands of its own.
+- **Retired (D31)**: the six `worker-*` agents, `docs/workers.md` and the `agent_mode` profile key. `AGENTS.md` now says only that delegation follows harnessing doctrine when installed (a worker writes to the session scratchpad and returns a path, the lead does every vault write) and is otherwise inline. `brief-people-updater` is renamed `people-updater` (`.claude/agents/people-updater.md`).
+- **Clean-room rewrites (D32)** of the core skills, the people agent and template, the starters, `brainia-update.sh` and the validator and hook scripts, written from behavior rather than from the upstream text.
+- **License notice kept (D33)**: the upstream MIT notice stays in `LICENSE`.
+- **Privacy**: `/braindump` keeps your raw text as written except that a client's or patient's real name becomes its alias and a third party's health, family or financial details are left out; `/meeting-transcript` never records a third party's sensitive details.
+- **Fixes**: a light vault is one whose instance root has no `BRAINIA-VERSION` file, in every skill; `people-updater` carries `model: sonnet`; the guard script keeps the text the installer uses to recognise it, so later guard updates apply.
+- Role profiles lose the retired skills and the "Suggested Agent Mode" section; `docs/commands.md` drops the retired rows and the work-front command table; the plugin manifest and marketplace entry list 9 skills.
+- **Update**: `brainia-update.sh` removes the shipped files of the retired items it knows about and delivers `people-updater.md`. From 5.6.0 and earlier this takes two `--force` runs: the first is made by your old script, which does not know the retired files, and the validator may list them between the runs; the second run removes them. A retired file you edited is kept, and the validator reports it as a warning naming the file, not a failure. If you had activated the work front, `scripts/front.py status` now prints a line telling you to run `scripts/front.py deactivate work`. Your `vault/` is never modified; an old `vault/me/daily/briefs/` stays where it is, yours to keep or delete.
+
 ## [5.6.0] - 2026-12-12
 
 ### Stage 2: light mode

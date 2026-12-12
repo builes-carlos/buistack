@@ -1,77 +1,31 @@
-# People CRM — Knowledge Base
+# People
 
-This directory contains structured profiles for people you work with. Each profile tracks observations, working patterns, and collaboration notes — built progressively from meetings, Slack, PRs, and daily interactions.
+A personal CRM: one note per person you deal with, built slowly from evidence. Notes should be fair enough to show the person they describe.
 
-## Design Principles
+## Principles
 
-- **Neutral & Professional** — content you'd share with the person themselves
-- **Observation-based** — only what's evidenced by actual work, messages, contributions
-- **Progressive** — don't fill everything at once; details emerge naturally over time
-- **No gossip or judgment** — focus on working patterns and collaboration effectiveness
-- **Append-only timeline** — history is never rewritten, only added to
+- Neutral and professional. No gossip, no judgments, no guesses about motives, no private life, no sensitive data (health, money, identity).
+- Based on observation: what you saw in meetings, messages and work you captured.
+- Progressive: a profile grows as you meet the person again.
+- Append only: the timeline keeps every dated entry; profiles are never deleted or rewritten.
 
-## File Naming
+## Names
 
-`<firstname>-<lastname>.md` (lowercase, hyphenated)
+File name `<firstname>-<lastname>.md`, lowercase, hyphenated (`jane-doe.md`). For a client or patient use an alias such as `client-a`: their real name never enters the vault. Other spellings go in `aliases`.
 
-Examples: `jane-doe.md`, `vu-lam.md`, `alex-martins.md`
+## Two layers
 
-## Profile Structure
+1. Compiled truth: snapshot, role, working style, strengths, how to work well with them, open threads. Amended when the evidence changes.
+2. Timeline: dated entries, append only.
 
-Each profile has two layers:
+Each entry ends with `[Source: [note](path) | YYYY-MM-DD | confidence: high|medium|low]`. High is direct observation or an explicit statement; medium is inferred over several interactions; low is a single data point or secondhand.
 
-### 1. Compiled Truth (Current State)
-The top section reflects the current best understanding. Updated when new evidence changes the picture.
+## How much to write
 
-- **Executive Snapshot** — 2-3 high-confidence bullet points
-- **Role & Responsibilities** — what they own/scope
-- **Working Style** — communication and collaboration patterns
-- **Strengths** — observed strengths tied to evidence
-- **Collaboration Notes** — how to work effectively with this person
-- **Open Threads** — unresolved questions or uncertain claims
+- One mention: a stub (name, role, one line of context).
+- Three or more mentions across sources: add snapshot, working style and strengths.
+- A direct meeting, or eight or more mentions: a full profile.
 
-### 2. Timeline (Append-Only History)
-Reverse-chronological dated entries. Never deleted, only appended.
+## Creating and updating
 
-Each entry includes:
-- What happened or was observed
-- Source citation: `[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
-
-## Tiered Enrichment
-
-Profiles auto-escalate based on interaction density :
-
-| Tier | Trigger | What gets created |
-|------|---------|-------------------|
-| **Tier 3 — Stub** | 1 mention in a meeting or brief | Name, role, one-line context |
-| **Tier 2 — Moderate** | 3+ cross-source mentions | Executive snapshot, working style, strengths |
-| **Tier 1 — Full** | Direct meeting or 8+ mentions | Complete profile with all sections filled |
-
-Don't force a full profile on first encounter. Let it build naturally.
-
-## Creating New Profiles
-
-Look the person up in `vault/entities.md` by name or alias first, then use the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent (in a light vault, one with no `BRAINIA-VERSION` beside `vault/`, it only proposes).
-
-## Automated Updates
-
-The `brief-people-updater` agent (`.claude/agents/brief-people-updater.md`) can batch-update profiles from:
-- Meeting transcripts
-- Team brief data
-- Slack observations
-- PR activity
-
-It follows the same rules: append-only, evidence-based, no judgments.
-
-## Citation Format
-
-Every factual claim must include a source:
-
-```
-[Source: [standup](../../projects/example-project/meeting-2026-04-01-standup.md) | 2026-04-01 | confidence: high]
-```
-
-Confidence levels:
-- **high** — direct observation, explicit statement, or official announcement
-- **medium** — inferred from patterns across multiple interactions
-- **low** — single data point or secondhand information
+Look the name and its aliases up in `vault/entities.md` first, so one person stays one note. Then copy `06-templates/people-profile-template.md`, or let the `people-updater` agent do it: it folds observations from meeting transcripts, braindumps and other captured notes into profiles, append only and with citations. In a light vault (no `BRAINIA-VERSION` beside `vault/`) it only proposes new notes and waits for your yes.

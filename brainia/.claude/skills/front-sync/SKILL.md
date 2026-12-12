@@ -23,7 +23,6 @@ This is the mechanism that lets Brainia learn what happened downstream **without
 - User says "sync my fronts", "front sync", "which projects have a CONTEXT.md", "what durable findings came out of my projects"
 - After a work session in a front whose methodology wrote artifacts (a phase shipped, a checkpoint changed)
 - Before a question that depends on a project's state, to see whether its `CONTEXT.md` can be trusted. The state itself is then read from the repo, not from this skill
-- As a step inside `weekly-checkin` or `comprehensive-analysis`
 
 ## The rule this skill must never break
 
@@ -31,13 +30,9 @@ This is the mechanism that lets Brainia learn what happened downstream **without
 
 Never copy a source artifact into the vault. Never move working files in. Part A writes nothing. What Part B writes is a **distilled promotion that cites the source and points back at it**. If a sibling artifact is large, the note gets shorter, not the vault fatter. See the Vault Structure rules in `docs/vault-structure.md`.
 
-## Agent Mode Awareness
+## Delegation
 
-**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team`, delegate the reading to a `worker-data-collector` sub-agent (`subagent_type: worker-data-collector`), one per front. Each worker writes its extraction to `front-sync-<front_id>.md` in the session scratchpad and returns only a status plus the path. The lead session reads those files and does the distillation and judgment.
-- If `agent_mode: solo` (default) — read and distill directly.
-
-Reading many artifacts is data collection, so it belongs to a worker (see `docs/workers.md`). Deciding what is worth keeping is judgment, so it stays with the lead. This applies doubly to the durable-knowledge pass: a worker may read `mines_durable` artifacts and list candidate claims, but the admission filter, the scope proposal, and the dedup check are judgment calls the lead makes itself, never delegated.
+A wide sweep over many artifacts may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), one worker per front, each writing its extraction to the session scratchpad and returning only a status and the path; otherwise read and distill directly. The lead keeps the judgment: the admission filter, the scope proposal and the dedup check for the durable-knowledge pass are never delegated.
 
 ## Pre-Flight Check
 

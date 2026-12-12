@@ -2,29 +2,26 @@
 type: mentorship-thread
 thread: direction
 status: open
-tags: ["#mentor", "#direction", "#strategy"]
+tags: ["mentor", "direction"]
 ---
 
-# Mentorship Thread — Direction
+# Direction
 
-*The root knot. Living doc; worked across sessions. Charter: [BRAINIA-MENTOR-CHARTER](../BRAINIA-MENTOR-CHARTER.md).*
+Part of the [mentor charter](../BRAINIA-MENTOR-CHARTER.md).
 
-## The question
-Where are you going, and what gets you there? Of everything you're juggling, what to **double down on**, what to **park**, what to **drop**, and in what **sequence** — respecting real bandwidth, not aspirational bandwidth.
+Guiding question: given the time and energy you really have, what do you double down on, what do you park, what do you drop, and in what order?
 
 ## Current map
-> *List your active fronts / commitments here. Group them however makes sense (income vs equity, obligation vs choice, etc.).*
+{{Your fronts and commitments, one line each.}}
 
 ## Tensions to resolve
-> *What's pulling in different directions? Where is clarity missing?*
+- {{Where two things compete for the same hours.}}
 
 ## Open questions
-- What is the ONE thing that, if it worked, makes the others matter less?
-- Which fronts are truly load-bearing vs which just feel obligatory?
-- What would you keep if forced to drop half?
+- {{A question you cannot answer yet.}}
 
-## Decisions log (append-only)
-- *(none yet)*
+## Decisions log
+Append only. One dated line per decision, with the reason.
 
 ## Next
-- First working session: force-rank your fronts on two axes — energy/conviction vs payoff/leverage — and find what to park.
+Rank your fronts on effort against payoff, and choose what to park.

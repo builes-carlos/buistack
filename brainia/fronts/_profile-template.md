@@ -16,7 +16,6 @@ aliases: []
 
 | Skill | Why it matters for this role |
 |---|---|
-| daily-brief | [Explain relevance] |
 | braindump | [Explain relevance] |
 
 ## Recommended Integrations
@@ -24,10 +23,6 @@ aliases: []
 | Integration | Why it matters for this role |
 |---|---|
 | github | [Explain relevance] |
-
-## Suggested Agent Mode
-
-`solo` — *(or `team` if this role benefits from deeper, delegated analysis)*
 
 ## Notes
 

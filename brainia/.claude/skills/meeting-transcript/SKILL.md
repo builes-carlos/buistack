@@ -1,238 +1,47 @@
 ---
 name: meeting-transcript
-description: Process meeting recordings and notes into structured decisions, action items, and team dynamics with intelligent noise filtering
+description: Turn a meeting transcript or rough notes into a filtered note of decisions, action items and themes, then update the people involved.
 front: all
 integrations: []
 ---
 
-# Meeting Transcript Skill
+# Meeting transcript
 
-## When to Invoke
-- User shares a meeting transcript or recording notes
-- User says "process meeting", "meeting notes", "meeting transcript"
-- User has a block of text from a meeting they want structured
-- User mentions wanting to extract action items from a meeting
+Turn a transcript or rough meeting notes into a structured note, then update the people involved. Use `assistant_name` from `vault/me/MY-PROFILE.md` as your name (Brainia by default); a missing profile never blocks you.
 
-## Agent Mode Awareness
+## Intake
 
-**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — use the full parallel agent execution strategy below (3 agents)
-- If `agent_mode: solo` — process sequentially: extract content first, then analyze dynamics, then enrich with context.
+Take the text or file the person gives you. First decide whether it is a meeting or really a braindump (if the latter, continue with `/braindump`). Route with the rule in `AGENTS.md` using `vault/map.md`: project to `vault/projects/<slug>/`, life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, unclear to `vault/inbox/`. Read recent notes of that project or front for context. Match participants against `vault/entities.md` by name or alias; link to the canonical note and propose new entity notes, waiting for a yes. Use integrations (code hosting, task tools) only if active in `vault/me/MY-INTEGRATIONS.md`; otherwise skip silently. Never fabricate attendees, durations or deadlines.
 
-## Purpose
-Extract strategic insights from meeting recordings and notes with intelligent content filtering to focus on substantive, actionable content while removing noise and irrelevant information.
+## Filter
 
-## Command: `/meeting-transcript`
+Drop side conversations, technical difficulties, abandoned thoughts, small talk, interruptions and inaudible bits. Keep everything else: decisions, action items, problem solving, planning, insights, concerns, substantive discussion. A long transcript may be split and swept by a delegate per harnessing doctrine (MarcoPolo if installed), otherwise process it inline in order: extract, then dynamics, then context.
 
-## Parallel Agent Team Execution Strategy
+## Extract
 
-**Use parallel agents to process different aspects of the transcript simultaneously.**
+- Decisions with rationale, owner, timing and impact.
+- Action items with owner, deadline, dependencies and success criterion.
+- Key quotes, short.
+- Unresolved issues with blockers and a proposed next step.
+- Themes that had substantial discussion.
+- A short read on dynamics (participation, how decisions were made, efficiency, tension), from observable patterns only and neutral in wording.
 
-### Phase 1: Setup (Orchestrator)
-1. Receive transcript content from user
-2. Detect content type (meeting vs braindump) and classify domain
-3. Split transcript into logical sections for parallel processing
-4. Write the transcript to a file in the session scratchpad (e.g. `meeting-transcript-source.md`); the agents receive its path, never the text
+Connect decisions to existing priorities from the related notes. Flag, rather than invent: contradictory or suspicious statements, decisions with no rationale, actions without owner or deadline, incomplete information. State confidence. Tell the person at once about urgent action items.
 
-### Phase 2: Parallel Processing (Spawn 2-3 Agents Simultaneously)
-**Launch ALL agents in a single message using Task tool with `run_in_background: true`.** Each is a named worker (its model tier is in its YAML): extraction is a `worker-data-collector`, anything that scores or judges is a `worker-analyst`. Each writes its result to a file in the session scratchpad and returns only a status and the path. Assembly and the final summary stay with the lead.
+## Write
 
-#### Agent 1: "content-extractor" (subagent_type: worker-data-collector)
-```
-Extract structured content from the meeting transcript at [SCRATCHPAD_TRANSCRIPT_PATH].
+File: `meeting-YYYY-MM-DD-<slug>.md` in the routed folder; dates and times come from the system clock. Frontmatter (valid YAML, strings quoted): `type: meeting-transcript`, `domain`, `project` (if any), `date`, `created`, `meeting_type` (1-on-1|team-meeting|planning|review|other), `participants`, `duration`, `content_filtered: true`, `accuracy_verified` (true|false|pending), `action_items_count`, `decisions_count`, `tags`, `status` (processed|needs-follow-up|action-required).
 
-1. Skip any content that matches the EXCLUDE list in the skill's Content Filtering Guidelines (side conversations, technical difficulties, incomplete thoughts, casual banter, interruptions, unclear statements); do not exclude anything else
-2. Identify and extract: decisions made (with rationale), action items (with owners/deadlines)
-3. Capture key quotes from participants
-4. Note unresolved issues and follow-up needs
+Sections: overview (date, participants and roles, purpose, duration, type); decisions; action items; themes; unresolved issues; dynamics. Action items are `- [ ] text 📅 YYYY-MM-DD` lines, also appended to the project's `todo.md`. Cite durable facts as `[Source: [note](path) | YYYY-MM-DD | confidence: high|medium|low]`.
 
-Return: Decisions list, action items list, key quotes, unresolved issues.
-```
+## Privacy
 
-#### Agent 2: "dynamics-analyst" (subagent_type: worker-analyst)
-```
-Analyze team dynamics and meeting effectiveness in the transcript at [SCRATCHPAD_TRANSCRIPT_PATH].
+Never record a third party's health, family or other sensitive details, in the notes, the key quotes or the participants list. In a personal meeting (a 1-on-1 about career, health or family) keep only what concerns the person and the work. Clients and patients appear by alias only, in the text, the quotes, the participants and the file name. Observations about people are neutral and work-related.
 
-1. Assess communication patterns and participation levels
-2. Identify leadership moments and collaboration quality
-3. Evaluate decision-making process effectiveness
-4. Assess meeting efficiency (time well spent vs wasted)
-5. Note any tensions, disagreements, or alignment issues
+## People
 
-Return: Team dynamics assessment, participation analysis, meeting effectiveness score.
-```
+For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/fronts/people/`. In a light vault (no `BRAINIA-VERSION` file in the instance root) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
 
-#### Agent 3: "context-enricher" (subagent_type: worker-analyst)
-```
-Enrich meeting content with project/product context. The transcript is at [SCRATCHPAD_TRANSCRIPT_PATH].
+## Close
 
-1. If project-related: read recent braindumps and notes for context
-2. Check if discussed topics relate to known issues/PRs on GitHub
-3. Connect decisions to existing strategic priorities
-4. Identify competitive intelligence if competitors mentioned
-
-Return: Contextual connections, related documents, strategic alignment notes.
-```
-
-### Phase 3: Assembly (Orchestrator)
-1. Collect results from all processing agents
-2. Assemble structured meeting summary following Content Structure template; the lead names the strategic themes itself, from the extracted decisions and quotes and the analysts' files
-3. Add proper metadata (participants, duration, type, action item count)
-4. Save as `meeting-YYYY-MM-DD-<slug>.md` in the folder the one routing rule picks: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`; a life domain to `vault/fronts/<front>/`; several projects to `vault/cross/`; unknown to `vault/inbox/`
-5. Flag urgent action items for immediate attention
-
-## Content Filtering Guidelines
-
-### EXCLUDE (Filter Out)
-- **Side Conversations**: "Hey, did you see the game last night?"
-- **Technical Difficulties**: "Can you hear me now?" "Your mic is muted"
-- **Incomplete Thoughts**: "So I was thinking we should... never mind"
-- **Casual Banter**: Weather, personal anecdotes unrelated to work
-- **Interruptions**: "Sorry, I have to take this call"
-- **Unclear Statements**: Mumbled or inaudible content
-
-### INCLUDE (Keep and Analyze)
-- **Strategic Discussions**: Market analysis, competitive positioning
-- **Decision Points**: "We've decided to move forward with Option A"
-- **Action Items**: "Alex will complete the analysis by Friday"
-- **Problem Solving**: Discussion of challenges and proposed solutions
-- **Planning**: Timeline discussions, resource allocation
-- **Insights**: "The key insight is that customers want..."
-- **Concerns**: "My concern is that this approach might..."
-
-## Metadata Template
-```yaml
----
-type: meeting-transcript
-domain: [personal|professional|project-specific]
-project: [project-name] # Only for project-specific meetings
-date: YYYY-MM-DD
-created: YYYY-MM-DD HH:MM
-meeting_type: [1-on-1|team-meeting|strategic-planning|project-review|other]
-participants: [participant1, participant2, participant3]
-duration: [minutes]
-content_filtered: true
-accuracy_verified: [true|false|pending]
-action_items_count: [number]
-decisions_count: [number]
-tags:
-  - meeting
-  - transcript
-  - domain-tag
-  - project-tag
-status: [processed|needs-follow-up|action-required]
----
-```
-
-## Content Structure
-
-### 1. Meeting Overview
-- **Date/Time**: When the meeting occurred
-- **Participants**: Who was present and their roles
-- **Purpose**: Primary objective of the meeting
-- **Duration**: Actual meeting length
-- **Type**: Category of meeting
-
-### 2. Key Decisions (Verified Content Only)
-- **Decision**: What was decided
-- **Rationale**: Why this decision was made
-- **Owner**: Who is responsible for implementation
-- **Timeline**: When decision takes effect
-- **Impact**: Expected outcomes and implications
-
-### 3. Action Items (Substantive Only)
-- **Task**: Specific action to be taken
-- **Owner**: Person responsible
-- **Deadline**: When it's due
-- **Dependencies**: What needs to happen first
-- **Success Criteria**: How completion will be measured
-
-### 4. Strategic Themes (From Substantial Discussion)
-- **Theme**: Major topic or pattern discussed
-- **Context**: Why this theme is important
-- **Implications**: What this means for the team/project
-- **Next Steps**: How to address or leverage this theme
-
-### 5. Unresolved Issues
-- **Issue**: Problem or question that remains open
-- **Context**: Background and importance
-- **Blocking Factors**: What's preventing resolution
-- **Proposed Next Steps**: How to move forward
-
-### 6. Team Dynamics Assessment
-- **Communication Quality**: How effectively team communicated
-- **Decision-Making Process**: How decisions were reached
-- **Participation**: Who contributed and how
-- **Meeting Efficiency**: Time management and focus
-- **Areas for Improvement**: Suggestions for better meetings
-
-## Domain-Specific Processing
-
-### Personal Domain Meetings
-- Focus on career development and personal growth
-- Maintain strict privacy for personal discussions
-- Extract learning and development opportunities
-- Save to `vault/fronts/[front]/` (a life domain, by the routing rule)
-
-### Professional Domain Meetings
-- Analyze leadership and team management aspects
-- Extract strategic business insights
-- Identify professional development opportunities
-- Save to `vault/fronts/[front]/` (a life domain, by the routing rule)
-
-### Project-Specific Meetings
-- Connect to project metrics and milestones
-- Analyze progress against project goals
-- Extract competitive and market intelligence
-- Save to `vault/projects/[project-slug]/` (the project is listed in `vault/map.md`); a meeting that touches several projects goes to `vault/cross/`
-
-## Content Filtering Protocol
-
-### Step 1: Initial Scan
-- Identify meeting phases (intro, main discussion, wrap-up)
-- Mark obvious side conversations and technical issues
-- Flag incomplete or unclear statements
-
-### Step 2: Relevance Assessment
-- Evaluate each segment for strategic value
-- Determine if content relates to meeting objectives
-- Assess completeness and accuracy of information
-
-### Step 3: Accuracy Verification
-- Cross-check contradictory statements
-- Flag information that seems incorrect
-- Note areas requiring clarification
-
-### Step 4: Context Preservation
-- Ensure decisions have sufficient context
-- Maintain background for action items
-- Preserve strategic discussion flow
-
-## Quality Assurance
-
-### Verification Standards
-- All decisions must have clear context and rationale
-- Action items must have specific owners and deadlines
-- Strategic themes must be supported by substantial discussion
-- Team dynamics assessment must be based on observable patterns
-
-### Uncertainty Handling
-- Flag potentially incorrect information for user confirmation
-- State confidence levels for interpretations
-- Request clarification for ambiguous content
-- Explicitly note when information is incomplete
-
-## Integration with Daily Brief
-
-Meeting notes processed by this command feed directly into the daily brief:
-- **Phase 2, Agent 3** (`meeting-reviewer`) scans for recent meeting files
-- **Phase 3** cross-references action items against GitHub PRs and Linear issues
-- **Section 13** (`Meeting Follow-Up Tracker`) tracks commitment completion
-
-This creates accountability: decisions and action items from meetings are automatically tracked against actual execution in code and project management tools.
-
-## Learning Integration
-- Track meeting effectiveness patterns over time
-- Identify successful decision-making processes
-- Learn team communication preferences
-- Adapt filtering based on user feedback on relevance
+Confirm the path written, give a two-line summary, and suggest at most one or two next steps.

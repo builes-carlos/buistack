@@ -68,10 +68,11 @@ delivers on its own. What each one is, and how to install it, is in
   after a main-only ship, so unshipped Direct work leaves the phase branch behind | a
   conflict when the phase merges | the person resolves it at that merge; shipping Direct
   work promptly avoids it.
-- `brainia/global-hooks/` (`guard-bulk-extraction.py` and its `install.py`) has no tests |
-  the gate suites cover harnessing's dispatch guard, doctrine-injection hook and installer,
-  and brainia's vault guard and installer | a regression there reaches sessions silently | a
-  person reads them when they change; no suite is written until one of them breaks.
+- `brainia/global-hooks/install.py` (the shim that calls `brainia/install.py`) has no test of
+  its own | the gate suites cover harnessing's dispatch guard, doctrine-injection hook and
+  installer, brainia's vault guard, bulk-extraction guard and installer | a regression in
+  the shim reaches sessions silently | a person reads it when it changes; no suite is
+  written until it breaks.
 - The gate runs on Linux, so link case is checked case-sensitively | it matches where the
   docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,
   not the gate.

@@ -2,26 +2,25 @@
 type: mentorship-thread
 thread: finances
 status: open
-tags: ["#mentor", "#finance", "#allocation"]
+tags: ["mentor", "finances"]
 ---
 
-# Mentorship Thread — Finances
+# Finances
 
-*Living doc; worked across sessions. Brainia helps structure thinking; a licensed accountant/lawyer is required for regulated decisions, Brainia will flag those explicitly. Charter: [BRAINIA-MENTOR-CHARTER](../BRAINIA-MENTOR-CHARTER.md).*
+Part of the [mentor charter](../BRAINIA-MENTOR-CHARTER.md).
 
-## The questions
-Income mix, capital/time allocation, runway, and (where relevant) tax-aware structuring.
+Guiding question: how should your income, savings and spending be structured so they carry the life you want?
 
-## What's known
-> *Put the real picture here: income by source, ownership/equity, recurring costs. You can't structure allocation without the numbers.*
+The assistant helps you structure and allocate. Regulated decisions (tax, investment, legal) need a licensed professional, and the assistant will flag them. Keep real account details and third parties' data out of the vault.
+
+## What is known
+{{Income mix, fixed costs, savings, runway, with real numbers.}}
 
 ## Open questions
-- What is your actual income mix and runway today?
-- How much capital/time is each commitment consuming vs returning?
-- What's your allocation rule — how much to safe bets vs speculative ones, or to meaning vs money?
+- {{A question you cannot answer yet.}}
 
-## Decisions log (append-only)
-- *(none yet)*
+## Decisions log
+Append only. One dated line per decision, with the reason.
 
 ## Next
-- Get the real numbers on the table (income by source, burn, runway). Everything else follows from that.
+Put the actual numbers on the page before anything else.

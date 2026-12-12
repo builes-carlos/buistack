@@ -1,354 +1,40 @@
 ---
 name: braindump
-description: Quick capture of raw thoughts with intelligent domain classification and competitive intelligence extraction
+description: Capture raw thoughts into a filed, lightly analyzed note. Use for "braindump", "get this out of my head", "write down ideas".
 front: all
 integrations: []
 ---
 
-# Braindump Skill
+# Braindump
 
-## Purpose
-Transform raw thoughts into strategic intelligence through quick capture, systematic analysis, pattern recognition, and domain-aware insight extraction with minimal user friction.
+Take unstructured thoughts (typed, rambling, dictated) and file them with the least friction possible. Use the name in `assistant_name` from `vault/me/MY-PROFILE.md` as your own, Brainia by default. If the profile is missing, offer `/onboarding` once and carry on with generic defaults.
 
-## When to Invoke
-- User wants to capture stream-of-consciousness thoughts
-- User says "braindump", "brain dump", "capture thoughts", or "write down ideas"
-- User has ideas they want to quickly record
-- User mentions wanting to get thoughts out of their head
+## Capture
 
-## Agent Mode Awareness
+Ask one open question and collect the text without judging or filtering it. The raw text is kept as the person wrote it, not summarized away or edited, with two exceptions: a client's or patient's real name is replaced by its alias, and a third party's sensitive details (health, family, finances) are left out.
 
-**Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team`: delegate subtasks to named workers, never to untyped sub-agents (use Task tool with `subagent_type`): `worker-analyst` for deep analysis, competitive intel assessment, or pattern recognition over the braindump and the vault; `worker-researcher` for web research on competitors or topics it mentions. Each writes to a file in the session scratchpad and returns only a status and the path. Writing the note to the vault and combining the results before presenting to the user stay with the lead.
-- If `agent_mode: solo` (default) — handle everything directly in the conversation. No delegation.
+## Route
 
-## Pre-Flight Check
+Apply the routing rule from `AGENTS.md`: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, anything unclear to `vault/inbox/`. Create the folder on first use. If the person has projects, offer them as the choice. When classification confidence is low, or two readings of the text conflict, or context is missing, ask one question rather than guess; otherwise decide and say where it went. Use life-domain names for `domain` (personal, professional, project-specific, mixed), not job vocabulary.
 
-**Before executing, check for user profile:**
+## Analyze
 
-1. Look for `vault/me/MY-PROFILE.md` in the vault
-2. If NOT found:
-   ```
-   Welcome to Brainia! It looks like this is your first time.
+From the text only, extract: 3 to 5 themes, supporting ideas, questions raised, decisions being weighed, action items, key insights with the evidence for each, links to earlier notes (look in the vault for related braindumps, projects and knowledge notes), tone and energy, a sensitivity level, and a stated confidence for the classification and the analysis. A wide sweep of the vault for connections may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise do it inline.
 
-   Before we start, let's quickly set up your profile (takes 2 minutes).
+## Write
 
-   Would you like to run onboarding first, or should I proceed with default settings?
-   ```
-3. If found:
-   - Read the profile to get user's name and active projects
-   - If user has active projects listed, offer them as domain options
-   - Use user's name for friendly communication
-   - Read `vault/me/COMPETITIVE-WATCHLIST.md` if it exists for competitive intelligence detection
+File: `braindump-YYYY-MM-DD-HHMM-<slug>.md` in the routed folder. Take date and time from the system clock (`date`), never invent them.
 
-**Get current timestamp (REQUIRED before generating any files):**
+Frontmatter (valid YAML, strings double-quoted, arrays of quoted strings): `type: braindump`, `domain`, `project` (only for a project), `date`, `created`, `themes`, `tags`, `status: captured`, `energy_level`, `emotional_tone`, `confidence`. `/knowledge-consolidation` later flips the status to `consolidated`.
 
-1. Run `date '+%Y-%m-%d %H:%M'` using Bash to get the actual current date and time
-2. Store this value and use it for ALL timestamp fields (`created:` frontmatter AND filename `HHMM` component)
-3. NEVER guess or fabricate the time — always use the value returned by the `date` command
+Body sections: raw thoughts; analysis (themes, ideas, questions, decisions); insights and implications; action items; connections; classification reasoning and privacy level; confidence notes. Action items are task lines, `- [ ] text 📅 YYYY-MM-DD`, split by horizon: about 24 to 48 hours and about 1 to 2 weeks, with dates computed from today. When the note is routed to a project, append the same items to that project's `todo.md`. Facts that go beyond the person's own words carry the inline citation `[Source: [note](path) | YYYY-MM-DD | confidence: high|medium|low]`.
 
-## Process Flow
+## Privacy and entities
 
-### 1. User Interaction & Input Collection
-- Greet user warmly (use their name from MY-PROFILE.md if available)
-- Ask: "What's on your mind?" or "Ready for a brain dump?"
-- Collect their stream-of-consciousness input (can be long, rambling, voice-to-text, etc.)
-- Accept any format - no judgment, no filtering
+- Flag sensitive content (health, money, third parties) about the person with a privacy level and never quote it into instruction files; a third party's sensitive details are not recorded at all. Clients and patients appear by alias only; a real name never enters the vault, not even in the file name. Store no sensitive data about third parties.
+- Look people and organizations up in `vault/entities.md` by name or alias before treating them as new, and link to the canonical note rather than creating another. Propose any new entity note and wait for a yes.
+- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
 
-### 2. Domain Classification
-Ask user to classify or auto-detect based on content:
+## Close
 
-**If user profile exists with projects:**
-- **Personal:** Individual growth, relationships, wellness
-- **Professional:** Work, leadership, career development
-- **Project-Specific:** Related to specific projects
-  - If MY-PROFILE.md lists projects, offer: "Which project? [list project names]"
-  - Example: "Which project? (1) SaaS Product, (2) Book Writing, (3) Health App"
-- **Mixed/Unclear:** Spans multiple areas
-
-**If no profile:** Use standard personal/professional/mixed classification
-
-### 3. Content Analysis and Processing
-
-Apply the comprehensive analysis framework directly:
-
-#### Phase 1: Content Ingestion
-Analyze the input to understand:
-- **Content Type:** [voice-transcript|written-notes|mixed]
-- **Length:** [word-count]
-- **Energy Level:** [high|medium|low]
-- **Emotional Tone:** [excited|frustrated|curious|concerned|neutral|mixed]
-- **Context:** [situational-background]
-
-#### Phase 2: Structural Analysis
-Extract and identify:
-- **Main Themes:** [3-5 primary topics]
-- **Supporting Ideas:** [related concepts and details]
-- **Questions Raised:** [explicit and implicit questions]
-- **Decisions Contemplated:** [choices being considered]
-- **Action Items:** [tasks and commitments identified]
-
-#### Phase 3: Domain Classification (with confidence)
-Determine:
-- **Primary Domain:** [personal|professional|project-specific] with confidence level
-- **Secondary Domains:** [if content spans multiple areas]
-- **Cross-Domain Elements:** [themes that apply across domains]
-- **Privacy Considerations:** [sensitive content requiring protection]
-
-#### Phase 4: Strategic Insight Extraction
-Identify:
-- **Key Insights:** [3-5 most important realizations]
-- **Pattern Recognition:** [connections to previous thoughts/decisions]
-- **Strategic Implications:** [what this means for goals and priorities]
-- **Decision Framework:** [how this informs future choices]
-
-#### Phase 5: Competitive Intelligence Detection
-If COMPETITIVE-WATCHLIST.md exists:
-- Scan braindump content for mentions of tracked companies/people
-- Extract competitive intelligence to separate files
-- Create cross-references back to original braindump
-
-### 4. Generate Structured Output
-
-Create braindump file with this structure:
-
-```markdown
----
-type: "braindump"
-domain: "[personal|professional|project-specific|mixed]"
-project: "[project-name]" # Only if project-specific
-date: "YYYY-MM-DD"
-created: "YYYY-MM-DD HH:MM"
-themes: ["theme1", "theme2", "theme3"]
-tags: ["#braindump", "#raw-thoughts", "#domain-tag"]
-status: "captured"
-energy_level: "[high|medium|low]"
-emotional_tone: "[primary-emotion]"
-confidence: "[high|medium|low]"
----
-
-# Braindump: [Auto-generated descriptive title]
-
-## Raw Thoughts
-[Original user content preserved exactly as provided]
-
-## Content Analysis
-
-### Main Themes
-1. **Theme 1:** [description and significance]
-2. **Theme 2:** [description and significance]
-3. **Theme 3:** [description and significance]
-
-### Supporting Ideas
-- [Supporting concept 1]
-- [Supporting concept 2]
-- [Supporting concept 3]
-
-### Questions Raised
-- [Question 1 for deeper exploration]
-- [Question 2 requiring consideration]
-
-### Decisions Contemplated
-- [Decision 1 being considered with options]
-- [Decision 2 under evaluation]
-
-## Strategic Intelligence
-
-### Key Insights
-1. **Insight 1:** [description and implications]
-2. **Insight 2:** [description and implications]
-3. **Insight 3:** [description and implications]
-
-### Pattern Recognition
-- **Connection to Previous Thinking:** [links to earlier braindumps or frameworks]
-- **Recurring Patterns:** [themes that keep appearing]
-- **Evolution:** [how thinking has developed]
-
-### Strategic Implications
-- [How this affects goals]
-- [Impact on current projects]
-- [Decision-making considerations]
-
-## Action Items
-
-**Note:** Calculate actual due dates from today's date and append Obsidian Tasks emoji format.
-
-### Immediate (24-48 hours)
-- [ ] [specific action] 📅 [YYYY-MM-DD = tomorrow's date]
-
-### Short-term (1-2 weeks)
-- [ ] [specific action] 📅 [YYYY-MM-DD = date +1 week from today]
-
-### Strategic Considerations
-- [longer-term implications and considerations]
-
-## Connections
-- **Related Braindumps:** [link1](path/to/link1.md), [link2](path/to/link2.md)
-- **Relevant Projects:** [project1](path/to/project1.md), [project2](path/to/project2.md)
-- **Knowledge Base:** [insight1](path/to/insight1.md), [framework1](path/to/framework1.md)
-
-## Domain Classification
-- **Primary Domain:** [domain] ([confidence]%)
-- **Reasoning:** [why this classification]
-- **Cross-Domain Elements:** [if applicable]
-- **Privacy Level:** [public|private|confidential]
-
-## Processing Notes
-### Emotional Context
-- **Energy Level:** [assessment]
-- **Emotional Tone:** [assessment]
-- **Implications:** [what this suggests]
-
-### Confidence Assessment
-- **Overall Analysis:** [percentage] - [reasoning]
-- **Domain Classification:** [percentage] - [reasoning]
-- **Strategic Insights:** [percentage] - [reasoning]
-- **Areas Requiring Clarification:** [specific questions if needed]
-
----
-
-*Processed by Brainia Brain Dump Analyst*
-```
-
-Save to the folder the one routing rule picks, as `braindump-YYYY-MM-DD-HHMM-<slug>.md`:
-- **Project** (listed in `vault/map.md`): `vault/projects/[project-slug]/`
-- **Life domain** (personal, professional, health, finances, ...): `vault/fronts/[front]/`, using the front's id
-- **Several projects:** `vault/cross/`
-- **Unknown or unclear:** `vault/inbox/`
-
-### 5. Competitive Intelligence Extraction
-
-If competitive intelligence detected (mentions of companies/people from watchlist):
-
-Create/update: `vault/projects/[project]/competitive-[company-slug].md`
-
-```markdown
----
-type: "competitive-intelligence"
-company: "[Company Name]"
-project: "[project-name]"
-last_updated: "YYYY-MM-DD"
-sources: ["braindump"]
-tags: ["#competitive", "#intelligence", "#[company-slug]"]
----
-
-# Competitive Intelligence: [Company Name]
-
-## Latest Update - [Date]
-**Source:** [braindump-file-reference](path/to/braindump-file-reference.md)
-
-[Extracted competitive intelligence from braindump]
-
-## Previous Intelligence
-[Historical intel from earlier braindumps]
-
-## Strategic Implications
-[Analysis of what this means for the project]
-
-## Action Items
-- [ ] [Follow-up actions based on intel] 📅 [YYYY-MM-DD = calculated due date]
-
----
-
-*Auto-extracted by Brainia Brain Dump Analyst*
-```
-
-### 6. Confirm Completion
-- Confirm file was created
-- Show user: "Braindump saved to [file path]"
-- Show quick summary of main themes identified
-- If competitive intel extracted, mention: "Also extracted competitive intelligence to [file path]"
-
-## YAML Formatting Requirements
-
-**CRITICAL:** All YAML frontmatter must use proper YAML frontmatter formatting:
-- All string values MUST be quoted with double quotes
-- Arrays MUST use quoted strings: `["item1", "item2", "item3"]`
-- Boolean values should NOT be quoted: `true` or `false`
-- Numbers should NOT be quoted unless they are string identifiers
-- Ensure proper YAML syntax to prevent parsing errors
-
-**Examples:**
-```yaml
-# CORRECT
-type: "braindump"
-themes: ["automation", "testing", "ui-improvements"]
-analysis_needed: true
-
-# INCORRECT
-type: braindump
-themes: [automation, testing, ui-improvements]
-analysis_needed: "true"
-```
-
-## Verification Protocols
-
-### Content Accuracy
-- **Interpretation Verification:** Confirm understanding matches intent
-- **Context Validation:** Ensure situational context is accurately captured
-- **Emotional Accuracy:** Verify emotional tone and energy level assessment
-- **Completeness Check:** Confirm all major themes are identified
-
-### Domain Classification Verification
-- **Boundary Clarity:** Ensure domain classification is clear and defensible
-- **Privacy Protection:** Verify personal content is properly protected
-- **Cross-Domain Value:** Confirm cross-domain insights are valuable and appropriate
-- **Classification Confidence:** State confidence level for domain assignments
-
-### Strategic Insight Validation
-- **Evidence-Based:** Ensure insights are supported by content evidence
-- **Actionability:** Verify recommendations are specific and implementable
-- **Priority Accuracy:** Confirm priority assessments align with stated goals
-- **Timeline Realism:** Ensure recommended timelines are achievable
-
-## Uncertainty Handling
-
-### When to Request Clarification
-- **Ambiguous Domain Classification:** Content could belong to multiple domains
-- **Unclear Strategic Implications:** Insights have multiple possible interpretations
-- **Conflicting Information:** Content contains contradictory elements
-- **Missing Context:** Important background information seems to be missing
-
-### Confidence Indicators
-- **High Confidence (90%+):** Clear content with obvious domain and implications
-- **Medium Confidence (70-89%):** Generally clear with some ambiguous elements
-- **Low Confidence (50-69%):** Significant ambiguity requiring user input
-- **Very Low Confidence (<50%):** Major uncertainty requiring clarification
-
-Always explicitly state confidence levels and reasoning in the processing notes.
-
-## Integration with Other Skills
-
-### Immediate Follow-up
-After braindump, suggest:
-- Review patterns across multiple braindumps
-- Weekly check-in to reflect on themes
-- Knowledge consolidation to build frameworks
-
-### Competitive Intelligence
-If competitive mentions detected:
-- Automatically update competitive files
-- Mention this in the output
-- Provide link to competitive intelligence file
-
-## Success Metrics
-- Speed of capture (minimize user friction)
-- Accurate domain classification
-- File saved to correct location
-- User feels heard and understood
-- Competitive intel auto-extracted when relevant
-- High confidence in analysis accuracy
-
-## Learning and Adaptation
-
-### Pattern Learning
-- Learn user's thinking patterns and communication style
-- Understand user's specific domain separation preferences
-- Recognize what types of insights user finds most valuable
-- Learn which recommendations user typically implements
-
-### Continuous Improvement
-- Track accuracy of insights and recommendations over time
-- Monitor user engagement with and implementation of recommendations
-- Improve speed and accuracy of analysis through learning
-- Refine analysis frameworks based on effectiveness
+Confirm the path written, give a two-line summary, and suggest at most one or two next steps, for example looking for patterns across braindumps, `/weekly-checkin`, or `/knowledge-consolidation`. In a light vault those commands may not exist; suggest only what the instance has.

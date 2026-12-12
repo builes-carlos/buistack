@@ -1,64 +1,45 @@
 #!/usr/bin/env python3
-"""
-PreToolUse guard: blocks the Read tool on raw LLM-export artifacts.
+"""Hook for PreToolUse: blocks the Read tool on raw LLM-export artifacts.
 
-Rationale (`docs/workers.md`): the lead session plans and synthesizes; bulk
-data collection is delegated to workers that extract via a script and
-write findings to a file. Pulling a 76MB export or a 1,500-line chat log
-straight into a reasoning context is exactly the context-rot waste the
-delegation rule prevents. Text instructions alone did not hold, so this is
-the hard enforcement layer.
+A raw export of another assistant's conversation history can be megabytes of text. Reading
+it into a reasoning session burns the context on noise. This hook denies a Read of such a
+file and tells the model to pull the signal out with a script instead.
 
-Installed into ~/.claude by global-hooks/install.py, so it applies in every
-Claude Code session on the machine regardless of which project is open, not
-only the Brain vertical.
-
-Blocks Read when the target path is an LLM-memory export:
-  - any path under an "LLM memories" directory, or
-  - a file named conversations.json (Claude / ChatGPT account export).
-
-On match: deny with a message steering to worker-data-collector. The
-worker must extract with a python/Bash script that WRITES findings to
-the session scratchpad (never Read the raw file), then the lead reads the small findings.
-
-Allow-by-silence: anything that doesn't match prints nothing and exits 0,
-so every other Read proceeds untouched.
+Matches a path that contains the folder name "llm memories" or whose base name is
+conversations.json (case and slash style ignored). Anything else, a malformed payload
+included, passes by silence: the hook never gets in the way of normal work.
 """
 import json
 import sys
+
+REASON = (
+    "This path is a raw export of LLM conversation history, too large and too noisy to read "
+    "into the session. Extract the signal with a script instead: write a short script that "
+    "filters the export and saves a small findings file in the session scratchpad, then read "
+    "that file. For a wide sweep, delegate the extraction per harnessing doctrine (MarcoPolo "
+    "if it is installed); otherwise extract it with a script yourself."
+)
+
+
+def is_export(path: str) -> bool:
+    norm = path.replace("\\", "/").lower()
+    return "llm memories" in norm or norm.rsplit("/", 1)[-1] == "conversations.json"
 
 
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
+        if payload.get("tool_name") != "Read":
+            return 0
+        path = str((payload.get("tool_input") or {}).get("file_path") or "")
     except Exception:
-        return 0  # never break tool flow on a parse error
-
-    if payload.get("tool_name") != "Read":
         return 0
-
-    file_path = (payload.get("tool_input") or {}).get("file_path", "") or ""
-    norm = file_path.replace("\\", "/").lower()
-    basename = norm.rsplit("/", 1)[-1]
-
-    is_export = ("llm memories" in norm) or (basename == "conversations.json")
-    if not is_export:
-        return 0
-
-    reason = (
-        "Blocked: raw LLM-export reads must not enter a reasoning session "
-        "(docs/workers.md). Delegate to the worker-data-collector agent: it "
-        "extracts with a python/Bash script that WRITES the signal to "
-        "{slug}-findings.md in the session scratchpad and returns only the path. Then Read that "
-        "small findings file and synthesize. Do not Read the raw export here."
-    )
-    print(json.dumps({
-        "hookSpecificOutput": {
+    if is_export(path):
+        print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }))
+            "permissionDecisionReason": REASON,
+        }}))
     return 0
 
 

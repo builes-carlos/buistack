@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -118,6 +119,23 @@ class HookRepair(InstallerTest):
         again = self.run_install()
         self.assertEqual(again.returncode, 0)
         self.assertEqual(again.stdout.count("no change"), 2, again.stdout)
+
+    def test_shipped_guard_carries_the_ownership_marker(self):
+        m = re.search(r'^HOOK_OWNERSHIP_MARKER = b"(.*)"$', INSTALL.read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(m)
+        self.assertIn(m.group(1).encode(), (BRAINIA / "global-hooks" / HOOK_NAME).read_bytes())
+
+    def test_a_later_change_to_an_installed_guard_is_updated_not_obstructed(self):
+        self.assertEqual(self.run_install().returncode, 0)
+        with self.hook.open("a", encoding="utf-8") as f:
+            f.write("# an older or edited copy\n")
+        check = self.run_install("--check")
+        self.assertIn("[stale", self.line(check, "guard script"))
+        self.assertNotIn("obstructed", check.stdout)
+        r = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[updated", self.line(r, "guard script"))
+        self.assertEqual(self.hook.read_bytes(), (BRAINIA / "global-hooks" / HOOK_NAME).read_bytes())
 
     def test_stale_script_and_registration_are_reported_then_repaired(self):
         self.hook.parent.mkdir()

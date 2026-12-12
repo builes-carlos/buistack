@@ -19,7 +19,7 @@ Inside the folder the person gave you, only what is absent. Never overwrite, mov
 
 The seven templates, each copied as it is from `https://raw.githubusercontent.com/builes-carlos/buistack/main/brainia/06-templates/<file>`: `people-profile-template.md`, `process-template.md`, `context-template.md`, `analysis-template.md`, `project-hub-template.md`, `todo-template.md`, `entity-template.md`.
 
-No mentor charter, no surfaces, no front packs, and no `vault/me/` files: nothing in light mode writes them.
+No mentor charter, no surfaces, no front packs, and no `vault/me/` files at setup. Only two skills write there, and only when run: `/weekly-checkin` creates `vault/me/daily/checkins/` and `/knowledge-consolidation` creates `vault/me/timeline/`.
 
 ## Steps
 

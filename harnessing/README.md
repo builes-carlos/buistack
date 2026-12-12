@@ -97,24 +97,24 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~150 harnessing alone, ~750 with the skills of all three modules, ~980 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| Every installed skill's name and description | ~150 harnessing alone, ~780 with the skills of all three modules, ~810 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,200 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
-**The standing cost is about 950 words with harnessing alone and about 1,800 with all
+**The standing cost is about 950 words with harnessing alone and about 1,600 with all
 three installed.** The ceiling, if an agent reads every pointer, is around 4,200 with
-harnessing alone and around 6,700 with all three. These sums come from what the gate
+harnessing alone and around 6,550 with all three. These sums come from what the gate
 prints: condensed 798, harnessing's skills 151, every announced skill across the
-surfaces 980, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
-798 + 151 + 3,210 = 4,159. All three: 798 + 980 + 3,210 + 1,739 = 6,727. (Standing:
-798 + 151 = 949, and 798 + 980 = 1,778.)
+surfaces 807, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
+798 + 151 + 3,210 = 4,159. All three: 798 + 807 + 3,210 + 1,739 = 6,554. (Standing:
+798 + 151 = 949, and 798 + 807 = 1,605.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
 they are the routing surface, they are always resident, and they grow every time a
 skill is added.
 
-devaing pays the most there, roughly 49 words per skill against brainia's 17. Whether
+devaing pays the most there, roughly 49 words per skill against brainia's 27. Whether
 that is waste or the minimum a router needs is not obvious, since a description too
 thin means the skill never fires, so it is measured and left alone rather than trimmed
 on instinct.
@@ -129,9 +129,9 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 980 words against a cap of 1,000. That is 20
-words of headroom on purpose: adding a skill to the stack should require a decision
-about what it costs everyone, not just the person adding it.
+The announced budget currently sits at 807 words against a cap of 1,000. That is 193
+words of headroom, and it is spent a skill at a time: adding a skill to the stack should
+require a decision about what it costs everyone, not just the person adding it.
 
 ## The contract between modules
 
@@ -199,7 +199,7 @@ stages, not after them.
 |---|---|---|
 | Evaluate the idea | `office-hours` | own, lives in harnessing |
 | Understand the domain | `grill-me`, invocable on its own, not only through `devaing-phase-def` | Pocock, external |
-| Research a market or an expansion | `MarcoPolo`, one per question (`auto-research` is being retired, D28) | harnessing's crew; the brainia skill is going away |
+| Research a market or an expansion | `MarcoPolo`, one per question | harnessing's crew |
 | Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
 | Consolidate what was learned | `knowledge-consolidation`, `weekly-checkin` | brainia |
 | Execute | whatever the front declares: `devaing` for code, nobody for a business with no software | the front's declaration (see `structure/README.md`) |

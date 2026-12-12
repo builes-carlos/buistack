@@ -2,29 +2,29 @@
 type: mentorship-thread
 thread: career
 status: open
-tags: ["#mentor", "#career", "#positioning"]
+tags: ["mentor", "career"]
 ---
 
-# Mentorship Thread — Career
+# Career
 
-*Living doc; worked across sessions. Charter: [BRAINIA-MENTOR-CHARTER](../BRAINIA-MENTOR-CHARTER.md).*
+Part of the [mentor charter](../BRAINIA-MENTOR-CHARTER.md).
 
-## The question
-Where does your trajectory point next? What role and identity to build over the next 2–3 years, and how to position for it.
+Guiding question: where do you want your work to be in a few years, and how do you want to be known for it?
 
 ## Starting point
-> *Sketch where you are now: experience, current role(s), what you're known for.*
+{{What you do today, what you are good at, what you are known for.}}
+
+## Plausible next identities
+- {{A direction you could take.}}
+
+## Inputs
+People who can inform this are in `vault/fronts/people/` (see its [README](../../fronts/people/README.md)).
 
 ## Open questions
-- What are the 2–3 plausible identities for your next chapter? Each implies a different bet.
-- Is your current breadth a deliberate strategy or unfocused spread?
-- What's your positioning narrative — what are you known for, and to whom?
+- {{A question you cannot answer yet.}}
 
-## Inputs available
-> *Mentors, peers, or resources you can draw on. Link people from [People](../../fronts/people/README.md) as you add them.*
-
-## Decisions log (append-only)
-- *(none yet)*
+## Decisions log
+Append only. One dated line per decision, with the reason.
 
 ## Next
-- Name the 2–3 plausible identities for the next chapter and pressure-test each against energy, money, and what the market already rewards you for.
+Name two or three plausible directions and pressure-test each.
