@@ -251,13 +251,14 @@ smaller than the dispatch that would carry it: the brief, the report and the ver
 cost more than the two lines. It keeps what a subagent cannot
 run: authorized commits, pushes and database writes.
 
-[Why: in the toy support benchmark of Unhobbling agent harnesses (Lance Martin,
-2026-12-08), not a measurement made here, a mandate to delegate cost about 55% more per
-ticket than the same specialist merely available, because it repeats the lookups the lead
-makes anyway.]
+[Why: Unhobbling agent harnesses (Lance Martin, 2026-12-08) measured, on a support-desk
+benchmark and not here, requiring a specialist for fact-finding lookups: about 55% more
+cost per ticket than offering one, because the specialist ran its own lookups and the
+model often repeated them. Applying that to building is our inference.]
 
-**A trivial fix asked for while testing goes to that `Faber` at once,** unless it is an
-edit the lead makes itself under the rule above, even with another builder in the zone: behind its large work, the person waits too. Small means
+**A trivial fix asked for while testing goes to that `Faber` at once,** even with another
+builder in the zone: behind its large work, the person waits too. The exception is the
+lead's own small edit, under the rule above. For the fix's checks, small means
 no fresh worktree, clean install, full build or suite: lint the file, run the check
 that covers it.
 
@@ -277,7 +278,7 @@ a verifier told where to look finds only there.
 person up front is the level of risk.
 
 **When an agent is killed, the lead writes the handoff.** Ten lines with what the next
-one needs to know. Nobody is left to rediscover the repository.
+one needs to know.
 
 ## Context
 
@@ -308,8 +309,7 @@ know. A rejected call is information, not a reason to abort the task.
 
 ## Where things get written
 
-**A finding gets written when it appears, not when the session closes.** What only
-exists in a transcript dies with it.
+**A finding gets written when it appears, not when the session closes.**
 
 **An agent's private memory is not a knowledge store.** It is indexed by the literal
 path the session was opened in and does not cascade, so renaming a folder orphans it
@@ -328,7 +328,7 @@ sequence gets flattened into the rule in force. History lives in the history.
 
 **Admission filter for a finding.** It enters only if all three hold: it is not
 discoverable by reading the source, it generalizes beyond one component, and the obvious
-approach is wrong. A store that accepts everything is a store nobody reads.
+approach is wrong.
 
 **What a verifier discovers, the verifier does not write.** It reports. Whoever
 orchestrates decides whether it generalizes into doctrine, and into which layer.
