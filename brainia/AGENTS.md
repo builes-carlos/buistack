@@ -1,6 +1,6 @@
 # Brainia: agentic second brain
 
-Brainia is a person's second brain: a vault of `.md` knowledge plus skills that capture, consolidate and recall it. It runs on the COG engine and works with any agent that reads markdown. Claude Code loads the skills in `.claude/skills/` natively; every other agent reads `docs/commands.md`.
+Brainia is a person's second brain: a vault of `.md` knowledge plus skills that capture, consolidate and recall it. It works with any agent that reads markdown. Claude Code loads the skills in `.claude/skills/` natively; every other agent reads `docs/commands.md`.
 
 ## Identity
 
@@ -25,7 +25,7 @@ One routing rule picks every destination:
 
 ## Write boundary
 
-A session opened in a brainia instance writes only inside that instance's `vault/`. On Claude Code the hook `hooks/guard-vault-writes.py` enforces it for Edit and Write; Bash, Codex and Gemini are bound by this paragraph alone.
+A session opened in a brainia instance writes only inside that instance's `vault/`. On Claude Code the hook `hooks/guard-vault-writes.py` enforces it for Edit and Write; Bash and other agents are bound by this paragraph alone.
 
 ## Brain-first
 
@@ -33,7 +33,7 @@ Before answering about people, projects, strategy, decisions or history: read th
 
 A fact written into a durable note carries its source inline:
 
-`[Source: [[path/to/note]] | YYYY-MM-DD | confidence: high|medium|low]`
+`[Source: [note](path/to/note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
 A person's profile lives once in `vault/fronts/people/`; project notes link to it instead of repeating it.
 

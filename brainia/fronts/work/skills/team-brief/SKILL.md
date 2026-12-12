@@ -67,15 +67,15 @@ When `/daily-brief` is invoked, the orchestrator (main agent) should:
    - **Any other day:** lookback = yesterday. Set `LOOKBACK_DATE` to yesterday's date. This is a standard **Daily Brief**.
    - All dates in YYYY-MM-DD format.
 2. Check available integrations via ToolSearch ("slack"), ToolSearch ("linear"), and ToolSearch ("posthog")
-3. Check for meeting notes in `[CUSTOMIZE: path/to/meetings/]` matching dates from `LOOKBACK_DATE` through today
-4. Check for recent braindumps in `[CUSTOMIZE: path/to/braindumps/]` matching dates from `LOOKBACK_DATE` through today
+3. Check for meeting notes in `[path/to/meetings/]` matching dates from `LOOKBACK_DATE` through today
+4. Check for recent braindumps in `[path/to/braindumps/]` matching dates from `LOOKBACK_DATE` through today
 
 ### Phase 2: Parallel Data Collection (Spawn 6 Agents Simultaneously)
 **Launch ALL of these agents in a single message using the Task tool with `run_in_background: true`.** Each is a named worker (its model tier is in its YAML). Every agent below is a `worker-analyst`: each prompt asks for more than raw extraction (assessments, summaries, unresolved items, verdicts). Each writes its result to a file in the session scratchpad and returns only a status and the path. The cross-reference synthesis in Phase 3 stays with the lead.
 
 #### Agent 1: "github-analyst" (subagent_type: worker-analyst)
 ```
-Query GitHub for dev team activity on [CUSTOMIZE: your-org/your-repo].
+Query GitHub for dev team activity on [your-org/your-repo].
 Lookback start date: [INSERT LOOKBACK_DATE].
 Today's date: [INSERT TODAY_DATE].
 Brief type: [Daily Brief / Week Start Brief (Monday)]
@@ -83,25 +83,25 @@ Brief type: [Daily Brief / Week Start Brief (Monday)]
 Run these gh CLI commands (all date filters use LOOKBACK_DATE as the start):
 
 1. PRs merged since lookback:
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state merged --search "merged:>=[LOOKBACK_DATE]" --json number,title,author,mergedAt,labels --limit 50
+   gh pr list --repo [your-org/your-repo] --state merged --search "merged:>=[LOOKBACK_DATE]" --json number,title,author,mergedAt,labels --limit 50
 
 2. PRs opened since lookback:
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state open --search "created:>=[LOOKBACK_DATE]" --json number,title,author,createdAt,labels --limit 20
+   gh pr list --repo [your-org/your-repo] --state open --search "created:>=[LOOKBACK_DATE]" --json number,title,author,createdAt,labels --limit 20
 
 3. ALL open PRs (for stale PR detection):
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state open --json number,title,author,createdAt,reviewDecision,labels,updatedAt --limit 50
+   gh pr list --repo [your-org/your-repo] --state open --json number,title,author,createdAt,reviewDecision,labels,updatedAt --limit 50
 
 4. PR review comments since lookback (to cross-reference with Slack discussions):
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/pulls/comments --jq '[.[] | select(.created_at >= "[LOOKBACK_DATE]")] | .[] | {pr_url: .pull_request_url, body: .body[0:200], user: .user.login, created_at: .created_at}'
+   gh api repos/[your-org/your-repo]/pulls/comments --jq '[.[] | select(.created_at >= "[LOOKBACK_DATE]")] | .[] | {pr_url: .pull_request_url, body: .body[0:200], user: .user.login, created_at: .created_at}'
 
 5. Issues closed since lookback:
-   gh issue list --repo [CUSTOMIZE: your-org/your-repo] --state closed --search "closed:>=[LOOKBACK_DATE]" --json number,title,labels --limit 20
+   gh issue list --repo [your-org/your-repo] --state closed --search "closed:>=[LOOKBACK_DATE]" --json number,title,labels --limit 20
 
 6. Issues opened since lookback:
-   gh issue list --repo [CUSTOMIZE: your-org/your-repo] --state open --search "created:>=[LOOKBACK_DATE]" --json number,title,labels --limit 20
+   gh issue list --repo [your-org/your-repo] --state open --search "created:>=[LOOKBACK_DATE]" --json number,title,labels --limit 20
 
 7. Commits since lookback:
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/commits --jq '[.[] | select(.commit.author.date >= "[LOOKBACK_DATE]")] | .[] | {sha: .sha[0:7], message: .commit.message | split("\n")[0], author: .commit.author.name, date: .commit.author.date}'
+   gh api repos/[your-org/your-repo]/commits --jq '[.[] | select(.commit.author.date >= "[LOOKBACK_DATE]")] | .[] | {sha: .sha[0:7], message: .commit.message | split("\n")[0], author: .commit.author.name, date: .commit.author.date}'
 
 ANALYSIS REQUIRED — Don't just list data, provide insights:
 
@@ -119,13 +119,13 @@ Return structured data AND insights.
 #### Agent 2: "slack-monitor" (subagent_type: worker-analyst)
 *Only spawn if Slack MCP is available*
 ```
-Check Slack [CUSTOMIZE: your-team-channel] channel for key discussions since [LOOKBACK_DATE].
+Check Slack [your-team-channel] channel for key discussions since [LOOKBACK_DATE].
 Brief type: [Daily Brief / Week Start Brief (Monday)]
 If Monday: cover Friday through Sunday — there may be more threads than usual.
 
 Instructions:
 1. Use ToolSearch to load Slack tools
-2. Read recent messages from [CUSTOMIZE: your-team-channel] channel (get enough to cover since [LOOKBACK_DATE])
+2. Read recent messages from [your-team-channel] channel (get enough to cover since [LOOKBACK_DATE])
 3. For each significant discussion thread, extract:
    - Topic / what was discussed
    - Decisions made or agreements reached
@@ -160,9 +160,9 @@ Brief type: [Daily Brief / Week Start Brief (Monday)]
 If Monday: check Friday, Saturday, and Sunday for any meeting notes.
 
 Instructions:
-1. Look for meeting files in [CUSTOMIZE: path/to/meetings/] with dates from [LOOKBACK_DATE] through today
-2. Use Glob to find files: [CUSTOMIZE: path/to/meetings/][LOOKBACK_DATE]*.md (and if Monday, also check Saturday and Sunday dates)
-3. Also check [CUSTOMIZE: path/to/checkins/] for recent daily checkins
+1. Look for meeting files in [path/to/meetings/] with dates from [LOOKBACK_DATE] through today
+2. Use Glob to find files: [path/to/meetings/][LOOKBACK_DATE]*.md (and if Monday, also check Saturday and Sunday dates)
+3. Also check [path/to/checkins/] for recent daily checkins
 4. Read any found files
 
 For each meeting/standup found, extract:
@@ -195,7 +195,7 @@ If Monday: cover Friday through Sunday.
 - NEVER make redundant queries — if you already fetched issues updated since lookback, do NOT re-fetch the same issues in a separate "completed" query. Filter from the data you already have.
 
 **DATA EXTRACTION — from every API response, extract ONLY these fields per issue:**
-- identifier (e.g., [CUSTOMIZE: PROJ]-123)
+- identifier (e.g., [PROJ]-123)
 - title
 - state (name only)
 - priority (number + label)
@@ -282,7 +282,7 @@ If Monday: check Friday through Sunday.
 
 Instructions:
 1. Use Glob to find braindump files matching recent dates:
-   - [CUSTOMIZE: path/to/braindumps/]braindump-[LOOKBACK_DATE through TODAY]*.md
+   - [path/to/braindumps/]braindump-[LOOKBACK_DATE through TODAY]*.md
 2. Read any found files
 
 For each braindump found, extract:
@@ -304,7 +304,7 @@ Return structured list of:
 *Only spawn if PostHog MCP is available*
 ```
 Query PostHog for HIGH-LEVEL product metrics only.
-Project ID: [CUSTOMIZE: your-posthog-project-id], Dashboard ID: [CUSTOMIZE: your-posthog-dashboard-id].
+Project ID: [your-posthog-project-id], Dashboard ID: [your-posthog-dashboard-id].
 Lookback start date: [INSERT LOOKBACK_DATE].
 Today's date: [INSERT TODAY_DATE].
 Brief type: [Daily Brief / Week Start Brief (Monday)]
@@ -322,7 +322,7 @@ Instructions:
    === DASHBOARD OVERVIEW (1 call) ===
 
    a) Get the main dashboard:
-      Use mcp__posthog__dashboard-get with dashboard_id: [CUSTOMIZE: your-posthog-dashboard-id].
+      Use mcp__posthog__dashboard-get with dashboard_id: [your-posthog-dashboard-id].
       Extract only: visitor count, signup count, core event count, and any trend data shown.
 
    === KEY METRICS (3 HogQL queries — combine into period comparison) ===
@@ -333,8 +333,8 @@ Instructions:
         countIf(DISTINCT person_id, event = '$pageview') as visitors,
         countIf(event = '$pageview') as pageviews,
         countIf(DISTINCT person_id, event = 'user_signed_up') as signups,
-        countIf(event = '[CUSTOMIZE: your_core_event]') as core_events,
-        countIf(DISTINCT person_id, event = '[CUSTOMIZE: your_core_event]') as core_event_users
+        countIf(event = '[your_core_event]') as core_events,
+        countIf(DISTINCT person_id, event = '[your_core_event]') as core_event_users
       FROM events
       WHERE timestamp >= '[LOOKBACK_DATE]'
 
@@ -374,7 +374,7 @@ This is the most critical phase. The orchestrator must:
 
 3. **Cross-reference Slack ↔ GitHub ↔ Linear**:
    - Match Slack discussion topics to related PRs/commits AND Linear issues
-   - Combine related insights into unified items (e.g., "Credit system: [CUSTOMIZE: PROJ]-45 in progress + discussed in Slack 22 replies + PR #930 has CHANGES_REQUESTED")
+   - Combine related insights into unified items (e.g., "Feature X: [PROJ]-45 in progress + discussed in Slack 22 replies + PR #930 has CHANGES_REQUESTED")
    - Flag if Slack discussions mention work that has NO corresponding PR, commit, OR Linear issue
    - Flag if PRs exist that were NOT discussed in Slack (silent work — could be fine, just note it)
 
@@ -412,7 +412,7 @@ This is the most critical phase. The orchestrator must:
 
 9. **Generate the brief** following the Content Structure below, with insights FIRST and details LAST. **Use the Voice & Tone guidelines** — write like a teammate, not a dashboard.
 
-10. **Save** to `[CUSTOMIZE: path/to/briefs/]daily-brief-YYYY-MM-DD.md` with proper metadata. Unless the user configured a path, the default folder comes from the one routing rule: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, anything unknown to `vault/inbox/`
+10. **Save** to `[path/to/briefs/]daily-brief-YYYY-MM-DD.md` with proper metadata. Unless the user configured a path, the default folder comes from the one routing rule: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, anything unknown to `vault/inbox/`
 
 11. **Present** a concise summary to the user
 
@@ -424,10 +424,10 @@ Use ToolSearch to load the necessary Linear update tools: "+linear update issue"
 
 #### Step 1: PR ↔ Issue Linkage
 For each merged or open PR found in the GitHub data:
-1. Extract Linear issue references from PR title/body/branch (patterns: `[CUSTOMIZE: PROJ]-123`)
+1. Extract Linear issue references from PR title/body/branch (patterns: `[PROJ]-123`)
 2. For each matched Linear issue:
    - Use `mcp__claude_ai_Linear__create_attachment` to attach the PR URL to the issue (if not already linked). Use format:
-     - url: `https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX`
+     - url: `https://github.com/[your-org/your-repo]/pull/XXX`
      - title: "PR #XXX: [PR title]"
    - Check if the issue already has this PR attached (via `get_issue` attachments) — skip if already linked to avoid duplicates
 
@@ -511,12 +511,12 @@ The HackMD API token is stored in `.claude/settings/hackmd-token` (one line, no 
    - Extract the `id` and `publishLink` from the response
 
 2. **Update the note content** via `PATCH https://api.hackmd.io/v1/notes/<id>` with the full brief markdown content:
-   - Read the saved brief from `[CUSTOMIZE: path/to/briefs/]daily-brief-YYYY-MM-DD.md`
+   - Read the saved brief from `[path/to/briefs/]daily-brief-YYYY-MM-DD.md`
    - Use Python to JSON-encode the content and write to a temp file
    - Send via `curl -X PATCH ... -d @/tmp/hackmd-payload.json`
 
 3. **Store the HackMD link** for use in the Slack message AND the local brief file:
-   - The `publishLink` from step 1 (format: `https://hackmd.io/@[CUSTOMIZE: your-hackmd-username]/<shortId>`)
+   - The `publishLink` from step 1 (format: `https://hackmd.io/@[your-hackmd-username]/<shortId>`)
    - This link will be included in the Slack highlight message
    - **Write the link back into the local `.md` file's frontmatter** by adding/updating `hackmd_url: <publishLink>` in the YAML frontmatter. Insert it after the `created:` field. Use the Edit tool to do this — do NOT rewrite the entire file.
 
@@ -533,7 +533,7 @@ curl -s -X POST 'https://api.hackmd.io/v1/notes' \
 # Step 2: Prepare payload and update
 python3 -c "
 import json
-with open('[CUSTOMIZE: path/to/briefs/]daily-brief-YYYY-MM-DD.md') as f:
+with open('[path/to/briefs/]daily-brief-YYYY-MM-DD.md') as f:
     content = f.read()
 with open('/tmp/hackmd-payload.json', 'w') as f:
     json.dump({'content': content}, f)
@@ -546,13 +546,13 @@ curl -s -X PATCH "https://api.hackmd.io/v1/notes/<id>" \
 
 ### Phase 4: Slack Highlights (After brief is saved — preview before posting)
 
-After presenting the brief summary to the user, **always compose and show the Slack highlight message for preview**. Display the exact message the user will see in Slack, then ask: "Ready to post this to #[CUSTOMIZE: your-team-channel]? (or edit anything first)"
+After presenting the brief summary to the user, **always compose and show the Slack highlight message for preview**. Display the exact message the user will see in Slack, then ask: "Ready to post this to #[your-team-channel]? (or edit anything first)"
 
 **Do NOT post until the user explicitly confirms.** If they suggest edits, adjust and show the updated preview. Only post after they say yes/confirm/looks good/send it/etc.
 
 1. **Compose a Slack-native highlight message** — NOT the full brief, just the most important bits the team should see. Keep it short enough that people actually read it.
 
-2. **Once user confirms**, use ToolSearch to load Slack send tool, then post via `mcp__claude_ai_Slack__slack_send_message` to the [CUSTOMIZE: your-team-channel] channel.
+2. **Once user confirms**, use ToolSearch to load Slack send tool, then post via `mcp__claude_ai_Slack__slack_send_message` to the [your-team-channel] channel.
 
 3. **Slack message format** (adapt based on actual content — this is a template, not a rigid format):
 
@@ -563,7 +563,7 @@ After presenting the brief summary to the user, **always compose and show the Sl
 *Weekend recap:* [X] PRs merged since Friday. [Brief summary of what got done.] :rocket:
 
 *What shipped:*
-• [Feature/PR 1 with <https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX|#XXX> link] — [1-line description]
+• [Feature/PR 1 with <https://github.com/[your-org/your-repo]/pull/XXX|#XXX> link], [1-line description]
 • [Feature/PR 2 with link] — [1-line description]
 • [Feature/PR 3 with link] — [1-line description]
 
@@ -593,7 +593,7 @@ After presenting the brief summary to the user, **always compose and show the Sl
 • [Key priority or theme for the week]
 
 :zap: *Quick wins:*
-• <https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX|#XXX> and <...|#YYY> are approved — just need someone to merge.
+• <https://github.com/[your-org/your-repo]/pull/XXX|#XXX> and <...|#YYY> are approved, just need someone to merge.
 
 :link: *Full brief:* [HACKMD_PUBLISH_LINK]
 ```
@@ -603,7 +603,7 @@ After presenting the brief summary to the user, **always compose and show the Sl
 :newspaper: *Daily Brief — [DATE]*
 
 *What shipped:* [X] PRs merged. :rocket:
-• [Feature/PR 1 with <https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX|#XXX> link] — [1-line description]
+• [Feature/PR 1 with <https://github.com/[your-org/your-repo]/pull/XXX|#XXX> link], [1-line description]
 • [Feature/PR 2 with link] — [1-line description]
 
 ---
@@ -625,7 +625,7 @@ After presenting the brief summary to the user, **always compose and show the Sl
 :bar_chart: *Product pulse:* [X] visitors ([↑/↓X%]) | [X] core events ([↑/↓X%]) | [Any notable anomaly]
 
 :zap: *Quick wins:*
-• <https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX|#XXX> and <...|#YYY> are approved — just need someone to merge.
+• <https://github.com/[your-org/your-repo]/pull/XXX|#XXX> and <...|#YYY> are approved, just need someone to merge.
 
 :link: *Full brief:* [HACKMD_PUBLISH_LINK]
 ```
@@ -640,7 +640,7 @@ After presenting the brief summary to the user, **always compose and show the Sl
    - Use plain language, no project-management-speak. "Nobody's reviewed #930 yet" not "REVIEW_REQUIRED status persists."
    - If there's nothing urgent, keep it short: "Good day, we shipped X, nothing on fire."
    - Reference specific people only when it's constructive (celebrating a win or when they're the clear owner of a follow-up). Don't publicly call people out for missing deadlines.
-   - **ALWAYS embed GitHub links for PR references.** Use Slack link format: `<https://github.com/[CUSTOMIZE: your-org/your-repo]/pull/XXX|#XXX>`. Never use bare `#930` — make it clickable.
+   - **ALWAYS embed GitHub links for PR references.** Use Slack link format: `<https://github.com/[your-org/your-repo]/pull/XXX|#XXX>`. Never use bare `#930`: make it clickable.
    - **ALWAYS include the HackMD link** at the end of the Slack message as `:link: *Full brief:* [HACKMD_URL]`. This is how the team accesses the full detailed brief.
 
 ### Phase Timing
@@ -780,13 +780,13 @@ linear_sync:
   milestones_flagged: X
   errors: []
 initiatives:
-  - name: "[CUSTOMIZE: Your Initiative 1]"
+  - name: "[Your Initiative 1]"
     health: on_track / at_risk / off_track
     progress_pct: X
     days_remaining: X
     projects_count: X
     blocked_issues: X
-  - name: "[CUSTOMIZE: Your Initiative 2]"
+  - name: "[Your Initiative 2]"
     health: on_track / at_risk / off_track
     progress_pct: X
     days_remaining: X

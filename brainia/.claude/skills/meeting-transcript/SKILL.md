@@ -5,7 +5,7 @@ front: all
 integrations: []
 ---
 
-# COG Meeting Transcript Skill
+# Meeting Transcript Skill
 
 ## When to Invoke
 - User shares a meeting transcript or recording notes

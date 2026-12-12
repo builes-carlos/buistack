@@ -199,7 +199,7 @@ stages, not after them.
 |---|---|---|
 | Evaluate the idea | `office-hours` | own, lives in harnessing |
 | Understand the domain | `grill-me`, invocable on its own, not only through `devaing-phase-def` | Pocock, external |
-| Research a market or an expansion | `auto-research` | brainia |
+| Research a market or an expansion | `MarcoPolo`, one per question (`auto-research` is being retired, D28) | harnessing's crew; the brainia skill is going away |
 | Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
 | Consolidate what was learned | `knowledge-consolidation`, `weekly-checkin` | brainia |
 | Execute | whatever the front declares: `devaing` for code, nobody for a business with no software | the front's declaration (see `structure/README.md`) |
@@ -223,7 +223,7 @@ harnessing/
   install-contract.md what any module's own install step has to guarantee
   SOURCES.md          where each idea came from, and what was taken or dropped
   doctrine/           the doctrine itself: universal.md, condensed.md
-  evals/doctrine/     the pilot eval of the doctrine: a harness, its checkers and its tests
+  evals/doctrine/     the doctrine evals: eval 1 (one agent) and eval 2 (a lead with the crew, `--mode lead`): harness, checkers, tests
   scripts/            context_weight.py, which measures what a project's instruction files cost
   install.py          idempotent installer, --check mode; the contract's reference
                       implementation

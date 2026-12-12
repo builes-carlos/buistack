@@ -126,3 +126,26 @@ numbers come from a support-desk benchmark, and this repo measured the named cre
 a week's usage against 32% for the anonymous catch-all, with the role carrying its model
 tier so that a dispatch cannot inherit the top of the range by omission. Also not taken
 from it: the 30/50/70% context thresholds, which come from GSD above.
+
+## devaing/scripts (D28)
+
+The skill-validation scripts in `devaing/scripts/` resembled another tool's skill-authoring
+scripts, had no provenance notice, and most had no caller. Resolved by usage:
+
+**Retired (deleted, nothing called them; only docs and each other):** `aggregate_benchmark.py`,
+`generate_report.py`, `improve_description.py`, `run_eval.py`, `run_loop.py`, `utils.py` (a
+trigger-description eval and optimize loop that ran `claude -p`), and `package_skill.py`
+(a `.skill` zip packager; devaing ships as a plugin folder). Their documentation was removed
+from `devaing/README.md`, `AGENTS.md` and `CLAUDE.md`.
+
+**Rewritten from scratch:** `quick_validate.py`, twice. First from a written list of the
+frontmatter rules devaing needs. After review it was rewritten again around its own small
+frontmatter reader (no YAML library, nothing of the old file kept): it handles plain, quoted and
+block scalars, block and flow lists, nested mappings and anchors, and rejects ambiguous plain
+values (`: ` or ` #` inside them), unclosed quotes, tab indentation, indented or padded fences and
+non-text `name` or `description`. Same CLI and `validate_skill` return shape; the messages are
+new. `scripts/test_quick_validate.py` holds the accepted and rejected cases, and the gate runs it
+with and without PyYAML.
+
+**Own code:** `check_integrity.py` and `gate/`. `check_integrity.py` was changed afterwards to read
+each skill's `body.md` as well as `SKILL.md`, and to skip the `claude plugin list` probe in CI.

@@ -46,17 +46,17 @@ Launch data collection agents using the Task tool with `run_in_background: true`
 **Agent: "github-release-collector"** (if GitHub is active)
 ```
 Collect all merged PRs and release data for the specified version/period.
-Repository: [CUSTOMIZE: your-org/your-repo]
+Repository: [your-org/your-repo]
 Period: [START_DATE] to [END_DATE]
 
 1. Get merged PRs in the period:
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state merged --search "merged:[START_DATE]..[END_DATE]" --json number,title,author,labels,body,mergedAt --limit 200
+   gh pr list --repo [your-org/your-repo] --state merged --search "merged:[START_DATE]..[END_DATE]" --json number,title,author,labels,body,mergedAt --limit 200
 
 2. Check for existing GitHub release (if version tag exists):
-   gh release view [VERSION_TAG] --repo [CUSTOMIZE: your-org/your-repo] --json name,body,tagName,createdAt 2>/dev/null
+   gh release view [VERSION_TAG] --repo [your-org/your-repo] --json name,body,tagName,createdAt 2>/dev/null
 
 3. Get commits between tags (if applicable):
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/compare/[PREV_TAG]...[CURRENT_TAG] --jq '.commits[] | {sha: .sha[:7], message: .commit.message, author: .author.login}'
+   gh api repos/[your-org/your-repo]/compare/[PREV_TAG]...[CURRENT_TAG] --jq '.commits[] | {sha: .sha[:7], message: .commit.message, author: .author.login}'
 
 Categorize each PR by its labels or title prefix:
 - "feat"/"feature"/"enhancement" labels → Enhancements
@@ -92,13 +92,13 @@ Return: categorized list of changes with issue IDs, titles, assignees, and descr
 **Agent: "jira-release-collector"** (if Jira is active)
 ```
 Collect issues for the specified version/sprint.
-Project: [CUSTOMIZE: YOUR-PROJECT-KEY]
+Project: [YOUR-PROJECT-KEY]
 
 1. Search by fixVersion:
-   JQL: project = "[CUSTOMIZE: YOUR-PROJECT-KEY]" AND fixVersion = "[VERSION]" AND status = Done ORDER BY issuetype, priority DESC
+   JQL: project = "[YOUR-PROJECT-KEY]" AND fixVersion = "[VERSION]" AND status = Done ORDER BY issuetype, priority DESC
 
    OR search by sprint:
-   JQL: project = "[CUSTOMIZE: YOUR-PROJECT-KEY]" AND sprint = "[SPRINT_NAME]" AND status = Done ORDER BY issuetype, priority DESC
+   JQL: project = "[YOUR-PROJECT-KEY]" AND sprint = "[SPRINT_NAME]" AND status = Done ORDER BY issuetype, priority DESC
 
 2. For each issue, collect: key, summary, issuetype, priority, assignee, labels, description
 
@@ -206,7 +206,7 @@ categories:
 
 ---
 
-*For questions or feedback, [CUSTOMIZE: contact info or link]*
+*For questions or feedback, [contact info or link]*
 ```
 
 #### For Internal/Team Audience:
@@ -301,7 +301,7 @@ mkdir -p "vault/projects/[project]"
 #### GitHub Release
 ```
 gh release create [VERSION_TAG] \
-  --repo [CUSTOMIZE: your-org/your-repo] \
+  --repo [your-org/your-repo] \
   --title "[Project] [Version]" \
   --notes-file [path-to-release-notes]
 ```
@@ -309,8 +309,8 @@ gh release create [VERSION_TAG] \
 #### Confluence
 ```
 Use WebFetch to publish via Confluence REST API:
-- Space: [CUSTOMIZE: YOUR-SPACE-KEY]
-- Parent page: [CUSTOMIZE: Release-Notes-parent-page-id]
+- Space: [YOUR-SPACE-KEY]
+- Parent page: [Release-Notes-parent-page-id]
 - Title: "Release Notes — [Project] [Version]"
 ```
 

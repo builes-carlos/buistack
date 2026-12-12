@@ -14,7 +14,7 @@ If you find a bug or have a suggestion:
    - Detailed description of the problem or suggestion
    - Steps to reproduce (for bugs)
    - Expected vs actual behavior
-   - Your environment (OS, Obsidian version, AI agent used: Claude Code/Kiro/Other)
+   - Your environment (OS, Obsidian version, AI agent used: Claude Code/Other)
 
 ### Suggesting Enhancements
 
@@ -41,7 +41,7 @@ We welcome ideas for new features or improvements:
    - Add a changelog entry in `CHANGELOG.md`
    - If adding a new file, add it to the `FRAMEWORK_FILES` array in `brainia-update.sh`
    - Update `marketplace-entry.json` and `.claude-plugin/plugin.json` version fields
-   - Keep the support matrix truthful in `README.md`, `SETUP.md`, `AGENTS.md`, and `docs/AGENT-SUPPORT.md`
+   - Keep the support table truthful in `README.md`, `SETUP.md`, `AGENTS.md`, and `docs/AGENT-SUPPORT.md`
    - Run `bash scripts/validate-agent-surface.sh` before opening the PR
 
 #### Making Changes
@@ -51,12 +51,10 @@ We welcome ideas for new features or improvements:
    - Clear capability list and output rule
    - Add the file to `FRAMEWORK_FILES` in `brainia-update.sh`
    - Document in `docs/workers.md`
-2. **Skills**: New skills should be added in every surface that claims to support them:
+2. **Skills**: New skills are added to:
    - `.claude/skills/[name]/SKILL.md` - Claude Code format (required; include `front` and `integrations` in frontmatter)
-   - `docs/commands.md` - Universal documentation (required)
+   - `docs/commands.md` - Common documentation (required)
    - `.claude-plugin/plugin.json` - Packaged skill manifest (required)
-   - `.kiro/powers/brainia-[name]/POWER.md` - Kiro format (if Kiro supports the skill)
-   - `.gemini/commands/[name].toml` + `.gemini/skills/[name].md` - Gemini CLI format (if Gemini supports the skill)
    - Domain-specific skills do not go in the core at all. They belong to a front, staged under `fronts/<id>/skills/`, and declared in that front's `skills` field in `fronts/<id>.md`.
 3. **Fronts**: A new front is the main extension path, and it is deliberately cheap:
    - Copy `fronts/_template.md` to `fronts/<id>.md` and fill the frontmatter. `front_id` must match the filename.
@@ -122,7 +120,7 @@ Before submitting:
 ## Development Setup
 
 1. Fork and clone the repository
-2. Create a test Obsidian vault
+2. Create a test vault
 3. Copy Brainia files to your test vault
 4. Make changes and test
 5. Submit PR when ready
@@ -149,25 +147,6 @@ integrations: [github, slack]
 
 ## Output Structure
 [Expected output format]
-```
-
-### Kiro Powers (`.kiro/powers/brainia-[name]/POWER.md`)
-
-```markdown
----
-name: "brainia-skill-name"
-displayName: "Skill Display Name"
-description: "What this power does"
-keywords: ["keyword1", "keyword2", "keyword3"]
----
-
-# Skill Name
-
-## When This Power Activates
-[Trigger patterns]
-
-## Process Flow
-[Step-by-step process]
 ```
 
 ### Worker Agents (`.claude/agents/[name].md`)
@@ -242,7 +221,7 @@ date: "{{date:YYYY-MM-DD}}"
 
 ## Questions?
 
-- **General Questions**: Brainia has no discussions forum; for questions about the engine underneath, use the [COG engine's discussions](https://github.com/huytieu/COG-second-brain/discussions)
+- **General Questions**: Brainia has no discussions forum; open an issue
 - **Bug Reports**: [Brainia Issues](https://github.com/builes-carlos/buistack/issues)
 - **Feature Requests**: [Brainia Issues](https://github.com/builes-carlos/buistack/issues) with "enhancement" label
 

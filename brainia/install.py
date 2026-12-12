@@ -57,7 +57,7 @@ that the installer crashed: every item still ran.
 
 Usage:
   python install.py                              # the guard hook only
-  python install.py --instance ../AI-Coached-Life/brainia-<yourname>
+  python install.py --instance AI-Coached-Life/brainia-<yourname>
   python install.py --check [--instance <path>]  # report only, write nothing
 """
 from __future__ import annotations

@@ -5,7 +5,7 @@ front: all
 integrations: []
 ---
 
-# COG Auto Research Skill
+# Auto Research Skill
 
 ## When to Invoke
 - User asks a strategic question requiring deep research
@@ -18,17 +18,17 @@ Inspired by Karpathy's autoresearch — but for strategic thinking instead of ML
 ## Agent Mode Awareness
 
 **Check `agent_mode` in `vault/me/MY-PROFILE.md` frontmatter:**
-- If `agent_mode: team` — use the full parallel agent execution strategy (5-7 agents). This skill benefits massively from team mode.
+- If `agent_mode: team`: use the full parallel agent execution strategy (5-8 agents). This skill benefits massively from team mode.
 - If `agent_mode: solo` — run 2-3 sequential research passes with WebSearch/WebFetch, produce a lighter analysis without the full multi-thread structure.
 
 ## Command: `/auto-research`
 
 ## Input
 The user provides a strategic question or topic as the command argument. Examples:
-- "If foundation models commoditize, what happens to LLM wrapper companies like Katalon/Scout?"
-- "Future of the testing industry as AI capabilities expand"
+- "If general-purpose models commoditize, what happens to companies that wrap them in a narrow product?"
+- "Future of my industry as AI capabilities expand"
 - "Should we build vs buy vs partner for our AI layer?"
-- "What are the strategic options for Scout if OpenAI launches a testing product?"
+- "What are the strategic options for my product if a large vendor launches a competing one?"
 
 ---
 
@@ -36,7 +36,7 @@ The user provides a strategic question or topic as the command argument. Example
 
 ### Phase 1: Question Decomposition (Orchestrator — 2 minutes)
 
-Break the user's strategic question into 5-7 **research threads** that together will provide a comprehensive answer. Each thread should be:
+Break the user's strategic question into 5-8 **research threads** that together will provide a comprehensive answer. Each thread should be:
 - **Independent** — can be researched in parallel
 - **Specific** — has a clear research objective
 - **Complementary** — together they cover the full strategic landscape
@@ -48,10 +48,10 @@ Break the user's strategic question into 5-7 **research threads** that together 
 4. **Technology trajectory** — where is the underlying tech heading?
 5. **Customer behavior** — what do end-users actually want/do?
 6. **Economic model** — what are the unit economics and value capture dynamics?
-7. **Emerging tech & architectures** — what concepts, projects, or frameworks are still in development/discussion (pre-mainstream) that could be foundational? Research open-source projects, research papers, GitHub repos, Discord/forum discussions, conference talks, and early-stage tools that are relevant. Examples: novel agent architectures, new testing paradigms, experimental frameworks. These may not have polished docs — dig into READMEs, GitHub issues, Twitter/X threads, blog posts from builders, and academic preprints.
+7. **Emerging tech & architectures**: what concepts, projects, or frameworks are still in development/discussion (pre-mainstream) that could be foundational? Research open-source projects, research papers, GitHub repos, Discord/forum discussions, conference talks, and early-stage tools that are relevant. Examples: novel architectures, new paradigms, experimental frameworks. These may not have polished docs, dig into READMEs, GitHub issues, Twitter/X threads, blog posts from builders, and academic preprints.
 8. **Contrarian view** — what's the strongest argument against the consensus?
 
-Not all threads apply to every question. Pick the 5-7 most relevant. **Thread 7 (Emerging tech) should ALWAYS be included** — the user specifically wants to stay ahead of concepts that aren't mainstream yet.
+Not all threads apply to every question. Pick the 5-8 most relevant. Include thread 7 (Emerging tech) when the question concerns a field that is still moving; skip it when the answer does not depend on what is pre-mainstream.
 
 **Before spawning agents:**
 1. Read relevant files from the vault for existing context:
@@ -60,7 +60,7 @@ Not all threads apply to every question. Pick the 5-7 most relevant. **Thread 7 
    - Recent braindumps for the user's existing thinking on this topic
 2. State the decomposition to the user so they can course-correct before agents launch
 
-### Phase 2: Parallel Deep Research (Spawn 5-7 Agents Simultaneously)
+### Phase 2: Parallel Deep Research (Spawn One Agent per Thread, Simultaneously)
 
 **CRITICAL: Launch ALL agents in a single message.** Use `run_in_background: true` for all agents. Every thread agent is a `worker-researcher` (`subagent_type: worker-researcher`; its model tier is in its YAML). A thread gathers sources and evidence only: it does not draw implications for the user. Each writes its findings to a file in the session scratchpad and returns only a status and the path; the lead reads the files and does all interpretation in Phase 3.
 
@@ -190,23 +190,23 @@ Consolidated, deduplicated list of all sources across threads.
 - **No hallucinated sources.** Every claim must trace to a real WebSearch/WebFetch result.
 - **Recency matters.** Prioritize sources from the last 6 months. Flag anything older.
 - **Bias awareness.** Note when sources have obvious commercial incentives.
-- **Specificity over generality.** "The testing tools market is $XX.XB and growing at YY% CAGR" beats "the market is growing."
+- **Specificity over generality.** "The market for this category is $XX.XB and growing at YY% CAGR" beats "the market is growing."
 - **Actionability.** The output should help the user make a decision, not just understand a topic.
 - **Intellectual honesty.** If the research is inconclusive, say so. Don't manufacture false confidence.
 
 ## Example Decomposition
 
-**Question:** "If generic LLM models get better over time, what's the future for LLM wrapper companies like Katalon or Scout?"
+**Question:** "If general-purpose AI models keep improving, what is the future for companies that build a narrow product on top of them?"
 
 **Threads:**
-1. **Foundation model trajectory** — How fast are GPT/Claude/Gemini improving at code understanding, test generation, bug detection? What's the capability curve?
-2. **Historical precedent: platform commoditization** — What happened to companies built on top of AWS, iOS, Salesforce, etc. when the platform absorbed their features? Who survived and why?
-3. **Testing industry structure** — Current market map, value chain, where margin lives, what buyers actually pay for
-4. **Wrapper company strategies** — How are current AI wrapper companies (Jasper, Copy.ai, Cursor, etc.) adapting? What's working?
-5. **Enterprise buying behavior** — Do enterprises buy "AI" or do they buy "solutions"? What's the procurement reality?
-6. **Emerging tech & architectures** — What pre-mainstream concepts could reshape the landscape? (e.g., novel agent frameworks, new testing paradigms, computer-use agents, browser automation architectures). Search GitHub repos, arXiv, Twitter/X builder threads, Discord communities, conference talks.
-7. **Defensibility analysis** — What moats exist for testing-specific AI companies? Data, workflow, integration, brand, switching costs?
-8. **Contrarian: wrappers win** — Arguments for why vertical AI companies might actually INCREASE in value as models commoditize
+1. **Model trajectory**: How fast are the underlying models improving at the tasks these products cover? What does the capability curve look like?
+2. **Historical precedent: platform commoditization**: What happened to companies built on top of a platform when the platform absorbed their features? Who survived and why?
+3. **Industry structure**: Current market map, value chain, where margin lives, what buyers actually pay for
+4. **Strategies of current players**: How are existing products built on top of models adapting? What is working?
+5. **Buying behavior**: Do buyers purchase "AI" or do they purchase solutions? What is the procurement reality?
+6. **Emerging tech & architectures**: What pre-mainstream concepts could reshape the landscape? Search GitHub repos, arXiv, builder threads, forums, conference talks.
+7. **Defensibility analysis**: What moats exist for narrow products? Data, workflow, integration, brand, switching costs?
+8. **Contrarian: they win**: Arguments for why vertical products might gain value as models commoditize
 
 ## Runtime Expectations
 - Phase 1: ~2 minutes (decomposition + user confirmation)

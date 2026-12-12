@@ -88,6 +88,7 @@ problem it guards.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -115,6 +116,12 @@ _ROLE_AGENT_TYPES = {name.lower() for name in ROLE_NAMES}
 _PROMPT_WINDOW = 1000
 _DESCRIPTION_KEPT = 300
 _REASON_DESCRIPTION_SHOWN = 150
+
+# HARNESSING_GUARD_ASK=log turns the reuse "ask" into a record: the dispatch is allowed and the
+# register entry carries `would_ask: true`. For a headless run (`claude -p`, the doctrine eval),
+# where nobody can answer an ask and a refused second dispatch would change what is measured.
+# Anything else, or unset, keeps the ask. The model check is not affected.
+ASK_MODE_ENV = "HARNESSING_GUARD_ASK"
 
 REGISTER_DIR = Path.home() / ".claude" / "harnessing" / "agent-dispatch-register"
 
@@ -380,6 +387,9 @@ def main() -> int:
             "subagent_type": tool_input.get("subagent_type"),
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
+        if decision == "ask" and os.environ.get(ASK_MODE_ENV, "").strip().lower() == "log":
+            entry["would_ask"] = True
+            decision = None
         try:
             append_register(path, entry)
         except OSError as e:

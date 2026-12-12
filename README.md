@@ -117,8 +117,7 @@ every push rather than asking anyone to remember. Its steps, in the order
 - that harnessing's installer runs, and that every module's installer conforms to the
   install contract;
 - that every manifest parses and every plugin source resolves;
-- that brainia's agent surfaces stay in step, and that each adaptation was reviewed after
-  its source changed;
+- that brainia's manifest, docs and front packs agree with the skills it ships;
 - the tests of brainia's hooks and installer, of harnessing's dispatch guard, doctrine
   injection and installer, and of the doctrine eval harness;
 - that every file brainia's updater ships is listed;

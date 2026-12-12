@@ -10,17 +10,17 @@ This is a Brainia Second Brain pre-configured as a **life coach / mentor**. It i
 ## First steps
 
 1. **Run `/onboarding`.** This creates your profile, interests, and integrations files in `vault/me/` (`MY-PROFILE.md`, `MY-INTERESTS.md`, `MY-INTEGRATIONS.md`). Answer the questions honestly; Brainia reads these whenever you use a skill.
-2. **Read the mentor charter:** [[me/BRAINIA-MENTOR-CHARTER]]. It defines *how* Brainia mentors you. Edit the placeholders so it reflects your life, not a generic one.
+2. **Read the mentor charter:** [BRAINIA-MENTOR-CHARTER](../me/BRAINIA-MENTOR-CHARTER.md). It defines *how* Brainia mentors you. Edit the placeholders so it reflects your life, not a generic one.
 3. **Open your mentorship threads** in `vault/me/mentorship/`. Each is a living doc for one topic — work one per session and the progress compounds.
 
 ## The mentorship threads
 
 One living doc per life area. Each has a Decisions log (append-only) and a Next:
 
-- [[me/mentorship/direction|Direction]] — where you're going; what to double down on, park, or drop.
-- [[me/mentorship/career|Career]] — your trajectory and positioning.
-- [[me/mentorship/finances|Finances]] — income, allocation, structure.
-- [[me/mentorship/growth|Growth]] — what you're learning and the skills you're building.
+- [Direction](../me/mentorship/direction.md): where you're going; what to double down on, park, or drop.
+- [Career](../me/mentorship/career.md): your trajectory and positioning.
+- [Finances](../me/mentorship/finances.md): income, allocation, structure.
+- [Growth](../me/mentorship/growth.md): what you're learning and the skills you're building.
 
 Rename, add, or remove threads to match your life. The pattern matters more than the exact list.
 

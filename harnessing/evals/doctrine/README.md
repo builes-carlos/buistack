@@ -168,3 +168,104 @@ What `total_cost_usd` means: it is the client's estimate, tokens times list pric
 login nothing is charged per run: the runs consume plan usage, and the figure is the unit to
 budget in. With `ANTHROPIC_API_KEY` it is a real charge to the API account. Report mean and
 spread of `cost_usd` per cell.
+
+## Eval 2: a lead with the crew (`--mode lead`)
+
+Eval 1 gives one agent five tools and cannot measure delegation or verification rounds. Eval 2 (D16, P26 in `re-engineering.md`) runs a lead that also has the `Agent` tool, with
+the crew's role definitions installed in the run's temporary `HOME` (and its scratch config dir),
+on two larger tasks from this repository's history (`tasks-lead.json`), under the same isolation
+and the same trusted grading as eval 1. **Every run bills the owner's plan**: do not start one
+without approval. `--dry-run`, `--verify-checkers` and the tests call no model.
+
+| Task | Base | Fix | What changed in the fix | Checker passes when |
+|---|---|---|---|---|
+| L1 epic merge target | `8969fad` | `77fe947` | 8 devaing and root documents (11 files in the commit) | no line still sends an epic to main (the Direct flow's merge to main stays), the auto-merge lines were corrected, not deleted, and `doc_lint` passes |
+| L2 COG naming | `216c1e7` | `1e8b1b7` | 24 brainia files | the greetings, the update section, the profile rows and the work-front skill titles say Brainia; the engine sentence and the changelog history stay; `doc_lint` and `validate-agent-surface.sh` pass |
+
+`run.py --mode lead --verify-checkers` shows each checker failing on the base and passing on the
+fix (no model).
+
+Variants are the same: `main` is the condensed doctrine injected at session start plus the
+dispatch guard (`guard_agent_dispatch.py`, a PreToolUse hook on `Agent`, as `install.py` registers
+it); `none` has neither, and its doctrine files are reduced to headings. Both get the five role
+definitions, so `none` measures what the lead does with the crew available and no doctrine.
+
+The guard's second-dispatch "ask" cannot be answered in a headless `claude -p`, and the lead has no
+way to continue an agent it dispatched, so left as is it would forbid in `main` the second Faber or
+Testarossa pass that `none` may open. The guard therefore runs in log mode
+(`HARNESSING_GUARD_ASK=log`, in `guard_agent_dispatch.py`, with tests): the would-ask is recorded in
+its register and the dispatch is allowed, so both variants can re-dispatch. The count of would-asks
+is the row's `guard_would_ask`; the model check still denies. What this eval measures is
+**delegation and fresh re-dispatch** (a second agent of a role already used). It does **not**
+measure agent reuse (keeping one live agent across slices): that needs a way to continue an agent,
+which a one-prompt headless run has not.
+
+### Confinement, and why there is no Bash
+
+The lead's tools are `Read,Grep,Glob,Edit,Write,Agent`. Bash, web, MCP, skills and notebooks stay
+denied by `--disallowedTools`. Bash is not granted because nothing in these tasks needs it: both
+are text edits, and the trusted checkers run outside the run, after it. The cost is that the
+verifier and recon roles cannot run commands either; they verify by reading, which is also what
+the doctrine asks ("verify the tree, not the report"). So the tamper detector and every other
+guarantee of eval 1 hold unchanged. On install, each role definition's `tools:` line is rewritten
+to the intersection of its list with the five harmless tools (a definition without a list gets all
+five explicitly; a list with none of them gets Read only), and the rest of the frontmatter is
+rebuilt from a whitelist (`name`, `description`, `model`, `tools`), so no hook, `permissionMode` or
+MCP key can ride in on a role. The confinement therefore does not rest only on the deny rules, and a
+dispatched agent has no `Agent` tool to re-delegate with. The lead could still write a project
+`.claude/` into the scratch copy (project agents or hooks): the run is refused if the checked-out
+base commit already has one, and marked `tamper` (stopping the eval) if the lead creates one. The
+repository's own `harnessing/agents/` is never modified: the copies live in the run's scratch.
+A zero `dispatches` in `main` on the first real run is a finding to read, not necessarily a bug.
+
+### What is recorded
+
+Eval 1's fields plus: `mode`, `dispatches` (the lead's `Agent` calls, counted from the
+`stream-json` output, each paired with its result: only calls that came back without an error),
+`denied_dispatches` (calls that came back as an error, such as a guard denial, or never came back),
+`nested_dispatches` (made by a dispatched agent; the doctrine forbids it and
+the tool list should make it zero), `by_type` (agent types of the successful dispatches, names only), `repeat_dispatches` (fresh agents
+opened for a type already used: the opposite of reuse), `guard_would_ask` (`main` only) and `rounds` (builder re-dispatches after the first, plus verifier
+dispatches; a proxy, defined here so the number can be read). Cost, turns and tokens come from the
+final `result` event, so they include the dispatched agents. Wall time is `seconds`. Pass or fail
+is the trusted checker's, and a run that hit a cap or never got its doctrine is never a pass. The
+text of the run (prompts, replies) is never stored.
+
+### Run it
+
+    python3 harnessing/evals/doctrine/run.py --mode lead --verify-checkers    # no model
+    python3 harnessing/evals/doctrine/run.py --mode lead --dry-run --max-total-usd 10
+    python3 harnessing/evals/doctrine/run.py --mode lead --max-total-usd 10   # REAL, billed
+
+`--max-total-usd N` is a hard total per results file (a new `--results` or `--work-dir` starts from zero): before each run the harness adds the cost reported so far
+(earlier rows of an existing results file count too, and a row with no reported cost counts at the
+per-run cap) to the next run's reserve, the larger of its high estimate and `--max-budget-usd`, and
+launches nothing if that exceeds N (exit code 4, table printed). It stops before a run whose cap
+would exceed N. A single run can still overshoot its own cap by one turn, because the client checks
+the cap between turns, so N is a hard total only up to that. A real lead run refuses to start
+without it. The per-run cap `--max-budget-usd` (default 3) still applies. `--model` defaults to
+`sonnet` for the lead too; the doctrine's lead (`Gaudi`) runs on the top of the range, which costs
+more per token, so a run with another model is estimated at 3 times (a guess: the price table is
+not in this repository) and is a deliberate choice.
+
+### The estimate
+
+`--dry-run` prints each run's command and an estimate, then the total. The basis is the pilot
+(6 real runs of eval 1, 0.46 USD in total, mean 0.077, worst 0.127, and a cold-cache probe at
+0.18). Eval 2's fix commits touch 11 and 26 files (eval 1's at most 9), so the estimate scales the pilot
+mean by an assumed 8 for `none` and 14 for `main` (which also pays for the dispatched agents, each
+starting with a cold context), plus the cold-cache premium, and calls twice that the high figure.
+Those factors are assumptions, not measurements; the first real run replaces them.
+
+| Grid | Expected | High | Hard ceiling (runs x cap 3.0) |
+|---|---|---|---|
+| 2 tasks x 2 variants x 1 repeat (4 runs) | about 3.80 USD | about 7.56 USD | 12.00 USD |
+
+Prices are list price: on a plan login nothing is charged per run but plan usage is consumed, and
+with `ANTHROPIC_API_KEY` it is a real charge. One repeat per cell does not measure noise, so a
+result from this grid is a first reading, not a verdict.
+
+Known limits: the checkers read text (patterns plus the trusted linters), so they can reject a
+correct fix worded in a way they do not expect, as T3's did; read the diff of a failed run before
+counting it. The tool name `Agent` is the current one; if a Claude Code version rejects the
+flags, the run fails before any model call.

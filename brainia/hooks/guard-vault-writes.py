@@ -19,7 +19,7 @@ cwd from the hook payload, and `..` and symlinks are resolved before the
 check, so a path that climbs out of vault/ is judged by where it lands.
 
 What it does NOT cover, and is therefore instruction only: Bash (`echo > x`),
-Codex and Gemini. A hook on Edit/Write cannot see a shell redirect.
+Codex and other agents. A hook on Edit/Write cannot see a shell redirect.
 
 It also blocks what a brain session would legitimately write outside vault/,
 such as the agent's own auto-memory or scratchpad. That is the boundary, not a bug.

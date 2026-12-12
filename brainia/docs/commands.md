@@ -59,8 +59,9 @@ Writing code is not Brainia's: the software front hands off to devaing, starting
 How work that is not code moves through Brainia. Capture and consolidation run continuously,
 alongside the other steps.
 
-1. Evaluate the idea: `office-hours`, if installed.
-2. Understand the domain: `grill-me`, if installed.
+1. Evaluate the idea and understand the domain: an inline interview, in which the assistant asks
+   one question at a time until the idea and its context are clear (brainia's own step, being
+   written; until then, ask the questions in the conversation).
 3. Research a market or an expansion: `/auto-research`.
 4. Capture: `/braindump`, `/meeting-transcript`, `/url-dump`.
 5. Consolidate what was learned: `/knowledge-consolidation`, `/weekly-checkin`.

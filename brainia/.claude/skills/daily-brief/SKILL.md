@@ -5,7 +5,7 @@ front: all
 integrations: [web-search]
 ---
 
-# COG Daily Brief Skill
+# Daily Brief Skill
 
 ## Purpose
 Find verified, relevant news for personalized daily briefings with strict verification standards and strategic relevance analysis tailored to user's specific interests and projects.
@@ -352,7 +352,7 @@ dedup_urls: ["https://primary-source-url-for-each-story-covered"]
 
 ---
 
-*Curated by COG News Curator | All news verified within 7-day freshness window | Sources cross-referenced for accuracy*
+*Curated by Brainia News Curator | All news verified within 7-day freshness window | Sources cross-referenced for accuracy*
 ```
 
 Save to: `vault/me/daily/briefs/daily-brief-YYYY-MM-DD.md`
@@ -474,7 +474,7 @@ After daily brief, suggest:
 
 ## Philosophy
 
-The daily brief skill embodies COG's verification-first approach:
+The daily brief skill embodies Brainia's verification-first approach:
 - No AI hallucinations - everything sourced and verified
 - Transparency in confidence levels
 - Explicit uncertainty when information can't be verified

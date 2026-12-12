@@ -56,7 +56,6 @@ NOT_FRAMEWORK = {
     "06-templates/people-profile-template.md": _STARTER + " (docs: 06-templates never touched)",
     ".gitignore": _STARTER + " (SETUP.md tells users to edit it)",
     "TO-DO.md": "repository-only: the author's roadmap, no instance needs it updated",
-    ".github/FUNDING.yml": "repository-only: upstream COG funding metadata",
 }
 
 

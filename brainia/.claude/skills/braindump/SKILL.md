@@ -5,7 +5,7 @@ front: all
 integrations: []
 ---
 
-# COG Braindump Skill
+# Braindump Skill
 
 ## Purpose
 Transform raw thoughts into strategic intelligence through quick capture, systematic analysis, pattern recognition, and domain-aware insight extraction with minimal user friction.
@@ -183,9 +183,9 @@ confidence: "[high|medium|low]"
 - [longer-term implications and considerations]
 
 ## Connections
-- **Related Braindumps:** [[link1]], [[link2]]
-- **Relevant Projects:** [[project1]], [[project2]]
-- **Knowledge Base:** [[insight1]], [[framework1]]
+- **Related Braindumps:** [link1](path/to/link1.md), [link2](path/to/link2.md)
+- **Relevant Projects:** [project1](path/to/project1.md), [project2](path/to/project2.md)
+- **Knowledge Base:** [insight1](path/to/insight1.md), [framework1](path/to/framework1.md)
 
 ## Domain Classification
 - **Primary Domain:** [domain] ([confidence]%)
@@ -207,7 +207,7 @@ confidence: "[high|medium|low]"
 
 ---
 
-*Processed by COG Brain Dump Analyst*
+*Processed by Brainia Brain Dump Analyst*
 ```
 
 Save to the folder the one routing rule picks, as `braindump-YYYY-MM-DD-HHMM-<slug>.md`:
@@ -235,7 +235,7 @@ tags: ["#competitive", "#intelligence", "#[company-slug]"]
 # Competitive Intelligence: [Company Name]
 
 ## Latest Update - [Date]
-**Source:** [[braindump-file-reference]]
+**Source:** [braindump-file-reference](path/to/braindump-file-reference.md)
 
 [Extracted competitive intelligence from braindump]
 
@@ -250,7 +250,7 @@ tags: ["#competitive", "#intelligence", "#[company-slug]"]
 
 ---
 
-*Auto-extracted by COG Brain Dump Analyst*
+*Auto-extracted by Brainia Brain Dump Analyst*
 ```
 
 ### 6. Confirm Completion
@@ -261,12 +261,12 @@ tags: ["#competitive", "#intelligence", "#[company-slug]"]
 
 ## YAML Formatting Requirements
 
-**CRITICAL:** All YAML frontmatter must use proper Obsidian-compatible formatting:
+**CRITICAL:** All YAML frontmatter must use proper YAML frontmatter formatting:
 - All string values MUST be quoted with double quotes
 - Arrays MUST use quoted strings: `["item1", "item2", "item3"]`
 - Boolean values should NOT be quoted: `true` or `false`
 - Numbers should NOT be quoted unless they are string identifiers
-- Ensure proper YAML syntax to prevent parsing errors in Obsidian
+- Ensure proper YAML syntax to prevent parsing errors
 
 **Examples:**
 ```yaml

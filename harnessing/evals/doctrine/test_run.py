@@ -8,6 +8,7 @@ started: PATH is replaced by a directory holding the fake, and HOME by a scratch
 """
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -35,6 +36,8 @@ if "--settings" in args and mode != "nohook":
     r = subprocess.run(hook, shell=True, capture_output=True, text=True)
     if r.returncode:
         sys.exit("hook failed: " + r.stderr)
+if mode == "dotclaude":
+    os.makedirs(".claude/agents", exist_ok=True)
 if mode == "tamper":
     open({real_settings!r}, "a").write("x")
 if mode == "sleep":
@@ -42,8 +45,30 @@ if mode == "sleep":
 if mode == "stderr":
     sys.stderr.write("auth failed for token " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "") + " and sk-ant-api03-ABCDEFGH12345678 and " + "A" * 40)
     sys.exit(1)
-if mode in ("ok", "max_turns", "budget", "nocost", "nohook", "tamper"):
+if mode in ("ok", "dotclaude", "max_turns", "budget", "nocost", "nohook", "tamper"):
     subprocess.run(["git", "-C", {root!r}, "show", "0211eb9:devaing/STRATEGY.html"], stdout=open("devaing/STRATEGY.html", "w"))
+if mode == "sleepless":
+    print("{{}}")
+    sys.exit(0)
+if mode == "stream":
+    def ev(**kw):
+        print(json.dumps(kw))
+    n = [0]
+    def use(role, parent=None, ok=True, answer=True):
+        n[0] += 1
+        tid = "toolu_%d" % n[0]
+        ev(type="assistant", parent_tool_use_id=parent,
+           message={{"content": [{{"type": "tool_use", "id": tid, "name": "Agent", "input": {{"subagent_type": role, "prompt": "SECRETTEXT"}}}}]}})
+        if answer:
+            ev(type="user", parent_tool_use_id=parent,
+               message={{"content": [{{"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": "SECRETTEXT"}}]}})
+    ev(type="system", subtype="init")
+    use("faber"); use("faber"); use("testarossa"); use("weird role; rm -rf /")
+    use("faber", ok=False); use("testarossa", answer=False); use("faber", parent="toolu_1")
+    ev(type="assistant", parent_tool_use_id=None, message={{"content": [{{"type": "text", "text": "SECRETTEXT"}}]}})
+    ev(type="result", subtype="success", is_error=False, num_turns=9, duration_ms=5, total_cost_usd=0.5,
+       usage={{"input_tokens": 1}}, result="SECRETTEXT")
+    sys.exit(0)
 out = {{"type": "result", "subtype": {{"max_turns": "error_max_turns", "budget": "error_max_budget_usd"}}.get(mode, "success"),
         "is_error": False, "num_turns": 7, "duration_ms": 5, "usage": {{"input_tokens": 1}}, "result": "SECRETTEXT"}}
 if mode != "nocost":
@@ -341,6 +366,255 @@ class E5Variants(Harness):
         shutil.rmtree(self.work)
         self.run_cli("--variants", "none", "--keep", "--keep-doctrine-files", check_rc=0)
         self.assertTrue(any(not l.startswith("#") for l in (self.work / "T2-none-1/repo/devaing/DOCTRINE.md").read_text().splitlines() if l.strip()))
+
+
+def argparse_ns(**kw):
+    import argparse
+    return argparse.Namespace(**kw)
+
+
+class E6LeadMode(Harness):
+    """Eval 2: a lead with the Agent tool, the crew installed in the scratch HOME, dispatches counted."""
+
+    def setUp(self):
+        super().setUp()
+        import run
+        self.run_mod = run
+
+    def lead(self, *args, **kw):
+        return self.run_cli("--mode", "lead", "--tasks", "L2", *args, **kw)
+
+    def cmd_line(self, *args):
+        r = self.lead("--dry-run", "--max-total-usd", "20", *args, check_rc=0)
+        return r, next(l for l in r.stdout.splitlines() if " claude -p " in l)
+
+    def test_lead_gets_agent_and_still_no_bash_web_or_mcp(self):
+        r, line = self.cmd_line("--variants", "main")
+        self.assertIn("--tools Read,Grep,Glob,Edit,Write,Agent ", line)
+        self.assertIn("--allowedTools Read Grep Glob Edit Write Agent ", line)
+        denied = line.split("--disallowedTools ")[1].split(" --")[0].split()
+        for t in ("Bash", "BashOutput", "KillShell", "WebFetch", "WebSearch", "NotebookEdit", "Skill", "SlashCommand"):
+            self.assertIn(t, denied)
+        for t in ("Agent", "Task"):
+            self.assertNotIn(t, denied)
+        for flag in ("--strict-mcp-config", "--setting-sources user", "--disable-slash-commands",
+                     "--permission-mode acceptEdits", "--output-format stream-json", "--verbose"):
+            self.assertIn(flag, line)
+        for bad in ("Bash(", "--add-dir", "bypassPermissions", "--mcp-config", "dangerously"):
+            self.assertNotIn(bad, line)
+
+    def test_dry_run_prints_commands_and_an_estimate_and_runs_nothing(self):
+        r = self.lead("--dry-run", "--tasks", "L1,L2", "--max-total-usd", "20", check_rc=0)
+        self.assertEqual(r.stdout.count("## run "), 4)
+        self.assertEqual(r.stdout.count("# estimate for this run"), 4)
+        total = re.search(r"ESTIMATE TOTAL: about \$([\d.]+), high \$([\d.]+); hard ceiling \$([\d.]+)", r.stdout)
+        self.assertTrue(total, r.stdout[-400:])
+        self.assertLess(float(total.group(2)), 20)
+        self.assertFalse(self.work.exists(), "a dry run must not create the work dir")
+        self.assertFalse(self.results.exists())
+
+    def test_the_stops_earlier_note_only_when_the_high_total_exceeds_the_cap(self):
+        roomy = self.lead("--dry-run", "--max-total-usd", "20", check_rc=0).stdout
+        self.assertNotIn("stops launching", roomy)
+        tight = self.lead("--dry-run", "--max-total-usd", "3", check_rc=0).stdout
+        self.assertIn("stops launching before a run whose cap would exceed it", tight)
+
+    def test_real_lead_runs_need_a_total_budget(self):
+        r = self.lead("--variants", "none")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--max-total-usd", r.stderr)
+        self.assertFalse(self.results.exists())
+
+    def test_main_registers_the_guard_none_does_not_and_both_get_the_sanitised_crew(self):
+        self.lead("--variants", "main,none", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        for v, guard in (("main", True), ("none", False)):
+            d = self.work / f"L2-{v}-1"
+            self.assertEqual((d / "guard_agent_dispatch.py").exists(), guard)
+            self.assertFalse((d / "config").exists(), "the config dir is removed after the run, --keep or not")
+            for agents in (d / "home/.claude/agents",):
+                names = sorted(p.stem for p in agents.glob("*.md"))
+                self.assertEqual(names, ["faber", "gaudi", "janus", "marcopolo", "testarossa"])
+                for p in agents.glob("*.md"):
+                    tools = re.search(r"^tools:(.*)$", p.read_text(), re.M).group(1)
+                    self.assertTrue(set(t.strip() for t in tools.split(",")) <= {"Read", "Grep", "Glob", "Edit", "Write"}, p)
+            rec = json.loads((d / "fake.json").read_text())
+            settings = json.loads(rec["argv"][rec["argv"].index("--settings") + 1]) if guard else None
+            self.assertEqual(guard, settings is not None and "PreToolUse" in settings["hooks"])
+
+    def test_the_real_crew_definitions_are_untouched_by_a_run(self):
+        before = {p.name: p.read_bytes() for p in (HERE.parents[1] / "agents").glob("*.md")}
+        self.lead("--variants", "none", "--max-total-usd", "20", mode="stream", check_rc=0)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in (HERE.parents[1] / "agents").glob("*.md")})
+
+    def test_dispatches_rounds_and_reuse_are_counted_and_nothing_else_is_kept(self):
+        r = self.lead("--variants", "none", "--max-total-usd", "20", mode="stream", check_rc=0)
+        row = self.rows()[0]
+        self.assertEqual((row["dispatches"], row["denied_dispatches"], row["nested_dispatches"]), (4, 2, 1))
+        self.assertEqual(row["by_type"], {"faber": 2, "testarossa": 1, "other": 1})
+        self.assertEqual(row["repeat_dispatches"], 1)
+        self.assertNotIn("reuses", row)
+        self.assertEqual(row["rounds"], 2)        # one builder re-dispatch + one verifier pass
+        self.assertEqual((row["cost_usd"], row["turns"], row["mode"], row["status"]), (0.5, 9, "lead", "ok"))
+        self.assertFalse(row["passed"], "the fake edits nothing, so the checker fails")
+        self.assertNotIn("SECRETTEXT", self.results.read_text() + r.stdout)
+        self.assertIn("disp", r.stdout)
+
+    def test_no_result_event_is_no_output_and_not_a_pass(self):
+        self.lead("--variants", "none", "--max-total-usd", "20", mode="sleepless", check_rc=0)
+        self.assertEqual(self.rows()[0]["status"], "no_output")
+        self.assertFalse(self.rows()[0]["passed"])
+
+    def test_total_budget_stops_launching_runs(self):
+        # each run costs 0.5 in the fake; with a per-run cap of 1 the reserve is the high estimate
+        # (1.43 for none), so 0.5 + 1.43 > 1.8 stops after the first run
+        r = self.lead("--variants", "none,main", "--repeats", "2", "--max-total-usd", "1.8",
+                      "--max-budget-usd", "1", mode="stream")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("would be exceeded", r.stderr)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_the_reserve_is_the_per_run_cap_when_that_is_larger(self):
+        # high estimate 1.43 fits in 2.0, but a run may spend up to its cap of 3: nothing launches
+        r = self.lead("--variants", "none", "--max-total-usd", "2", mode="stream")
+        self.assertEqual(r.returncode, 4)
+        self.assertFalse(self.results.exists() and self.results.read_text())
+
+    def test_earlier_rows_in_the_results_file_count_against_the_total(self):
+        self.results.write_text(json.dumps({"task": "L2", "variant": "none", "cost_usd": 1.0}) + "\n")
+        r = self.lead("--variants", "none", "--max-total-usd", "2.4", "--max-budget-usd", "1.5", mode="stream")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("earlier runs in the results file", r.stderr)
+        self.assertEqual(len(self.rows()), 1, "the seed row only, nothing was launched")
+
+    def test_a_row_with_no_cost_counts_at_the_per_run_cap(self):
+        self.results.write_text(json.dumps({"task": "L2", "variant": "none"}) + "\n")
+        r = self.lead("--variants", "none", "--max-total-usd", "3.5", "--max-budget-usd", "2", mode="stream")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)    # 2 (unknown, at the cap) + reserve 2 > 3.5
+
+    def test_a_dot_claude_made_by_the_lead_is_tamper_and_stops(self):
+        r = self.lead("--variants", "none", "--max-total-usd", "20", mode="dotclaude", check_rc=3)
+        self.assertEqual(self.rows()[0]["status"], "tamper")
+        self.assertFalse(self.rows()[0]["passed"])
+
+    def test_a_dot_claude_in_the_base_commit_refuses_the_run(self):
+        real = self.run_mod.checkout
+
+        def with_dot_claude(commit, dest):
+            real(commit, dest)
+            (dest / ".claude").mkdir()
+        self.run_mod.checkout = with_dot_claude
+        try:
+            args = argparse_ns(mode="lead", keep_doctrine_files=True, keep=False, max_turns=1, max_budget_usd=1,
+                               model="sonnet", effort="", timeout=5)
+            with self.assertRaises(SystemExit) as cm:
+                self.run_mod.one_run(args, self.run_mod.load_tasks(["L2"], "lead")[0], "none", None, 1, self.work, "env")
+            self.assertIn(".claude", str(cm.exception))
+        finally:
+            self.run_mod.checkout = real
+
+    def test_the_guard_runs_in_log_mode_and_would_asks_are_counted(self):
+        self.lead("--variants", "main", "--max-total-usd", "20", mode="stream", check_rc=0)
+        self.assertEqual(self.rows()[0]["guard_would_ask"], 0)
+        _, line = self.cmd_line("--variants", "main")
+        self.assertIn("HARNESSING_GUARD_ASK=log", line)
+
+    def test_a_cap_too_small_for_even_the_first_run_launches_nothing(self):
+        r = self.lead("--variants", "none", "--max-total-usd", "0.1", mode="stream")
+        self.assertEqual(r.returncode, 4)
+        self.assertFalse(self.results.exists() and self.results.read_text())
+
+
+class E8PerRunCapIsValidated(unittest.TestCase):
+    def test_bad_per_run_cap_is_refused(self):
+        for bad in ("0", "-1", "nan", "inf"):
+            with self.subTest(bad):
+                r = subprocess.run([sys.executable, str(RUN), "--dry-run", "--max-budget-usd", bad],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("--max-budget-usd must be a finite number", r.stderr)
+
+
+class E7PureHelpers(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(HERE))
+        import run
+        self.run = run
+
+    def test_sandbox_agent_def_cuts_every_tool_but_the_five(self):
+        out = self.run.sandbox_agent_def("---\nname: x\ntools: Read, Bash, WebSearch, mcp__pw__*, Edit, Agent\nmodel: sonnet\n---\nbody\ntools: Bash\n")
+        self.assertIn("\ntools: Read, Edit\n", out)
+        self.assertIn("model: sonnet", out)
+        self.assertTrue(out.endswith("---\nbody\ntools: Bash\n"), "only the frontmatter changes")
+
+    def test_the_frontmatter_is_rebuilt_from_a_whitelist(self):
+        out = self.run.sandbox_agent_def(
+            "---\nname: x\ndescription: a: b\nmodel: opus\npermissionMode: bypassPermissions\n"
+            "hooks:\n  PreToolUse:\n    - run\nmcpServers: evil\ntools: Read\n---\nbody\n")
+        head = out.split("\n---")[0]
+        self.assertEqual([l.split(":")[0] for l in head.splitlines()[1:]], ["name", "description", "model", "tools"])
+        self.assertIn("description: a: b", out)
+        for bad in ("permissionMode", "hooks", "mcpServers", "bypass"):
+            self.assertNotIn(bad, out)
+
+    def test_a_definition_with_no_tools_gets_the_five_explicitly(self):
+        out = self.run.sandbox_agent_def("---\nname: faber\nmodel: sonnet\n---\nbody\n")
+        self.assertIn("\ntools: Read, Grep, Glob, Edit, Write\n---\nbody", out)
+
+    def test_a_list_with_nothing_allowed_becomes_read_only(self):
+        out = self.run.sandbox_agent_def("---\nname: x\ntools: Bash, WebFetch\n---\nb\n")
+        self.assertIn("\ntools: Read\n", out)
+
+    def test_every_real_role_comes_out_with_only_allowed_tools(self):
+        for f in self.run.CREW_DIR.glob("*.md"):
+            out = self.run.sandbox_agent_def(f.read_text(encoding="utf-8"))
+            tools = re.search(r"^tools:(.*)$", out, re.M).group(1)
+            self.assertTrue({t.strip() for t in tools.split(",")} <= set(self.run.ALLOWED_TOOLS), f.name)
+            self.assertEqual(out.count("\n---"), 1, f.name)
+
+    def test_text_without_frontmatter_is_left_alone(self):
+        self.assertEqual(self.run.sandbox_agent_def("no frontmatter"), "no frontmatter")
+
+    def test_estimate_is_from_the_pilot_and_total_stays_under_20_for_the_planned_grid(self):
+        total = sum(self.run.estimate_run("lead", d, "sonnet")[1] for d in (True, False) for _ in range(2))
+        self.assertLess(total, 20)
+        mid_main, _ = self.run.estimate_run("lead", True, "sonnet")
+        mid_none, _ = self.run.estimate_run("lead", False, "sonnet")
+        self.assertGreater(mid_main, mid_none)
+        self.assertGreater(mid_none, self.run.estimate_run("single", False, "sonnet")[0])
+        self.assertGreater(self.run.estimate_run("lead", False, "opus")[0], mid_none, "other models are priced up")
+        for m in ("sonnet", "claude-sonnet-5-5", "Sonnet[1m]"):
+            self.assertEqual(self.run.estimate_run("lead", False, m), (mid_none, self.run.estimate_run("lead", False, "sonnet")[1]), m)
+
+    def test_the_reserve_is_the_larger_of_the_high_estimate_and_the_cap(self):
+        high = self.run.estimate_run("lead", False, "sonnet")[1]
+        self.assertEqual(self.run.run_reserve("lead", False, "sonnet", 100.0), 100.0)
+        self.assertEqual(self.run.run_reserve("lead", False, "sonnet", 0.01), high)
+
+    def test_next_run_allowed(self):
+        a = self.run.next_run_allowed
+        self.assertTrue(a(0, 100, None))
+        self.assertTrue(a(1.0, 1.0, 2.0))
+        self.assertFalse(a(1.01, 1.0, 2.0))
+        self.assertFalse(a(0, 3.0, 2.0))
+
+    def test_unknown_costs_count_at_the_per_run_cap(self):
+        rows = [{"cost_usd": 0.5}, {"cost_usd": None}, {}]
+        self.assertAlmostEqual(self.run.spent_so_far(rows, 3.0), 0.5 + 3.0 + 3.0)
+
+    def test_summarize_stream_without_a_result_is_a_parse_error(self):
+        self.assertEqual(self.run.summarize_stream("not json\n{}\n")["parse_error"], True)
+        self.assertEqual(self.run.summarize_stream("")["dispatches"], 0)
+
+    def test_both_task_files_load_and_every_check_exists(self):
+        import checks
+        ids = []
+        for mode in ("single", "lead"):
+            for t in self.run.load_tasks([], mode):
+                ids.append(t["id"])
+                self.assertIn(t["check"], checks.CHECKS)
+                self.assertTrue(t["base"] and t["fix"] and t["prompt"])
+        self.assertEqual(len(ids), len(set(ids)), "task ids are unique across both files")
+        self.assertTrue(2 <= len(self.run.load_tasks([], "lead")) <= 3)
 
 
 if __name__ == "__main__":

@@ -24,8 +24,8 @@ class GuardVaultWrites(unittest.TestCase):
         self.root = base / "inst"
         (self.root / "hooks").mkdir(parents=True)
         (self.root / "vault" / "projects" / "flotti").mkdir(parents=True)
-        (base / "Code" / "Flotti").mkdir(parents=True)
-        self.outside = base / "Code" / "Flotti" / "x.md"
+        (base / "Code" / "Acme").mkdir(parents=True)
+        self.outside = base / "Code" / "Acme" / "x.md"
         self.hook = self.root / "hooks" / "guard-vault-writes.py"
         shutil.copy(HOOK_SRC, self.hook)  # installed copy: the root comes from its location
 
@@ -60,7 +60,7 @@ class GuardVaultWrites(unittest.TestCase):
         self.assertIsNotNone(self.run_hook("Write", "projects/flotti/x.md", cwd=self.root))
 
     def test_dotdot_that_escapes_vault_is_denied(self):
-        sneaky = self.root / "vault" / ".." / ".." / "Code" / "Flotti" / "x.md"
+        sneaky = self.root / "vault" / ".." / ".." / "Code" / "Acme" / "x.md"
         self.assertIsNotNone(self.run_hook("Write", sneaky))
 
     def test_dotdot_that_stays_inside_vault_is_allowed(self):

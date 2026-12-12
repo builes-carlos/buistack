@@ -22,7 +22,7 @@ Thumbs.db
 # Personal Content — NOT ignored by default
 # The update script (brainia-update.sh) uses file-by-file extraction, not git merge,
 # so there is no risk of merge conflicts with your personal content.
-# Users who fork COG to a private repo can freely track their content via git.
+# Users who fork brainia to a private repo can freely track their content via git.
 #
 # If you are using the PUBLIC upstream repo directly (not a fork), uncomment
 # the lines below to keep your personal content out of git:

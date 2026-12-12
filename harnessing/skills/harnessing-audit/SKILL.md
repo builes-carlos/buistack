@@ -38,7 +38,10 @@ actually written at (personal root, front, workspace, or project, per
 `structure/README.md`) and what its content claims to be. Flag a file whose
 content belongs at a different layer than the one it lives at, for example
 a workspace-wide gotcha sitting inside one project's `AGENTS.md`, or method
-that belongs in harnessing's doctrine written inline in a project file.
+that belongs in harnessing's doctrine written inline in a project file. A
+project that is not code is held to `templates/project-nocode/`, not to
+`templates/project/`: do not flag it for lacking commands, architecture or a
+phase backlog, and do flag third parties' sensitive data written into it.
 
 ### C2: Upward duplication
 

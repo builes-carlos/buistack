@@ -182,7 +182,9 @@ confirmation.
    in the sections from Step 2's answer.
 3. For each layer confirmed in Step 3 that does not already have its file
    (Step 1 checked this): copy the matching template from
-   `structure/templates/` and note it as scaffolded. For each layer that
+   `structure/templates/` and note it as scaffolded (for a project that is
+   not code, `templates/project-nocode/` instead of `templates/project/`; for
+   a recurring task, offer `templates/task-skill.md`). For each layer that
    already had a file: leave it untouched, note it as "left as is".
 4. Run the installer for each detected agent and confirmed layer:
 

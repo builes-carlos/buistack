@@ -1,11 +1,11 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "5.4.3",
-  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack specialist sessions and gbrain knowledge patterns. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex, and any markdown-reading agent.",
+  "version": "5.5.0",
+  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
-    "name": "Huy Tieu",
-    "url": "https://github.com/huytieu"
+    "name": "buistack",
+    "url": "https://github.com/builes-carlos/buistack"
   },
   "contributors": [
     {
@@ -22,21 +22,14 @@
   "keywords": [
     "second-brain",
     "knowledge-management",
-    "obsidian",
     "ai-agents",
     "productivity",
-    "garry-tan",
-    "gstack",
-    "gbrain",
     "worker-agents",
     "people-crm",
     "braindump",
     "daily-brief",
     "team-intelligence",
     "claude-code",
-    "cursor",
-    "kiro",
-    "gemini-cli",
     "codex",
     "agentic",
     "self-evolving",
@@ -47,17 +40,12 @@
   "category": "productivity",
   "tags": [
     "knowledge-management",
-    "obsidian",
     "second-brain",
     "ai-agents",
     "productivity",
-    "garry-tan",
-    "gstack",
-    "gbrain",
     "worker-agents",
     "people-crm",
     "claude-code",
-    "cursor",
     "specialist-sessions"
   ],
   "skills": [
@@ -138,15 +126,13 @@
       "People CRM with tiered enrichment and evidence-based profiles"
     ],
     "requirements": {
-      "obsidian": "Recommended for markdown file management",
+      "obsidian": "Optional viewer for the markdown vault",
       "git": "Optional but recommended for version control and safe updates",
       "claudeCode": "Recommended for the full 12-skill core native experience",
-      "kiro": "Optional - ships 7 native core powers",
-      "geminiCli": "Optional - ships 7 native core commands",
-      "agentsMd": "Universal fallback surface for Codex and other markdown-reading agents"
+      "agentsMd": "Common surface for Codex and other markdown-reading agents"
     },
     "installation": {
-      "quickStart": "Clone https://github.com/builes-carlos/buistack, then use its brainia/ folder as the Brain/ of your AI-Coached-Life container, then run onboarding in your agent of choice",
+      "quickStart": "Clone https://github.com/builes-carlos/buistack, then run `python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>`, then run onboarding in your agent of choice",
       "setupTime": "2-5 minutes",
       "onboardingTime": "2 minutes",
       "validation": "Run bash scripts/validate-agent-surface.sh before publishing or after framework updates"
@@ -155,9 +141,6 @@
       ".claude/skills": "12 Claude Code skills (core, domain-agnostic)",
       ".claude/agents": "7 worker agent definitions for specialist sessions",
       "fronts": "front packs for life-domain personalization, detected from sibling folders",
-      ".kiro/powers": "7 Kiro powers (core workflows)",
-      ".gemini/commands": "7 Gemini CLI commands (core workflows)",
-      ".gemini/skills": "Detailed Gemini command playbooks",
       "AGENTS.md": "Always-loaded rules (770-word cap with CLAUDE.md); points at docs/commands.md, the universal command surface for Codex and other agents",
       "docs": "On-demand reading: commands, vault structure, worker agents, configuration",
       "hooks": "Hooks the instance registers (guard-vault-writes.py keeps sessions inside vault/)",
@@ -177,11 +160,9 @@
       "progressiveDisclosure": true,
       "nativeSurfaces": {
         "claudeCode": 12,
-        "kiro": 7,
-        "geminiCli": 7,
         "agentsMd": 12
       },
-      "description": "Self-contained skills with worker agent delegation, full Claude Code surface, core native Kiro/Gemini surfaces, and AGENTS.md as the universal fallback"
+      "description": "Self-contained skills with worker agent delegation, full Claude Code surface and AGENTS.md as the common surface"
     }
   }
 }

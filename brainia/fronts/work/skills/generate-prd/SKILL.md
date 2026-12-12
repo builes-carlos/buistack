@@ -86,7 +86,7 @@ If Linear is active:
 3. Check current initiatives and projects for context
 
 If GitHub is active:
-1. gh search issues "[feature keywords]" --repo [CUSTOMIZE: your-org/your-repo] --json number,title,body,labels --limit 15
+1. gh search issues "[feature keywords]" --repo [your-org/your-repo] --json number,title,body,labels --limit 15
 2. Check for related discussions or feature requests
 
 Return: related issues, existing feature requests, and any prior discussion context
@@ -109,7 +109,7 @@ author: [user name]
 created: [YYYY-MM-DD HH:MM]
 last_updated: [YYYY-MM-DD]
 version: "1.0"
-approvers: [CUSTOMIZE: list of approvers]
+approvers: [list of approvers]
 tags: ["#prd", "#product", "#[project-name]"]
 ---
 
@@ -317,8 +317,8 @@ mkdir -p "vault/projects/[project]"
 ```
 Use WebFetch to publish via Confluence REST API:
 - POST /wiki/rest/api/content
-- Space: [CUSTOMIZE: YOUR-SPACE-KEY]
-- Parent page: [CUSTOMIZE: PRDs-parent-page-id]
+- Space: [YOUR-SPACE-KEY]
+- Parent page: [PRDs-parent-page-id]
 - Title: "PRD: [Feature Name]"
 - Body: [converted to Confluence storage format]
 
@@ -329,7 +329,7 @@ Note: Convert markdown to Confluence XHTML storage format before publishing.
 ```
 1. Use ToolSearch to load Notion tools
 2. Use mcp__claude_ai_Notion__notion-create-pages to create the PRD page
-3. Place under [CUSTOMIZE: PRDs database or parent page]
+3. Place under [PRDs database or parent page]
 ```
 
 #### HackMD

@@ -3,9 +3,8 @@
   "displayName": "Brainia",
   "source": "https://github.com/builes-carlos/buistack",
   "owner": {
-    "name": "Huy Tieu",
-    "email": "tqhuy1991@gmail.com",
-    "url": "https://github.com/huytieu"
+    "name": "buistack",
+    "url": "https://github.com/builes-carlos/buistack"
   },
   "maintainers": [
     {
@@ -13,17 +12,12 @@
       "url": "https://github.com/builes-carlos"
     }
   ],
-  "description": "Self-evolving second brain with 17 AI skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack and gbrain. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex.",
-  "version": "5.4.3",
+  "description": "Self-evolving second brain with 12 core AI agent skills, 7 worker agents, and people CRM. Runs on Claude Code; AGENTS.md is the common surface for other agents.",
+  "version": "5.5.0",
   "keywords": [
     "second-brain",
-    "garry-tan",
-    "gstack",
-    "gbrain",
     "ai-agents",
-    "obsidian",
     "claude-code",
-    "cursor",
     "worker-agents",
     "people-crm",
     "knowledge-management",

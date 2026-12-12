@@ -5,7 +5,7 @@ front: all
 integrations: [github, linear, slack, posthog]
 ---
 
-# COG Comprehensive Analysis Skill
+# Comprehensive Analysis Skill
 
 ## When to Invoke
 - User wants a weekly review or retro prep
@@ -49,28 +49,28 @@ Every agent below asks for assessments on top of the data, so each is a `worker-
 
 #### Agent 1: "github-deep-analyst" (subagent_type: worker-analyst)
 ```
-Deep GitHub analysis for [CUSTOMIZE: your-org/your-repo].
+Deep GitHub analysis for [your-org/your-repo].
 Analysis period: last 7 days (from [7_DAYS_AGO] to [TODAY]).
 
 Collect:
 1. ALL PRs merged in the last 7 days:
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state merged --search "merged:>=[7_DAYS_AGO]" --json number,title,author,mergedAt,labels,additions,deletions --limit 100
+   gh pr list --repo [your-org/your-repo] --state merged --search "merged:>=[7_DAYS_AGO]" --json number,title,author,mergedAt,labels,additions,deletions --limit 100
 
 2. ALL open PRs with full detail:
-   gh pr list --repo [CUSTOMIZE: your-org/your-repo] --state open --json number,title,author,createdAt,reviewDecision,labels,updatedAt,additions,deletions --limit 100
+   gh pr list --repo [your-org/your-repo] --state open --json number,title,author,createdAt,reviewDecision,labels,updatedAt,additions,deletions --limit 100
 
 3. Contributor activity breakdown:
    For each contributor, count: PRs merged, PRs opened, commits, review comments given.
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/stats/contributors
+   gh api repos/[your-org/your-repo]/stats/contributors
 
 4. Code frequency (additions/deletions per week):
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/stats/code_frequency
+   gh api repos/[your-org/your-repo]/stats/code_frequency
 
 5. Commit activity by day:
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/stats/commit_activity
+   gh api repos/[your-org/your-repo]/stats/commit_activity
 
 6. ALL PR review comments from the last 7 days:
-   gh api repos/[CUSTOMIZE: your-org/your-repo]/pulls/comments --paginate --jq '[.[] | select(.created_at >= "[7_DAYS_AGO]")]'
+   gh api repos/[your-org/your-repo]/pulls/comments --paginate --jq '[.[] | select(.created_at >= "[7_DAYS_AGO]")]'
 
 DEEP ANALYSIS:
 A) **Contributor Velocity Matrix**: For each contributor — PRs merged, lines changed, review comments given/received. Who's shipping? Who's reviewing? Who's doing both?
@@ -91,8 +91,8 @@ Analysis period: [7_DAYS_AGO] to [TODAY].
 
 Instructions:
 1. Use ToolSearch to load Slack tools
-2. Read messages from [CUSTOMIZE: your-team-channel] for the full 7-day window
-3. If you have access, also check: [CUSTOMIZE: additional-channels] (e.g., #general, #engineering, #product)
+2. Read messages from [your-team-channel] for the full 7-day window
+3. If you have access, also check: [additional-channels] (e.g., #general, #engineering, #product)
 
 For EACH significant thread (>3 replies or involving decisions):
 - Full topic summary
@@ -154,7 +154,7 @@ Return structured data AND insights.
 
 ```
 Deep PostHog analysis for last 7 days.
-Project ID: [CUSTOMIZE: your-posthog-project-id].
+Project ID: [your-posthog-project-id].
 Analysis period: [7_DAYS_AGO] to [TODAY].
 
 Instructions:
@@ -179,8 +179,8 @@ Instructions:
    d) Key funnel (sign-up → first core action → repeat):
       Use mcp__posthog__insight-query or HogQL to build a funnel:
       - Step 1: user_signed_up
-      - Step 2: [CUSTOMIZE: your_core_event] (first time)
-      - Step 3: [CUSTOMIZE: your_core_event] (second time, >24h later)
+      - Step 2: [your_core_event] (first time)
+      - Step 3: [your_core_event] (second time, >24h later)
       Compare this week's funnel to last week's.
 
    === FEATURE ADOPTION ===
@@ -218,8 +218,8 @@ Review ALL meeting notes from the last 7 days.
 Analysis period: [7_DAYS_AGO] to [TODAY].
 
 Instructions:
-1. Glob for ALL meeting files in [CUSTOMIZE: path/to/meetings/] from the last 7 days
-2. Also check [CUSTOMIZE: path/to/checkins/] for daily checkins
+1. Glob for ALL meeting files in [path/to/meetings/] from the last 7 days
+2. Also check [path/to/checkins/] for daily checkins
 3. Read all found files
 
 For EACH meeting, extract the same items as the daily brief agent.
@@ -274,7 +274,7 @@ After all agents complete, the orchestrator performs deep cross-referencing:
 - Growth trajectory
 - Product risks and opportunities
 
-4. **Save** all three to `[CUSTOMIZE: path/to/briefs/]`:
+4. **Save** all three to `[path/to/briefs/]`:
    - `comprehensive-analysis-YYYY-MM-DD.md` (full report)
    - `executive-summary-YYYY-MM-DD.md` (leadership version)
    - `product-report-YYYY-MM-DD.md` (stakeholder version)
@@ -323,7 +323,7 @@ metrics:
   core_events: X
   new_errors: X
 initiatives:
-  - name: "[CUSTOMIZE: Initiative 1]"
+  - name: "[Initiative 1]"
     health: on_track / at_risk / off_track
     progress_pct: X
     trajectory: will_hit / at_risk / will_miss

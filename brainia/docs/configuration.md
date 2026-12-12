@@ -5,7 +5,7 @@ format, or the assistant's name and integrations.
 
 ## Assistant identity
 
-The product is **Brainia**; **COG** is the engine it runs on (gbrain later). The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. This is the product-facing name only — `COG` stays as-is in prose that names the engine or upstream history (e.g. the original `COG-second-brain` repository). The update section is `Keeping brainia Updated`, in `README.md` and `SETUP.md`.
+The product is **Brainia**. The user names their assistant during onboarding. Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name when you greet the user, sign off, or refer to yourself. If the field is absent, default to **Brainia**. The update section is `Keeping brainia Updated`, in `README.md` and `SETUP.md`.
 
 ## Integration Preferences
 
@@ -63,7 +63,7 @@ Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https:/
 
 ## Version & Updates
 
-brainia tracks its version in `BRAINIA-VERSION` (currently 5.4.3). To check for updates:
+brainia tracks its version in `BRAINIA-VERSION` (currently 5.5.0). To check for updates:
 - Run `/update-brainia` in any supported agent
 - Or use the shell script: `bash brainia-update.sh --check`
 - Validate packaged agent surfaces with `bash scripts/validate-agent-surface.sh`
@@ -74,7 +74,7 @@ Updates only touch framework files (skills, docs, scripts) — your personal con
 
 ## Task Format
 
-All skills generate tasks with [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) for dashboard compatibility:
+All skills generate tasks with [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (optional viewer; the format stays plain text):
 
 ```markdown
 - [ ] Action item 📅 YYYY-MM-DD
@@ -101,4 +101,4 @@ Brainia follows these principles:
 - **Configuration as knowledge:** Preferences stored as editable notes
 - **Self-evolving:** Patterns and frameworks grow over time
 - **Low friction:** Quick capture, systematic organization
-- **Obsidian Tasks compatible:** All tasks include emoji due dates
+- **Task format:** All tasks include emoji due dates, which Obsidian Tasks can query if you use it

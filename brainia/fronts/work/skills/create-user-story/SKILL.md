@@ -77,11 +77,11 @@ Return: list of potential duplicates with title, status, URL, and similarity ass
 **Agent: "duplicate-checker-github"** (if GitHub is active)
 ```
 Search GitHub Issues for potential duplicates.
-Repository: [CUSTOMIZE: your-org/your-repo]
+Repository: [your-org/your-repo]
 
-1. gh search issues "[keywords]" --repo [CUSTOMIZE: your-org/your-repo] --json number,title,state,url,body --limit 20
+1. gh search issues "[keywords]" --repo [your-org/your-repo] --json number,title,state,url,body --limit 20
 2. Also search closed issues to check if this was already done:
-   gh search issues "[keywords]" --repo [CUSTOMIZE: your-org/your-repo] --state closed --json number,title,state,url --limit 10
+   gh search issues "[keywords]" --repo [your-org/your-repo] --state closed --json number,title,state,url --limit 10
 
 Return: list of potential duplicates with title, status, URL, and similarity assessment
 ```
@@ -89,10 +89,10 @@ Return: list of potential duplicates with title, status, URL, and similarity ass
 **Agent: "duplicate-checker-jira"** (if Jira is active)
 ```
 Search Jira for potential duplicate issues.
-Project: [CUSTOMIZE: YOUR-PROJECT-KEY]
+Project: [YOUR-PROJECT-KEY]
 
 1. Use WebFetch or jira CLI to search:
-   JQL: project = "[CUSTOMIZE: YOUR-PROJECT-KEY]" AND text ~ "[keywords]" ORDER BY created DESC
+   JQL: project = "[YOUR-PROJECT-KEY]" AND text ~ "[keywords]" ORDER BY created DESC
 2. Check both open and recently resolved issues
 
 Return: list of potential duplicates with key, title, status, URL, and similarity assessment
@@ -184,7 +184,7 @@ After user approves the story content:
 #### GitHub Issues
 ```
 gh issue create \
-  --repo [CUSTOMIZE: your-org/your-repo] \
+  --repo [your-org/your-repo] \
   --title "[story title]" \
   --body "[full story in markdown]" \
   --label "[appropriate labels]"
@@ -193,7 +193,7 @@ gh issue create \
 #### Jira
 ```
 Use WebFetch to POST to Jira REST API or use jira CLI:
-- Project: [CUSTOMIZE: YOUR-PROJECT-KEY]
+- Project: [YOUR-PROJECT-KEY]
 - Issue Type: Story
 - Summary: [story title]
 - Description: [full story in markdown/Jira wiki format]
