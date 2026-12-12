@@ -8,7 +8,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **decisiones D1 a D35 tomadas; la sesión 1 implementó el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5); la etapa 1 de la sesión 2 implementó D18, D20, D22, D27 y D29 y parte de D23, D24 y D28, la etapa 2 el modo ligero de brainia (D17, D19, D21, D23, D24, D25 y D26) y la etapa 3 el resto de D28 y D30 a D33 (brainia 6.0.0). Queda correr la eval 2 y, con sus datos, implementar D14 y decidir D15 (ver el registro).** La versión vigente y lo último que cambió se leen en `brainia/BRAINIA-VERSION` y en `git log origin/main`; el registro del final cuenta cómo se llegó hasta aquí (ver "Cómo retomar").
+Estado: **decisiones D1 a D35 tomadas; la sesión 1 implementó el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5); la etapa 1 de la sesión 2 implementó D18, D20, D22, D27 y D29 y parte de D23, D24 y D28, la etapa 2 el modo ligero de brainia (D17, D19, D21, D23, D24, D25 y D26) la etapa 3 el resto de D28 y D30 a D33 (brainia 6.0.0) y la etapa 4 D34 y D35 (`office-hours` en sala limpia con modo de diagnóstico, paquetes de rol retirados; brainia 6.1.0). Queda correr la eval 2 y, con sus datos, implementar D14 y decidir D15 (ver el registro).** La versión vigente y lo último que cambió se leen en `brainia/BRAINIA-VERSION` y en `git log origin/main`; el registro del final cuenta cómo se llegó hasta aquí (ver "Cómo retomar").
 
 ## Cómo retomar
 
@@ -18,7 +18,7 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
   La versión vigente de brainia se lee en `brainia/BRAINIA-VERSION` y lo que cambió, con
   `git log origin/main`; este documento no repite ninguna de las dos. Al terminar, la
   revisión adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
-- **Paso pendiente:** las decisiones están cerradas (D1 a D33) y las etapas 1, 2 y 3 de la sesión 2
+- **Paso pendiente:** las decisiones están cerradas (D1 a D35) y las etapas 1 a 4 de la sesión 2
   están hechas. Lo que sigue es correr la eval 2
   (construida, sin correr; el dueño autorizó hasta 20 USD en total para ella y para las
   mediciones que piden D14 y D15) y, con su línea base, implementar D14. Límites conocidos del
@@ -27,7 +27,7 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
   ha probado, solo el instalador y los textos; una instancia en 5.6.0 o antes necesita dos
   ejecuciones del actualizador para recibir lo nuevo (lo dicen `SETUP.md` y la skill `update-brainia`).
 - **Tope de palabras de las skills:** lo que anuncian las skills instaladas tiene un tope
-  de 1000 palabras en el gate, y estaba en 952 al medirlo en el commit `a325ea8`; con la etapa 2 el gate imprimía 980 y con la etapa 3, que retiró diez skills y seis agentes, imprime 807, 193 palabras de margen. El número
+  de 1000 palabras en el gate, y estaba en 952 al medirlo en el commit `a325ea8`; con la etapa 2 el gate imprimía 980 y con la etapa 3, que retiró diez skills y seis agentes, imprimía 807 y con la etapa 4 imprime 814, 186 palabras de margen. El número
   vigente lo da el paso del gate que imprime "announced total" (el bloque en línea de
   `gate.yml` sobre la huella de contexto); cualquier descripción de skill nueva o más larga
   debe liberar palabras antes.
@@ -236,7 +236,7 @@ No hay `vault/me/`, ni carta de mentor, ni superficies, ni copia del framework: 
 | P18 | **Decidida (D26); hecha en la sesión 2.** Qué incluye exactamente el modo ligero de instancia. Hoy `install.py --instance` copia la carpeta del framework entera. La Prueba 1 mostró 110 archivos, de los que 14 son vault, y una carta de mentor con cuatro hilos de vida preinstalada | Una instancia mínima: `vault/` con su esqueleto, `fronts/` y `06-templates/` si hacen falta, el `AGENTS.md` del contenedor, y las skills que se usen. Sin superficies de Gemini, Kiro y Cursor, sin `CHANGELOG`, sin la carta de mentor por defecto. Ligado a P15 (actualizaciones sin git) y a P6 **Hecho en la sesión 2, etapa 2 (D26).** |
 | P19 | **Decidida (D25); hecha en la sesión 2.** Tipos de nota para trabajo de negocio. La convención de nombres pide un prefijo de tipo y ninguno del núcleo encaja con "cómo funciona el negocio" (en la Prueba 1 se inventaron `proceso-`, `contexto-` y `analisis-`). La nota hub de proyecto solo ofrece "What is this project?" | Dos o tres tipos nuevos en el núcleo y una plantilla de hub que recoja procesos, restricciones y estado. Es el aterrizaje de la entrevista (P7) **Hecho en la sesión 2, etapa 2 (D25).** |
 | P20 | **Decidida (D23); hecha en la sesión 2.** Las skills externas que devaing invoca si están instaladas (`grill-me` y otras de Pocock, agentes de Compound Engineering) y que `AGENTS.md` de brainia también nombra (`grill-me`). D10 prohíbe reutilizarlas, pero invocar una skill ajena que el usuario ya tiene no es copiarla. Sin embargo "no referenciar otros proyectos como fuente" podría incluir dejar de nombrarlas | Decidido por D23: brainia tiene su entrevista propia y no nombra nada externo; devaing mantiene la invocación opcional con respaldo en línea **Hecho en la sesión 2, etapa 2 (D23).** |
-| P21 | **Resuelta (D28, D30 a D33): lo derivado de devaing se resolvió en la etapa 1 de la sesión 2 y lo de brainia en la etapa 3; queda `office-hours` de harnessing.** Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. El origen y la licencia de `devaing/scripts/` ya están resueltos (ver `harnessing/SOURCES.md`) |
+| P21 | **Resuelta (D28, D30 a D33): lo derivado de devaing se resolvió en la etapa 1 de la sesión 2 y lo de brainia en las etapas 3 y 4, y `office-hours` de harnessing en la etapa 4 (D34, D35).** Cómo y en qué orden se reescribe lo derivado. Son ocho skills del núcleo, tres scripts de actualización y validación, la ficha de personas, los agentes y la carta de mentor, más los scripts de devaing y `office-hours` | Empezar por lo que el modo ligero usa, y retirar antes de reescribir lo que no encaje en la identidad de brainia (candidatas: `daily-brief`, `comprehensive-analysis`, `auto-research`). Reescribir desde el comportamiento deseado, no desde el texto actual. El origen y la licencia de `devaing/scripts/` ya están resueltos (ver `harnessing/SOURCES.md`) |
 | P22 | **Resuelta en lo esencial** (ver "Resultado del recorte" en Coste en contexto). Cómo cumplir D12. Al abrir este punto, `AGENTS.md` tenía unas 7.100 palabras (más 132 del `CLAUDE.md`): Available Commands 3.022, Vault Structure 1.535, Worker Agents 720, Configuration 603, Fronts 318, Quick Start 175, People CRM 114, el resto 50 a 130 cada una. **Solo la sección de estructura del vault ya supera el tope.** Y `AGENTS.md` cumple un segundo papel: es el índice de comandos para los agentes sin descubrimiento nativo de skills (Codex y otros), que dejarían de tenerlo | Mover lo que solo hace falta a veces a archivos que se leen al necesitarlos: la descripción de los comandos (ya vive en cada `SKILL.md`), la estructura detallada del vault, los agentes de trabajo y la configuración de frentes. Dejar en el archivo siempre cargado solo: la regla de enrutado, la frontera de escritura, qué es un frente y un proyecto, y un puntero a dónde leer el resto. Para los agentes sin skills nativas, un único índice a demanda de una línea por comando. Medir con `context_weight.py` antes y después. **Activar el tope en el gate (el paso "Context footprint stays honest", que ya guarda los de la doctrina) solo cuando el recorte esté hecho**, porque activarlo antes pondría el CI en rojo con 7.100 palabras frente a 770 |
 | P23 | **Vida del subagente en devaing frente a la doctrina.** Lo señaló una revisión externa y lo comprobé. `devaing-work` lanza un subagente fresco por issue (`devaing/README.md:31` y `:88`). Un issue es una rebanada vertical (`devaing/README.md:27`), y eso coincide con `harnessing/SOURCES.md:86`, que rechaza un agente por tarea de dos a cinco minutos pero acepta uno por rebanada. La tensión está en otro sitio: la doctrina condensada dice "Reuse it while the zone is the same" y "A new bug is not a new agent". devaing, en cambio, arranca un agente nuevo para el siguiente issue aunque esté en la misma zona, y otro para corregir lo que encuentra la revisión adversarial (`devaing/README.md:147`) | **Decidida (D14), sin implementar todavía; la contradicción con la doctrina sigue hasta implementarla:** se reutilizará el agente mientras la zona sea la misma. Se implementa después de la línea base de la eval (D16) |
 | P24 | **Decidida (D26); hecha en la sesión 2.** **La ruta sin shell de la raíz es provisional.** Se probó con dos agentes nuevos a los que solo se les dio el link. Con la primera versión, el agente del caso sin shell copió el `vault/` de brainia en el Drive, porque la raíz le apuntaba a su regla de enrutado. Con la segunda, crea el `AGENTS.md` de arriba y pide la línea de instrucciones, pero sigue improvisando. Lo que quedó abierto: el contrato de capas de harnessing está escrito para repos (`CLAUDE.local.md`, git), sin variante para una carpeta en Drive (P17); no hay plantilla de la raíz de ese árbol ni guion de entrevista (paso 4); si el conector no puede escribir, la ruta degrada a "dale el texto para pegar" (P5); nada carga la raíz por sí solo, así que todo depende de que la persona añada una línea a las instrucciones de su asistente (P14); el árbol por áreas del caso no es el modelo de brainia, que pone un negocio como proyecto plano (P8, D9) | Mantenerla corta y honesta hasta el modo ligero, y que el modo ligero la sustituya: entonces la raíz apunta a brainia también sin shell. P8 ya está decidida (D13): la raíz debe enseñar la forma de brainia, y el caso, con su frente de proyectos dentro, se reconcilia con ella al hacer el modo ligero **Hecho en la sesión 2, etapa 2 (D26).** |
@@ -368,7 +368,8 @@ está en "Lo que no se sabe".
   "has paying customers", y su veredicto se escribe en `vault/projects/<slug>/` o
   `vault/inbox/` si brainia existe, o en la instancia de harnessing si no. La descripción
   lo presenta "antes de que exista código o plan", y su `HARD GATE` impide proponer
-  implementación, lo que choca con pedir mejoras y análisis de crecimiento.
+  implementación, lo que choca con pedir mejoras y análisis de crecimiento. **Resuelto en la
+  etapa 4 (D34):** con clientes que pagan, la skill diagnostica y recomienda.
 
 **Devaing** (reportado por un agente)
 - Exige GitHub CLI, git y una suscripción de Claude Code: inviable con Drive y chat.
@@ -527,7 +528,7 @@ hay que reescribir o retirar. El estado de cada punto indica si lo comprobé yo.
 | `brainia-update.sh`, `validate-agent-surface.sh`, `update-brainia` | Línea de COG. La URL del repo upstream de COG se retiró del script en la sesión 2 (D27) | Comprobado en el script. **Etapa 3:** reescritos en sala limpia (D32) |
 | Agentes de trabajo y ficha de personas | Introducidos en COG 3.5, que los declara inspirados en gstack y gbrain | Comprobado en el CHANGELOG. **Etapa 3:** seis agentes retirados (D31); `people-updater`, la plantilla y el README de personas reescritos en sala limpia |
 | Carta de mentor y sus hilos (`COG as Mentor`) | Marca de COG en el texto | Comprobado en la instancia. **Etapa 3:** reescritos en sala limpia; el mentor sigue siendo opcional |
-| `harnessing/skills/office-hours` | Adaptada de gstack (MIT), con su aviso dentro del archivo | Comprobado |
+| `harnessing/skills/office-hours` | Adaptada de gstack (MIT), con su aviso dentro del archivo | Comprobado. **Etapa 4 (D34):** reescrita en sala limpia; la atribución pasa a `harnessing/SOURCES.md` como inspiración |
 | `devaing/scripts/`: `aggregate_benchmark.py`, `generate_report.py`, `improve_description.py`, `package_skill.py`, `run_eval.py`, `run_loop.py`, `utils.py` y `quick_validate.py` | Parecían el conjunto de scripts de la skill `skill-creator` | **Resuelto en la sesión 2 (D28):** siete retirados, `quick_validate.py` reescrito desde cero sobre un lector de frontmatter propio, con pruebas. El origen se anota en `harnessing/SOURCES.md` |
 | `devaing/scripts/check_integrity.py` | Parece propio | No verificado; ahora revisa también `body.md` |
 | Skills externas que devaing invoca si están instaladas (cinco de Pocock y tres agentes de Compound Engineering) | No se incluyen en el repo: se prueban en el momento de uso y, si faltan, se ejecuta un respaldo en línea | Comprobado en `devaing/STRATEGY.md`. Es un uso, no una copia (ver P20) |
@@ -545,8 +546,7 @@ cómo se ejecuta: la especificación de niveles, el onboarding y los tipos de no
 documento son el punto de partida.
 
 **Procedencia como inspiración.** `SOURCES.md` ya separa lo que se tomó de lo que se
-descartó. Falta que cubra a COG y a gbrain, las dos fuentes más grandes de brainia, y que
-use un lenguaje de inspiración ("la idea que nos interesó fue...") y no de adopción. Las
+descartó. En la etapa 4 se añadieron COG y gbrain, las dos fuentes más grandes de brainia, con un lenguaje de inspiración ("la idea que nos interesó fue...") y no de adopción. Las
 frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 
 ## Restricciones que no se negocian
@@ -611,8 +611,7 @@ frases tipo "borrows directly" del README de brainia pasan a "inspired by".
 - **Hooks sin pruebas.** Desde la etapa 3, solo el adaptador `brainia/global-hooks/install.py` no tiene pruebas (`guard-bulk-extraction.py` sí); el gate cubre el guardia de despacho, el hook de inyección de la doctrina y el instalador de harnessing, y el guardia del vault y el instalador de brainia. Está en `CONTEXT.md`, en las limitaciones conocidas.
 - **Qué hizo exactamente el usuario del caso con la entrevista.** Probablemente usó un
   `grill-me` externo, pero no se sabe. La skill `office-hours` del repo cubre negocios que
-  ya funcionan (sus etapas incluyen usuarios y clientes que pagan), aunque su `HARD GATE`
-  impide proponer mejoras. Falta ver el contenido de lo que produjo para saber qué replicar.
+  ya funcionan y, desde la etapa 4 (D34), diagnostica y recomienda con clientes que pagan. Falta ver el contenido de lo que produjo para saber qué replicar.
 
 ## Registro de sesiones
 
@@ -1043,6 +1042,46 @@ después de la primera implementación. Qué se hizo:
   770; 87 pruebas de brainia.
 - **Límites que quedan.** El texto anterior de algunos documentos que no se reescribieron (partes
   de `docs/` y del manifiesto) aún no sigue del todo las reglas de estilo. `office-hours` de
-  harnessing sigue derivada de gstack. Un asistente real sobre el vault ligero no se ha probado.
+  harnessing seguía derivada de gstack (resuelto en la etapa 4). Un asistente real sobre el vault ligero no se ha probado.
+- **Siguiente:** correr la eval 2 dentro del presupuesto autorizado y, con su línea base,
+  implementar D14 y decidir D15.
+
+### Sesión 2, etapa 4: `office-hours` y lo que quedaba de COG (D34, D35; brainia 6.1.0)
+
+- **`office-hours` en sala limpia (D34).** MarcoPolo escribió una especificación de comportamiento
+  y un Faber reescribió la skill sin abrir la anterior; la atribución a gstack pasó a
+  `harnessing/SOURCES.md` como inspiración. En las etapas de idea y de primeros usuarios evalúa y
+  no construye. Con clientes que pagan diagnostica: qué se vende y a qué precio, quién paga y cómo
+  llega, quién vuelve, la capacidad y adónde va el tiempo, los costes y qué quiere la persona del
+  negocio; el veredicto da cada hallazgo como mantener, cambiar o dejar, más un experimento
+  siguiente, y ninguna etapa escribe código, planes ni andamiaje. Pregunta por terceros (pacientes,
+  clientes) solo en conjunto y nunca guarda datos que los identifiquen. Con brainia, un negocio en
+  marcha es un proyecto: propone la fila de `vault/map.md` y escribe en `vault/projects/<slug>/`
+  si la persona confirma; sin brainia, en `reviews/` de la instancia de harnessing, con el nombre
+  `office-hours-<fecha>-<slug>.md`. Las `triggers` pasaron a `metadata` y un paso del gate valida
+  ahora también las skills de harnessing con `quick_validate`.
+- **Lo que quedaba de COG (D35).** La revisión de esta etapa midió con `git blame` del 78 al 96 % de
+  líneas del commit de importación en los seis paquetes de rol, `CONTRIBUTING.md`,
+  `fronts/_profile-template.md`, `global-hooks/README.md` y los comentarios de `.gitignore`. Los
+  paquetes de rol se retiraron (van a `RETIRED_FILES`); el mecanismo `profiles` de los frentes se
+  conserva y tiene prueba. Los otros cuatro se reescribieron en sala limpia. Los JSON de
+  `.obsidian` y los campos funcionales de los manifiestos quedan, porque no son texto.
+- **`SOURCES.md`.** gstack (`office-hours`), COG y gbrain como inspiración. A gbrain solo se le
+  atribuye lo que dice el CHANGELOG de brainia ("knowledge patterns", vía COG 3.5.0), y lo que se
+  dice de gstack va matizado, porque el repo no contiene su texto.
+- **Solapamiento literal.** `office-hours`: solo frontmatter, disparadores, rutas y etiquetas del
+  veredicto; una frase parecida se reescribió. Los cuatro archivos de D35: ninguna secuencia de 8
+  palabras compartida.
+- **Revisión.** Testarossa y un revisor nuevo en paralelo. Lo que bloqueaba: la skill se prohibía
+  las herramientas con las que escribe su veredicto, y nada protegía los datos de los pacientes de
+  un profesional sanitario. También: el modo de diagnóstico era casi un cambio de nombre, no había
+  sitio para un negocio en marcha, `SOURCES.md` atribuía a gbrain y a gstack más de lo que el repo
+  sostiene, y faltaban comportamientos sin decisión (el horizonte a tres años, no construir todo
+  primero, el disparador de una idea). Todo se corrigió en una pasada.
+- **Cifras.** Palabras anunciadas 814 de 1000; `condensed.md` 800 de 800, sin margen;
+  `AGENTS.md` y `CLAUDE.md` de brainia 730 de 770; harnessing 1.2.3, brainia 6.1.0.
+- **Límites que quedan.** Que los constructores no abrieron el texto viejo descansa en su informe;
+  el repo solo muestra el solapamiento. `office-hours` no se ha probado con un asistente real ni
+  con un caso como el del documento. La doctrina condensada no admite una palabra más.
 - **Siguiente:** correr la eval 2 dentro del presupuesto autorizado y, con su línea base,
   implementar D14 y decidir D15.
