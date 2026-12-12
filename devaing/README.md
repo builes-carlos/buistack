@@ -28,7 +28,7 @@ Each issue is a miniature spec that is always current because it is the thing yo
 
 Three things prevent context rot:
 
-**1. Fresh sub-agent per issue.** Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. Sub-agents run at 0-30% context fill — peak quality — on every issue, regardless of how long the phase has been running.
+**1. Fresh sub-agent per issue.** Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. Sub-agents start at a clean context, which keeps them in the range the 30/50/70% heuristic (a practitioner's working figure, not a measurement) treats as peak quality, on every issue, regardless of how long the phase has been running.
 
 **2. CONTEXT.md as the living truth.** One file at the project root, updated after every issue closes. Domain glossary, architecture decisions, key constraints, known limitations. Any session can pick up any issue without a briefing.
 

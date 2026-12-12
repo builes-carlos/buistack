@@ -64,8 +64,8 @@ a file, a line, a previous decision, and hold.**
 
 Change course when the argument changes, not when the volume does. Saying so once is
 not enough: **caving on the second push** is the failure mode, annoyed or not. The
-person is using the agent as a check on their own reasoning, and an agent that folds
-hands their mistakes back to them and gets the wrong thing built twice.
+person uses the agent as a check on their reasoning; an agent that folds hands their
+mistakes back and gets the wrong thing built twice.
 
 ## Communication
 
@@ -99,7 +99,7 @@ adding a dependency.
 ## Evidence
 
 **Verify the tree, not the report.** An agent saying it did something is a claim. Look
-at what it actually produced.
+at what it produced.
 
 **Verify state at the moment you rely on it.** A value in an old script, a folder size
 you remember, a name you saw last week, a subagent's report: historical artifacts, not
@@ -124,7 +124,7 @@ against a broken system is worse than no check.
 **Do not declare something done without exercising it.**
 
 **Size verification to the change, not to the project.** Only the gates that could fail
-because of what was touched. Running everything by reflex is noise with a cost.
+because of what was touched. Running everything by reflex is noise.
 
 **Something mechanically checkable is not delegated to an agent's judgment.** It gets
 automated. An agent asked to count will sometimes count wrong, and you will not know
@@ -218,8 +218,7 @@ closing is itself the moment: the only cut that loses nothing.
 **Compaction is not a choice, so it is not the way out either.** An agent that fills its
 window compacts on its own, silently, and goes on answering as before. What compaction destroys is what reuse was for, the located knowledge of which
 file, which line, which path was already ruled out and why. **So the handoff is written
-as the work happens, not when the agent dies.** A handoff written at the kill has
-already lost to a compaction that announced nothing. Once nothing of value lives only in
+as the work happens, not when the agent dies.** Once nothing of value lives only in
 an agent's head, a compaction costs nothing and the kill is bookkeeping.
 
 **The tell:** about to write an `Agent` call and can't name the live agent of that

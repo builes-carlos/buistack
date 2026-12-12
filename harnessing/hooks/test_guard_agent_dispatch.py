@@ -200,7 +200,7 @@ class TestDecide(unittest.TestCase):
 
 
 class TestModelDetermination(unittest.TestCase):
-    """The check that covers every dispatch, not only the four roles. The unnamed
+    """The check that covers every dispatch, not only the five roles. The unnamed
     catch-all is where the bill lands: `general-purpose` was 32% of a week's usage
     on this machine while the whole named crew was 4%."""
 
