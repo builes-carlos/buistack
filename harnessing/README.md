@@ -117,7 +117,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 926 words against a cap of 1,000. That is 74
+The announced budget currently sits at 952 words against a cap of 1,000. That is 48
 words of headroom on purpose: adding a skill to the stack should require a decision
 about what it costs everyone, not just the person adding it.
 
