@@ -63,6 +63,11 @@ delivers on its own. What each one is, and how to install it, is in
   destroying what it does not own) are not asserted | they need sandboxing CI does not
   have | an installer that breaks one of them in practice | a person reads each
   installer against the contract when it changes.
+- Direct work merged to main and not shipped on its own before the phase ships can
+  conflict at `/devaing-ship` Step 0c | `devaing-ship` merges main into `phase-<n>` only
+  after a main-only ship, so unshipped Direct work leaves the phase branch behind | a
+  conflict when the phase merges | the person resolves it at that merge; shipping Direct
+  work promptly avoids it.
 - `brainia/global-hooks/` (`guard-bulk-extraction.py` and its `install.py`) has no tests |
   the gate suites cover harnessing's dispatch guard, doctrine-injection hook and installer,
   and brainia's vault guard and installer | a regression there reaches sessions silently | a

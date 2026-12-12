@@ -42,7 +42,26 @@ jobs:
 
       - name: devaing skill integrity
         working-directory: devaing
+        env:
+          CI: "true"   # check_integrity never shells out to a real `claude` in CI
         run: python scripts/check_integrity.py
+
+      - name: devaing skill frontmatter is valid
+        # quick_validate reads SKILL.md frontmatter with its own small reader, no YAML
+        # library, so this runs on a bare runner. The tests cover each accepted and
+        # rejected shape and also load every skill.
+        working-directory: devaing
+        run: |
+          python -m unittest scripts.test_quick_validate
+          for s in skills/*/; do python -m scripts.quick_validate "$s" || exit 1; done
+
+      - name: devaing frontmatter reader agrees with PyYAML
+        # Same tests again with PyYAML installed: the accepted fixtures must also load
+        # as a mapping in a real YAML parser.
+        working-directory: devaing
+        run: |
+          python -m pip install --quiet pyyaml
+          python -m unittest scripts.test_quick_validate
 
       - name: harnessing installer is runnable
         run: python harnessing/install.py --help

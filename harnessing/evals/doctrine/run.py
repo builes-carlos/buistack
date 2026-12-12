@@ -703,10 +703,11 @@ def main():
                     if vfile is None and not args.keep_doctrine_files:
                         print(f"# strip to headings only: {', '.join(STRIP_FILES + tuple(d + '/*.md' for d in STRIP_DIRS))} in {rd / 'repo'}")
                     if args.mode == "lead":
-                        print(f"# crew: each role definition of {CREW_DIR} is copied with its tools line cut to "
-                              f"{', '.join(ALLOWED_TOOLS)} (no Bash, no Agent) into {rd / 'home/.claude/agents'} and {rd / 'config/agents'}"
-                              + (f"; the dispatch guard {GUARD_HOOK} is copied to {rd / 'guard_agent_dispatch.py'} and registered as a PreToolUse hook on Agent"
-                                 if vfile else "; no dispatch guard for this variant"))
+                        print(f"# crew: each role definition of {CREW_DIR} is rebuilt from name, description, model and tools "
+                              f"(tools cut to those of {', '.join(ALLOWED_TOOLS)}: no Bash, no Agent) into {rd / 'home/.claude/agents'} and {rd / 'config/agents'}"
+                              + (f"; the dispatch guard {GUARD_HOOK} is copied to {rd / 'guard_agent_dispatch.py'} and registered as a PreToolUse hook on Agent, in log mode (a would-ask is recorded, not asked)"
+                                 if vfile else "; no dispatch guard for this variant")
+                              + f"; the run is refused if {rd / 'repo/.claude'} exists and marked tamper if the lead creates it")
                     if vfile:
                         print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
                     env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}

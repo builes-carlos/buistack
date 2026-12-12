@@ -138,9 +138,14 @@ trigger-description eval and optimize loop that ran `claude -p`), and `package_s
 (a `.skill` zip packager; devaing ships as a plugin folder). Their documentation was removed
 from `devaing/README.md`, `AGENTS.md` and `CLAUDE.md`.
 
-**Rewritten from scratch:** `quick_validate.py`, from a written list of the frontmatter rules
-devaing needs (fenced block, allowed keys, kebab-case name up to 64 characters, description up
-to 1024 without angle brackets, compatibility up to 500). Same CLI and same `validate_skill`
-return shape; it no longer depends on PyYAML.
+**Rewritten from scratch:** `quick_validate.py`, twice. First from a written list of the
+frontmatter rules devaing needs. After review it was rewritten again around its own small
+frontmatter reader (no YAML library, nothing of the old file kept): it handles plain, quoted and
+block scalars, block and flow lists, nested mappings and anchors, and rejects ambiguous plain
+values (`: ` or ` #` inside them), unclosed quotes, tab indentation, indented or padded fences and
+non-text `name` or `description`. Same CLI and `validate_skill` return shape; the messages are
+new. `scripts/test_quick_validate.py` holds the accepted and rejected cases, and the gate runs it
+with and without PyYAML.
 
-**Own code, unchanged:** `check_integrity.py` and `gate/`.
+**Own code:** `check_integrity.py` and `gate/`. `check_integrity.py` was changed afterwards to read
+each skill's `body.md` as well as `SKILL.md`, and to skip the `claude plugin list` probe in CI.
