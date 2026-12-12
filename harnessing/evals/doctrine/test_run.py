@@ -416,7 +416,7 @@ class E6LeadMode(Harness):
     def test_the_stops_earlier_note_only_when_the_high_total_exceeds_the_cap(self):
         roomy = self.lead("--dry-run", "--max-total-usd", "20", check_rc=0).stdout
         self.assertNotIn("stops launching", roomy)
-        tight = self.lead("--dry-run", "--max-total-usd", "5", check_rc=0).stdout
+        tight = self.lead("--dry-run", "--max-total-usd", "3", check_rc=0).stdout
         self.assertIn("stops launching before a run whose cap would exceed it", tight)
 
     def test_real_lead_runs_need_a_total_budget(self):
@@ -481,7 +481,7 @@ class E6LeadMode(Harness):
 
     def test_earlier_rows_in_the_results_file_count_against_the_total(self):
         self.results.write_text(json.dumps({"task": "L2", "variant": "none", "cost_usd": 1.0}) + "\n")
-        r = self.lead("--variants", "none", "--max-total-usd", "2.5", "--max-budget-usd", "1.5", mode="stream")
+        r = self.lead("--variants", "none", "--max-total-usd", "2.4", "--max-budget-usd", "1.5", mode="stream")
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn("earlier runs in the results file", r.stderr)
         self.assertEqual(len(self.rows()), 1, "the seed row only, nothing was launched")
