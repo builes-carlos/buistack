@@ -126,3 +126,21 @@ numbers come from a support-desk benchmark, and this repo measured the named cre
 a week's usage against 32% for the anonymous catch-all, with the role carrying its model
 tier so that a dispatch cannot inherit the top of the range by omission. Also not taken
 from it: the 30/50/70% context thresholds, which come from GSD above.
+
+## devaing/scripts (D28)
+
+The skill-validation scripts in `devaing/scripts/` resembled another tool's skill-authoring
+scripts, had no provenance notice, and most had no caller. Resolved by usage:
+
+**Retired (deleted, nothing called them; only docs and each other):** `aggregate_benchmark.py`,
+`generate_report.py`, `improve_description.py`, `run_eval.py`, `run_loop.py`, `utils.py` (a
+trigger-description eval and optimize loop that ran `claude -p`), and `package_skill.py`
+(a `.skill` zip packager; devaing ships as a plugin folder). Their documentation was removed
+from `devaing/README.md`, `AGENTS.md` and `CLAUDE.md`.
+
+**Rewritten from scratch:** `quick_validate.py`, from a written list of the frontmatter rules
+devaing needs (fenced block, allowed keys, kebab-case name up to 64 characters, description up
+to 1024 without angle brackets, compatibility up to 500). Same CLI and same `validate_skill`
+return shape; it no longer depends on PyYAML.
+
+**Own code, unchanged:** `check_integrity.py` and `gate/`.

@@ -6,7 +6,7 @@ Tool-agnostic. Any agent working in this repo reads this file. The method this f
 
 Two things in one:
 1. **The devaing framework** — eight Claude Code skills for hyper-agile product development (`skills/`). Read `STRATEGY.md` for the full framework design.
-2. **A skill development toolkit** — Python scripts for validating, packaging, and optimizing the trigger description of any Claude Code skill (`scripts/`).
+2. **Checks**: Python scripts that validate the skills (`scripts/`): `quick_validate.py` for frontmatter, `check_integrity.py` for skill integrity.
 
 ## Commands
 
@@ -15,31 +15,6 @@ Two things in one:
 python -m scripts.quick_validate skills/<skill-name>
 ```
 Checks SKILL.md frontmatter: required fields `name` and `description`, allowed fields `name description license allowed-tools metadata compatibility`, kebab-case name, max 64 chars name / 1024 chars description.
-
-### Package a skill into a .skill file
-```
-python -m scripts.package_skill skills/<skill-name>
-python -m scripts.package_skill skills/<skill-name> ./dist
-```
-Produces a zip archive named `<skill-name>.skill`. Excludes `evals/` at skill root, `__pycache__`, `*.pyc`, `.DS_Store`. Runs validation before packaging.
-
-### Run a trigger eval
-```
-python -m scripts.run_eval --eval-set path/to/eval.json --skill-path skills/<skill-name> --verbose
-```
-Eval set format: `[{"query": "...", "should_trigger": true/false}, ...]`
-
-### Run the optimize loop
-```
-python -m scripts.run_loop --eval-set path/to/eval.json --skill-path skills/<skill-name> --model <model> --verbose
-```
-`<model>` is the top of the range (the doctrine's tier wording), not a pinned version id. Key flags: `--max-iterations 5`, `--runs-per-query 3`, `--holdout 0.4`, `--results-dir ./results`. Opens a live HTML report in the browser.
-
-### Aggregate benchmark results
-```
-python -m scripts.aggregate_benchmark <benchmark_dir>
-```
-Reads `grading.json` files from `eval-N/with_skill/run-N/` and `eval-N/without_skill/run-N/` subdirectories. Writes `benchmark.json` and `benchmark.md`.
 
 ## Architecture
 
@@ -56,7 +31,7 @@ Every skill is a folder under `skills/` with a `SKILL.md` holding `name` and `de
 | `devaing-phase-def` | Full phase definition loop: discovery, epics, prototype, review, issue generation. Does not exit until issues are created. Blocks devaing-phase-revise while open. |
 | `devaing-work` | Implement issues on epic branches via sub-agent. Self-verify (tests + AC) and adversarial review (automatic, on the last issue of the epic) before closing. Auto-merge epic into its phase branch when milestone closes (devaing-ship merges the phase branch to main). |
 | `devaing-phase-revise` | Adjust scope, prototype, or business logic during implementation. Blocked until devaing-phase-def has generated issues. |
-| `devaing-ship` | Merge the finished phase branch to main (phase ship) or ship main as is (hotfix, Direct), then deploy to prod: detect changes since last tag, run migrations/seeds, verify env vars, tag release, archive shipped phases to CONTEXT_ARCHIVE.md. |
+| `devaing-ship` | Merge the finished phase branch to main (phase ship) or ship main as is (hotfix, Direct), then deploy to prod: detect changes since last tag, run migrations/seeds, verify env vars, tag release, archive shipped phases to CONTEXT_ARCHIVE.md. After a main-only ship while a phase is In Progress, merge main into `phase-<n>` (conflicts go to the person). |
 | `devaing-bug` | Convert a bug description into a structured issue with diagnosis and regression test criteria |
 | `devaing-help` | Static framework reference: what devaing is, all commands, typical flow |
 
@@ -76,5 +51,5 @@ Both grill-me calls receive `<granularity>` and calibrate question depth accordi
 - `STRATEGY.md` — framework design, decision rationale, flows. Authoritative source. `STRATEGY.html` is a periodic human-facing snapshot, never auto-generated.
 - `skills/<name>/SKILL.md` — thin adapter (5-10 lines). Claude Code reads this and delegates to `.devaing/skills/<name>.md` in the project, or falls back to `skills/<name>/body.md`.
 - `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project so other LLMs (Codex, Aider, Cursor) can follow the same flow. Diverges from SKILL.md only in sub-agent invocation style.
-- `scripts/` — eval/optimize tooling. All scripts are runnable as `python -m scripts.<name>` from repo root.
-- `scripts/__init__.py` — empty, makes `scripts/` a package so cross-script imports work.
+- `scripts/` — validation checks, runnable as `python -m scripts.<name>` from the devaing folder.
+- `scripts/__init__.py` — empty, makes `scripts/` a package.

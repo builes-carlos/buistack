@@ -1,6 +1,6 @@
 # Brainia — A Second Brain for Your Whole Life, Not Your Job Title
 
-**Built on the COG engine (Cognition + Obsidian + Git)** — a self-evolving second brain powered by AI agents, markdown files, and version control. No database, no vendor lock-in — just `.md` files that think.
+**AI agents + plain markdown + Git**: a self-evolving second brain. No database, no vendor lock-in: just `.md` files that think. Any markdown viewer reads the vault, [Obsidian](https://obsidian.md/) among them, and none is required.
 
 Two rules make it different from other agentic second brains:
 
@@ -9,7 +9,7 @@ Two rules make it different from other agentic second brains:
 
 [Quick Start](#quick-start) | [Skills](#skills) | [Features](#features-at-a-glance) | [FAQ](#faq) | [SETUP.md](SETUP.md)
 
-> Works with [Claude Code](https://claude.ai/download) &bull; [Cursor](https://cursor.com/) &bull; [Kiro](https://kiro.dev/) &bull; [Gemini CLI](https://github.com/google-gemini/gemini-cli) &bull; [OpenAI Codex](https://github.com/openai/codex) &bull; any AI that reads markdown
+> Runs on [Claude Code](https://claude.ai/download); any other agent that reads markdown can follow `AGENTS.md`
 >
 > Inspired by [Garry Tan's gstack](https://github.com/garrytan/gstack) and [gbrain](https://github.com/garrytan/gbrain)
 
@@ -29,7 +29,7 @@ graph LR
 
 ## Where this fits — your AI-coached life
 
-This second brain is the **`Brain/`** of a larger container: your whole life, coached by AI. `Brain/` is the cognition engine that thinks across everything. Every life front is a **physical sibling folder** of `Brain/` — they vary per person.
+This second brain is the **`Brain/`** of a larger container: your whole life, coached by AI. `Brain/` is the engine that thinks across everything. Every life front is a **physical sibling folder** of `Brain/`: they vary per person.
 
 ```
 AI-Coached-Life/        # your whole life, AI-coached   (required)
@@ -40,7 +40,7 @@ AI-Coached-Life/        # your whole life, AI-coached   (required)
 └── ...                 # whatever fronts your life has
 ```
 
-`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them; instructions for agents stay with the project they instruct. A project is a unit apart from the fronts: it owns everything of its own, business included, and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project. The brand of the brain (it runs on the **COG** engine today, **gbrain** later) lives inside `Brain/`; the container itself is engine-agnostic.
+`Brain/` is the only required folder besides the container root. Sources, documentation, and artifacts live in each sibling folder; `.md` knowledge lives only in `Brain/vault/` and points back to them; instructions for agents stay with the project they instruct. A project is a unit apart from the fronts: it owns everything of its own, business included, and its memory lives in `vault/projects/<slug>/`. Fronts hold only the loose topics that belong to no project.
 
 **Name it whatever you want.** `Brain/` above is just the clearest name for the role. Yours can be `my-brain/`, `segundo-cerebro/`, your own name, anything. Brainia finds the brain by its contents, never by its folder name, so nothing breaks if you rename it later.
 
@@ -79,27 +79,20 @@ run from inside the instance) syncs an existing instance's framework files from 
 | Agent | Command | How it finds skills |
 |---|---|---|
 | Claude Code | `code .` → "Run onboarding" | `.claude/skills/` |
-| Cursor | Open folder → "Run onboarding" | `.cursor-plugin/` + `.cursorrules` |
-| Kiro | Open folder → "setup Brainia" | `.kiro/powers/` |
-| Gemini CLI | `gemini` → `/onboarding` | `GEMINI.md` + `.gemini/commands/` |
-| OpenAI Codex | `codex` → "Run onboarding" | `AGENTS.md` |
-| Other agents | Point at `AGENTS.md` → "Run onboarding" | `AGENTS.md` |
+| Other agents (Codex, etc.) | Point at `AGENTS.md` → "Run onboarding" | `AGENTS.md` |
 
-Done — Brainia is personalized and ready in ~2 minutes. See [SETUP.md](SETUP.md) for optional config (Git sync, iCloud, Obsidian Tasks, etc.).
+Done, Brainia is personalized and ready in ~2 minutes. See [SETUP.md](SETUP.md) for optional config (Git sync, iCloud, an Obsidian viewer, etc.).
 
-## Agent Support Matrix
+## Agent Support
 
-Brainia ships a **full Claude Code surface** plus **core native surfaces** for Kiro and Gemini CLI, with `AGENTS.md` as the universal fallback for Codex and other markdown-reading agents.
+Brainia ships a **full Claude Code surface**, with `AGENTS.md` as the common surface for Codex and other markdown-reading agents. It keeps no partial adaptations for other tools.
 
 | Surface | Current support | Notes |
 |---|---|---|
 | Claude Code | 12 core skills + 7 worker agents + front packs | Full first-class surface |
-| Cursor | Plugin manifest + rules | `.cursor-plugin/plugin.json` + `.cursorrules` |
-| Kiro | 7 native powers | Core workflows today |
-| Gemini CLI | 7 native commands | Core workflows today |
-| `AGENTS.md` + `docs/commands.md` | 12 documented core commands | Universal fallback for Codex and other agents |
+| `AGENTS.md` + `docs/commands.md` | 12 documented core commands | Common surface for Codex and other agents |
 
-Before publishing or updating framework files, run `bash scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the detailed support matrix and contributor rules.
+Before publishing or updating framework files, run `bash scripts/validate-agent-surface.sh` to catch drift between manifests, docs, and shipped files. See [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md) for the support table and contributor rules.
 
 ## Skills
 
@@ -210,8 +203,8 @@ graph TD
 | | | |
 |---|---|---|
 | **Self-Evolving** — Learns your patterns, auto-organizes content, builds frameworks | **Self-Healing** — Rename files or restructure; cross-references update automatically | **Verification-First** — Sources required, 7-day freshness, confidence levels on all analysis |
-| **Privacy-First** — Local `.md` files, strict domain separation, no external servers | **Multi-Device** — iCloud sync to iPhone/iPad/Mac; Git for version history | **Obsidian Tasks** — `📅 YYYY-MM-DD` emoji format works with Tasks plugin dashboards |
-| **Garry Tan Inspired**: gstack specialist sessions + gbrain knowledge patterns | **Multi-Agent**: Claude Code, Cursor, Kiro, Gemini CLI, Codex, or any agent that reads markdown | **Worker Agents**: workers handle I/O, the lead does the thinking |
+| **Privacy-First**: Local `.md` files, strict domain separation, no external servers | **Multi-Device**: iCloud sync to iPhone/iPad/Mac; Git for version history | **Task format**: `📅 YYYY-MM-DD` emoji dates, which the optional Obsidian Tasks plugin can query |
+| **Garry Tan Inspired**: gstack specialist sessions + gbrain knowledge patterns | **Any agent**: Claude Code natively, anything that reads markdown through `AGENTS.md` | **Worker Agents**: workers handle I/O, the lead does the thinking |
 
 ## Your Vault
 
@@ -225,9 +218,7 @@ AI-Coached-Life/Brain/       # the second brain (your instance)
 │   ├── _template.md         # write your own front
 │   ├── code.md              # delegates to devaing
 │   └── work/                # front-owned skills + profiles
-├── .kiro/powers/            # Kiro powers
-├── .gemini/commands/        # Gemini CLI commands
-├── AGENTS.md                # Universal agent docs
+├── AGENTS.md                # Common agent docs
 ├── CLAUDE.md                # Framework instructions
 ├── hooks/                   # Hooks the instance registers (guard-vault-writes.py)
 ├── vault/me/                      # Profile, interests, integrations, mentorship
@@ -286,7 +277,7 @@ Yes — edit any `SKILL.md` / `POWER.md` / `AGENTS.md` file. See [SETUP.md](SETU
 
 <details><summary><strong>Will updating overwrite my customizations?</strong></summary>
 
-Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must not ask the agent first (its old skill adds the COG repository as `upstream` and compares versions only): it must first replace its own `brainia-update.sh` with the current one and point `upstream` at buistack, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
+Not your content: `vault/` and `06-templates/` are never touched, nor is `.gitignore`. A framework file you edited is another matter, because the updater compares each one with upstream and replaces any that differs, customized or not. There are two ways to apply it. All at once (`--force`, what `/update-brainia` runs if you ask for everything): every file it replaces is first copied to `<file>.backup-<timestamp>`, so nothing is lost, but nothing asks you first. File by file (`bash brainia-update.sh`, in a terminal): for each changed file you answer Enter or `y` (replace, no backup), `n` (keep yours), `d` (see the diff first) or `b` (back it up, then replace). Run `--dry-run` first to see the list. An instance made before 5.4.1 must not ask the agent first (its old skill adds the original repository as `upstream` and compares versions only): it must first replace its own `brainia-update.sh` with the current one and point `upstream` at buistack, or its old list overwrites `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`; the steps are in [SETUP.md](SETUP.md#updating-from-a-version-before-541).
 </details>
 
 <details><summary><strong>What if I don't use Git?</strong></summary>
@@ -296,14 +287,14 @@ Git is optional but recommended for version history. Brainia works fine with jus
 
 ## Roadmap
 
-- [x] ~~Gemini CLI + OpenAI Codex support~~ (shipped in v3.1)
+- [x] ~~Common `AGENTS.md` surface for other agents~~ (Gemini, Kiro and Cursor adaptations retired in 5.5.0)
 - [x] ~~Upstream update system~~ (shipped in v3.2)
-- [x] ~~Role packs & integration discovery~~ (shipped in COG v3.3, **superseded by front packs** in Brainia)
+- [x] ~~Role packs & integration discovery~~ (shipped in v3.3, **superseded by front packs** in Brainia)
 - [x] ~~Fronts architecture: agnostic core, optional front packs, delegation to external methodologies~~
 - [x] ~~PM workflow skills & auto-research~~ (shipped in v3.4)
 - [x] ~~Worker agents, people CRM & specialist sessions~~ (shipped in v3.5)
 - [ ] Web interface for knowledge graph visualization
-- [ ] Mobile-first commands (optimized for Obsidian mobile)
+- [ ] Mobile-first commands (friendly to phone-sized viewers)
 - [ ] Team collaboration features (with privacy preservation)
 - [ ] Integration with calendar/task management tools
 
@@ -313,11 +304,11 @@ Git is optional but recommended for version history. Brainia works fine with jus
 |---|---|---|
 | [Contribute](CONTRIBUTING.md) | [Report a Brainia bug](https://github.com/builes-carlos/buistack/issues) | [MIT License](LICENSE) |
 
-Bugs in Brainia belong in this repo's issues. For the COG engine underneath, use [upstream issues](https://github.com/huytieu/COG-second-brain/issues) and [upstream discussions](https://github.com/huytieu/COG-second-brain/discussions) — and if you want to support the engine's author, [sponsor huytieu](https://github.com/sponsors/huytieu) or [buy them a coffee](https://buymeacoffee.com/0xlight).
+Bugs in Brainia belong in this repo's issues.
 
 ## Acknowledgments & Inspiration
 
-Built with [Claude Code](https://claude.ai/code), [Cursor](https://cursor.com/), [Kiro](https://kiro.dev/), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenAI Codex](https://github.com/openai/codex), and [Obsidian](https://obsidian.md/).
+Built with [Claude Code](https://claude.ai/code). Notes read well in any markdown viewer, [Obsidian](https://obsidian.md/) among them.
 
 **Key inspirations:**
 - [**Garry Tan's gstack**](https://github.com/garrytan/gstack): specialist sessions, clear operating gears, repo-local skill distribution. Brainia's worker agent architecture borrows directly from gstack's explicit mode separation.

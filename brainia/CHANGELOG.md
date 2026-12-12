@@ -3,6 +3,33 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [5.5.0] - 2026-12-12
+
+### Stage 1 of the cleanup: one native surface, markdown links, no COG residue
+
+- **The Gemini, Kiro and Cursor adaptations are retired.** `GEMINI.md`, `.gemini/`,
+  `.kiro/`, `.cursorrules` and `.cursor-plugin/` are gone. `AGENTS.md` is the common surface
+  and Claude Code stays the native one. They covered 7 of the 12 skills and drifted from the
+  Claude versions. The gate step that compared names across surfaces keeps only what still
+  has a second copy to check (manifest, `docs/commands.md`, versions, front packs), and the
+  provenance check and `.surface-provenance.json` are removed with the surfaces they
+  stamped. `docs/AGENT-SUPPORT.md` is reduced to the two surfaces that remain.
+- **Vault links are standard markdown.** `[[path|Name]]` becomes `[Name](relative/path.md)`
+  in the skills, agents, templates, docs and the vault skeleton, and `worker-file-ops`
+  now requires the markdown form. Source citations read
+  `[Source: [note](path/to/note.md) | YYYY-MM-DD | confidence: high]`. The Obsidian Tasks emoji
+  date format stays. Frontmatter is described as YAML frontmatter, not Obsidian-compatible.
+- **Obsidian is an optional viewer** in the README, `SETUP.md`, the onboarding welcome and
+  closing text, and the project-note naming reason (a recognizable file name, not graph labels).
+- **COG residue removed.** Welcome and footer lines no longer say COG, the upstream issue and
+  discussion links and funding file are gone, `[CUSTOMIZE: ...]` markers are plain
+  placeholders, and examples with concrete names (a project in the onboarding and tests,
+  companies in `auto-research`) are generic. The licence and copyright notices are untouched.
+- Updating: `bash brainia-update.sh` brings the changes. Files removed from the framework
+  (`.gemini/`, `.kiro/`, `.cursorrules`, `.cursor-plugin/`, `GEMINI.md`,
+  `.surface-provenance.json`, `scripts/check_surface_provenance.py`) are no longer updated
+  and may be deleted from an instance by hand.
+
 ## [5.4.3] - 2026-12-11
 
 ### Older entries read true on their own; section citations are checked

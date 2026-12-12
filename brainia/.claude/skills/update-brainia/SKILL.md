@@ -32,7 +32,7 @@ bash brainia-update.sh --check
 - "Not inside a git repository": an instance needs `git init` and a first commit, once (the
   installer never runs git). Tell the user, and stop.
 - "Remote upstream already points at ...": the instance was set up against another
-  repository (older versions of this procedure pointed it at the original COG repo). Ask the
+  repository (older versions of this procedure pointed it at the original repo). Ask the
   user, and if they agree move it with the exact command the warning prints, then check
   again.
 - Any other error: report it as printed.

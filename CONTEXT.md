@@ -16,7 +16,7 @@ delivers on its own. What each one is, and how to install it, is in
 | Layer | A level of the `.md` hierarchy (personal root, front, workspace, project), each with a fixed job. Contract in [harnessing/structure/README.md](harnessing/structure/README.md). |
 | Front | A domain of life or work managed apart from the others. A layer for harnessing, the top-level unit of the vault for brainia. |
 | Instance | A user's own configuration of a module, named `<framework>-<user>` and kept outside this repo. |
-| Surface | One agent runtime a module ships to (Claude, Codex, Gemini, Kiro, Cursor). A non-Claude surface is an adaptation, not a copy. |
+| Surface | One agent runtime a module ships to (Claude, Codex, Gemini, Kiro, Cursor). A non-Claude surface is an adaptation, not a copy. brainia ships only Claude and the common `AGENTS.md`. |
 | Gate | The CI workflow every push runs, [.github/workflows/gate.yml](.github/workflows/gate.yml). |
 
 ## Architecture
@@ -63,10 +63,6 @@ delivers on its own. What each one is, and how to install it, is in
   destroying what it does not own) are not asserted | they need sandboxing CI does not
   have | an installer that breaks one of them in practice | a person reads each
   installer against the contract when it changes.
-- Direct work shipped while a phase is in progress lands on main but not on the open
-  `phase-<n>` branch, and nothing merges main into it | the phase branch is merged to main
-  only at `/devaing-ship` Step 0c | conflicts can appear when the phase later merges | the
-  person resolves them at that merge.
 - `brainia/global-hooks/` (`guard-bulk-extraction.py` and its `install.py`) has no tests |
   the gate suites cover harnessing's dispatch guard, doctrine-injection hook and installer,
   and brainia's vault guard and installer | a regression there reaches sessions silently | a

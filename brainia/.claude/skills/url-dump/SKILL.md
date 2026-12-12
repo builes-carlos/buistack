@@ -5,7 +5,7 @@ front: all
 integrations: [web-fetch]
 ---
 
-# COG URL Dump Skill
+# URL Dump Skill
 
 ## Purpose
 Transform raw URLs into structured, insightful knowledge entries through intelligent content extraction, categorization, and integration with the user's knowledge base. Quick capture with automatic insight generation.
@@ -170,9 +170,9 @@ confidence: "[high|medium|low]"
 - [ ] [Action item 2 if applicable] 📅 [YYYY-MM-DD = date +1 week from today]
 
 ## Related Knowledge
-- **Similar Bookmarks:** [[bookmark1]], [[bookmark2]]
-- **Connected Projects:** [[project1]]
-- **Related Notes:** [[note1]], [[note2]]
+- **Similar Bookmarks:** [bookmark1](path/to/bookmark1.md), [bookmark2](path/to/bookmark2.md)
+- **Connected Projects:** [project1](path/to/project1.md)
+- **Related Notes:** [note1](path/to/note1.md), [note2](path/to/note2.md)
 
 ## Source Details
 | Field | Value |
@@ -190,7 +190,7 @@ confidence: "[high|medium|low]"
 
 ---
 
-*Processed by COG URL Curator*
+*Processed by Brainia URL Dump*
 ```
 
 Save to the folder the one routing rule picks: if the URL belongs to a project listed in `vault/map.md`, it goes to `vault/projects/<slug>/`; if it belongs to a life domain, to `vault/fronts/<front>/`; if it touches several projects, to `vault/cross/`; if you cannot tell, to `vault/inbox/`.
@@ -247,7 +247,7 @@ status: "to-evaluate"
 
 ---
 
-*Processed by COG URL Curator*
+*Processed by Brainia URL Dump*
 ```
 
 ### 7. Batch Processing
@@ -334,18 +334,18 @@ entry_count: 0
 [List of common tags used]
 
 ## Related Categories
-- [[other-category-1]]
-- [[other-category-2]]
+- [other-category-1](path/to/other-category-1.md)
+- [other-category-2](path/to/other-category-2.md)
 ```
 
 ## YAML Formatting Requirements
 
-**CRITICAL:** All YAML frontmatter must use proper Obsidian-compatible formatting:
+**CRITICAL:** All YAML frontmatter must use proper YAML frontmatter formatting:
 - All string values MUST be quoted with double quotes
 - Arrays MUST use quoted strings: `["item1", "item2", "item3"]`
 - URLs MUST be quoted to handle special characters
 - Boolean values should NOT be quoted: `true` or `false`
-- Ensure proper YAML syntax to prevent parsing errors in Obsidian
+- Ensure proper YAML syntax to prevent parsing errors
 
 **Examples:**
 ```yaml

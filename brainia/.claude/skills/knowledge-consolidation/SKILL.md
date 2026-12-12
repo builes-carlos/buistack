@@ -5,7 +5,7 @@ front: all
 integrations: []
 ---
 
-# COG Knowledge Consolidation Skill
+# Knowledge Consolidation Skill
 
 ## Purpose
 Transform scattered insights from braindumps, daily briefs, and check-ins into coherent frameworks and "single source of truth" knowledge documents through pattern recognition and systematic synthesis.
@@ -171,9 +171,9 @@ tags: ["#framework", "#consolidated", "#[topic]"]
 **Statement:** [Clear, concise principle statement]
 
 **Evidence:**
-- [[braindump-YYYY-MM-DD]] - [supporting insight]
-- [[daily-brief-YYYY-MM-DD]] - [supporting evidence]
-- [[checkin-YYYY-MM-DD]] - [pattern observation]
+- [braindump-YYYY-MM-DD](path/to/braindump-YYYY-MM-DD.md) - [supporting insight]
+- [daily-brief-YYYY-MM-DD](path/to/daily-brief-YYYY-MM-DD.md) - [supporting evidence]
+- [checkin-YYYY-MM-DD](path/to/checkin-YYYY-MM-DD.md) - [pattern observation]
 
 **Evolution:** [How this principle has developed or been refined]
 
@@ -233,15 +233,15 @@ tags: ["#framework", "#consolidated", "#[topic]"]
 - [Event or insight that triggered initial thinking]
 
 **Early Insights:**
-- [[link]] - [early thought]
-- [[link]] - [formative insight]
+- [link](path/to/link.md) - [early thought]
+- [link](path/to/link.md) - [formative insight]
 
 ### [Date Range 2]: [Refinement Phase]
 **What Changed:** [How framework evolved]
 
 **New Evidence:**
-- [[link]] - [supporting experience]
-- [[link]] - [refining insight]
+- [link](path/to/link.md) - [supporting experience]
+- [link](path/to/link.md) - [refining insight]
 
 **Adjustments Made:**
 - [Change 1]
@@ -251,16 +251,16 @@ tags: ["#framework", "#consolidated", "#[topic]"]
 **Current Understanding:** [Latest refined version]
 
 **Recent Validation:**
-- [[link]] - [recent application]
-- [[link]] - [current evidence]
+- [link](path/to/link.md) - [recent application]
+- [link](path/to/link.md) - [current evidence]
 
 ---
 
 ## Related Frameworks
 
-- [[framework-2]] - [How they relate]
-- [[framework-3]] - [Connection or overlap]
-- [[framework-4]] - [When to use which]
+- [framework-2](path/to/framework-2.md) - [How they relate]
+- [framework-3](path/to/framework-3.md) - [Connection or overlap]
+- [framework-4](path/to/framework-4.md) - [When to use which]
 
 ---
 
@@ -353,17 +353,17 @@ tags: ["#pattern", "#analysis"]
 
 ## Occurrences
 
-### [Date 1] - [[source-document-1]]
+### [Date 1] - [source-document-1](path/to/source-document-1.md)
 **Context:** [What was happening]
 
 **Manifestation:** [How pattern appeared]
 
 **Outcome:** [What resulted]
 
-### [Date 2] - [[source-document-2]]
+### [Date 2] - [source-document-2](path/to/source-document-2.md)
 [Same structure]
 
-### [Date 3] - [[source-document-3]]
+### [Date 3] - [source-document-3](path/to/source-document-3.md)
 [Same structure]
 
 ---
@@ -436,7 +436,7 @@ tags: ["#timeline", "#evolution", "#thinking"]
 ## Catalysts & Triggers
 
 ### [Date] - [Trigger Event 1]
-**Source:** [[link-to-document]]
+**Source:** [link-to-document](path/to/link-to-document.md)
 
 **What Happened:** [Description]
 
@@ -450,16 +450,16 @@ tags: ["#timeline", "#evolution", "#thinking"]
 ## Evidence Trail
 
 ### Early Thinking: [Date Range]
-- [[YYYY-MM-DD]] - [Initial thoughts]
-- [[YYYY-MM-DD]] - [Early explorations]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Initial thoughts]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Early explorations]
 
 ### Intermediate Development: [Date Range]
-- [[YYYY-MM-DD]] - [Evolving understanding]
-- [[YYYY-MM-DD]] - [Testing and refinement]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Evolving understanding]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Testing and refinement]
 
 ### Current Understanding: [Date Range]
-- [[YYYY-MM-DD]] - [Mature thinking]
-- [[YYYY-MM-DD]] - [Latest application]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Mature thinking]
+- [YYYY-MM-DD](path/to/YYYY-MM-DD.md) - [Latest application]
 
 ---
 
@@ -560,9 +560,9 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 **Evolution:** [How thinking evolved]
 
 **Key Insights:**
-- [[source]] - [insight 1]
-- [[source]] - [insight 2]
-- [[source]] - [insight 3]
+- [source](path/to/source.md) - [insight 1]
+- [source](path/to/source.md) - [insight 2]
+- [source](path/to/source.md) - [insight 3]
 
 **Framework Implications:**
 [How this theme affected or created frameworks]
@@ -577,15 +577,15 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 ## Frameworks Updated
 
 ### Framework 1: [Name]
-**Location:** [[vault/cross/consolidated/[filename]]]
+**Location:** [filename](vault/cross/consolidated/[filename].md)
 
 **What Changed:**
 - [Addition/modification 1]
 - [Addition/modification 2]
 
 **New Evidence Added:**
-- [[source]] - [insight]
-- [[source]] - [insight]
+- [source](path/to/source.md) - [insight]
+- [source](path/to/source.md) - [insight]
 
 **Confidence Change:** [Before] → [After]
 
@@ -601,7 +601,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 ## New Frameworks Created
 
 ### New Framework: [Name]
-**Location:** [[vault/cross/consolidated/[filename]]]
+**Location:** [filename](vault/cross/consolidated/[filename].md)
 
 **Created:** Based on [X] insights from [timeframe]
 
@@ -632,7 +632,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 
 **Implications:** [Why it matters]
 
-**Documentation:** [[vault/cross/patterns/[filename]]]
+**Documentation:** [filename](vault/cross/patterns/[filename].md)
 
 ### Pattern 2: [Name]
 [Same structure]
@@ -653,7 +653,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 **Impact:**
 [How this shift affects frameworks, decisions, actions]
 
-**Documentation:** [[vault/me/timeline/[filename]]]
+**Documentation:** [filename](vault/me/timeline/[filename].md)
 
 ---
 
@@ -685,7 +685,7 @@ tags: ["#consolidation", "#knowledge", "#frameworks"]
 ### Archive Actions
 **Braindumps Processed:**
 - Updated metadata from `status: "captured"` to `status: "consolidated"`
-- Added consolidation references: `consolidated_in: "[[consolidation-YYYY-MM-DD]]"`
+- Added consolidation references: `consolidated_in: "path/to/consolidation-YYYY-MM-DD.md"`
 
 **Superseded Content:**
 - Archived: [list of old framework versions or outdated insights]
@@ -750,7 +750,7 @@ Save to: `vault/cross/consolidated/consolidation-YYYY-MM-DD.md`
 Update frontmatter in processed braindumps:
 ```yaml
 status: "consolidated"
-consolidated_in: "[[consolidation-YYYY-MM-DD]]"
+consolidated_in: "path/to/consolidation-YYYY-MM-DD.md"
 consolidated_date: "YYYY-MM-DD"
 ```
 
@@ -845,7 +845,7 @@ After consolidation:
 
 ## Philosophy
 
-The knowledge consolidation skill embodies COG's self-evolving intelligence:
+The knowledge consolidation skill embodies Brainia's self-evolving intelligence:
 - Transforms scattered thoughts into strategic frameworks
 - Honors the evolution of thinking over time
 - Builds "single source of truth" living documents

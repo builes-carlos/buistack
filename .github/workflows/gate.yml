@@ -82,21 +82,14 @@ jobs:
           print(f"manifests OK: {len(m['plugins'])} plugins, every source resolves")
           EOF
 
-      - name: brainia agent surfaces stay in parity
-        # brainia ships the same skills to Claude, Gemini and Kiro, in progressively
-        # reduced adaptations rather than copies. That is three surfaces to keep in
-        # step, and it is where silent drift shows up first. The validator already
-        # existed and only ran when someone remembered to run it, which by this stack's
-        # own definition is instruction rather than enforcement.
+      - name: brainia manifests, docs and front packs validate
+        # brainia ships one native surface (Claude Code) and AGENTS.md as the common one.
+        # The partial Gemini, Kiro and Cursor adaptations are retired, and with them the
+        # name-parity and provenance checks that kept them in step. What stays is what
+        # still has a second copy to drift from: the plugin manifest against the shipped
+        # skills and docs/commands.md, the three version lines against each other, and
+        # the front packs against the skills and profiles on disk.
         run: bash brainia/scripts/validate-agent-surface.sh
-
-      - name: brainia adaptations were reviewed after their source changed
-        # Name parity says the same skills exist everywhere. It does not say the Gemini
-        # and Kiro versions still describe what the Claude one does. A diff cannot
-        # settle that either, because the adaptations are deliberately shorter. What can
-        # be settled is whether anyone looked: each one records the hash of the source
-        # it was ported from, and this fails when a source moved on without a review.
-        run: python brainia/scripts/check_surface_provenance.py
 
       - name: brainia hook and installer tests
         # The vault-write guard and brainia's installer carry the states the contract

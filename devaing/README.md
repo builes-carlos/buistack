@@ -6,7 +6,7 @@ Not because the AI got worse. Because the context window filled up, you lost the
 
 devaing is a discipline for building products with AI. Eight Claude Code skills that enforce one rule: **every piece of work is a self-contained GitHub issue with enough context for any agent to execute without re-explanation**. You validate what matters — the problem, the prototype, scope changes. The agent handles the rest.
 
-Targets solo builders, dev pairs, and early-stage startups. Not Pocock (designed for large teams). Not vibe coding (no structure). The middle path.
+Targets solo builders, dev pairs, and early-stage startups. Not a large-team process. Not vibe coding (no structure). The middle path.
 
 ---
 
@@ -45,7 +45,7 @@ Three things prevent context rot:
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
 | `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
 | `/devaing-phase-revise` | During implementation, or after the phase completes and before it ships | Adjust scope, prototype, or business logic. Add a net-new feature area. Reopens a Complete phase that has not shipped. After a ship, additions go Direct (`/devaing-work`) or into a new phase. |
-| `/devaing-ship` | Phase complete, or hotfix / Direct work ready | Merge `phase-<n>` to main (phase complete only), then deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. A hotfix or Direct ship works with no phase, or while a phase is In Progress, and does not merge the unfinished phase. |
+| `/devaing-ship` | Phase complete, or hotfix / Direct work ready | Merge `phase-<n>` to main (phase complete only), then deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. A hotfix or Direct ship works with no phase, or while a phase is In Progress, and does not merge the unfinished phase; afterwards it merges main into the open `phase-<n>` so the phase does not diverge (a conflict stops and goes to the person). |
 | `/devaing-bug "..."` | When something breaks | Bug description → structured GitHub issue with diagnosis and regression test criteria. |
 | `/devaing-help` | When disoriented | Framework reference: all 8 skills, typical flow, where to learn more. |
 
@@ -236,7 +236,7 @@ Authenticate:
 gh auth login
 ```
 
-**3. Compound Engineering plugin** (optional but recommended)
+**3. Optional review plugin `compound-engineering`** (recommended)
 
 Provides `ce-adversarial-reviewer` and `ce-data-integrity-guardian`, used by devaing-work for review passes. devaing-work runs without it — review falls back to an inline adversarial prompt.
 
@@ -285,7 +285,7 @@ Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
 ## What devaing is NOT
 
-- Not a replacement for Pocock or Compound Engineering in large teams
+- Not a process for large teams
 - Not a way to skip thinking (the discovery interview is mandatory and expensive — that is the investment)
 - Not Jira (Jira is for human communication, outside the framework)
 - Not vibe coding with structure added on top (the structure is intentional and non-negotiable)
@@ -294,7 +294,7 @@ Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
 ## Development toolkit
 
-The `scripts/` directory contains tools for validating and optimizing the trigger descriptions of any Claude Code skill. Useful when modifying devaing skills or building your own.
+The `scripts/` directory holds the checks devaing runs on its own skills.
 
 ### Validate a skill
 
@@ -302,55 +302,4 @@ Checks frontmatter: required fields, allowed fields, kebab-case name, max 64-cha
 
 ```bash
 python -m scripts.quick_validate skills/<skill-name>
-```
-
-### Package a skill
-
-Produces a zip archive named `<skill-name>.skill`. Excludes `evals/`, `__pycache__`, `*.pyc`, `.DS_Store`. Runs validation before packaging.
-
-```bash
-python -m scripts.package_skill skills/<skill-name>
-python -m scripts.package_skill skills/<skill-name> ./dist
-```
-
-### Run a trigger eval
-
-Tests whether Claude correctly decides to invoke (or not invoke) a skill for a set of queries.
-
-```bash
-python -m scripts.run_eval \
-  --eval-set path/to/eval.json \
-  --skill-path skills/<skill-name> \
-  --verbose
-```
-
-Eval set format:
-
-```json
-[
-  {"query": "I want to start implementing the next task", "should_trigger": true},
-  {"query": "Can you explain what a phase is?", "should_trigger": false}
-]
-```
-
-### Run the optimize loop
-
-Iteratively improves the skill's trigger description to maximize invocation accuracy on a held-out query set. Opens a live HTML report in the browser.
-
-```bash
-python -m scripts.run_loop \
-  --eval-set path/to/eval.json \
-  --skill-path skills/<skill-name> \
-  --model claude-opus-4-7 \
-  --verbose
-```
-
-Key flags: `--max-iterations 5`, `--runs-per-query 3`, `--holdout 0.4`, `--results-dir ./results`
-
-### Aggregate benchmark results
-
-Reads `grading.json` files from run_eval output and writes `benchmark.json` and `benchmark.md`.
-
-```bash
-python -m scripts.aggregate_benchmark <benchmark_dir>
 ```

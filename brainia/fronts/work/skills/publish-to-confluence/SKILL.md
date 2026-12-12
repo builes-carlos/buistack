@@ -32,7 +32,7 @@ integrations: [confluence]
      a) Set up Confluence integration (I'll add it to MY-INTEGRATIONS.md)
      b) Export the document in a Confluence-compatible format for manual upload
      ```
-   - If Confluence is **disabled**: Skip silently per COG conventions. Suggest alternative publishing (HackMD, Notion) if active.
+   - If Confluence is **disabled**: Skip silently per Brainia conventions. Suggest alternative publishing (HackMD, Notion) if active.
 
 2. **Get current timestamp:** Run `date '+%Y-%m-%d %H:%M'` using Bash
 
@@ -67,7 +67,7 @@ Ask the user (if not already provided):
 Where should this be published in Confluence?
 
 Required:
-- Space key: [CUSTOMIZE: YOUR-SPACE-KEY] (or let me search for spaces)
+- Space key: [YOUR-SPACE-KEY] (or let me search for spaces)
 - Parent page: [Page title or ID under which to nest this page]
 
 Optional:
@@ -148,7 +148,7 @@ Proceed with publishing? (yes/no)
 ```
 Use WebFetch to POST to Confluence REST API:
 
-POST [CUSTOMIZE: your-confluence-url]/wiki/rest/api/content
+POST [your-confluence-url]/wiki/rest/api/content
 
 Headers:
   Content-Type: application/json
@@ -177,10 +177,10 @@ Body:
 #### Update Existing Page
 ```
 First, get the current page to obtain the version number:
-GET [CUSTOMIZE: your-confluence-url]/wiki/rest/api/content/[PAGE_ID]?expand=version
+GET [your-confluence-url]/wiki/rest/api/content/[PAGE_ID]?expand=version
 
 Then update:
-PUT [CUSTOMIZE: your-confluence-url]/wiki/rest/api/content/[PAGE_ID]
+PUT [your-confluence-url]/wiki/rest/api/content/[PAGE_ID]
 
 Body:
 {

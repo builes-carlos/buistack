@@ -45,13 +45,12 @@ Idempotent and safe to re-run; each part reports as `ok` (with "no change"), `wr
 `global-hooks/guard-bulk-extraction.py` into `~/.claude/hooks/` and registers a
 `PreToolUse(Read)` hook in `~/.claude/settings.json` without touching unrelated
 settings. If it reports `obstructed` (for example `settings.json` is not valid JSON),
-say so and carry on: the guard stays off until that is fixed. Skip on Kiro and
-Gemini — those surfaces don't use Claude Code's `settings.json` hooks.
+say so and carry on: the guard stays off until that is fixed.
 
 ### 1. Welcome Message
 Greet the user warmly and explain what Brainia is:
 ```
-Welcome to Brainia - your self-evolving second brain powered by Claude + Obsidian + Git!
+Welcome to Brainia - your self-evolving second brain, built from plain markdown files and Git!
 
 Brainia helps you capture thoughts, get daily intelligence briefings, and build knowledge over time - all stored as simple markdown files you own.
 
@@ -233,15 +232,15 @@ tags: ["#profile", "#config", "#brainia"]
 
 ## Active Projects
 [If they mentioned projects:]
-- [[vault/projects/[slug]/[Project Name 1]|Project Name 1]]
-- [[vault/projects/[slug]/[Project Name 2]|Project Name 2]]
+- [Project Name 1](../projects/[slug]/[project-name-1].md)
+- [Project Name 2](../projects/[slug]/[project-name-2].md)
 
 [If no projects:]
 *No active projects yet. Add them anytime by editing this file or running onboarding again.*
 
 ## Related
-- [[MY-INTERESTS|My Interests & News Sources]]
-- [[vault/me/COMPETITIVE-WATCHLIST|Competitive Watchlist]] *(if applicable)*
+- [My Interests & News Sources](MY-INTERESTS.md)
+- [Competitive Watchlist](COMPETITIVE-WATCHLIST.md) *(if applicable)*
 
 ## Notes
 *Feel free to add notes here about your Brainia usage, preferences, or anything else.*
@@ -315,7 +314,7 @@ tags: ["#competitive", "#intelligence", "#tracking"]
 
 #### For Each Project: `vault/projects/[project-slug]/[Project Name].md`
 
-This is the project's hub note, named after the project (`Flotti.md`, not a generic name), because Obsidian labels graph nodes by file name.
+This is the project's hub note, named after the project (`[Project Name].md`, not a generic name like `README.md` or `index.md`), so it is recognizable by its file name in any listing, link or viewer.
 
 Also add one row for the project to `vault/map.md` (slug, working folders, relationship, vault path `vault/projects/[project-slug]/`), because the routing rule looks projects up there.
 ```markdown
@@ -394,10 +393,10 @@ Your Brainia is now personalized and ready to use. Here's how to get started:
 
 I've created these documents to store your preferences:
 
-- **[[MY-PROFILE]]** - Your basic info, active fronts, and workflow preferences
-- **[[MY-INTERESTS]]** - Topics for your daily briefs
-- **[[MY-INTEGRATIONS]]** - Your active and disabled integrations
-- **[[vault/me/COMPETITIVE-WATCHLIST]]** - Companies you're tracking *(if applicable)*
+- **[MY-PROFILE](../me/MY-PROFILE.md)** - Your basic info, active fronts, and workflow preferences
+- **[MY-INTERESTS](../me/MY-INTERESTS.md)** - Topics for your daily briefs
+- **[MY-INTEGRATIONS](../me/MY-INTEGRATIONS.md)** - Your active and disabled integrations
+- **[COMPETITIVE-WATCHLIST](../me/COMPETITIVE-WATCHLIST.md)** - Companies you're tracking *(if applicable)*
 
 **You can edit these files anytime.** Brainia reads them when you use skills, so your changes take effect immediately.
 
@@ -430,7 +429,7 @@ These are the core skills. They work the same for everyone, whatever your fronts
 **Active**: [List active integrations]
 **Disabled**: [List disabled integrations]
 
-You can change these anytime by editing [[MY-INTEGRATIONS]].
+You can change these anytime by editing [MY-INTEGRATIONS](../me/MY-INTEGRATIONS.md).
 
 [If no integrations configured:]
 No integrations configured yet. Brainia works great standalone — add integrations anytime by editing `vault/me/MY-INTEGRATIONS.md`.
@@ -455,16 +454,16 @@ Every week, use the weekly-checkin skill to review your week's insights and patt
 
 [If they have projects]
 You're tracking these projects:
-- [[vault/projects/[slug]/[Project Name 1]|Project 1]]
-- [[vault/projects/[slug]/[Project Name 2]|Project 2]]
+- [Project 1](../projects/[slug]/[project-name-1].md)
+- [Project 2](../projects/[slug]/[project-name-2].md)
 
 When you use the braindump skill, select the project to automatically file your thoughts in the right place.
 
 ## How Brainia Uses Your Profile
 
-**Daily Briefs**: Uses [[MY-INTERESTS]] to curate relevant news
-**Braindumps**: Offers your projects from [[MY-PROFILE]] as options
-**Competitive Intel**: Auto-extracts mentions of companies in [[COMPETITIVE-WATCHLIST]]
+**Daily Briefs**: Uses [MY-INTERESTS](../me/MY-INTERESTS.md) to curate relevant news
+**Braindumps**: Offers your projects from [MY-PROFILE](../me/MY-PROFILE.md) as options
+**Competitive Intel**: Auto-extracts mentions of companies in [COMPETITIVE-WATCHLIST](../me/COMPETITIVE-WATCHLIST.md)
 **Weekly Check-ins**: Reviews progress across your domains
 
 ## Next Steps
@@ -472,7 +471,7 @@ When you use the braindump skill, select the project to automatically file your 
 1. **Try your first braindump**: Use the braindump skill and start writing
 2. **Get your daily brief**: Invoke the daily-brief skill to see curated intelligence
 3. **Explore your vault**: All your files are organized in the sidebar
-4. **Edit your profile**: Open [[MY-PROFILE]] and customize anytime
+4. **Edit your profile**: Open [MY-PROFILE](../me/MY-PROFILE.md) and customize anytime
 
 ## Keeping brainia Updated
 
@@ -566,7 +565,7 @@ All configuration data is stored as markdown files in:
 Benefits of markdown storage:
 - Human-readable and editable
 - Version controlled with Git
-- Searchable in Obsidian
+- Searchable in any editor or file search
 - Linkable from other notes
 - No parsing required, just read as text
 - Can be archived, moved, organized like any other note
@@ -578,6 +577,6 @@ Brainia's configuration is **knowledge, not configuration**. By storing preferen
 - You can link to them, reference them, evolve them
 - They have context and can include your own notes
 - They're transparent and auditable
-- They benefit from all of Obsidian's features (tags, links, search, graph view)
+- Any markdown viewer, Obsidian among them, gives you tags, links and search over them
 
 This is "configuration as knowledge" - your preferences are themselves notes in your second brain.

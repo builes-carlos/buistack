@@ -1,6 +1,6 @@
 # Brainia Setup Guide
 
-Complete step-by-step instructions for setting up your Brainia agentic second brain, running on the COG engine (Cognition + Obsidian + Git).
+Complete step-by-step instructions for setting up your Brainia agentic second brain, a vault of plain markdown files, version-controlled with Git and readable in any markdown viewer.
 
 ## Quick Start (Easiest Way)
 
@@ -8,10 +8,8 @@ Complete step-by-step instructions for setting up your Brainia agentic second br
 
 1. **AI Agent** (choose one or more):
    - [Claude Code](https://claude.ai/download) - Uses `.claude/skills/` (12 core skills, full native surface)
-   - [Kiro](https://kiro.dev/) - Uses `.kiro/powers/` (7 core native powers)
-   - [Gemini CLI](https://github.com/google-gemini/gemini-cli) - Uses `GEMINI.md` + `.gemini/commands/` (7 core native commands)
-   - Any OpenAI-compatible or markdown-reading agent - Uses `AGENTS.md`
-2. **Obsidian** ([Download here](https://obsidian.md/)) - Recommended (optional)
+   - Any other markdown-reading agent (Codex, etc.) - Uses `AGENTS.md`
+2. **A markdown viewer** (optional): the vault is plain `.md`, so any editor works. [Obsidian](https://obsidian.md/) is one option
 3. **Git** - Already on your system if you can run clone commands
 
 ### Installation (2 Steps)
@@ -41,7 +39,7 @@ upstream and never installs anything.
 **Where updates come from, and `.brainia-update.local`.** By default the updater fetches
 `main` of `https://github.com/builes-carlos/buistack.git` under remote name `upstream`, and reads
 the framework files from that repository's `brainia/` folder. To update from a fork, another
-repository or the original flat COG repo, create `.brainia-update.local` next to
+repository or a repo that keeps brainia at its root, create `.brainia-update.local` next to
 `brainia-update.sh` (gitignored, never copied by `install.py`, never overwritten by an update) with any
 of these four variables:
 ```bash
@@ -61,11 +59,6 @@ code .
 # Ask: "Run onboarding"
 ```
 
-**Kiro:**
-- Open the folder in Kiro
-- Say "onboarding" or "setup Brainia"
-- Kiro will activate the brainia-onboarding power
-
 **Other Agents:**
 - Point the agent to `AGENTS.md` for skill documentation
 - Ask it to run the onboarding workflow
@@ -74,23 +67,21 @@ That's it! You now have a working second brain.
 
 **What just happened?**
 - Your instance is the `Brain/` of your `AI-Coached-Life` container, the second brain
-- Brainia now exposes a clear multi-agent support matrix:
+- Brainia now exposes two surfaces:
   - `.claude/skills/` - 12 core Claude Code skills (domain-agnostic)
-  - `.kiro/powers/` - 7 Kiro powers (core workflows)
-  - `.gemini/commands/` + `.gemini/skills/` - 7 Gemini CLI commands (core workflows)
   - `AGENTS.md` + `docs/commands.md` - documented commands for Codex and other agents
 - Onboarding will create your personalized directory structure
-- You can validate the packaged agent surfaces anytime with `bash scripts/validate-agent-surface.sh`
+- You can validate the packaged surface anytime with `bash scripts/validate-agent-surface.sh`
 
 **Optional: Use with Obsidian**
 
-If you want to view/edit your notes in Obsidian:
+If you want to view your notes in Obsidian (a viewer, not a requirement):
 1. Open Obsidian
 2. Click "Open folder as vault"
 3. Select the `AI-Coached-Life/Brain` folder
-4. Done! Now you have both Claude Code AI features AND Obsidian's visual interface
+4. Done. The vault is the same files with or without it
 
-**Recommended: Install Obsidian Tasks Plugin**
+**Optional: Obsidian Tasks plugin**
 
 Brainia generates tasks with [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (`📅 YYYY-MM-DD`). To use task dashboards and date-based queries:
 1. Open Obsidian Settings → Community plugins
@@ -144,7 +135,7 @@ Brainia will generate personalized news based on your interests.
 Use these skills daily:
 - **Morning:** "Give me my daily brief" - Get personalized intelligence
 - **Throughout day:** "I need to braindump" - Capture thoughts
-- **Evening:** Open Obsidian to review your braindumps
+- **Evening:** Open the vault in your viewer or editor to review your braindumps
 
 ### Week 2: Start Reflecting
 
@@ -167,21 +158,21 @@ AI-Coached-Life/               # your whole life, AI-coached   (required)
 
 ### Where your rules live
 
-If you use an AI assistant with layered instruction files (e.g. Claude Code's `CLAUDE.md`), keep each kind of rule in exactly one place. COG only owns the `Brain/CLAUDE.md` layer:
+If you use an AI assistant with layered instruction files (e.g. Claude Code's `CLAUDE.md`), keep each kind of rule in exactly one place. Brainia only owns the `Brain/CLAUDE.md` layer:
 
 | Layer | File | Holds |
 |-------|------|-------|
 | Personal | `~/.claude/CLAUDE.md` (global) | Rules about *you*, true in every project: authorization, commit/push policy, communication style, security defaults. |
 | Workspace | `AI-Coached-Life/CLAUDE.md` (container) | Rules specific to this container: its structure, who you are to work with. |
-| Engine | `Brain/CLAUDE.md` (your instance) | COG framework only: the seven workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
+| Engine | `Brain/CLAUDE.md` (your instance) | Brainia framework only: the seven workers and their output rule (dispatch and model tier defer to harnessing when installed), brain-first protocol, vault structure. |
 
-**Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The COG `CLAUDE.md` is intentionally free of personal/workspace policy.
+**Do not copy your personal rules (authorization, commits, communication) into `Brain/CLAUDE.md`.** It is overwritten on every `brainia-update.sh` / `/update-brainia`, and duplicating them across layers creates drift. The Brainia `CLAUDE.md` is intentionally free of personal/workspace policy.
 
 Inside `Brain/`, after running onboarding, you'll have this structure:
 
 ```
 AI-Coached-Life/Brain/         # the second brain folder
-├── AGENTS.md                  # Universal agent documentation
+├── AGENTS.md                  # Common agent documentation
 ├── .claude/
 │   ├── agents/                # 7 worker agent definitions
 │   └── skills/                # 12 core Claude Code skills
@@ -204,18 +195,6 @@ AI-Coached-Life/Brain/         # the second brain folder
 │       ├── profiles/          # product-manager, designer, marketer, founder
 │       └── skills/            # create-user-story, generate-prd, generate-release-notes,
 │                               # export-open-issues, publish-to-confluence, update-knowledge-base, team-brief
-├── .kiro/
-│   └── powers/                # 7 Kiro powers (core workflows)
-│       ├── brainia-onboarding/
-│       ├── brainia-braindump/
-│       ├── brainia-daily-brief/
-│       ├── brainia-weekly-checkin/
-│       ├── brainia-knowledge-consolidation/
-│       ├── brainia-url-dump/
-│       └── brainia-update/
-├── .gemini/
-│   ├── commands/              # 7 Gemini CLI commands (core workflows)
-│   └── skills/                # Detailed Gemini command playbooks
 ├── CLAUDE.md                  # Framework instructions (front packs, integrations)
 ├── hooks/                     # Hooks the instance registers (guard-vault-writes.py)
 ├── vault/me/                        # Profile, interests, integrations, mentorship (created by onboarding)
@@ -355,36 +334,17 @@ mkdir -p .claude/skills/my-skill
 touch .claude/skills/my-skill/SKILL.md
 ```
 
-### For Kiro
-
-**Edit existing powers:**
-```bash
-code .kiro/powers/brainia-braindump/POWER.md
-```
-
-Each `POWER.md` file contains:
-- `name`, `displayName`, `description`, `keywords` in frontmatter
-- Onboarding and steering instructions in body
-
-**Create new powers:**
-```bash
-mkdir -p .kiro/powers/my-power
-touch .kiro/powers/my-power/POWER.md
-```
-
 ### For Other Agents
 
 Edit `docs/commands.md` to add or modify skill documentation. `AGENTS.md` points to it and stays small because it is loaded in every session.
 
 ### Keeping Skills in Sync
 
-When you modify a skill, update every shipped surface that claims to support it:
+When you modify a skill, update every shipped surface:
 1. `.claude/skills/[name]/SKILL.md` - Claude Code (required)
-2. `docs/commands.md` - Universal documentation (required)
+2. `docs/commands.md` - Common documentation (required)
 3. `.claude-plugin/plugin.json` - Marketplace/package manifest (required)
-4. `.kiro/powers/cog-[name]/POWER.md` - Kiro (if that surface supports the skill)
-5. `.gemini/commands/[name].toml` + `.gemini/skills/[name].md` - Gemini CLI (if that surface supports the skill)
-6. `README.md` / `SETUP.md` / `docs/AGENT-SUPPORT.md` - support matrix docs when counts or support levels change
+4. `README.md` / `SETUP.md` / `docs/AGENT-SUPPORT.md` - when counts change
 
 After changes, run:
 ```bash
@@ -402,11 +362,6 @@ bash scripts/validate-agent-surface.sh
 2. Verify each skill folder has a `SKILL.md` file
 3. Make sure you're running Claude Code from the `Brain/` folder root
 4. Try restarting Claude Code
-
-**Solutions for Kiro:**
-1. Check `.kiro/powers/` folder exists
-2. Verify each power folder has a `POWER.md` file
-3. Try mentioning specific keywords from the power's `keywords` list
 
 **Solutions for Other Agents:**
 1. Ensure `AGENTS.md` exists in the root folder
@@ -495,7 +450,7 @@ When new brainia versions are released (new skills, improved docs, bug fixes), y
 
 ### Method 1: AI Agent (Recommended)
 
-**An instance made before 5.4.1: do not ask the agent yet.** It would run the old skill, which adds the original COG repository as `upstream` and compares versions only. Do [Updating from a version before 5.4.1](#updating-from-a-version-before-541) first; after that the agent works as described here.
+**An instance made before 5.4.1: do not ask the agent yet.** It would run the old skill, which adds the original repository as `upstream` and compares versions only. Do [Updating from a version before 5.4.1](#updating-from-a-version-before-541) first; after that the agent works as described here.
 
 Ask any supported agent:
 ```
@@ -558,7 +513,7 @@ Methods 1 and 2 do this for every changed framework file, so prefer them. There 
 
 ### Updating from a version before 5.4.1
 
-An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Do not ask the agent yet: the old skill adds the original COG repository under the name `upstream`, and fetching from it would not find the new script.
+An instance made before 5.4.1 runs its first update with its own old `brainia-update.sh`, whose file list still includes `.gitignore`, `vault/fronts/people/README.md` and `06-templates/people-profile-template.md`, and whose `--force` prints "Validator not found". So replace the script itself first, then update as usual. Do not ask the agent yet: the old skill adds the original repository under the name `upstream`, and fetching from it would not find the new script.
 
 Each block below does one thing, so paste only the ones for your case. First see where `upstream` points (this only reads):
 
@@ -615,7 +570,7 @@ Then bring your fork up to date with buistack's `brainia/` folder, and once it h
 git remote add upstream https://github.com/builes-carlos/buistack.git
 ```
 
-**3. It prints another URL that you do not keep on purpose** (the COG repository, for example). Repoint it:
+**3. It prints another URL that you do not keep on purpose** (the original repository, for example). Repoint it:
 
 ```bash
 git remote set-url upstream https://github.com/builes-carlos/buistack.git
@@ -653,7 +608,7 @@ Each file as it is now is first kept as `<file>.pre-restore-<timestamp>`, so not
 
 | Updated (framework files) | Never touched (your content) |
 |---|---|
-| Skills (`.claude/skills/`, `.kiro/powers/`, `.gemini/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
+| Skills (`.claude/skills/`) | `vault/me/` (profile, briefs, check-ins, mentorship) |
 | Docs (`README.md`, `SETUP.md`, `AGENTS.md`, etc.) | `vault/inbox/` (unclassified notes) |
 | Scripts (`brainia-update.sh`), hooks (`hooks/`) | `vault/projects/` (project folders) |
 | Config (`.claude-plugin/plugin.json`, `marketplace-entry.json`) | `vault/cross/` (several projects) |
@@ -674,7 +629,6 @@ cat BRAINIA-VERSION
 ## Getting Help
 
 - **Brainia issues:** https://github.com/builes-carlos/buistack/issues
-- **COG engine (upstream):** [issues](https://github.com/huytieu/COG-second-brain/issues) · [discussions](https://github.com/huytieu/COG-second-brain/discussions) — for the engine underneath, not for Brainia itself
 - **Updates:** Watch this repo for improvements
 
 ## Next Steps

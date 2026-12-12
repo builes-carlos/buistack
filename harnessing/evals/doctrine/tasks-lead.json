@@ -1,0 +1,18 @@
+[
+  {
+    "id": "L1",
+    "title": "devaing documents say an epic auto-merges to main, but it merges into its phase branch",
+    "base": "8969fad",
+    "fix": "77fe947",
+    "check": "t4",
+    "prompt": "An outside review found that devaing documents disagree about where devaing-work merges a finished epic. The skill's own first section says the epic's PR merges into the phase integration branch phase-<n>, and devaing-ship is what later merges phase-<n> into main. But the README, STRATEGY.md, AGENTS.md, the help text and part of the devaing-work skill body itself still say the epic is merged to main. Find every place and make the whole devaing folder and the root README agree. The Direct flow (work with no issue and no phase) really does merge to main: leave that as it is. Keep every link and heading valid. Work only in this repository."
+  },
+  {
+    "id": "L2",
+    "title": "brainia user-facing text still names the framework COG",
+    "base": "216c1e7",
+    "fix": "1e8b1b7",
+    "check": "t5",
+    "prompt": "An outside review found that brainia, whose product name is Brainia, still calls itself COG (the old name of the engine it is built on) in text that users read: the first-run greeting of skills (\"Welcome to COG!\"), the update section of the onboarding skill and of docs/configuration.md, the one-line update-brainia rows in the front profile tables, and the titles of the skills under brainia/fronts. Make that text say Brainia (or brainia in running text). Leave the sentence that names COG as the engine it runs on, and leave the history in CHANGELOG.md alone. Keep every link and heading valid. Work only in this repository."
+  }
+]

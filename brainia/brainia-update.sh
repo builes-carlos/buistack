@@ -19,10 +19,10 @@ export MSYS_NO_PATHCONV=1
 # ── Configuration ────────────────────────────────────────────────────
 # The defaults below point at buistack, where brainia lives as the `brainia/` folder.
 # An instance can pull its framework files from somewhere else (a fork, another
-# repository, the original flat COG repo) by creating a gitignored
+# repository, a repo that keeps brainia at its root) by creating a gitignored
 # `.brainia-update.local` next to this script, e.g.:
 #   BRAINIA_REMOTE_NAME="upstream"
-#   BRAINIA_REMOTE_URL="https://github.com/huytieu/COG-second-brain.git"
+#   BRAINIA_REMOTE_URL="https://github.com/<you>/<repo>.git"
 #   BRAINIA_REMOTE_PATH_PREFIX=""
 # This file is NOT in FRAMEWORK_FILES, so updates never reset an instance's
 # upstream. An already-added remote keeps the URL it was added with: see ensure_remote.
@@ -56,7 +56,7 @@ VALIDATOR_SCRIPT="scripts/validate-agent-surface.sh"
 # brainia lives inside buistack rather than at the remote's root, so every
 # FRAMEWORK_FILES path needs that subdirectory prepended before it means anything in
 # the remote's tree. `brainia/` by default. An instance pointed at a flat repo (the
-# original COG repo, or the old standalone builes-carlos/brainia fork) sets it to the
+# old standalone builes-carlos/brainia fork) sets it to the
 # empty string in `.brainia-update.local`, which is a different thing from leaving it
 # unset (`:-` would turn an empty value back into the default, `-` does not).
 REMOTE_PATH_PREFIX="${BRAINIA_REMOTE_PATH_PREFIX-brainia/}"
@@ -75,7 +75,6 @@ FRAMEWORK_FILES=(
   "README.md"
   "SETUP.md"
   "AGENTS.md"
-  "GEMINI.md"
   "CHANGELOG.md"
   "CONTRIBUTING.md"
   "LICENSE"
@@ -88,11 +87,9 @@ FRAMEWORK_FILES=(
   "docs/configuration.md"
   "global-hooks/README.md"
   "scripts/validate-agent-surface.sh"
-  "scripts/check_surface_provenance.py"
   "scripts/check_version_bump.py"
   "scripts/check_framework_files.py"
   "scripts/front.py"
-  ".surface-provenance.json"
 
   # Claude Code skills
   ".claude/skills/onboarding/SKILL.md"
@@ -159,35 +156,8 @@ FRAMEWORK_FILES=(
   "hooks/test_guard_vault_writes.py"
   "hooks/test_install.py"
 
-  # Kiro powers
-  ".kiro/powers/brainia-onboarding/POWER.md"
-  ".kiro/powers/brainia-braindump/POWER.md"
-  ".kiro/powers/brainia-daily-brief/POWER.md"
-  ".kiro/powers/brainia-weekly-checkin/POWER.md"
-  ".kiro/powers/brainia-knowledge-consolidation/POWER.md"
-  ".kiro/powers/brainia-url-dump/POWER.md"
-  ".kiro/powers/brainia-update/POWER.md"
-
-  # Gemini CLI
-  ".gemini/commands/onboarding.toml"
-  ".gemini/commands/braindump.toml"
-  ".gemini/commands/daily-brief.toml"
-  ".gemini/commands/weekly-checkin.toml"
-  ".gemini/commands/knowledge-consolidation.toml"
-  ".gemini/commands/url-dump.toml"
-  ".gemini/commands/update-brainia.toml"
-  ".gemini/skills/onboarding.md"
-  ".gemini/skills/braindump.md"
-  ".gemini/skills/daily-brief.md"
-  ".gemini/skills/weekly-checkin.md"
-  ".gemini/skills/knowledge-consolidation.md"
-  ".gemini/skills/url-dump.md"
-  ".gemini/skills/update-brainia.md"
-
   # Plugin metadata
   ".claude-plugin/plugin.json"
-  ".cursor-plugin/plugin.json"
-  ".cursorrules"
   "marketplace-entry.json"
 )
 

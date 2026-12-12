@@ -304,12 +304,12 @@ Re-run /devaing-init when you're back.
 
 devaing suggests a handful of third-party skills at specific steps. Each one is optional: check once here, reuse the result, and never block a step on an absence.
 
-**`grill-me` (Pocock).** Used in Step 1b and RE-scan-2b. Availability test: a `grill-me` skill is listed among this session's available skills, or `$HOME/.claude/skills/grill-me/SKILL.md` exists on disk. Store as `<grillme-status>`.
+**`grill-me`.** Used in Step 1b and RE-scan-2b. Availability test: a `grill-me` skill is listed among this session's available skills, or `$HOME/.claude/skills/grill-me/SKILL.md` exists on disk. Store as `<grillme-status>`.
 
 - **present:** invoke `grill-me` as written at each site below.
 - **absent:** run the interview inline instead, same discipline `grill-me` uses: one question at a time, walk each branch of the plan before moving to the next, always propose your own recommended answer next to the question, and read the codebase instead of asking anything it already answers. Continue until every open branch is resolved, not until some fixed count of questions is asked. Tell the user once: "grill-me not installed — running the interview inline."
 
-**Compound Engineering plugin.** Backs `ce-code-review` (referenced in the AGENTS.md written in Step 3), and `ce-adversarial-reviewer` / `ce-data-integrity-guardian` (used by `devaing-work`, which re-checks live rather than trusting a stale flag from init). Checked here, before Step 3, because Step 3 needs the answer:
+**Review plugin (`compound-engineering`).** Backs `ce-code-review` (referenced in the AGENTS.md written in Step 3), and `ce-adversarial-reviewer` / `ce-data-integrity-guardian` (used by `devaing-work`, which re-checks live rather than trusting a stale flag from init). Checked here, before Step 3, because Step 3 needs the answer:
 
 ```bash
 claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent
@@ -843,7 +843,7 @@ After all contradiction issues are created, output:
 These are marked needs-triage. Review them during phase definition or address them with /devaing-bug.
 ```
 
-## Step 5 — Compound Engineering plugin
+## Step 5 — Review plugin
 
 Already detected in Step 0c as `<ce-plugin-status>`, and already applied to the AGENTS.md written in Step 3. Nothing to do here beyond carrying the result into the final report — `devaing-work` re-checks live when it needs `ce-adversarial-reviewer` or `ce-data-integrity-guardian`, rather than trusting a flag from init time.
 
@@ -1384,7 +1384,7 @@ This branch is only ever updated by `devaing-ship`. `devaing-work` merges to `<b
 | docs/agents/ | created / already existed |
 | GitHub Project | created / already existed |
 | Labels | applied / already existed |
-| Compound Engineering | present / absent — built-in fallbacks active |
+| compound-engineering plugin | present / absent — built-in fallbacks active |
 | ci.yml | created / already existed |
 | CONTEXT.md | created from RE scan / created blank / already existed |
 | Legacy pendings (Step A2) | N found and migrated / N found, ignored by choice / none found |

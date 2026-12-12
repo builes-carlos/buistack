@@ -5,7 +5,7 @@ front: all
 integrations: [web-fetch, web-search]
 ---
 
-# COG Scout Skill
+# Scout Skill
 
 ## Purpose
 Lightweight URL/tool triage that sits between "ignore" and `/url-dump`. Evaluates whether a URL or tool is worth saving or skipping — checking existing vault coverage, assessing relevance to the user's profile and interests, and recommending a clear next action.
@@ -194,7 +194,7 @@ Based on user confirmation:
 
 ## Philosophy
 
-Scout embodies COG's "evaluate before you accumulate" principle:
+Scout embodies Brainia's "evaluate before you accumulate" principle:
 - Not everything deserves a bookmark — be selective
 - Existing coverage should be surfaced before creating duplicates
 - Binary save/skip keeps decisions fast and avoids half-measures

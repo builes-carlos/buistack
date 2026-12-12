@@ -33,7 +33,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-info "Validating packaged agent surfaces from $ROOT_DIR"
+info "Validating the packaged Claude Code surface and manifests from $ROOT_DIR"
 
 if python3 -m json.tool .claude-plugin/plugin.json >/dev/null 2>&1; then
   ok ".claude-plugin/plugin.json is valid JSON"
@@ -151,52 +151,6 @@ if rg -n "agents\.md" README.md SETUP.md CONTRIBUTING.md >/dev/null 2>&1; then
   record_failure "Found lowercase 'agents.md' references in packaging docs; use AGENTS.md consistently"
 else
   ok "Packaging docs consistently use AGENTS.md casing"
-fi
-
-# Exclude *.backup-<timestamp> copies left by brainia-update.sh: gitignored,
-# transient, and not part of the shipped surface a raw file count should see.
-kiro_count=$(find .kiro/powers -name POWER.md | wc -l | tr -d ' ')
-gemini_commands_count=$(find .gemini/commands -type f ! -name '*.backup-*' | wc -l | tr -d ' ')
-gemini_skills_count=$(find .gemini/skills -type f ! -name '*.backup-*' | wc -l | tr -d ' ')
-
-if [[ "$kiro_count" == "7" ]]; then
-  ok "Kiro core surface count is $kiro_count"
-else
-  record_warning "Expected 7 Kiro powers, found $kiro_count"
-fi
-
-if [[ "$gemini_commands_count" == "7" && "$gemini_skills_count" == "7" ]]; then
-  ok "Gemini core surface counts are aligned (commands=$gemini_commands_count, skills=$gemini_skills_count)"
-else
-  record_warning "Expected 7 Gemini commands and 7 Gemini skills, found commands=$gemini_commands_count skills=$gemini_skills_count"
-fi
-
-# Counting files says the surfaces are the same size. It does not say they hold the
-# same skills. A skill renamed in one surface and not the others, or added to Claude and
-# never ported, keeps the counts right and the surfaces wrong, and nobody reading these
-# folders six months from now will notice. So compare names, and fail rather than warn:
-# a surface that has drifted is shipping a command that does not exist.
-core_from_gemini=$(find .gemini/skills -type f ! -name '*.backup-*' -exec basename {} .md \; | sort)
-parity_failed=0
-
-check_surface() {
-  local label="$1" listing="$2"
-  local missing
-  missing=$(comm -23 <(echo "$core_from_gemini") <(echo "$listing" | sort))
-  if [[ -n "$missing" ]]; then
-    record_failure "$label is missing core skills present in the Gemini surface: $(echo $missing)"
-    parity_failed=1
-  fi
-}
-
-# Kiro ships `brainia-update` for what every other surface calls `update-brainia`.
-# A known alias, normalised here rather than treated as drift.
-check_surface "Claude (.claude/skills)" "$(ls .claude/skills)"
-check_surface "Gemini commands (.gemini/commands)" "$(ls .gemini/commands | sed 's/\.[^.]*$//')"
-check_surface "Kiro (.kiro/powers)" "$(ls .kiro/powers | sed 's/^brainia-//; s/^update$/update-brainia/')"
-
-if [[ $parity_failed -eq 0 ]]; then
-  ok "Every core skill exists by name on all four surfaces"
 fi
 
 if [[ -f docs/AGENT-SUPPORT.md ]]; then

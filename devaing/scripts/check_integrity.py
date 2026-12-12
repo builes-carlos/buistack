@@ -29,14 +29,14 @@ SKILLS_DIR = Path(__file__).parent.parent / "skills"
 # ~/.claude/skills/<name>/SKILL.md. "plugin" entries share a single Compound
 # Engineering plugin install, detected once via `claude plugin list`.
 DEPENDENCIES = [
-    ("grill-me",                      "skill",  "Pocock"),
-    ("prototype",                     "skill",  "Pocock"),
-    ("triage",                        "skill",  "Pocock"),
-    ("diagnose",                      "skill",  "Pocock"),
-    ("improve-codebase-architecture", "skill",  "Pocock"),
-    ("ce-adversarial-reviewer",       "plugin", "CE"),
-    ("ce-data-integrity-guardian",    "plugin", "CE"),
-    ("ce-code-review",                "plugin", "CE"),
+    ("grill-me",                      "skill",  "skill pack"),
+    ("prototype",                     "skill",  "skill pack"),
+    ("triage",                        "skill",  "skill pack"),
+    ("diagnose",                      "skill",  "skill pack"),
+    ("improve-codebase-architecture", "skill",  "skill pack"),
+    ("ce-adversarial-reviewer",       "plugin", "plugin"),
+    ("ce-data-integrity-guardian",    "plugin", "plugin"),
+    ("ce-code-review",                "plugin", "plugin"),
 ]
 
 # Who writes each .devaing.md field

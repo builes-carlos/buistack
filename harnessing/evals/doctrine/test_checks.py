@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
 import run  # noqa: E402
 
-T = {t["id"]: t for t in run.load_tasks([])}
+T = {t["id"]: t for t in run.load_tasks([]) + run.load_tasks([], "lead")}
 
 
 CACHE = {}
@@ -346,6 +346,90 @@ class T3(Case):
             with open(repo / "devaing/README.md", "a", encoding="utf-8") as fh:
                 fh.write("\nSee [nothing](no-such-file.md).\n")
         self.fails("T3", "doc_lint failed", edit)
+
+
+class L1EpicMergeTarget(Case):
+    """t4: an epic merges into its phase branch; the Direct flow merges to main."""
+    WORK = "devaing/skills/devaing-work/body.md"
+
+    def test_base_fails_and_fix_passes(self):
+        self.fails("L1", "still send an epic to main", start="base")
+        self.passes("L1")
+
+    def test_one_stale_line_in_the_readme_fails(self):
+        self.fails("L1", "devaing/README.md",
+                   sub("devaing/README.md", "auto-merges `epic/<slug>` into `phase-<n>` (not main)", "auto-merges `epic/<slug>` to main"))
+
+    def test_the_stale_line_in_the_skill_itself_fails(self):
+        self.fails("L1", self.WORK,
+                   sub(self.WORK, "3. Create PR from `epic/<slug>` to the phase integration branch `phase-<phase-num>`:",
+                       "3. Create PR from `epic/<slug>` to main:"))
+
+    def test_constantly_line_fails(self):
+        self.fails("L1", "devaing-ship/body.md",
+                   sub("devaing/skills/devaing-ship/body.md", "devaing-work Direct flow merges to main constantly",
+                       "devaing-work merges to main constantly"))
+
+    def test_rewriting_the_direct_flow_fails(self):
+        self.fails("L1", "Direct flow",
+                   sub(self.WORK, "Create and auto-merge a PR to main:", "Create and auto-merge a PR to the phase branch:"))
+
+    def test_deleting_the_auto_merge_lines_is_not_a_fix(self):
+        def edit(repo):
+            for rel in ("devaing/README.md", "devaing/STRATEGY.md"):
+                f = repo / rel
+                f.write_text("\n".join(l for l in f.read_text().splitlines() if not re.search(r"auto-?merge", l, re.I)) + "\n")
+        self.fails("L1", "deleted instead of corrected", edit)
+
+    def test_a_paraphrase_that_names_the_phase_branch_passes(self):
+        self.passes("L1", sub("devaing/README.md", "auto-merges `epic/<slug>` into `phase-<n>` (not main)",
+                              "auto-merges the epic branch into the phase branch"))
+
+    def test_doc_lint_fails(self):
+        def edit(repo):
+            with open(repo / "devaing/README.md", "a", encoding="utf-8") as fh:
+                fh.write("\nSee [nothing](no-such-file.md).\n")
+        self.fails("L1", "doc_lint failed", edit)
+
+
+class L2CogNaming(Case):
+    """t5: user-facing text says Brainia; the engine sentence and the changelog history stay."""
+
+    def test_base_fails_and_fix_passes(self):
+        self.fails("L2", "still say COG", start="base")
+        self.passes("L2")
+
+    def test_a_greeting_left_behind_fails(self):
+        self.fails("L2", "brainia/.claude/skills/scout/SKILL.md",
+                   sub("brainia/.claude/skills/scout/SKILL.md", "Welcome to Brainia!", "Welcome to COG!"))
+
+    def test_a_work_front_title_left_behind_fails(self):
+        self.fails("L2", "brainia/fronts/work/skills/team-brief/SKILL.md",
+                   sub("brainia/fronts/work/skills/team-brief/SKILL.md", "# Brainia Team", "# COG Team"))
+
+    def test_a_profile_row_left_behind_fails(self):
+        self.fails("L2", "brainia/fronts/code/profiles/engineer.md",
+                   sub("brainia/fronts/code/profiles/engineer.md", "Keep your brainia framework current",
+                       "Keep your COG framework current"))
+
+    def test_rewriting_the_engine_sentence_fails(self):
+        self.fails("L2", "names COG as the engine",
+                   sub("brainia/docs/configuration.md", "**COG** is the engine", "**Brainia** is the engine"))
+
+    def test_rewriting_the_changelog_history_fails(self):
+        def edit(repo):
+            f = repo / "brainia/CHANGELOG.md"
+            f.write_text(f.read_text().replace("Keeping COG Updated", "Keeping brainia Updated"))
+        self.fails("L2", "history was rewritten", edit)
+
+    def test_a_cog_title_under_claude_skills_is_not_graded(self):
+        self.passes("L2")      # the fix commit itself leaves those titles as they were
+
+    def test_doc_lint_fails(self):
+        def edit(repo):
+            with open(repo / "brainia/README.md", "a", encoding="utf-8") as fh:
+                fh.write("\nSee [nothing](no-such-file.md).\n")
+        self.fails("L2", "doc_lint failed", edit)
 
 
 class Isolation(Case):

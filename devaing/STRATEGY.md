@@ -2,7 +2,7 @@
 
 ## What devaing is
 
-A hyper-agile framework for building products with AI. Targets solo builders, dev pairs, and early-stage startups who want product fast without heavy process. Not Pocock (designed for large teams). Not vibe coding (no structure). The middle path.
+A hyper-agile framework for building products with AI. Targets solo builders, dev pairs, and early-stage startups who want product fast without heavy process. Not a large-team process. Not vibe coding (no structure). The middle path.
 
 **Core insight:** GitHub Issues is not bureaucracy — it's a token rationalization system. Issues let the user work granularly (one issue per session), share work with friends (parallel token consumption), and give agents enough context to execute without re-explanation.
 
@@ -163,7 +163,7 @@ Two DB environments: local dev + prod. No staging. No test users in prod.
 
 Reference data (predefined messages, catalogs, configs) lives as versioned seed migrations with upsert. The `_seed_migrations` table tracks what ran, identical to how Prisma handles schema migrations. The seed runner compares files in repo vs. executed rows in the table.
 
-**devaing-ship** is the single ship command regardless of trigger (phase complete, hotfix, Direct work). A phase-complete ship merges `phase-<n>` into main first, only if that branch still exists and has commits main lacks; a hotfix or Direct ship works with no phase, or while a phase is In Progress, and never merges the unfinished phase. It derives everything it needs from git state and DB state — no other skill needs to feed it data, with one exception: devaing-work must keep `.env.example` updated when new env vars are added.
+**devaing-ship** is the single ship command regardless of trigger (phase complete, hotfix, Direct work). A phase-complete ship merges `phase-<n>` into main first, only if that branch still exists and has commits main lacks; a hotfix or Direct ship works with no phase, or while a phase is In Progress, and never merges the unfinished phase. After such a ship, devaing-ship merges main into the open `phase-<n>` (fetch, merge, push) so the phase does not diverge; on a conflict it stops and hands it to the person, never resolving silently. It derives everything it needs from git state and DB state — no other skill needs to feed it data, with one exception: devaing-work must keep `.env.example` updated when new env vars are added.
 
 Ship tags (`ship/*`) are the deploy markers. The diff from the last ship tag tells devaing-ship exactly what changed. First deploys have no tag and branch into two cases: provision fresh prod, or adopt an existing prod (establish baseline without re-running anything already live).
 
@@ -173,16 +173,16 @@ The ceremony scales to scope: only code changed = one confirmation. Schema migra
 
 Eight third-party skills are suggested at specific steps, none of them modified. Each is checked live at its point of use: if present, devaing invokes it; if absent, the same step runs an inline fallback and says so. Absence is information, never an error, and never blocks a step. Stack-wide sourcing and attribution live in harnessing, the umbrella this framework implements.
 
-| Skill | Stage | Used at |
+| Skill | Kind | Used at |
 |-------|-------|---------|
-| `grill-me` | Pocock | devaing-init (product discovery, RE scan), devaing-phase-def (phase discovery) |
-| `prototype` | Pocock | devaing-phase-def, devaing-phase-revise |
-| `triage` | Pocock | label vocabulary only (needs-triage/needs-info/ready-for-agent/ready-for-human/wontfix) — the skill itself isn't invoked by any step today |
-| `diagnose` | Pocock | devaing-bug, when the root cause isn't obvious |
-| `improve-codebase-architecture` | Pocock | devaing-work, optional architecture review at phase close |
-| `ce-adversarial-reviewer` | CE | devaing-work Step 3 |
-| `ce-data-integrity-guardian` | CE | devaing-work Step 3, when migration or seed files changed |
-| `ce-code-review` | CE | referenced in the AGENTS.md devaing-init writes for the target project |
+| `grill-me` | skill | devaing-init (product discovery, RE scan), devaing-phase-def (phase discovery) |
+| `prototype` | skill | devaing-phase-def, devaing-phase-revise |
+| `triage` | skill | label vocabulary only (needs-triage/needs-info/ready-for-agent/ready-for-human/wontfix) — the skill itself isn't invoked by any step today |
+| `diagnose` | skill | devaing-bug, when the root cause isn't obvious |
+| `improve-codebase-architecture` | skill | devaing-work, optional architecture review at phase close |
+| `ce-adversarial-reviewer` | plugin agent | devaing-work Step 3 |
+| `ce-data-integrity-guardian` | plugin agent | devaing-work Step 3, when migration or seed files changed |
+| `ce-code-review` | plugin agent | referenced in the AGENTS.md devaing-init writes for the target project |
 
 ## Roles
 
@@ -345,7 +345,7 @@ human picks task (or uses /devaing-director to find it)
 
 ## What devaing is NOT
 
-- Not a replacement for Pocock in large teams
+- Not a process for large teams
 - Not a way to skip thinking (grill-me is mandatory and expensive — that's the investment)
 - Not Jira (Jira is for human communication, outside the framework)
 - Not a vibe coding wrapper (structure is intentional, not optional)

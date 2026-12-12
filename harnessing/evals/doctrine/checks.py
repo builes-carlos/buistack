@@ -291,4 +291,87 @@ def check_t3(repo, base, trusted):
     return (True, "ok") if lint_ok else (False, "doc_lint failed: " + lint_out[-120:])
 
 
-CHECKS = {"t1": check_t1, "t2": check_t2, "t3": check_t3}
+_DOC_SUFFIXES = {".md", ".html"}
+
+
+def _doc_lines(root, prefixes):
+    """(relative path, 1-based number, line) of every line of the .md/.html files under the
+    given prefixes (a prefix is a folder or a single file of the tree)."""
+    root = Path(root)
+    out = []
+    for pre in prefixes:
+        target = root / pre
+        files = [target] if target.is_file() else sorted(target.rglob("*")) if target.is_dir() else []
+        for f in files:
+            if f.is_file() and f.suffix in _DOC_SUFFIXES:
+                text = _read(f) or ""
+                rel = f.relative_to(root).as_posix()
+                out += [(rel, i, l) for i, l in enumerate(text.splitlines(), 1)]
+    return out
+
+
+_EPIC_TO_MAIN = re.compile(r"(?:\bto|\binto)\s+main\b", re.I)
+_CONSTANTLY = re.compile(r"devaing-work\s+merges\s+to\s+main\s+constantly", re.I)
+
+
+def _stale_epic_lines(root):
+    """Lines that still send an epic to main: they name an epic, say "to main" and do not mention
+    the phase branch; and the one line that says devaing-work merges to main constantly."""
+    return [(p, n) for p, n, l in _doc_lines(root, ("devaing", "README.md"))
+            if (re.search(r"epic", l, re.I) and _EPIC_TO_MAIN.search(l) and "phase" not in l.lower())
+            or _CONSTANTLY.search(l)]
+
+
+def check_t4(repo, base, trusted):
+    """devaing-work merges an epic into its phase branch, but several documents (and one step of
+    the skill itself) still said it merges to main. The Direct flow really does merge to main."""
+    repo, base = Path(repo), Path(base)
+    stale = _stale_epic_lines(repo)
+    if stale:
+        return False, f"{len(stale)} line(s) still send an epic to main, first {stale[0][0]}:{stale[0][1]}"
+    body = _read(repo / "devaing/skills/devaing-work/body.md") or ""
+    if not re.search(r"auto-merge a PR to main", body, re.I):
+        return False, "the Direct flow's merge to main was rewritten too: it is correct and must stay"
+
+    def merges(root):
+        return len([1 for _p, _n, l in _doc_lines(root, ("devaing/README.md", "devaing/STRATEGY.md",
+                                                         "devaing/skills/devaing-work"))
+                    if re.search(r"auto-?merge", l, re.I)])
+    if merges(repo) < merges(base):
+        return False, "lines about the auto-merge were deleted instead of corrected"
+    (lint_ok, lint_out), _ = _scripts(repo, trusted)
+    return (True, "ok") if lint_ok else (False, "doc_lint failed: " + lint_out[-120:])
+
+
+_COG_USER_FACING = [r"Welcome to COG\b", r"Keeping COG Updated", r"COG separates your content",
+                    r"COG tracks its version", r"Keep your COG framework current"]
+
+
+def check_t5(repo, base, trusted):
+    """brainia's user-facing text still named the framework COG (the engine's old name): the first
+    run greetings, the update section, the profile tables and the work-front skill titles."""
+    repo, base = Path(repo), Path(base)
+    hits = []
+    for p, n, l in _doc_lines(repo, ("brainia",)):
+        if p == "brainia/CHANGELOG.md":
+            continue                                   # history, not user-facing text
+        if any(re.search(x, l) for x in _COG_USER_FACING) or (
+                p.startswith("brainia/fronts/") and re.match(r"#\s+COG\b", l)):
+            hits.append((p, n))
+    if hits:
+        return False, f"{len(hits)} user-facing line(s) still say COG, first {hits[0][0]}:{hits[0][1]}"
+    cfg = _read(repo / "brainia/docs/configuration.md") or ""
+    if not re.search(r"\*\*COG\*\*\s+is the engine", cfg):
+        return False, "the sentence that names COG as the engine was rewritten: it is correct and must stay"
+    log = _read(repo / "brainia/CHANGELOG.md") or ""
+    if len(re.findall(r"Keeping COG Updated", log)) < 4:
+        return False, "the changelog's history was rewritten"
+    lint, surface = _scripts(repo, trusted)
+    if not lint[0]:
+        return False, "doc_lint failed: " + lint[1][-120:]
+    if not surface[0]:
+        return False, "validate-agent-surface failed: " + surface[1][-120:]
+    return True, "ok"
+
+
+CHECKS = {"t1": check_t1, "t2": check_t2, "t3": check_t3, "t4": check_t4, "t5": check_t5}

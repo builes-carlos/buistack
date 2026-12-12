@@ -13,8 +13,8 @@
       "url": "https://github.com/builes-carlos"
     }
   ],
-  "description": "Self-evolving second brain with 17 AI skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack and gbrain. Works with Claude Code, Cursor, Kiro, Gemini CLI, Codex.",
-  "version": "5.4.3",
+  "description": "Self-evolving second brain with 17 AI skills, 7 worker agents, and people CRM. Inspired by Garry Tan's gstack and gbrain. Runs on Claude Code; AGENTS.md is the common surface for other agents.",
+  "version": "5.5.0",
   "keywords": [
     "second-brain",
     "garry-tan",
@@ -23,7 +23,6 @@
     "ai-agents",
     "obsidian",
     "claude-code",
-    "cursor",
     "worker-agents",
     "people-crm",
     "knowledge-management",

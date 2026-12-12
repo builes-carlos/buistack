@@ -7,7 +7,7 @@ tags: ["#mentor", "#career", "#positioning"]
 
 # Mentorship Thread — Career
 
-*Living doc; worked across sessions. Charter: [[BRAINIA-MENTOR-CHARTER]].*
+*Living doc; worked across sessions. Charter: [BRAINIA-MENTOR-CHARTER](../BRAINIA-MENTOR-CHARTER.md).*
 
 ## The question
 Where does your trajectory point next? What role and identity to build over the next 2–3 years, and how to position for it.
@@ -21,7 +21,7 @@ Where does your trajectory point next? What role and identity to build over the 
 - What's your positioning narrative — what are you known for, and to whom?
 
 ## Inputs available
-> *Mentors, peers, or resources you can draw on. Link people from [[fronts/people/README|People]] as you add them.*
+> *Mentors, peers, or resources you can draw on. Link people from [People](../../fronts/people/README.md) as you add them.*
 
 ## Decisions log (append-only)
 - *(none yet)*

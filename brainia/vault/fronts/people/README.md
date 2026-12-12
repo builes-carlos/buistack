@@ -35,7 +35,7 @@ Reverse-chronological dated entries. Never deleted, only appended.
 
 Each entry includes:
 - What happened or was observed
-- Source citation: `[Source: [[path/to/source-note]] | YYYY-MM-DD | confidence: high|medium|low]`
+- Source citation: `[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
 ## Tiered Enrichment
 
@@ -68,7 +68,7 @@ It follows the same rules: append-only, evidence-based, no judgments.
 Every factual claim must include a source:
 
 ```
-[Source: [[projects/true-platform/meeting-2026-04-01-standup]] | 2026-04-01 | confidence: high]
+[Source: [standup](../../projects/example-project/meeting-2026-04-01-standup.md) | 2026-04-01 | confidence: high]
 ```
 
 Confidence levels:

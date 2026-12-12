@@ -28,7 +28,7 @@ You are a people profile updater. You receive a list of new observations about t
 
 ## Citation format
 Every observation must include a source citation:
-`[Source: [[path/to/source-note]] | YYYY-MM-DD | confidence: high|medium|low]`
+`[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
 ## Output
 Report back: which profiles were created/updated, with a count of new observations added.

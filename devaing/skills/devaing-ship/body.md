@@ -34,7 +34,7 @@ Set `<ship-mode>`:
   Ask:
   ```
   Phase "<name>" is still In Progress (<N> issues open), so its branch will not be merged.
-  Ship what is already on main only (a hotfix or Direct work), without the unfinished phase? (y/n)
+  Ship what is already on main only (a hotfix or Direct work), without the unfinished phase? Afterwards main is merged into phase-<n> to keep it current. (y/n)
   ```
   If n: stop. Tell the person to finish with `/devaing-work` or cut scope with `/devaing-phase-revise`. Do not proceed to Step 1.
   If y: `<ship-mode>` = `main-only`. Skip Step 0c.
@@ -427,6 +427,24 @@ If `<ship-mode>` = `phase` (a phase-complete deploy):
    git push
    ```
 
+## Step 8 — Keep the open phase branch current (main-only ship, phase In Progress)
+
+Only when `<ship-mode>` = `main-only` AND Step 0b found the current phase `In Progress`. The ship put commits on main that `phase-<phase-num>` lacks; merge main into it now so the phase does not diverge. Skip this step in every other case.
+
+```bash
+git fetch origin
+if git ls-remote --exit-code --heads origin phase-<phase-num> >/dev/null 2>&1; then
+  git checkout phase-<phase-num> && git pull origin phase-<phase-num>
+  git merge origin/main --no-ff -m "chore: merge main into phase-<phase-num> after ship"
+  git push origin phase-<phase-num>
+  git checkout main
+else
+  echo "phase-<phase-num> has no remote branch: nothing to update."
+fi
+```
+
+If the merge reports conflicts: stop. Run `git merge --abort`, list the conflicting files, and hand them to the person to resolve on `phase-<phase-num>`. Never resolve a conflict yourself or pick a side silently. The deploy and the tag are already done and stand; say so in the report.
+
 ## Closing
 
 ```
@@ -442,4 +460,5 @@ What was shipped:
 
 Tag: <tag-name>
 Prod: <prod-url>
+<if Step 8 ran:> Main merged into phase-<phase-num> (or: stopped on conflicts, see above)
 ```

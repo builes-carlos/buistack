@@ -18,7 +18,7 @@ A **front** is a **life domain**, the highest level at which the user organizes 
 
 ## Vault Structure
 
-This repo is the `Brain/` of an `AI-Coached-Life` container — the cognition engine for a person's whole life. `Brain/` is the only required folder besides the container root. The engine brand lives inside `Brain/` (COG today, gbrain later); the container itself is engine-agnostic.
+This repo is the `Brain/` of an `AI-Coached-Life` container, the engine for a person's whole life. `Brain/` is the only required folder besides the container root.
 
 > **`Brain/` is a role, not a required name.** The README clones it as `Brain/` for clarity, but the folder name belongs to the user: `brainia-alex/`, `mi-cerebro/`, anything. **Never identify the brain by its name.** Identify it by its contents: the sibling that holds `vault/me/MY-PROFILE.md`. A name check silently turns the brain into an eleventh front and misresolves the container for anyone who did not use the default name.
 
@@ -108,7 +108,7 @@ The command tries `python3` and falls back to `python`, so it works where only o
 
 **A brain session cannot write outside `vault/` at all**, and that includes the agent's own auto-memory and scratchpad folders: with the hook on, those writes are denied too. Keep notes in the vault, or run that work from a session opened elsewhere. That includes team mode: its workers write their results to the session scratchpad, so in a brain session with the hook on a skill runs solo.
 
-**Bash, Codex and Gemini are instruction only.** A hook on Edit and Write cannot see a shell redirect (`echo > ../Code/x` passes), and Codex and Gemini do not run Claude Code hooks. For them the boundary is this paragraph and nothing else, a known gap.
+**Bash and other agents are instruction only.** A hook on Edit and Write cannot see a shell redirect (`echo > ../Code/x` passes), and Codex and other agents do not run Claude Code hooks. For them the boundary is this paragraph and nothing else, a known gap.
 
 ---
 
@@ -126,7 +126,7 @@ Brainia tracks the people you work with using progressive, evidence-based profil
 - **Tier 1 (Full):** 8+ mentions or direct meeting → complete profile
 
 **Citation format:** Every observation must include:
-`[Source: [[path/to/source-note]] | YYYY-MM-DD | confidence: high|medium|low]`
+`[Source: [note](path/to/source-note.md) | YYYY-MM-DD | confidence: high|medium|low]`
 
 Create profiles manually using the template at `06-templates/people-profile-template.md` or run the `brief-people-updater` agent for batch updates.
 
