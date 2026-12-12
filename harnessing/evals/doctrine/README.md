@@ -237,7 +237,7 @@ text of the run (prompts, replies) is never stored.
     python3 harnessing/evals/doctrine/run.py --mode lead --dry-run --max-total-usd 10
     python3 harnessing/evals/doctrine/run.py --mode lead --max-total-usd 10   # REAL, billed
 
-`--max-total-usd N` is a hard total: before each run the harness adds the cost reported so far
+`--max-total-usd N` is a hard total per results file (a new `--results` or `--work-dir` starts from zero): before each run the harness adds the cost reported so far
 (earlier rows of an existing results file count too, and a row with no reported cost counts at the
 per-run cap) to the next run's reserve, the larger of its high estimate and `--max-budget-usd`, and
 launches nothing if that exceeds N (exit code 4, table printed). It stops before a run whose cap

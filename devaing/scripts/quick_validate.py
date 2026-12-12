@@ -63,6 +63,8 @@ def _plain_value(raw, tagged=False):
         raise FrontmatterError(f"unquoted value contains ' #', which YAML reads as a comment (quote it): {raw[:50]}")
     if raw[:1] in "@`%|>!&*" and not tagged:
         raise FrontmatterError(f"unquoted value starts with a reserved character: {raw[:50]}")
+    if raw[:2] in ("- ", "? ") or raw in ("-", "?"):
+        raise FrontmatterError(f"unquoted value starts with a block indicator (quote it): {raw[:50]}")
     low = raw.lower()
     if low in NULLS:
         return None
@@ -159,6 +161,8 @@ def _parse_mapping(block):
         tagged = False
         while raw[:1] in ("&", "!") and raw:  # an anchor or tag before the value
             parts = raw.split(None, 1)
+            if parts[0] == "&":
+                raise FrontmatterError(f"anchor without a name: {raw[:50]}")
             raw, tagged = (parts[1] if len(parts) > 1 else ""), True
         if raw.startswith(("'", '"')):
             value, used = _quoted(raw, rest)

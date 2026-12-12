@@ -22,6 +22,7 @@ import atexit
 import ctypes
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -662,6 +663,8 @@ def main():
     ap.add_argument("--verify-checkers", action="store_true")
     ap.add_argument("--summarize", default="")
     args = ap.parse_args()
+    if not (math.isfinite(args.max_budget_usd) and args.max_budget_usd > 0):
+        ap.error("--max-budget-usd must be a finite number greater than 0")
 
     if args.summarize:
         print(table(load_results(args.summarize)))

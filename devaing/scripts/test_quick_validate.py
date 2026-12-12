@@ -93,6 +93,9 @@ class Rejects(unittest.TestCase):
         "duplicate key": "name: my-skill\nname: other\ndescription: x",
         "unbalanced flow list": "name: my-skill\ndescription: x\nallowed-tools: [Bash",
         "stray indented line": "name: my-skill\ndescription: x\n   junk",
+        "plain value that is a block list item": "name: my-skill\ndescription: - x",
+        "plain value that is a complex key": "name: my-skill\ndescription: ? x",
+        "plain value that is an anchor": "name: my-skill\ndescription: & x",
     }
 
     def test_rejected(self):

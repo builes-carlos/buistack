@@ -524,6 +524,16 @@ class E6LeadMode(Harness):
         self.assertFalse(self.results.exists() and self.results.read_text())
 
 
+class E8PerRunCapIsValidated(unittest.TestCase):
+    def test_bad_per_run_cap_is_refused(self):
+        for bad in ("0", "-1", "nan", "inf"):
+            with self.subTest(bad):
+                r = subprocess.run([sys.executable, str(RUN), "--dry-run", "--max-budget-usd", bad],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("--max-budget-usd must be a finite number", r.stderr)
+
+
 class E7PureHelpers(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, str(HERE))
