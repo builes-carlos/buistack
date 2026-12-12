@@ -182,6 +182,7 @@ location below.
 - No brainia, or the older layout: write to `reviews/` inside the harnessing instance,
   the `harnessing-<user>` folder that harnessing-init created (the path is in the
   harnessing block of the instruction files; see `harnessing/structure/README.md`).
-  Create `reviews/` if it is missing.
+  Create `reviews/` if it is missing. With no harnessing instance either (only the
+  plugin is installed), write it to `reviews/` in the current working folder and say so.
 
 Never fail or ask for brainia because it is absent. The verdict always has a home.

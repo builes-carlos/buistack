@@ -142,8 +142,8 @@ from it: the 30/50/70% context thresholds, which come from GSD above.
 https://github.com/huytieu/COG-second-brain. Inspiration, not source. brainia began as
 a fork of it, and the history up to its 3.5.0 release stays in `brainia/CHANGELOG.md`.
 Nothing from COG is installed or required. The copyright notice stays in
-`brainia/LICENSE` (D33), because some COG-era files are still there while others have
-been rewritten or retired, with the credit in `brainia/README.md` and the changelog
+`brainia/LICENSE` (D33), although the COG-era text has been rewritten or retired
+(D33 keeps the notice anyway), with the credit in `brainia/README.md` and the changelog
 history.
 
 **Kept as ideas:** a personal knowledge base that is a plain markdown folder, driven by
@@ -151,10 +151,10 @@ skills that capture and process everyday material (notes, links, meetings, a wee
 review, consolidation). The same instructions usable from several assistants through one
 `AGENTS.md`. A safe update path that replaces framework files and leaves personal
 content alone. Reading the knowledge base before answering, and citing sources in
-durable notes. An optional mentor voice. The skills and most of the docs were rewritten from scratch;
+durable notes. The skills and most of the docs were rewritten from scratch;
 the files that still carried COG text after that (the role packs, the contributing
-guide, the profile template and some hook and ignore-file comments) are being
-rewritten or retired (D35). Literal overlap with the earlier text was checked by
+guide, the profile template and some hook and ignore-file comments) were
+rewritten or retired in brainia 6.1.0 (D35). Literal overlap with the earlier text was checked by
 a session script (D32), not by a gate step.
 
 **Dropped:** the job-title axis, replaced by life fronts found from the filesystem. The
@@ -179,10 +179,6 @@ sources with confidence levels, reading the knowledge base first) are listed the
 COG's own additions, so they are credited to COG above and not to gbrain.
 
 **Dropped:** treating gbrain as an engine.
-
-**Open:** a variant of the mentor built on a gbrain-based engine is planned and not
-built (`brainia/TO-DO.md`). If it happens it is still inspiration only, and the design
-stays engine-agnostic.
 
 ## devaing/scripts (D28)
 
