@@ -12,7 +12,7 @@ The discipline of working with agents, independent of what is built with them. I
 - `structure/README.md`: the layer contract for `.md` files. `structure/templates/`: templates per layer (`root-personal.md`, `workspace.md`, `front.md`, and `project/` with `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `CONTEXT.md`, `docs-features.md`; `project-nocode/` with `AGENTS.md` and `CONTEXT.md` for work that is not code; `task-skill.md` for a recurring-task skill). New instruction files are written from these.
 - `agents/`: the five crew roles (`faber`, `gaudi`, `janus`, `marcopolo`, `testarossa`) as agent definitions.
 - `hooks/`: `inject_doctrine.py` (SessionStart) and `guard_agent_dispatch.py` (PreToolUse on the Agent tool).
-- `skills/`: `harnessing-init`, `harnessing-audit`, `office-hours` (evaluates a business idea, or diagnoses one already running; never builds).
+- `skills/`: `harnessing-init`, `harnessing-audit`, `office-hours` (evaluates a business idea, or diagnoses one already running; never builds; writes only its verdict).
 - `profile/_template.md`: lets an instance declare itself.
 - `install-contract.md`: what any module's install step must guarantee (idempotent, a `--check` that writes nothing, no network, non-interactive, per-item reporting).
 - `scripts/context_weight.py`: measures the context a project pays before its first tool call.

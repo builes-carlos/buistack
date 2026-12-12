@@ -1,233 +1,73 @@
-# Contributing to Brainia
+# Contributing to brainia
 
-Thank you for your interest in contributing to Brainia! This document provides guidelines for contributing to the project.
+Brainia is the operating system of one person's life: capture, consolidate and recall, with
+fronts for life domains and projects for units of work. A change belongs here when it serves
+that. Execution machinery for any domain belongs to an external tool a front points at (code is
+devaing's), not to brainia.
 
-## How to Contribute
+## What exists
 
-### Reporting Issues
+- Skills in `.claude/skills/<name>/SKILL.md`: onboarding, braindump, weekly-checkin,
+  knowledge-consolidation, url-dump, scout, meeting-transcript, front-sync, update-brainia.
+- One agent, `people-updater`, in `.claude/agents/`.
+- Front packs in `fronts/<id>.md`, from `fronts/_template.md`. A front may own staged skills in
+  `fronts/<id>/skills/` and local profiles in `fronts/<id>/profiles/`
+  (`fronts/_profile-template.md`); none ships today.
+- Always-loaded rules in `AGENTS.md` and `CLAUDE.md`; on-demand reading in `docs/`.
+- Scripts in `scripts/` (`front.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
+  `check_version_bump.py`), the installer `install.py`, the updater `brainia-update.sh`, and the
+  hooks in `hooks/` (the vault-write guard) and `global-hooks/` (see its README).
+- Tests in `hooks/test_*.py`.
 
-If you find a bug or have a suggestion:
+## Rules for a skill or agent
 
-1. Check if the issue already exists in [GitHub Issues](https://github.com/builes-carlos/buistack/issues)
-2. If not, create a new issue with:
-   - Clear, descriptive title
-   - Detailed description of the problem or suggestion
-   - Steps to reproduce (for bugs)
-   - Expected vs actual behavior
-   - Your environment (OS, Obsidian version, AI agent used: Claude Code/Other)
+- Frontmatter has `name` and `description`; keep the description to one sentence. The gate caps
+  all announced skill and agent descriptions together, so a long one costs every session.
+- Obey the rules in `AGENTS.md`: the routing rule, source citations, entities, privacy and the
+  write boundary. A skill states what it produces and where, not a prescribed route where the
+  order does not matter.
+- A new command appears in `docs/commands.md` and in the plugin manifest; the validator checks
+  that they agree.
+- Keep `AGENTS.md` and `CLAUDE.md` within the gate's word cap; detail goes in `docs/`.
 
-### Suggesting Enhancements
+## Writing rules
 
-We welcome ideas for new features or improvements:
+English, plain and direct. Say what and why. No capitalised emphasis words, no marketing tone,
+no emoji, no em dashes. Vault links are plain markdown links. Dates come from the system clock.
+A client's or patient's real name never enters the vault or an example.
 
-1. Create an issue with the "enhancement" label
-2. Describe the feature and why it would be useful
-3. Provide examples or mockups if applicable
-4. Be open to discussion and feedback
+## Before you open a change
 
-### Pull Requests
+Run these from the repository root with an empty home, so nothing touches a real `~/.claude`:
 
-#### Before You Start
+    HOME=$(mktemp -d) python3 devaing/scripts/gate/doc_lint.py
+    cd brainia
+    bash scripts/validate-agent-surface.sh
+    HOME=$(mktemp -d) python3 -m unittest discover -s hooks
+    python3 scripts/check_framework_files.py
+    python3 scripts/check_version_bump.py <base-commit>
 
-1. Fork the repository
-2. Create a new branch for your feature/fix
-3. Ensure your changes align with Brainia's philosophy:
-   - Simplicity over complexity
-   - Plain text over proprietary formats
-   - Self-evolving intelligence
-   - Verification-first approach
-4. **If your PR changes the framework** (skills, docs, scripts):
-   - Bump the version in `BRAINIA-VERSION` (e.g., `3.2.0` → `3.3.0`)
-   - Add a changelog entry in `CHANGELOG.md`
-   - If adding a new file, add it to the `FRAMEWORK_FILES` array in `brainia-update.sh`
-   - Update `marketplace-entry.json` and `.claude-plugin/plugin.json` version fields
-   - Keep the support table truthful in `README.md`, `SETUP.md`, `AGENTS.md`, and `docs/AGENT-SUPPORT.md`
-   - Run `bash scripts/validate-agent-surface.sh` before opening the PR
+The gate runs the same checks, plus the manifest parse, the context footprint caps and the
+no-compiled-files and no-byte-order-mark checks.
 
-#### Making Changes
+- `validate-agent-surface.sh` checks the manifests, shipped skills, docs and front packs against
+  each other, including that every declared profile has its file and no profile file is orphaned.
+- `check_framework_files.py` fails when `FRAMEWORK_FILES` in `brainia-update.sh` and the tracked
+  files disagree. A new file goes in `FRAMEWORK_FILES` or is classified as not delivered; a
+  removed one moves to `RETIRED_FILES`.
+- A behavior change comes with a test in `hooks/`.
 
-1. **Agents**: New agents should be added to `.claude/agents/` with this format:
-   - YAML frontmatter with `name`, `description`, and `model` (the working model, in harnessing's tier terms; the YAML carries the concrete model name the runtime needs. Reasoning stays with the lead)
-   - Clear capability list and output rule
-   - Add the file to `FRAMEWORK_FILES` in `brainia-update.sh`
-2. **Skills**: New skills are added to:
-   - `.claude/skills/[name]/SKILL.md` - Claude Code format (required; include `front` and `integrations` in frontmatter)
-   - `docs/commands.md` - Common documentation (required)
-   - `.claude-plugin/plugin.json` - Packaged skill manifest (required)
-   - Domain-specific skills do not go in the core at all. They belong to a front, staged under `fronts/<id>/skills/`, and declared in that front's `skills` field in `fronts/<id>.md`.
-3. **Fronts**: A new front is the main extension path, and it is deliberately cheap:
-   - Copy `fronts/_template.md` to `fronts/<id>.md` and fill the frontmatter. `front_id` must match the filename.
-   - A front pack is **optional**. The filesystem decides which fronts exist; a pack exists only to declare something (owned skills, an external methodology, `reads_back` artifacts, a non-obvious `writes_to`).
-   - If the front owns skills, stage them under `fronts/<id>/skills/<name>/SKILL.md` and list them in `skills`. Never also place them in `.claude/skills/`; activation copies them there.
-   - If the front delegates, set `methodology` and document the tool in the pack body: where it lives, how to install it, how to detect it, and which artifacts `reads_back` should list (`front-sync` reports on them read-only; nothing is copied into the vault). `fronts/code.md` is the worked example.
-   - Front-local profiles go in `fronts/<id>/profiles/` from `fronts/_profile-template.md`. They order recommendations inside that front and are never a gate.
-   - Declaration and disk must agree in both directions; the validator fails on an undeclared directory as well as on a declared file that is missing.
-   - **Two rules a contribution must never break:** the core never asks what the user does for a living, and the core contains no domain tooling.
-4. **Templates**: Follow existing YAML frontmatter conventions
-5. **Documentation**: Update README.md if adding major features
-6. **Examples**: Provide examples of your feature in action
+## Version bump
 
-#### Code Style
+Any change to a file a new instance receives needs a higher `BRAINIA-VERSION`, because instances
+tell releases apart by it. Bump `BRAINIA-VERSION`, `.claude-plugin/plugin.json` and
+`marketplace-entry.json` together and add a `CHANGELOG.md` entry. Retiring or removing a command,
+skill or agent is a breaking change, so a major bump; added or retired behavior that keeps
+commands is a minor bump; a fix is a patch. Old changelog entries are history and are not edited.
 
-- **Markdown**: Use consistent formatting
-- **YAML**: Follow existing metadata structure
-- **Comments**: Explain complex logic or non-obvious decisions
-- **Naming**: Use clear, descriptive names
+## Ideas from other projects
 
-#### Testing
-
-Before submitting:
-
-1. Test your command/feature in actual Brainia setup
-2. Ensure it works with existing commands
-3. Verify it doesn't break existing functionality
-4. Check that documentation is accurate
-5. Run `bash scripts/validate-agent-surface.sh` for packaging/manifest consistency
-
-#### Submitting
-
-1. Commit your changes with clear, descriptive messages
-2. Push to your fork
-3. Create a Pull Request with:
-   - Clear description of changes
-   - Reference to related issues
-   - Examples or screenshots if applicable
-   - Testing you've done
-
-## Types of Contributions We're Looking For
-
-### High Priority
-
-- **New Skills**: Useful skills for common workflows (add in all agent formats)
-- **Agent Format Support**: Improve support for additional AI agents
-- **Documentation**: Tutorials, examples, use cases
-- **Bug Fixes**: Fixes for reported issues
-
-### Medium Priority
-
-- **Specialized Skills**: New skills for specific domains
-- **Integration Scripts**: Scripts for connecting Brainia with other tools
-- **Workflow Examples**: Real-world workflow demonstrations
-- **Performance Improvements**: Optimizations for large vaults
-
-### Welcome But Lower Priority
-
-- **UI/Visual**: Visual improvements (Brainia is text-first)
-- **Platform-Specific**: Features for specific platforms (keep it universal)
-- **Advanced Features**: Complex features that increase learning curve
-
-## Development Setup
-
-1. Fork and clone the repository
-2. Create a test vault
-3. Copy Brainia files to your test vault
-4. Make changes and test
-5. Submit PR when ready
-
-## Coding Conventions
-
-### Claude Code Skills (`.claude/skills/[name]/SKILL.md`)
-
-```markdown
----
-name: skill-name
-description: What this skill does
-front: all
-integrations: [github, slack]
----
-
-# Skill Name
-
-## When to Invoke
-[Trigger patterns]
-
-## Process Flow
-[Step-by-step process]
-
-## Output Structure
-[Expected output format]
-```
-
-### Agents (`.claude/agents/[name].md`)
-
-```markdown
----
-name: agent-name
-description: What this agent does
-model: sonnet
----
-
-You are a [role]. Your job is [single responsibility].
-
-## Capabilities
-- **Source**: What it can access
-
-## Output Rule
-- Always write results to `{task-slug}.md` in the session scratchpad
-- Return ONLY a short status + file path
-
-## Rules
-- Never fabricate data
-- [domain-specific rules]
-```
-
-### Universal Documentation (`docs/commands.md`)
-
-Add new skills to the command table with:
-- Command name and when to use it (triggers)
-- Output location
-- Path of the procedure (`SKILL.md`)
-
-`AGENTS.md` and `CLAUDE.md` are always loaded and share a 770-word cap, so a skill adds one line to `docs/commands.md`, never prose to `AGENTS.md`.
-
-### Template Files
-
-```yaml
----
-type: "template-type"
-domain: "domain"
-date: "{{date:YYYY-MM-DD}}"
-# Standard metadata fields
----
-
-# {{title}}
-
-[Template structure]
-```
-
-## Community Guidelines
-
-### Be Respectful
-
-- Treat all contributors with respect
-- Provide constructive feedback
-- Be open to different perspectives
-- Help newcomers get started
-
-### Be Clear
-
-- Write clear commit messages
-- Explain your reasoning
-- Provide context in PRs
-- Ask questions when unclear
-
-### Be Patient
-
-- Maintainers are volunteers
-- Reviews may take time
-- Be responsive to feedback
-- Iterate based on suggestions
-
-## Questions?
-
-- **General Questions**: Brainia has no discussions forum; open an issue
-- **Bug Reports**: [Brainia Issues](https://github.com/builes-carlos/buistack/issues)
-- **Feature Requests**: [Brainia Issues](https://github.com/builes-carlos/buistack/issues) with "enhancement" label
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
----
-
-Thank you for contributing to Brainia! Your help makes this project better for everyone.
+Other projects may be cited as inspiration, never as a source. Do not copy their text, skills or
+code. State the behavior you want in your own terms, then write it from that statement without
+opening the original while you write. Where derived text remains, its copyright and license
+notice stays in `LICENSE`.

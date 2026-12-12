@@ -34,22 +34,25 @@ Chaining roles instead of convening them. Prototyping before committing to a UI.
 the checkpoint, reworked into mid-flight recovery, because a session dies in the
 middle of a slice and the work should not have to start over.
 
-Also `office-hours`, where the idea that mattered was a short set of forcing
-questions routed by stage. Inspiration, not source: the skill in
+Also `office-hours`, where the idea that mattered, as described in the earlier
+in-repo skill and not checked against gstack (no gstack text is held here), was a short
+set of forcing questions routed by stage. Inspiration, not source: the skill in
 `harnessing/skills/office-hours/` was rewritten from a written description of its
 behavior by someone who did not open the earlier text, and nothing of gstack is
 installed or required. Kept as ideas: evidence of demand over expressed interest, the
 existing workaround as the real competitor, narrow before wide, observing use rather
 than asking about it, and a closing assignment in the real world. What came out of it
 is this stack's own: a verdict written to disk where the layout says, no building at
-any stage, and a diagnostic mode for a business that already has paying customers.
+any stage, no questions or notes about third parties' sensitive data, and a diagnostic
+mode for a business that already has paying customers.
 
 **Dropped:** `/autoplan`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review`.
 All four are review by a panel of role personas, which this doctrine rejects by name:
 a panel produces agreement, not scrutiny, and pays for one context per reviewer. Also
 dropped: taste learning, multi-model validation, and safety gates. From the
-`office-hours` idea, dropped: the founder-accelerator persona and tone, telemetry,
-mockups, cross-model calls and the gbrain hooks.
+`office-hours` skill, as the earlier in-repo file was described to the rewriter (not
+checked against gstack), dropped: the founder-accelerator persona and tone, and the
+extra infrastructure around it.
 
 ## GSD
 
@@ -139,43 +142,45 @@ from it: the 30/50/70% context thresholds, which come from GSD above.
 https://github.com/huytieu/COG-second-brain. Inspiration, not source. brainia began as
 a fork of it, and the history up to its 3.5.0 release stays in `brainia/CHANGELOG.md`.
 Nothing from COG is installed or required. The copyright notice stays in
-`brainia/LICENSE` even though the skills and docs have since been rewritten (D33), with
-the credit in `brainia/README.md` and the changelog history.
+`brainia/LICENSE` (D33), because some COG-era files are still there while others have
+been rewritten or retired, with the credit in `brainia/README.md` and the changelog
+history.
 
 **Kept as ideas:** a personal knowledge base that is a plain markdown folder, driven by
 skills that capture and process everyday material (notes, links, meetings, a weekly
 review, consolidation). The same instructions usable from several assistants through one
 `AGENTS.md`. A safe update path that replaces framework files and leaves personal
 content alone. Reading the knowledge base before answering, and citing sources in
-durable notes. An optional mentor voice. All of it was rewritten from scratch, with the
-rewrite checked for literal overlap with the earlier text.
+durable notes. An optional mentor voice. The skills and most of the docs were rewritten from scratch;
+the files that still carried COG text after that (the role packs, the contributing
+guide, the profile template and some hook and ignore-file comments) are being
+rewritten or retired (D35). Literal overlap with the earlier text was checked by
+a session script (D32), not by a gate step.
 
-**Dropped:** the job-title axis and its role packs, replaced by life fronts found from
-the filesystem. The product-management toolchain (PRDs, user stories, release notes,
+**Dropped:** the job-title axis, replaced by life fronts found from the filesystem. The
+six role packs are retired (D35). The product-management toolchain (PRDs, user stories, release notes,
 Confluence publishing), which duplicates devaing and was tied to outside services.
 `daily-brief`, `comprehensive-analysis` and `auto-research`. The six worker agents,
 since brainia works inline and uses `MarcoPolo` for wide sweeps. The Gemini, Kiro and
-Cursor adaptations. Obsidian as the engine (it is now an optional viewer). COG's brand
+Cursor adaptations (`re-engineering.md`, D22). Obsidian as the engine (it is now an optional viewer). COG's brand
 strings, upstream links and `[CUSTOMIZE]` markers.
 
 ## gbrain (garrytan)
 
 https://github.com/garrytan/gbrain. Inspiration, not source. This repo holds no copy of
-it and records no license for it, so what is written here comes only from how COG
-described it, and none of it has been checked against gbrain itself. No code or text
-from it is used, and nothing is installed or required.
+it and records no license for it. All it says of it is what `brainia/CHANGELOG.md`
+says: COG 3.5.0 credits "knowledge patterns" to gbrain. Nothing here has been checked
+against gbrain itself, no code or text from it is used, and nothing is installed or
+required.
 
-**Kept as ideas:** a people record in two layers, a current summary plus an
-append-only timeline, built up from meetings and messages, with each factual statement
-carrying a source and a confidence level. Reading the knowledge base before answering
-about people, projects or strategy, and citing sources in durable notes. brainia's
-people profile, its template and the short "brain-first" rule in its `AGENTS.md` were
-written from scratch from these ideas.
+**Kept as ideas:** only what that credit supports, knowledge patterns for a personal
+knowledge base. The specific features COG 3.5.0 added (a two-layer people record,
+sources with confidence levels, reading the knowledge base first) are listed there as
+COG's own additions, so they are credited to COG above and not to gbrain.
 
-**Dropped:** the worker agent fleet and the model-routing and output protocols that came
-with it, and anything that treats gbrain as an engine.
+**Dropped:** treating gbrain as an engine.
 
-**Open:** a variant of the mentor built on a gbrain-style engine is planned and not
+**Open:** a variant of the mentor built on a gbrain-based engine is planned and not
 built (`brainia/TO-DO.md`). If it happens it is still inspiration only, and the design
 stays engine-agnostic.
 

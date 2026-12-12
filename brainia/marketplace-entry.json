@@ -13,7 +13,7 @@
     }
   ],
   "description": "Self-evolving second brain with 9 core AI agent skills, a people-updater agent, and people CRM. Runs on Claude Code; AGENTS.md is the common surface for other agents.",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "keywords": [
     "second-brain",
     "ai-agents",

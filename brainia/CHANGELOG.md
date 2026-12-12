@@ -3,6 +3,16 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.1.0] - 2026-12-12
+
+### Role packs retired
+
+- **Retired (D35)**: the six role packs `fronts/code/profiles/{engineer,engineering-lead}.md` and `fronts/work/profiles/{product-manager,designer,marketer,founder}.md`. They were the job-title axis that fronts replaced, and the work ones belonged to the product chain retired in 6.0.0. `fronts/code.md` and `fronts/work.md` now declare `profiles: []`.
+- The `profiles` field stays as a front-local mechanism: a front may declare a sub-profile whose file is `fronts/<id>/profiles/<name>.md`, and the validator and `scripts/front.py` accept it. No shipped front uses it.
+- **Rewritten from behavior (D32, D35)**: `fronts/_profile-template.md`, `CONTRIBUTING.md`, `global-hooks/README.md` and the comments of `.gitignore` (the ignore patterns are unchanged).
+- `TO-DO.md` no longer lists a planned alternative mentor engine.
+- **Update**: `brainia-update.sh` lists the six role-pack files in `RETIRED_FILES`; an unedited copy is removed on update and an edited one is kept and reported as a warning. Your `vault/` is never modified.
+
 ## [6.0.0] - 2026-12-12
 
 ### Stage 3: retirements and clean-room rewrites

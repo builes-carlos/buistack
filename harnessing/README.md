@@ -97,17 +97,17 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~150 harnessing alone, ~780 with the skills of all three modules, ~810 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| Every installed skill's name and description | ~160 harnessing alone, ~790 with the skills of all three modules, ~815 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,200 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
-**The standing cost is about 950 words with harnessing alone and about 1,600 with all
+**The standing cost is about 960 words with harnessing alone and about 1,600 with all
 three installed.** The ceiling, if an agent reads every pointer, is around 4,200 with
-harnessing alone and around 6,550 with all three. These sums come from what the gate
-prints: condensed 798, harnessing's skills 151, every announced skill across the
-surfaces 807, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
-798 + 151 + 3,210 = 4,159. All three: 798 + 807 + 3,210 + 1,739 = 6,554. (Standing:
-798 + 151 = 949, and 798 + 807 = 1,605.)
+harnessing alone and around 6,560 with all three. These sums come from what the gate
+prints: condensed 800, harnessing's skills 158, every announced skill across the
+surfaces 814, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
+800 + 158 + 3,210 = 4,168. All three: 800 + 814 + 3,210 + 1,739 = 6,563. (Standing:
+800 + 158 = 958, and 800 + 814 = 1,614.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
@@ -129,7 +129,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 807 words against a cap of 1,000. That is 193
+The announced budget currently sits at 814 words against a cap of 1,000. That is 186
 words of headroom, and it is spent a skill at a time: adding a skill to the stack should
 require a decision about what it costs everyone, not just the person adding it.
 
@@ -157,22 +157,21 @@ user's behalf: that decision belongs to the user.
 
 ## The stage-to-owner map
 
-`office-hours` is a pre-gate, not a stage in the loop: it usually runs once, before a
-project exists, and nothing downstream depends on it. It evaluates an idea, a product
-with users, or a business that already has paying customers; at the last stage it
-diagnoses the running business and recommends improvements. At no stage does it write
-code, a plan or scaffolding. It lives here rather
-than inside brainia because it gates the whole stack, not
-just brainia's domain, and because someone who adopts harnessing plus devaing
-without brainia should still see it. Where its verdict lands is in
-`structure/README.md`: `vault/projects/<slug>/` for an idea already in the
-vault's `map.md`, `vault/inbox/` for one that is not a project yet, and
-`<harnessing instance>/reviews/` when brainia is absent or its vault has no
-`vault/projects/`.
+`office-hours` is not a stage in the loop: it usually runs once, at the start of a
+project or when a running business is first examined, and nothing downstream depends on it. It evaluates an idea, an offer
+with users or clients who do not pay, or a business that already has paying customers;
+at the last stage it diagnoses the running business and recommends changes. At no stage
+does it write code, a plan or scaffolding. It lives here rather than inside brainia
+because it gates the whole stack, not just brainia's domain, and because someone who
+adopts harnessing plus devaing without brainia should still see it. Where its verdict
+lands is in `structure/README.md`: `vault/projects/<slug>/` for a project in the
+vault's `map.md` (a running business is one, so the skill proposes the row first),
+`vault/inbox/` for an idea that is not a project yet, and `<harnessing instance>/reviews/`
+when brainia is absent or its vault has no `vault/projects/`.
 
 | Stage | Owner | Provenance |
 |---|---|---|
-| Pre-gate: evaluate a business idea | `office-hours` | own file, rewritten from a behavior spec (inspiration in `SOURCES.md`), lives in harnessing |
+| Before the loop: evaluate a business idea or diagnose a running business | `office-hours` | own file, rewritten from a behavior spec (inspiration in `SOURCES.md`), lives in harnessing |
 | Domain discovery | `grill-me`, invoked by `devaing-phase-def` (it also runs on its own, see below) | Pocock |
 | Phase, epics, prototype, backlog | `devaing-phase-def` (uses `prototype`, `triage`) | own |
 | In-flight scope adjustment | `devaing-phase-revise` | own |
@@ -250,7 +249,7 @@ harnessing/
   skills/
     harnessing-init/   setup: three questions, one confirmation, everything else detected
     harnessing-audit/  audits structure and installation, never code
-    office-hours/      pre-gate: is this business worth building, or how is it doing
+    office-hours/      evaluate a business: is it worth building, or how is the running one doing
 ```
 
 ## Versioning

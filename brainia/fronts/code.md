@@ -8,7 +8,7 @@ methodology: devaing
 reads_back: [CONTEXT.md, CHECKPOINTS.md]
 mines_durable: [AGENTS.md, REFERENCE.md]
 skills: []
-profiles: [engineer, engineering-lead]
+profiles: []
 integrations: []
 ---
 
@@ -84,4 +84,4 @@ holds no `CONTEXT.md` and is invisible to the state report.
 
 ## Profiles
 
-`engineer` and `engineering-lead` — see `fronts/code/profiles/`.
+None. This front declares no sub-profiles.

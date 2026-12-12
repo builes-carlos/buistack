@@ -46,7 +46,7 @@ Fronts are detected from the filesystem: the sibling folders next to `Brain/`. A
 - `skills` — front-owned skills under `fronts/<id>/skills/`, copied into `.claude/skills/` only on activation
 - `methodology` — an external tool this front delegates execution to, plus how to detect it
 - `reads_back` — artifacts Brainia reads live from the sibling folder and reports on with `front-sync`, never copying them into the vault
-- `profiles` — optional sub-profiles for recommendation ordering inside that front
+- `profiles` — optional sub-profiles inside that front; empty in every shipped pack
 
 **The filesystem is the source of truth, not `fronts/`.** A sibling folder is a front whether or not a pack exists for it, and a front with no pack is never "unconfigured". The set is open and changes over time. A pack exists only when a front needs something declared: an external methodology, front-owned skills, front-local profiles, or a non-obvious `writes_to` mapping.
 
@@ -56,9 +56,9 @@ When a front needs execution machinery, the pack names an external tool and Brai
 
 #### Front-local profiles
 
-A front may carry job-level sub-profiles under `fronts/<id>/profiles/` for recommendation ordering *inside* that front. These are reachable only when the front is active. Use `fronts/_profile-template.md` to add one. They are never a gate and never a prerequisite.
+A front may carry sub-profiles of its own under `fronts/<id>/profiles/<name>.md`, one per working context inside that front, declared in the pack's `profiles` field. They are reachable only when the front is active and are never a gate or a prerequisite. No shipped front declares any; add one with `fronts/_profile-template.md`.
 
-Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live from the project's folder; `fronts/work.md` is a life domain with no skills of its own. Write your own from `fronts/_template.md`, and front-local profiles from `fronts/_profile-template.md`.
+Two packs ship with content: `fronts/code.md` delegates to **devaing** (<https://github.com/builes-carlos/buistack/tree/main/devaing>) and reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live from the project's folder; `fronts/work.md` is a life domain with no skills of its own. Write your own from `fronts/_template.md`, and a front-local profile from `fronts/_profile-template.md`.
 
 ## Version & Updates
 
