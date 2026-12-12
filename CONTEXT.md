@@ -30,7 +30,9 @@ delivers on its own. What each one is, and how to install it, is in
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
 - The root holds only what spans modules: the gate, `scripts/` for checks that run
-  against all three (install contract conformance), and
+  against more than one module (install contract conformance, and the plugin version check
+  that makes harnessing's and devaing's `plugin.json` version rise when anything in their
+  folder changes), and
   [re-engineering.md](re-engineering.md), the living design document (in Spanish) for
   the rework that touches all three. It is read on demand, never loaded as
   instructions, and its "Cómo retomar" section says where the next session starts. A check about one module
@@ -61,10 +63,9 @@ delivers on its own. What each one is, and how to install it, is in
   destroying what it does not own) are not asserted | they need sandboxing CI does not
   have | an installer that breaks one of them in practice | a person reads each
   installer against the contract when it changes.
-- The hook that injects the doctrine at session start (`harnessing/hooks/inject_doctrine.py`,
-  apart from its drift check) and `brainia/global-hooks/` (`guard-bulk-extraction.py`, its
-  `install.py`) have no tests | the gate suites cover the dispatch guard, the harnessing
-  installer and brainia's vault guard | a regression there reaches sessions silently | a
+- `brainia/global-hooks/` (`guard-bulk-extraction.py` and its `install.py`) has no tests |
+  the gate suites cover harnessing's dispatch guard, doctrine-injection hook and installer,
+  and brainia's vault guard and installer | a regression there reaches sessions silently | a
   person reads them when they change; no suite is written until one of them breaks.
 - The gate runs on Linux, so link case is checked case-sensitively | it matches where the
   docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,

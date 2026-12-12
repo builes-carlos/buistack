@@ -24,8 +24,9 @@ Run from `harnessing/` in the clone:
 
 ```bash
 python install.py --check    # what is missing or out of date; writes nothing
-python install.py            # idempotent bootstrap: skills (as links into this clone), doctrine pointer, hooks
-python hooks/test_guard_agent_dispatch.py   # stdlib unittest for the dispatch guard and installer; runs against a temporary HOME holding the repo's role definitions, so it never reads or writes the real ~/.claude and passes on a machine with no agents installed. the injection path of inject_doctrine.py and brainia/global-hooks have no tests (known limitation, see CONTEXT.md)
+python install.py            # idempotent bootstrap: skills (as links into this clone), role agents, hooks; writes nothing into the clone
+python install.py --path <project>   # also writes the doctrine pointer into that project (never into this source tree)
+python hooks/test_guard_agent_dispatch.py   # stdlib unittest for the dispatch guard, the doctrine-injection hook and the installer; every run uses a temporary HOME and a temporary project, so it never reads or writes the real ~/.claude or this clone and passes on a machine with no agents installed (only brainia/global-hooks has no tests: CONTEXT.md)
 python scripts/context_weight.py [project ...]
 ```
 

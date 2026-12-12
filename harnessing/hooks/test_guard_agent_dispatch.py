@@ -618,13 +618,17 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         self.env = dict(os.environ)
         self.env["HOME"] = str(self.fake_home)
         self.env["USERPROFILE"] = str(self.fake_home)
+        # The doctrine pointer goes to a throwaway project, never to the cwd the suite
+        # happens to run from (that was harnessing/ or harnessing/hooks/, tracked files).
+        self.project = Path(tempfile.mkdtemp(prefix="fakeproject_link_"))
 
     def tearDown(self):
         shutil.rmtree(self.fake_home, ignore_errors=True)
+        shutil.rmtree(self.project, ignore_errors=True)
 
     def _run(self, *args):
-        return subprocess.run([sys.executable, str(INSTALL_PY), *args], env=self.env,
-                               capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(self.project), *args],
+                               env=self.env, cwd=str(self.project), capture_output=True, text=True)
 
     def test_fresh_install_produces_links_not_copies(self):
         r = self._run()
@@ -663,7 +667,29 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         # TestSkillLinking -- forcing "dangling" here would mean deleting a real
         # skill directory out of this checkout, which is not a trade worth making
         # just to repeat coverage this suite already has. Nothing above touched
-        # anything outside self.fake_home, which tearDown removes wholesale.
+        # anything outside self.fake_home and self.project, which tearDown removes.
+
+    def test_the_source_tree_is_never_written_to(self):
+        """Pointed at the harnessing source tree (the documented bootstrap's cwd), the
+        installer writes no doctrine pointer there, and --check does not ask for one."""
+        before = sorted(p.name for p in HARNESSING_DIR.iterdir())
+        for target in (HARNESSING_DIR, HOOK_DIR):
+            r = subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(target), "--skip-skills",
+                                 "--skip-agents", "--skip-hook"], env=self.env, cwd=str(target),
+                                capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("harnessing source tree itself", r.stdout)
+        self.assertEqual(before, sorted(p.name for p in HARNESSING_DIR.iterdir()))
+        self.assertFalse((HOOK_DIR / "CLAUDE.md").exists())
+        self.assertNotIn("harnessing:start", (HARNESSING_DIR / "CLAUDE.md").read_text(encoding="utf-8"))
+
+    def test_an_unmarked_doctrine_section_is_not_duplicated(self):
+        (self.project / "CLAUDE.md").write_text("# mine\n\n## harnessing doctrine\n\nhand written\n", encoding="utf-8")
+        before = (self.project / "CLAUDE.md").read_text(encoding="utf-8")
+        r = self._run("--skip-skills", "--skip-agents", "--skip-hook")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(before, (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertIn("without markers", r.stdout)
 
 
 class TestRoleAgentsInstall(unittest.TestCase):

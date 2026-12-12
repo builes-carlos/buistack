@@ -15,43 +15,46 @@ Ship what's ready in dev to production, safely and in order.
 Read `CONTEXT.md` and `.devaing.md`. Extract:
 - Stack (framework, ORM, deploy target) from `## Architecture`
 - Project name from `## Project`
-- Current phase from `## Phases` — the row with the highest phase number. Store its phase number as `<phase-num>`.
+- Current phase from `## Phases`: the live row (not an archived comment) with the highest phase number, if there is one. Store its phase number as `<phase-num>` and its Status. A project with no `## Phases` section, or whose rows are all archived, has no current phase: that is normal (Direct work), not an error. Store `<phase-num>` = none.
 - `prod_url:` line from `.devaing.md` if present → store as `<prod-url>`
 - `prod_db_url:` line from `.devaing.md` if present → store as `<prod-db-url>`
 
 Store stack as `<stack>`, deploy target as `<deploy-target>` (infer from `## Architecture` in CONTEXT.md if not explicit).
 
-## Step 0b — Verify phase is shippable
+## Step 0b — Decide what is being shipped
 
-Read `CONTEXT.md ## Phases`. Find the current phase row (the one with the highest Phase number).
+Set `<ship-mode>`:
 
-Check its Status:
-
-- **Status = `In Progress`**: stop and refuse. Count open issues for the phase:
+- **No current phase** (no `## Phases`, or every row archived): `<ship-mode>` = `main-only`. Ship what is on main (Direct work, hotfixes). Skip Step 0c.
+- **Current phase Status = `Complete`**: `<ship-mode>` = `phase`. Step 1 distinguishes "first ship" (no tag) from "incremental ship" (tag exists + new commits since tag).
+- **Current phase Status = `In Progress`**: the phase is unfinished and is never merged to main by ship. Count open issues for the phase:
   ```bash
   gh issue list --state open --json number,milestone | jq '[.[] | select(.milestone != null)] | length'
   ```
-  Output:
+  Ask:
   ```
-  ⚠ Phase "<name>" still In Progress (<N> issues open).
-  Finish or revise the phase before shipping:
-    /devaing-work             Implement remaining issues
-    /devaing-phase-revise     Adjust scope if some issues should be cut
+  Phase "<name>" is still In Progress (<N> issues open), so its branch will not be merged.
+  Ship what is already on main only (a hotfix or Direct work), without the unfinished phase? (y/n)
   ```
-  Stop. Do not proceed to Step 1.
+  If n: stop. Tell the person to finish with `/devaing-work` or cut scope with `/devaing-phase-revise`. Do not proceed to Step 1.
+  If y: `<ship-mode>` = `main-only`. Skip Step 0c.
 
-- **Status = `Complete`**: proceed. Step 1 will distinguish between "first ship of this phase" (no tag) and "incremental ship" (tag exists + new commits since tag).
+## Step 0c — Merge phase branch to main (phase mode only)
 
-## Step 0c — Merge phase branch to main
-
-Merge the phase integration branch into main so the deploy reflects the full phase:
+Only when `<ship-mode>` = `phase`. Merge the phase integration branch into main so the deploy reflects the full phase, but only if the branch still exists and holds commits main does not have (a later ship, such as after a hotfix, may find it already merged and deleted):
 
 ```bash
+git fetch origin
 git checkout main && git pull
-git merge phase-<phase-num> --no-ff -m "chore: merge phase-<phase-num> to main for ship"
-git push origin main
-git push origin --delete phase-<phase-num>
-git branch -d phase-<phase-num>
+if git ls-remote --exit-code --heads origin phase-<phase-num> >/dev/null 2>&1 \
+   && [ "$(git rev-list --count main..origin/phase-<phase-num>)" -gt 0 ]; then
+  git merge origin/phase-<phase-num> --no-ff -m "chore: merge phase-<phase-num> to main for ship"
+  git push origin main
+  git push origin --delete phase-<phase-num>
+  git branch -d phase-<phase-num> 2>/dev/null || true
+else
+  echo "phase-<phase-num> is gone or already in main: nothing to merge."
+fi
 ```
 
 If the merge fails due to conflicts: stop and report the conflicting files. Do not proceed until conflicts are resolved.
@@ -69,7 +72,7 @@ If tag found: store as `<last-ship-tag>`. Then verify there's something new to s
 git log <last-ship-tag>..HEAD --oneline | wc -l
 ```
 
-If 0 commits since tag: stop with `Nothing to ship. Phase "<name>" is already shipped (<last-ship-tag>) and no new commits.`
+If 0 commits since tag: stop with `Nothing to ship. Main is already shipped (<last-ship-tag>) and has no new commits.`
 
 Otherwise go to Step 2b.
 
@@ -384,27 +387,18 @@ If no: stop and ask the user to investigate before tagging.
 
 Determine tag name based on context:
 
-- Phase complete deploy: `ship/phase-<N>`
-- Phase-revise additions: `ship/phase-<N>-additions-<YYYYMMDD>`
-- Hotfix: `ship/hotfix-<YYYYMMDD>`
+- Phase complete deploy (`<ship-mode>` = `phase`): `ship/phase-<N>`
+- Hotfix or Direct work (`<ship-mode>` = `main-only`): `ship/hotfix-<YYYYMMDD>`
 - Baseline adoption: already tagged in Step 4
 
-Ask if unsure which applies:
-
-```
-What triggered this deploy?
-
-  1. Phase complete
-  2. Phase-revise additions
-  3. Hotfix
-```
+`<ship-mode>` decides it; do not ask.
 
 ```bash
 git tag <tag-name>
 git push origin <tag-name>
 ```
 
-If this was a phase-complete deploy:
+If `<ship-mode>` = `phase` (a phase-complete deploy):
 
 1. Update `CONTEXT.md ## Phases` — change the shipped phase's Status to `Complete`.
 

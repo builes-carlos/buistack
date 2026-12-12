@@ -1,6 +1,6 @@
 ---
 name: devaing-work
-description: Take a GitHub issue or milestone name and implement the next vertical slice end-to-end. Detects mid-flight sessions and resumes instead of starting over. Updates CONTEXT.md and closes the issue after merge. Invoked with /devaing-work #N or /devaing-work <milestone>. When invoked with no argument, presents a Structured/Hotfix choice.
+description: "Implement the next vertical slice end-to-end: a GitHub issue from the active phase (Backlog) or a direct task with no issue (Direct). Resumes mid-flight sessions instead of starting over. Updates CONTEXT.md and closes the issue once it is verified. Invoked with /devaing-work #N, a milestone name, or no argument to choose Backlog or Direct."
 ---
 
 Read `body.md` in the same directory as this SKILL.md file and execute it step by step.

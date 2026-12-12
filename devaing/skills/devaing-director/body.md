@@ -180,7 +180,7 @@ Next step:
 Also available:
 
   /devaing-bug "..."         Something is broken
-  /devaing-work              Small addition without a new phase (choose Hotfix when prompted)
+  /devaing-work              Small addition without a new phase (choose Direct when prompted)
 ```
 
 ---

@@ -43,8 +43,14 @@ itself.
 git clone https://github.com/builes-carlos/buistack.git
 cd buistack/harnessing
 python install.py --check     # see what's missing, writes nothing
-python install.py             # bootstrap: skills + doctrine pointer + hooks
+python install.py             # bootstrap: skills, role agents and hooks (the clone stays clean)
+python install.py --path <your project>   # also write the doctrine pointer into that project
 ```
+
+The doctrine pointer is written at the directory you name with `--path` (or at the current
+directory), never inside this folder: from a fresh clone, `python install.py` writes nothing
+into the clone itself, and reports that it skipped the pointer there. A file that already has
+a hand-written `## harnessing doctrine` section without the markers is left as it is.
 
 Bare `install.py` is the idempotent primitive: it detects which agents are on
 the machine (`~/.claude`, `~/.codex`, `~/.gemini`) and writes only to those,
@@ -96,10 +102,12 @@ measured rather than estimated.
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
 **The standing cost is about 950 words with harnessing alone and about 1,750 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 5,900 with
+three installed.** The ceiling, if an agent reads every pointer, is around 4,200 with
 harnessing alone and around 6,700 with all three. These sums come from what the gate
 prints: condensed 798, harnessing's skills 151, every announced skill across the
-surfaces 952, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,692.
+surfaces 952, `universal.md` 3,210, `devaing/DOCTRINE.md` 1,692. Harnessing alone:
+798 + 151 + 3,210 = 4,159. All three: 798 + 952 + 3,210 + 1,692 = 6,652. (Standing:
+798 + 151 = 949, and 798 + 952 = 1,750.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
@@ -213,7 +221,10 @@ recommended answer, until the domain's terms and decisions are settled.
 harnessing/
   README.md          this file
   install-contract.md what any module's own install step has to guarantee
-  doctrine/           the doctrine itself: universal.md, condensed.md, SOURCES.md
+  SOURCES.md          where each idea came from, and what was taken or dropped
+  doctrine/           the doctrine itself: universal.md, condensed.md
+  evals/doctrine/     the pilot eval of the doctrine: a harness, its checkers and its tests
+  scripts/            context_weight.py, which measures what a project's instruction files cost
   install.py          idempotent installer, --check mode; the contract's reference
                       implementation
   hooks/              two hook scripts installed into ~/.claude/hooks/: SessionStart
@@ -221,9 +232,11 @@ harnessing/
                       registrations and skill links every session -- reports,
                       but never fixes, a stale doctrine pointer block, since
                       only a person knows which directory it belongs at) and
-                      PreToolUse on the Agent tool (denies a
-                      Faber/MarcoPolo/Testarossa/Janus dispatch that leaves the model
-                      to inheritance, asks before a same-session role repeat)
+                      PreToolUse on the Agent tool (denies every dispatch whose
+                      model is not determined, whatever its type: no `model`
+                      argument, or `inherit`, and no model in the agent type's
+                      own definition, where a model set counts; asks before a
+                      same-session role repeat)
   agents/             the five crew roles as agent types, copied into
                       ~/.claude/agents/. The role stops being a string inside a
                       prompt: the model comes from the definition, and usage is

@@ -76,7 +76,7 @@ process (too slow for early-stage). Built for Claude Code.
        ↓
   /devaing-work #N  (×N)     ← one per issue until epic done
        ↓
-  /devaing-ship              ← when phase is complete
+  /devaing-ship              ← when phase is complete (merges phase-<n> to main), or for a hotfix
        ↓
   /devaing-phase-def         ← start next phase
 

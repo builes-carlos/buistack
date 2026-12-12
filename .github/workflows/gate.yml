@@ -107,11 +107,12 @@ jobs:
         run: python -m unittest discover -s hooks
 
       - name: harnessing hook and installer tests
-        # The dispatch guard refuses a dispatch with no model, and the installer links skills
+        # The dispatch guard refuses a dispatch whose model is not determined, and the installer links skills
         # and writes hooks into a user's ~/.claude. The suite runs the hook under a temporary
         # HOME holding the repo's own role definitions, so it never reads or writes a real
-        # home and passes on a runner with no agents installed. The doctrine-injection hook
-        # (apart from its drift check) and brainia/global-hooks have no tests: see CONTEXT.md.
+        # home and passes on a runner with no agents installed. It covers the doctrine-injection
+        # hook and the installer too, which writes its pointer only into a temporary project,
+        # never into the checkout. Only brainia/global-hooks has no tests: see CONTEXT.md.
         working-directory: harnessing
         run: python -m unittest discover -s hooks -p "test_*.py"
 
