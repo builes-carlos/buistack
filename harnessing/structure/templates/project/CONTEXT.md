@@ -42,6 +42,16 @@ project's private knowledge lives" in harnessing/structure/README.md.
 > Problems we are aware of and consciously not fixing yet.
 > Format: what the problem is | why it's deferred | what would trigger the fix | operational guidance for the current state.
 
+## How to resume
+
+<!-- Written as the work happens, never at the end. Overwrite it as state
+     changes; it is not a log, so it stays small. -->
+
+- Where the work happens: <branch or folder>
+- Half done: <what is started and not finished>
+- Next step: <the one thing to do next>
+- Check before calling it done: <what must be true or run first>
+
 ## Next phase backlog
 
 > Work identified but deferred to a future phase.
