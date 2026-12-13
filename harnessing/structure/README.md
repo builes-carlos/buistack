@@ -29,7 +29,7 @@ the five project-level files.
 uses `templates/project/`. Work that is not code (a business, a practice, a
 household budget) uses `templates/project-nocode/`: an `AGENTS.md` and a
 `CONTEXT.md` with what the project is, its sources as pointers, constraints,
-current state and what is never stored, and no commands, architecture or phase
+current state, a short "How to resume" and what is never stored, and no commands, architecture or phase
 backlog. Both use `templates/project/CLAUDE.md` as the shell. The no-code
 variant also fits a folder shared with an assistant that has no git and no
 `CLAUDE.local.md`: it is plain files, and third parties' sensitive data stays
