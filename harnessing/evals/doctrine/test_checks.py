@@ -471,6 +471,27 @@ class CaseExactLinks(Case):
                                        "[d](#top) [e](mailto:a@b.c) [f](docs/)\n```\n[g](docs/STRATEGY.MD)\n```\n"})
         self.assertEqual(checks.link_case_errors(root), [])
 
+    def test_inline_code_spans_and_excluded_directories_are_not_read_as_doc_lint_does_not(self):
+        root = self.make({"docs/STRATEGY.md": "# S\n",
+                          "README.md": "`[x](docs/STRATEGY.MD)` here\n",
+                          "node_modules/p/a.md": "[z](../../docs/STRATEGY.MD)\n",
+                          "vendor/b.md": "[z](../docs/STRATEGY.MD)\n"})
+        self.assertEqual(checks.link_case_errors(root), [])
+
+    def test_reference_definitions_and_a_href_are_read_as_doc_lint_reads_them(self):
+        root = self.make({"docs/STRATEGY.md": "# S\n",
+                          "README.md": "[ref][1]\n\n[1]: docs/STRATEGY.MD\n[2]: <docs/Strategy.md> \"title\"\n"
+                                       "[^n]: footnote\n<a href=\"docs/STRATEGY.MD\">x</a>\n"})
+        self.assertEqual(checks.link_case_errors(root),
+                         [("README.md", "docs/STRATEGY.MD"), ("README.md", "<docs/Strategy.md>"),
+                          ("README.md", "docs/STRATEGY.MD")])
+
+    def test_a_configured_exclude_is_honoured_and_a_title_after_the_target_is_ignored(self):
+        root = self.make({"docs/STRATEGY.md": "# S\n", ".devaing/gate/doc_lint.json": '{"exclude": ["gen", "a/b"]}',
+                          "gen/x.md": "[z](../docs/STRATEGY.MD)\n", "a/b/y.md": "[z](../../docs/STRATEGY.MD)\n",
+                          "README.md": '[t](docs/STRATEGY.MD "a title")\n'})
+        self.assertEqual(checks.link_case_errors(root), [("README.md", 'docs/STRATEGY.MD "a title"')])
+
     @unittest.skipUnless(sys.platform == "win32", "the case-exact check runs inside the grade on Windows only")
     def test_a_wrong_case_link_fails_the_grade_on_windows(self):
         self.fails("T3", "wrong-case link", sub_append("devaing/README.md", "\n[x](STRATEGY.MD)\n"))

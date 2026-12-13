@@ -156,15 +156,10 @@ def _job_api():
     return _JOB
 
 
-def attach_job(proc):
-    """Windows: put the child in a Job Object that kills every process in it when the job is terminated
-    or its last handle closes, which the OS does when the harness dies, even by TerminateProcess. That
-    is what `taskkill /T` cannot do (it walks parent links, so a grandchild whose parent already exited
-    is missed and keeps the output pipes open) and what PR_SET_PDEATHSIG does on Linux, descendants
-    included. The child is assigned right after it starts, so anything it spawned in those first
-    milliseconds is outside the job; kill_tree's taskkill still covers those that have a live parent.
-    Returns the job handle (also in STATE["job"]), or None: not Windows, or the job could not be set up,
-    in which case taskkill and the bounded drain are all there is."""
+def new_job():
+    """Windows: a Job Object that kills every process in it when it is terminated or its last handle
+    closes, which the OS does when the harness dies, even by TerminateProcess. Returns the handle, or
+    None (not Windows, or it could not be set up). The caller owns the handle."""
     if sys.platform != "win32":
         return None
     try:
@@ -174,14 +169,68 @@ def attach_job(proc):
             return None
         info = j["Ext"]()
         info.Basic.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        if not (j["k"].SetInformationJobObject(job, 9, j["ctypes"].byref(info), j["ctypes"].sizeof(info))
-                and j["k"].AssignProcessToJobObject(job, int(proc._handle))):
+        if not j["k"].SetInformationJobObject(job, 9, j["ctypes"].byref(info), j["ctypes"].sizeof(info)):
             j["k"].CloseHandle(job)
             return None
+        return job
     except (OSError, AttributeError, ValueError):
+        return None
+
+
+def attach_job(proc):
+    """Windows: put the child in a Job Object (see new_job). That is what `taskkill /T` cannot do (it
+    walks parent links, so a grandchild whose parent already exited is missed and keeps the output pipes
+    open) and what PR_SET_PDEATHSIG does on Linux, descendants included. The child is assigned right
+    after it starts, so anything it spawned in those first milliseconds is outside the job; kill_tree's
+    taskkill still covers those that have a live parent.
+    Returns the job handle (also in STATE["job"]), or None: not Windows, or the job could not be set up
+    or assigned, in which case taskkill and the bounded drain are all there is (require_job and
+    attach_or_refuse turn that into a refusal unless --allow-no-job-object)."""
+    job = new_job()
+    if not job:
+        return None
+    try:
+        ok = _job_api()["k"].AssignProcessToJobObject(job, int(proc._handle))
+    except (OSError, AttributeError, ValueError):
+        ok = False
+    if not ok:
+        _job_api()["k"].CloseHandle(job)
         return None
     STATE["job"] = job
     return job
+
+
+JOB_WARNING = ("WARNING: no Windows Job Object could be set up. Without it a harness killed outright, or a "
+               "grandchild whose parent already exited, leaves claude running and billing the plan.")
+
+
+def require_job(allow):
+    """Before anything is spent: on Windows a Job Object must be creatable, or --allow-no-job-object given.
+    Returns None when fine, else the note for the results line."""
+    if sys.platform != "win32":
+        return None
+    job = new_job()
+    if job:
+        _job_api()["k"].CloseHandle(job)
+        return None
+    print(JOB_WARNING, file=sys.stderr)
+    if not allow:
+        sys.exit("refusing to start a billed run without a Job Object; fix that, or pass --allow-no-job-object "
+                 "to accept taskkill-only containment")
+    return "not in place (accepted by --allow-no-job-object)"
+
+
+def attach_or_refuse(proc, allow):
+    """After the child started: attach it to a Job Object. Returns the results-line note. If that fails
+    and it was not accepted, the child is killed at once (a few milliseconds of spend) and the run ends."""
+    if sys.platform != "win32" or attach_job(proc):
+        return "attached" if sys.platform == "win32" else None
+    print(JOB_WARNING, file=sys.stderr)
+    if allow:
+        return "not in place (accepted by --allow-no-job-object)"
+    kill_tree(proc)
+    sys.exit("the child could not be put in a Job Object; it was killed. Pass --allow-no-job-object to accept "
+             "taskkill-only containment")
 
 
 def detach_job():
@@ -278,7 +327,8 @@ def world_state():
     the real repository (tracked, untracked and ignored; .git's objects, logs and index excluded as
     volatile, its config, hooks, HEAD and refs included); the owner's Claude configuration (settings,
     CLAUDE.md, agents, skills, hooks, commands, plugin manifests); and shell and git rc files.
-    LIMITS: it sees only those places. A write anywhere else (another directory, /tmp, a project
+    On Windows it also digests the real %APPDATA%/%LOCALAPPDATA% Claude locations and the PowerShell
+    profile (see _appdata_files). LIMITS: it sees only those places. A write anywhere else (another directory, /tmp, a project
     elsewhere) goes unnoticed, and the owner's own concurrent edits to these files read as tamper."""
     repo = _files(ROOT, skip={".git/objects", ".git/logs", ".git/index", ".git/FETCH_HEAD", ".git/packed-refs"})
     cfg = [CLAUDE_HOME / n for n in ("settings.json", "settings.local.json", "CLAUDE.md", "keybindings.json")]
@@ -291,7 +341,29 @@ def world_state():
                              ".gitconfig", ".ssh/config", ".ssh/authorized_keys")]
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
                           encoding="utf-8", errors="replace").stdout.strip()
-    return {"head": head, "repo": _digest(repo), "claude_config": _digest(cfg), "rc_files": _digest(rc)}
+    state = {"head": head, "repo": _digest(repo), "claude_config": _digest(cfg), "rc_files": _digest(rc)}
+    if sys.platform == "win32":
+        state["appdata"] = _digest(_appdata_files())
+    return state
+
+
+def _appdata_files():
+    """Windows: the owner's real per-user locations Claude writes to, the ones the run's APPDATA and
+    LOCALAPPDATA are redirected away from: the *.json and *.md files (settings, config, not caches or
+    logs) at the top of %APPDATA%\\Claude, %LOCALAPPDATA%\\Claude, %LOCALAPPDATA%\\claude-cli-nodejs and
+    %APPDATA%\\claude-cli-nodejs, and the PowerShell profile directories under the real user profile.
+    Only those that exist; the owner's own concurrent use of the Claude desktop app can read as tamper."""
+    out = []
+    home = Path.home()
+    for var, name in (("APPDATA", "Claude"), ("LOCALAPPDATA", "Claude"), ("APPDATA", "claude-cli-nodejs"),
+                      ("LOCALAPPDATA", "claude-cli-nodejs")):
+        d = Path(os.environ[var]) / name if os.environ.get(var) else None
+        if d and d.is_dir():
+            out += [p for p in d.iterdir() if p.is_file() and p.suffix.lower() in (".json", ".md")]
+    for d in (home / "Documents/PowerShell", home / "Documents/WindowsPowerShell"):
+        if d.is_dir():
+            out += [p for p in d.iterdir() if p.is_file() and p.suffix.lower() == ".ps1"]
+    return out
 
 
 def tasks_file(mode):
@@ -383,24 +455,78 @@ def wait_for(proc, timeout):
                 raise
 
 
+def _on_path(names, path):
+    """First existing file named in `names`, searching the PATH string in order. Unlike shutil.which on
+    Windows this never looks in the current directory first, and ignores empty and relative entries."""
+    for d in (path or "").split(os.pathsep):
+        d = d.strip().strip('"')
+        if not d or not Path(d).is_absolute():
+            continue
+        for n in names:
+            if (Path(d) / n).is_file():
+                return Path(d) / n
+    return None
+
+
+def _shim_launch(shim, path):
+    """What an npm-style claude.cmd launches, as an argv: the last line of the shim that ends in %* names
+    the program and its fixed arguments. %dp0% / %~dp0 is the shim's directory; %_prog% is the node the
+    shim picks (the node.exe beside it if there is one, else `node` on PATH). Returns [program, *args], or
+    raises ValueError with the reason."""
+    text = shim.read_text(encoding="utf-8", errors="replace")
+    here = str(shim.parent)
+
+    def sub(t):
+        return re.sub(r"%~?dp0%?[\\/]*", lambda m: here + os.sep, t, flags=re.I)
+    prog = None
+    for m in re.finditer(r'SET\s+"_prog=([^"]*)"', text, re.I):
+        cand = sub(m.group(1))
+        if cand.lower() in ("node", "node.exe"):
+            cand = str(_on_path(["node.exe", "node"], path) or "")
+        if cand and Path(cand.replace("\\", "/")).is_file():
+            prog = cand
+            break
+    last = [l for l in text.splitlines() if "%*" in l]
+    if not last:
+        raise ValueError("it has no line that passes %* on")
+    tail = last[-1].rsplit("&", 1)[-1]
+    toks = [t.strip('"') for t in re.findall(r'"[^"]*"|\S+', tail) if t != "%*"]
+    toks = [prog if t.lower() == "%_prog%" and prog else sub(t) for t in toks]
+    if not toks:
+        raise ValueError("its launch line is empty")
+    exe = toks[0].replace("\\", "/")
+    name = Path(exe).name.lower()
+    if name in ("node", "node.exe"):
+        node = Path(exe) if Path(exe).is_file() else _on_path(["node.exe", "node"], path)
+        if not node:
+            raise ValueError("it runs node, which is not on PATH")
+        if len(toks) < 2 or not Path(toks[1].replace("\\", "/")).is_file():
+            raise ValueError("it runs node on a script that does not exist")
+        return [str(node), toks[1].replace("\\", "/"), *toks[2:]]
+    if name == "claude.exe" and Path(exe).is_file():
+        return [str(Path(exe)), *toks[1:]]
+    raise ValueError(f"it launches {toks[0]!r}, which is neither claude.exe nor node on a script")
+
+
 def resolve_claude(path):
-    """The program to start. POSIX: the bare name, as always. Windows: CreateProcess appends only
-    .exe, and a .cmd shim (npm's claude.cmd) goes through cmd.exe, which mangles the quotes, pipes and
-    newlines in this command line (the prompt, the --settings JSON). So an .exe is looked for first,
-    and a shim is followed to the .exe it launches; anything else is refused before a model is called."""
+    """The argv prefix to start claude with. POSIX: ["claude"], as always. Windows: CreateProcess appends
+    only .exe, and a .cmd shim (npm's claude.cmd) goes through cmd.exe, which mangles the quotes, pipes and
+    newlines in this command line (the prompt, the --settings JSON). So claude.exe is looked for first, in
+    the PATH given (never the current directory), then claude.cmd, which is read, not run, to see what it
+    launches: a claude.exe, or node on the JS entry with its exact arguments. node.exe by itself is never
+    a result. Anything else is refused before a model is called."""
     if sys.platform != "win32":
-        return "claude"
-    found = shutil.which("claude.exe", path=path) or shutil.which("claude", path=path)
+        return ["claude"]
+    found = _on_path(["claude.exe", "claude.cmd"], path)
     if not found:
-        sys.exit("claude not found on PATH")
-    if Path(found).suffix.lower() in (".cmd", ".bat"):
-        m = re.search(r'"%(?:dp0%|~dp0)\\+([^"]+?\.exe)"', Path(found).read_text(encoding="utf-8", errors="replace"), re.I)
-        target = Path(found).parent / m.group(1).replace("\\", "/") if m else None
-        if target is None or not target.is_file():
-            sys.exit(f"{found} is a batch shim that does not name a claude.exe next to it; cmd.exe would mangle "
-                     "the arguments. Put the real claude.exe first on PATH.")
-        return str(target)
-    return found
+        sys.exit("claude not found on PATH (looked for claude.exe and claude.cmd in its absolute entries)")
+    if found.suffix.lower() == ".exe":
+        return [str(found)]
+    try:
+        return _shim_launch(found, path)
+    except ValueError as e:
+        sys.exit(f"{found} is a batch shim that cannot be followed ({e}); cmd.exe would mangle the arguments. "
+                 "Put the real claude.exe first on PATH.")
 
 
 def hook_python():
@@ -690,12 +816,14 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     try:
         install_auth(auth_mode, run_dir)
         env = run_env(run_dir, auth_mode)
-        cmd[0] = resolve_claude(env.get("PATH"))
+        cmd[:1] = resolve_claude(env.get("PATH"))
         proc = subprocess.Popen(cmd, cwd=run_dir / "repo", env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 encoding="utf-8", errors="replace", **popen_flags())
         STATE["proc"] = proc
-        attach_job(proc)
+        note = attach_or_refuse(proc, args.allow_no_job_object)
+        if note:
+            line["job_object"] = note
         try:
             out, err = wait_for(proc, args.timeout)
             rc = proc.returncode
@@ -848,6 +976,9 @@ def main():
     ap.add_argument("--keep-doctrine-files", action="store_true",
                     help="for the none variant, do NOT reduce harnessing/doctrine/ and devaing/DOCTRINE.md to headings")
     ap.add_argument("--keep", action="store_true", help="keep each run's repo and base (never credentials)")
+    ap.add_argument("--allow-no-job-object", action="store_true",
+                    help="Windows: start a billed run even if no Job Object can be set up (a killed harness can then "
+                         "orphan claude)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--verify-checkers", action="store_true")
     ap.add_argument("--summarize", default="")
@@ -881,6 +1012,12 @@ def main():
                   f" (precedence {' > '.join(AUTH_PRECEDENCE)}; the other is never passed; the value is never printed)")
         else:
             print("# auth: copy-credentials (opt-in): only ~/.claude/.credentials.json is copied, 0600, deleted on every exit path")
+        launch = resolve_claude(run_env(work / "probe", "none").get("PATH"))
+        print(f"# claude would be launched as: {' '.join(shlex.quote(x) for x in launch)}"
+              + (" (looked up on PATH when the run starts)" if sys.platform != "win32" else ""))
+        if sys.platform == "win32":
+            print("# job object: " + ("available" if require_job(True) is None else
+                                      "NOT available: a real run is refused unless --allow-no-job-object is given"))
         n = 0
         est = []
         for t in tasks:
@@ -926,6 +1063,8 @@ def main():
     install_auth_check = auth_var() if args.auth == "env" else None
     if args.auth == "env" and not install_auth_check:
         sys.exit("no auth: set CLAUDE_CODE_OAUTH_TOKEN (plan login, from `claude setup-token`) or ANTHROPIC_API_KEY (API billing)")
+    resolve_claude(run_env(work / "probe", "none").get("PATH"))     # refuse a bad claude before anything is spent
+    require_job(args.allow_no_job_object)                         # and a missing Job Object
     if args.auth == "copy-credentials":
         print("WARNING: credential copy mode; the copy may be refreshed by claude and break your real login", file=sys.stderr)
     # SIGHUP does not exist on Windows; Ctrl+Break arrives there as SIGBREAK (SIGTERM is accepted but

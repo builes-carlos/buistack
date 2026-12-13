@@ -181,6 +181,10 @@ class Harness(unittest.TestCase):
 
 
 class E1Confinement(Harness):
+    def test_dry_run_says_what_it_would_launch_the_way_the_real_run_resolves_it(self):
+        r = self.run_cli("--dry-run", "--variants", "none", check_rc=0)
+        self.assertIn("# claude would be launched as: claude", r.stdout)
+
     def test_agent_gets_no_command_execution_at_all(self):
         r = self.run_cli("--dry-run", "--variants", "none", check_rc=0)
         line = next(l for l in r.stdout.splitlines() if " claude -p " in l)
@@ -354,7 +358,7 @@ class E2Credentials(Harness):
             alive = subprocess.run(["pgrep", "-f", "sleep 60"], capture_output=True, text=True).stdout.split()
             self.assertEqual(alive, [], "the child's process group survived SIGTERM")
 
-    @unittest.skipIf(WIN, "no equivalent of PR_SET_PDEATHSIG on Windows: a harness killed outright orphans claude (documented in run.die_with_parent)")
+    @unittest.skipIf(WIN, "POSIX variant (PR_SET_PDEATHSIG); on Windows the Job Object does this, see test_a_harness_killed_outright_takes_its_child_with_it")
     def test_sigkill_of_the_harness_does_not_orphan_the_child(self):
         self.fake("sleep")
         p = subprocess.Popen([sys.executable, str(RUN), "--tasks", "T2", "--variants", "none", "--work-dir", str(self.work),
@@ -771,18 +775,26 @@ class E9Platform(unittest.TestCase):
         self.assertTrue(wait_dead(child), "the child outlived a harness killed with TerminateProcess")
 
     def test_files_the_harness_writes_are_lf_on_every_platform(self):
+        """Python's text mode writes CRLF on Windows unless newline="\\n" is passed; on Linux the bytes
+        come out LF either way, so the call is checked as well as the bytes."""
         tmp = Path(tempfile.mkdtemp(prefix="eval-lf-"))
         self.addCleanup(shutil.rmtree, tmp, True)
-        self.run.install_crew(tmp, with_guard=False)
-        repo = tmp / "repo"
-        (repo / "devaing").mkdir(parents=True)
-        (repo / "devaing/DOCTRINE.md").write_bytes(b"# Title\r\ntext\r\n## Sub\r\n")
-        (repo / "harnessing/doctrine").mkdir(parents=True)
-        (repo / "harnessing/doctrine/x.md").write_bytes(b"# X\r\nbody\r\n")
-        self.run.strip_doctrine(repo)
-        written = [p for p in tmp.rglob("*") if p.is_file()]
-        self.assertTrue(len(written) >= 7)
-        for p in written:
+        real, calls = Path.write_text, []
+
+        def spy(self_, data, *a, **kw):
+            calls.append((str(self_), kw.get("newline")))
+            return real(self_, data, *a, **kw)
+        with mock.patch.object(Path, "write_text", spy):
+            self.run.install_crew(tmp, with_guard=False)
+            repo = tmp / "repo"
+            (repo / "devaing").mkdir(parents=True)
+            (repo / "devaing/DOCTRINE.md").write_bytes(b"# Title\r\ntext\r\n## Sub\r\n")
+            (repo / "harnessing/doctrine").mkdir(parents=True)
+            (repo / "harnessing/doctrine/x.md").write_bytes(b"# X\r\nbody\r\n")
+            self.run.strip_doctrine(repo)
+        self.assertTrue(len(calls) >= 7)
+        self.assertEqual([c for c in calls if c[1] != "\n"], [], "every write passes newline=\\n")
+        for p in [p for p in tmp.rglob("*") if p.is_file()]:
             self.assertNotIn(b"\r", p.read_bytes(), p)
 
     def test_checkout_extracts_from_stdin_explicitly(self):
@@ -824,28 +836,157 @@ class E9Platform(unittest.TestCase):
         for k in ("SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
             self.assertNotIn(k, env)
 
-    def test_resolve_claude(self):
+    def test_kill_tree_terminates_the_job_when_there_is_one(self):
+        """The branch a real run takes: TerminateJobObject, no taskkill; taskkill only if that call fails."""
+        proc = mock.Mock(pid=4242)
+        k = mock.Mock()
+        k.TerminateJobObject.return_value = 1
+        with self.on("win32"), mock.patch.object(self.run, "_job_api", return_value={"k": k}), \
+                mock.patch.object(self.run.subprocess, "run") as sp, mock.patch.dict(self.run.STATE, {"job": 77}):
+            self.run.kill_tree(proc)
+        k.TerminateJobObject.assert_called_once_with(77, 1)
+        sp.assert_not_called()
+        k.TerminateJobObject.return_value = 0
+        with self.on("win32"), mock.patch.object(self.run, "_job_api", return_value={"k": k}), \
+                mock.patch.object(self.run.subprocess, "run") as sp, mock.patch.dict(self.run.STATE, {"job": 77}):
+            self.run.kill_tree(proc)
+        self.assertEqual(sp.call_args.args[0][0], "taskkill")
+
+    def test_no_job_object_refuses_the_billed_run_unless_accepted_and_says_so_loudly(self):
+        import io
+        with self.on("win32"), mock.patch.object(self.run, "new_job", return_value=None):
+            err = io.StringIO()
+            with mock.patch.object(sys, "stderr", err), self.assertRaises(SystemExit) as cm:
+                self.run.require_job(False)
+            self.assertIn("--allow-no-job-object", str(cm.exception))
+            self.assertIn("WARNING", err.getvalue())
+            err = io.StringIO()
+            with mock.patch.object(sys, "stderr", err):
+                note = self.run.require_job(True)
+            self.assertIn("accepted", note)
+            self.assertIn("WARNING", err.getvalue())
+        with self.on("win32"), mock.patch.object(self.run, "new_job", return_value=5), \
+                mock.patch.object(self.run, "_job_api", return_value={"k": mock.Mock()}):
+            self.assertIsNone(self.run.require_job(False))
         with self.on("linux"):
-            self.assertEqual(self.run.resolve_claude("/whatever"), "claude")
+            self.assertIsNone(self.run.require_job(False))
+
+    def test_a_child_that_cannot_be_put_in_the_job_is_killed_unless_accepted(self):
+        import io
+        proc = mock.Mock(pid=9)
+        with self.on("win32"), mock.patch.object(self.run, "attach_job", return_value=None), \
+                mock.patch.object(self.run, "kill_tree") as kt, mock.patch.object(sys, "stderr", io.StringIO()):
+            with self.assertRaises(SystemExit):
+                self.run.attach_or_refuse(proc, False)
+            kt.assert_called_once_with(proc)
+            kt.reset_mock()
+            self.assertIn("accepted", self.run.attach_or_refuse(proc, True))
+            kt.assert_not_called()
+        with self.on("win32"), mock.patch.object(self.run, "attach_job", return_value=3):
+            self.assertEqual(self.run.attach_or_refuse(proc, False), "attached")
+        with self.on("linux"):
+            self.assertIsNone(self.run.attach_or_refuse(proc, False))
+
+    def test_world_state_on_windows_also_digests_the_real_appdata_claude_locations(self):
+        app = Path(tempfile.mkdtemp(prefix="eval-appdata-"))
+        self.addCleanup(shutil.rmtree, app, True)
+        (app / "Roaming/Claude").mkdir(parents=True)
+        (app / "Local/claude-cli-nodejs").mkdir(parents=True)
+        cfg = app / "Roaming/Claude/config.json"
+        cfg.write_text("{}")
+        env = {"APPDATA": str(app / "Roaming"), "LOCALAPPDATA": str(app / "Local")}
+        with self.on("win32"), mock.patch.dict(os.environ, env):
+            before = self.run.world_state()
+            cfg.write_text('{"x": 1}')
+            (app / "Local/claude-cli-nodejs/settings.json").write_text("{}")
+            after = self.run.world_state()
+        self.assertIn("appdata", before)
+        self.assertNotEqual(before["appdata"], after["appdata"], "a write there must read as tamper")
+        self.assertEqual(before["repo"], after["repo"])
+        with self.on("linux"):
+            self.assertNotIn("appdata", self.run.world_state())
+
+    NPM_NODE_SHIM = (
+        '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n'
+        'IF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n'
+        '  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n'
+        'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n')
+    NPM_EXE_SHIM = (
+        '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n'
+        '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n')
+
+    def shim_dir(self, shim_text, node_beside=False, with_exe=True, with_js=True):
         tmp = Path(tempfile.mkdtemp(prefix="eval-resolve-"))
         self.addCleanup(shutil.rmtree, tmp, True)
-        exe = tmp / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
-        exe.parent.mkdir(parents=True)
-        exe.write_bytes(b"")
-        shim = tmp / "claude.cmd"
-        shim.write_text('@ECHO off\nSETLOCAL\nCALL :find_dp0\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\n')
-        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(shim) if name == "claude" else None):
-            self.assertEqual(self.run.resolve_claude("p"), str(exe), "an npm shim is followed to the .exe it launches")
-        shim.write_text("@ECHO off\nnode cli.js %*\n")
-        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(shim) if name == "claude" else None):
-            with self.assertRaises(SystemExit) as cm:
-                self.run.resolve_claude("p")
+        pkg = tmp / "node_modules/@anthropic-ai/claude-code"
+        (pkg / "bin").mkdir(parents=True)
+        if with_exe:
+            (pkg / "bin/claude.exe").write_bytes(b"")
+        if with_js:
+            (pkg / "cli.js").write_text("//")
+        if node_beside:
+            (tmp / "node.exe").write_bytes(b"")
+        (tmp / "claude.cmd").write_bytes(shim_text.encode())
+        return tmp
+
+    def resolve(self, path):
+        with self.on("win32"):
+            return self.run.resolve_claude(str(path))
+
+    def test_resolve_claude_posix_is_the_bare_name(self):
+        with self.on("linux"):
+            self.assertEqual(self.run.resolve_claude("/whatever"), ["claude"])
+
+    def test_a_real_npm_shim_that_names_node_exe_first_runs_node_on_the_js_entry_never_node_alone(self):
+        tmp = self.shim_dir(self.NPM_NODE_SHIM, node_beside=True)
+        got = self.resolve(tmp)
+        self.assertEqual(got, [str(tmp / "node.exe"), str(tmp / "node_modules/@anthropic-ai/claude-code/cli.js")])
+        self.assertEqual(len(got), 2, "node.exe is never launched without the entry script")
+
+    def test_an_npm_shim_with_node_on_path_not_beside_it_uses_that_node(self):
+        tmp = self.shim_dir(self.NPM_NODE_SHIM)
+        other = Path(tempfile.mkdtemp(prefix="eval-node-"))
+        self.addCleanup(shutil.rmtree, other, True)
+        (other / "node.exe").write_bytes(b"")
+        got = self.resolve(os.pathsep.join([str(tmp), str(other)]))
+        self.assertEqual(got[0], str(other / "node.exe"))
+        self.assertTrue(got[1].endswith("cli.js"))
+
+    def test_an_npm_shim_for_node_without_node_or_without_the_entry_is_refused(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.resolve(self.shim_dir(self.NPM_NODE_SHIM))
+        self.assertIn("node", str(cm.exception))
+        with self.assertRaises(SystemExit):
+            self.resolve(self.shim_dir(self.NPM_NODE_SHIM, node_beside=True, with_js=False))
+
+    def test_an_npm_shim_for_a_native_exe_is_followed_to_the_exe(self):
+        tmp = self.shim_dir(self.NPM_EXE_SHIM)
+        self.assertEqual(self.resolve(tmp), [str(tmp / "node_modules/@anthropic-ai/claude-code/bin/claude.exe")])
+
+    def test_other_shims_are_refused_and_claude_exe_wins_over_a_shim(self):
+        tmp = self.shim_dir("@ECHO off\nnode cli.js %*\n")
+        with self.assertRaises(SystemExit) as cm:
+            self.resolve(tmp)
         self.assertIn("cmd.exe would mangle", str(cm.exception))
-        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: str(exe) if name == "claude.exe" else None):
-            self.assertEqual(self.run.resolve_claude("p"), str(exe))
-        with self.on("win32"), mock.patch.object(self.run.shutil, "which", lambda name, path=None: None):
-            with self.assertRaises(SystemExit):
-                self.run.resolve_claude("p")
+        tmp = self.shim_dir("@ECHO off\nsomething-else.exe %*\n")
+        with self.assertRaises(SystemExit):
+            self.resolve(tmp)
+        tmp = self.shim_dir(self.NPM_NODE_SHIM, node_beside=True)
+        (tmp / "claude.exe").write_bytes(b"")
+        self.assertEqual(self.resolve(tmp), [str(tmp / "claude.exe")])
+        with self.assertRaises(SystemExit):
+            self.resolve(Path(tempfile.mkdtemp(prefix="eval-empty-")))
+
+    def test_a_claude_exe_in_the_current_directory_is_not_found_on_windows(self):
+        here = Path(tempfile.mkdtemp(prefix="eval-cwd-"))
+        self.addCleanup(shutil.rmtree, here, True)
+        (here / "claude.exe").write_bytes(b"")
+        old = os.getcwd()
+        self.addCleanup(os.chdir, old)
+        os.chdir(here)
+        for path in ("", ".", str(here.name), os.pathsep.join(["", "."])):
+            with self.assertRaises(SystemExit, msg=repr(path)):
+                self.resolve(path)
 
     def test_rmtree_is_plain_shutil_off_windows(self):
         with self.on("linux"), mock.patch.object(self.run.checks.shutil, "rmtree") as rm:

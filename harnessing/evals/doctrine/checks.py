@@ -27,7 +27,6 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import unquote
 
 CHECK_BUDGET_S = 300          # whole checker phase, per run
 COMMAND_TIMEOUT_S = 120
@@ -172,43 +171,85 @@ def _semver(text):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
-_LINK = re.compile(r"\[[^\]\n]*\]\(\s*<?([^)\s>]+)")
+# The same link extraction as devaing/scripts/gate/doc_lint.py (its regexes, copied: the graded tree's
+# doc_lint is the fix commit's, not importable from here): inline links, reference definitions and
+# <a href>, after fenced blocks and inline code spans are removed, in every *.md outside the default
+# excluded directory names and the `exclude` list of .devaing/gate/doc_lint.json.
+_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+_REFDEF = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*(<[^>]*>|\S+)", re.MULTILINE)
+_HREF = re.compile(r"""<a\s[^>]*?href\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_FENCE = re.compile(r"```.*?```|^[ \t]*~~~.*?^[ \t]*~~~[~ \t]*$", re.DOTALL | re.MULTILINE)
+_INLINE = re.compile(r"`[^`]*`")
+_EXCLUDED_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "vendor", ".next"}
+
+
+def _link_target(raw):
+    """doc_lint.clean_link_target: the path part of a raw link, or None for external and same-file ones."""
+    text = raw.strip()
+    if text.startswith("<"):
+        close = text.find(">")
+        text = text[1:close] if close != -1 else text[1:]
+    else:
+        text = (text.split() or [""])[0]
+    text = text.split("#", 1)[0].strip()
+    if not text or text.startswith(("http://", "https://", "mailto:", "//")):
+        return None
+    return text
+
+
+def _markdown_files(root):
+    names, prefixes = set(_EXCLUDED_DIRS), []
+    try:
+        extra = json.loads(_read(root / ".devaing/gate/doc_lint.json") or "{}").get("exclude", [])
+    except (ValueError, AttributeError):
+        extra = []
+    for e in extra if isinstance(extra, list) else []:
+        e = str(e).strip().strip("/")
+        if "/" in e:
+            prefixes.append(e)
+        elif e:
+            names.add(e)
+    out = []
+    for dp, dn, fn in os.walk(root):
+        rel = Path(dp).relative_to(root).as_posix()
+        rel = "" if rel == "." else rel
+        dn[:] = [d for d in dn if d not in names
+                 and not any((f"{rel}/{d}" if rel else d) == p or (f"{rel}/{d}" if rel else d).startswith(p + "/")
+                             for p in prefixes)]
+        out += [Path(dp) / f for f in fn if f.endswith(".md")]
+    return sorted(out, key=lambda p: p.relative_to(root).parts)
 
 
 def link_case_errors(root):
     """Relative markdown links under `root` whose target exists only under another spelling of its case
     ("STRATEGY.MD" for STRATEGY.md): [(file, link)]. NTFS resolves them, so doc_lint passes on Windows
     what it fails on Linux; each path segment is compared with the real directory listing. A target that
-    does not exist at all is not reported here (doc_lint's job). Fenced code blocks are skipped."""
+    does not exist at all is not reported here (doc_lint's job). Reads the links doc_lint reads (see _LINK)."""
     root = Path(root)
     bad = []
-    for md in sorted(root.rglob("*.md"), key=lambda p: p.relative_to(root).parts):
-        fenced = False
-        for line in (_read(md) or "").splitlines():
-            if line.lstrip().startswith(("```", "~~~")):
-                fenced = not fenced
-            if fenced:
+    for md in _markdown_files(root):
+        text = _INLINE.sub("", _FENCE.sub("", _read(md) or ""))
+        raws = [m.group(1) for r in (_LINK, _REFDEF, _HREF) for m in r.finditer(text)]
+        for raw in raws:
+            target = _link_target(raw)
+            if not target or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith("/"):
                 continue
-            for raw in _LINK.findall(line):
-                target = unquote(raw.split("#", 1)[0].split("?", 1)[0])
-                if not target or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target) or target.startswith("/"):
+            cur = md.parent
+            for seg in target.replace("\\", "/").split("/"):
+                if seg in ("", "."):
                     continue
-                cur = md.parent
-                for seg in target.split("/"):
-                    if seg in ("", "."):
-                        continue
-                    if seg == "..":
-                        cur = cur.parent
-                        continue
-                    try:
-                        names = os.listdir(cur)
-                    except OSError:
-                        break
-                    if seg not in names:
-                        if any(n.lower() == seg.lower() for n in names):
-                            bad.append((md.relative_to(root).as_posix(), raw))
-                        break
-                    cur = cur / seg
+                if seg == "..":
+                    cur = cur.parent
+                    continue
+                try:
+                    names = os.listdir(cur)
+                except OSError:
+                    break
+                if seg not in names:
+                    if any(n.lower() == seg.lower() for n in names):
+                        bad.append((md.relative_to(root).as_posix(), raw.strip()))
+                    break
+                cur = cur / seg
     return bad
 
 
