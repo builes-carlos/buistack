@@ -24,13 +24,30 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
   mediciones que piden D14 y D15) y, con su línea base, implementar D14 y decidir D15.
   **Se corre en un Claude Code local, no en la nube:** en la sesión en la nube no hay token
   ni archivo de credenciales que el arnés pueda usar (se intentó al cerrar la etapa 4, sin
-  gastar nada). Desde la raíz del repo, en `main` actualizado:
-  `export CLAUDE_CODE_OAUTH_TOKEN=$(claude setup-token)` y después
-  `python3 harnessing/evals/doctrine/run.py --mode lead --variants main,none --repeats 1 --max-total-usd 12 --results eval2-results.jsonl`.
+  gastar nada). Desde la raíz del repo, en `main` actualizado, primero el token: ejecutar
+  `claude setup-token` solo y copiar a mano el token que imprime (no se ha comprobado que
+  imprima únicamente el token, así que no se usa `$(claude setup-token)`). Después, antes de
+  gastar, `--verify-checkers` y `--dry-run`, y por último la ejecución real.
+  En Linux o macOS (bash), con el token solo para esa terminal:
+  `export CLAUDE_CODE_OAUTH_TOKEN='<el token>'`, luego
+  `python3 harnessing/evals/doctrine/run.py --verify-checkers`, luego
+  `python3 harnessing/evals/doctrine/run.py --mode lead --variants main,none --repeats 1 --max-total-usd 12 --results /tmp/eval2-results.jsonl --dry-run`
+  y, si todo está bien, el mismo comando sin `--dry-run`.
+  En Windows (PowerShell, nativo, con Git for Windows instalado): comprobar qué Python sirve con
+  `py -3 --version` y, si falla, `python --version` (no usar `python3`, que en Windows suele ser el
+  atajo de la Microsoft Store); poner el token solo en esa ventana con
+  `$env:CLAUDE_CODE_OAUTH_TOKEN = "<el token>"` (nunca `setx`, que lo guarda para siempre en el entorno
+  del usuario); y lanzar, en este orden,
+  `py -3 harnessing\evals\doctrine\run.py --verify-checkers`,
+  `py -3 harnessing\evals\doctrine\run.py --mode lead --variants main,none --repeats 1 --max-total-usd 12 --results "$env:TEMP\eval2-results.jsonl" --dry-run`
+  (muestra el `claude.exe` que usaría y falla ya si no lo encuentra) y, sin `--dry-run`, la
+  ejecución real. El archivo de resultados debe quedar fuera del repo (el arnés rechaza una ruta
+  dentro, como `eval2-results.jsonl` a secas); en los dos casos, `/tmp/eval2-results.jsonl` o
+  `$env:TEMP\eval2-results.jsonl`. Detalles en `harnessing/evals/doctrine/README.md`.
   Son 4 ejecuciones (tareas L1 y L2, con y sin doctrina): unos 3,80 USD esperados, 7,56 en la
   estimación alta y 12 de tope duro que el arnés no deja pasar; antes se puede ver el plan sin
   gastar con `--dry-run` y comprobar los comprobadores con `--verify-checkers`. Con el
-  archivo de resultados: leer la tabla (`run.py --summarize eval2-results.jsonl`), revisar a
+  archivo de resultados: leer la tabla (`run.py --summarize` con esa misma ruta), revisar a
   mano los diffs además del recuento, registrar la medición en D16 y, con ella, implementar
   D14 en `devaing/skills/devaing-work/body.md` y decidir D15 (el campo `effort` de cada rol en
   `harnessing/agents/`). Cada cambio, con el proceso de siempre: Faber construye, Testarossa y
