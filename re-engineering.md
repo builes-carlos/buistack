@@ -8,7 +8,7 @@ Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alime
 entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
 en el registro del final. Lo que no esté escrito aquí no se da por decidido.
 
-Estado: **decisiones D1 a D35 tomadas; la sesión 1 implementó el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5); la etapa 1 de la sesión 2 implementó D18, D20, D22, D27 y D29 y parte de D23, D24 y D28, la etapa 2 el modo ligero de brainia (D17, D19, D21, D23, D24, D25 y D26) la etapa 3 el resto de D28 y D30 a D33 (brainia 6.0.0) y la etapa 4 D34 y D35 (`office-hours` en sala limpia con modo de diagnóstico, paquetes de rol retirados; brainia 6.1.0). Queda correr la eval 2 y, con sus datos, implementar D14 y decidir D15 (ver el registro).** La versión vigente y lo último que cambió se leen en `brainia/BRAINIA-VERSION` y en `git log origin/main`; el registro del final cuenta cómo se llegó hasta aquí (ver "Cómo retomar").
+Estado: **decisiones D1 a D36 tomadas; la sesión 1 implementó el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5); la etapa 1 de la sesión 2 implementó D18, D20, D22, D27 y D29 y parte de D23, D24 y D28, la etapa 2 el modo ligero de brainia (D17, D19, D21, D23, D24, D25 y D26) la etapa 3 el resto de D28 y D30 a D33 (brainia 6.0.0) y la etapa 4 D34 y D35 (`office-hours` en sala limpia con modo de diagnóstico, paquetes de rol retirados; brainia 6.1.0). Queda correr la eval 2 y, con sus datos, implementar D14 y decidir D15 (ver el registro).** La versión vigente y lo último que cambió se leen en `brainia/BRAINIA-VERSION` y en `git log origin/main`; el registro del final cuenta cómo se llegó hasta aquí (ver "Cómo retomar").
 
 ## Cómo retomar
 
@@ -18,7 +18,7 @@ Para la próxima sesión, sea en la nube o en un Claude Code local:
   La versión vigente de brainia se lee en `brainia/BRAINIA-VERSION` y lo que cambió, con
   `git log origin/main`; este documento no repite ninguna de las dos. Al terminar, la
   revisión adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
-- **Paso pendiente:** las decisiones están cerradas (D1 a D35) y las etapas 1 a 4 de la sesión 2
+- **Paso pendiente:** las decisiones están cerradas (D1 a D36) y las etapas 1 a 4 de la sesión 2
   están hechas. Lo que sigue es correr la eval 2
   (construida, sin correr; el dueño autorizó hasta 20 USD en total para ella y para las
   mediciones que piden D14 y D15) y, con su línea base, implementar D14 y decidir D15.
@@ -175,6 +175,7 @@ Lo que enseña el caso:
 | D33 | **El aviso de copyright de COG se conserva en `LICENSE`** aun después de reescribir todo, junto con la atribución en el README y la historia del CHANGELOG | Mantenerlo no cuesta nada y es siempre seguro; retirarlo exige una valoración legal que aquí no se hace. Matiza el final de D10 |
 | D34 | **`office-hours` se reescribe en sala limpia (D32) y gana un modo de diagnóstico.** En las etapas de idea y de primeros usuarios conserva su límite: evalúa y no construye. Con clientes que pagan, diagnostica un negocio en marcha y propone mejoras como recomendaciones, sin código, planes ni andamiaje. La atribución a gstack pasa a `harnessing/SOURCES.md` como inspiración (D10); `SOURCES.md` añade a COG y gbrain en ese mismo lenguaje | Cierra lo derivado que quedaba (D28) y el hueco del caso: diagnosticar un negocio existente sin una skill nueva y sin gastar palabras anunciadas |
 | D35 | **Los seis paquetes de rol (`fronts/code/profiles/` y `fronts/work/profiles/`) se retiran, y lo que quedaba de COG en `CONTRIBUTING.md`, `fronts/_profile-template.md`, `global-hooks/README.md` y los comentarios de `.gitignore` se reescribe en sala limpia.** El campo `profiles` de un frente se conserva como mecanismo propio | La revisión de la etapa 4 midió con `git blame` del 78 al 96 % de líneas de COG en esos archivos, que la etapa 3 no cubrió. Los paquetes de rol son el eje de puestos de trabajo que brainia 4.0.0 sustituyó por frentes, y los del frente `work` acompañaban a la cadena de producto retirada en D30. Los JSON de `.obsidian` y los campos funcionales de los manifiestos no son texto derivado |
+| D36 | **El traspaso entre sesiones tiene un sitio fijo: una sección `## How to resume` en las dos plantillas de `CONTEXT.md` de harnessing (código y no código).** Dice dónde se trabaja, qué quedó a medias, cuál es el siguiente paso y qué comprobar antes de dar algo por hecho. Se sobrescribe a medida que cambia el estado y no es un registro, así que no crece. | La doctrina ya pedía escribir el traspaso mientras se trabaja, pero no decía dónde; en buistack se improvisó "Cómo retomar" en este documento y un proyecto como el del caso no tenía ese hueco. La skill handshake (HouseAlone) resuelve lo mismo como skill; por D10 se toma solo como inspiración. Una skill gastaría palabras del tope compartido (814 de 1000) y repetiría una regla que ya existe; una sección de plantilla no carga nada. Si se ve que nadie la rellena, el siguiente escalón es un hook que avise al cerrar la sesión. |
 
 ## Arquitectura objetivo
 
@@ -1115,3 +1116,17 @@ después de la primera implementación. Qué se hizo:
   con un caso como el del documento. La doctrina condensada no admite una palabra más.
 - **Siguiente:** correr la eval 2 dentro del presupuesto autorizado y, con su línea base,
   implementar D14 y decidir D15.
+
+### Sesión 2, después de la etapa 4: Windows y el traspaso (D36)
+
+- **La eval en Windows (PR #31, que incluye el PR #30 de la sesión de escritorio).** El arnés de la
+  eval corre en Windows nativo: lanza `claude.exe` por ruta absoluta y nunca `node.exe` solo, se
+  niega si no puede agrupar los procesos (salvo `--allow-no-job-object`), y el `--dry-run` muestra
+  el comando que lanzaría. "Cómo retomar" tiene los pasos de PowerShell listos para pegar. La
+  revisión no encontró nada que bloqueara; lo que debía corregirse entró en el mismo PR. Que
+  funcione de verdad en Windows no se sabe hasta la primera ejecución real.
+- **El traspaso tiene sitio fijo (D36).** Las dos plantillas de `CONTEXT.md` de harnessing ganan
+  `## How to resume`, y el contrato de capas lo nombra en la fila de proyecto. Nada de devaing ni
+  de las auditorías de harnessing la rechaza ni la duplica.
+- **Siguiente:** sin cambios. La eval 2 la corre el dueño en su Claude Code local y, con su
+  resultado, se implementa D14 y se decide D15.

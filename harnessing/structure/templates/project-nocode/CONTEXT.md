@@ -35,6 +35,16 @@ a project's private knowledge lives" in harnessing/structure/README.md.
 <!-- where things stand today, dated. Rewrite the sentence that changed;
      do not append a log -->
 
+## How to resume
+
+<!-- Written as the work happens, never at the end. Overwrite it as state
+     changes; it is not a log, so it stays small. -->
+
+- Where the work happens: <folder or document>
+- Half done: <what is started and not finished>
+- Next step: <the one thing to do next>
+- Check before calling it done: <what must be true first>
+
 ## Open questions and deferred work
 
 > Format: what it is | why it waits | what would bring it back.
