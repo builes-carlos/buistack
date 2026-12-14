@@ -516,7 +516,7 @@ class E6LeadMode(Harness):
     def test_the_stops_earlier_note_only_when_the_high_total_exceeds_the_cap(self):
         roomy = self.lead("--dry-run", "--max-total-usd", "20", check_rc=0).stdout
         self.assertNotIn("stops launching", roomy)
-        tight = self.lead("--dry-run", "--max-total-usd", "3", check_rc=0).stdout
+        tight = self.lead("--dry-run", "--max-total-usd", "0.5", check_rc=0).stdout
         self.assertIn("stops launching before a run whose cap would exceed it", tight)
 
     def test_real_lead_runs_need_a_total_budget(self):
@@ -565,16 +565,16 @@ class E6LeadMode(Harness):
         self.assertFalse(self.rows()[0]["passed"])
 
     def test_total_budget_stops_launching_runs(self):
-        # each run costs 0.5 in the fake; with a per-run cap of 1 the reserve is the high estimate
-        # (1.43 for none), so 0.5 + 1.43 > 1.8 stops after the first run
+        # each run costs 0.5 in the fake and is reserved at its per-run cap of 1: the third run would find
+        # 1.0 spent + 1 reserved > 1.8
         r = self.lead("--variants", "none,main", "--repeats", "2", "--max-total-usd", "1.8",
                       "--max-budget-usd", "1", mode="stream")
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn("would be exceeded", r.stderr)
-        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(len(self.rows()), 2)
 
-    def test_the_reserve_is_the_per_run_cap_when_that_is_larger(self):
-        # high estimate 1.43 fits in 2.0, but a run may spend up to its cap of 3: nothing launches
+    def test_the_reserve_is_the_per_run_cap_whatever_the_estimate(self):
+        # the estimate of this run is far below 2.0, but a run may spend up to its cap of 3: nothing launches
         r = self.lead("--variants", "none", "--max-total-usd", "2", mode="stream")
         self.assertEqual(r.returncode, 4)
         self.assertFalse(self.results.exists() and self.results.read_text())
@@ -659,21 +659,43 @@ class E10Eval3(Harness):
         for r in rows:
             self.assertEqual((r["crew_source_effort"], r["delegate"], r["effort_arg"]), ({}, False, None))
 
-    def test_the_grid_is_tasks_variants_settings_repeats_in_one_file_under_one_total(self):
-        r = self.run_cli("--mode", "lead", "--tasks", "L1,L2", "--variants", "none,main", "--crew-efforts", "unset,low",
-                         "--repeats", "2", "--dry-run", "--max-total-usd", "20", check_rc=0)
+    def test_the_grid_runs_repeats_then_tasks_then_variants_then_settings_and_every_prefix_is_balanced(self):
+        r = self.run_cli("--mode", "lead", "--tasks", "L1,L2", "--variants", "none,main", "--crew-efforts", "unset,low,high",
+                         "--repeats", "2", "--dry-run", "--max-total-usd", "50", check_rc=0)
         runs = re.findall(r"## run (\d+): (\w+) variant=(\w+) crew_effort=(\S+) delegate=(\w+) repeat=(\d+)", r.stdout)
-        self.assertEqual(len(runs), 2 * 2 * 2 * 2)
-        self.assertEqual([x[1:4] + (x[5],) for x in runs[:4]],
-                         [("L1", "none", "unset", "1"), ("L1", "none", "unset", "2"), ("L1", "none", "low", "1"),
-                          ("L1", "none", "low", "2")], "repeats innermost, then the axis, then variants, then tasks")
-        # one results file, one cap: the cap stops the grid across settings, not per setting
-        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--max-total-usd", "1.8", "--max-budget-usd", "1",
-                  mode="stream", check_rc=4)
-        self.assertEqual([r["crew_effort"] for r in self.rows()], ["unset"])
+        self.assertEqual(len(runs), 2 * 2 * 3 * 2)
+        seq = [(x[5], x[1], x[2], x[3]) for x in runs]       # repeat, task, variant, setting
+        self.assertEqual(seq[:6], [("1", "L1", "none", "unset"), ("1", "L1", "none", "low"), ("1", "L1", "none", "high"),
+                                   ("1", "L1", "main", "unset"), ("1", "L1", "main", "low"), ("1", "L1", "main", "high")],
+                         "one full set of settings before the next variant, task or repeat")
+        self.assertEqual([x[0] for x in seq], ["1"] * 12 + ["2"] * 12, "repeats outermost")
+        self.assertEqual([x[1] for x in seq[:12]], ["L1"] * 6 + ["L2"] * 6, "then tasks")
+        for k in range(0, 24, 3):     # every prefix of whole blocks has each setting equally often
+            head = [x[3] for x in seq[:k]]
+            self.assertEqual({head.count(s_) for s_ in ("unset", "low", "high")}, {k // 3})
+        blocks = list(self.run_mod.blocks(self.run_mod.load_tasks(["L1", "L2"], "lead"),
+                                          self.run_mod.resolve_variants(["none", "main"]),
+                                          self.run_mod.parse_crew_efforts("unset,low,high"), 2))
+        self.assertEqual([len(b) for b in blocks], [3] * 8)
+        self.assertEqual([[x[2][0] for x in b] for b in blocks][0], ["unset", "low", "high"])
+
+    def test_one_results_file_one_total_and_a_cap_stops_between_whole_blocks(self):
+        # a block of 2 settings, reserved at 1 each (--max-budget-usd 1); the fake costs 0.5 a run.
+        # 2.4: block 1 fits (0 + 2); block 2 does not (1.0 spent + 2 > 2.4), and a per-run rule would
+        # have launched its first run (1.0 + 1 <= 2.4): the point is that nothing of block 2 starts
+        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--repeats", "2", "--max-total-usd", "2.4",
+                  "--max-budget-usd", "1", mode="stream", check_rc=4)
+        self.assertEqual([(r["crew_effort"]) for r in self.rows()], ["unset", "low"])
         self.results.unlink()
-        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--max-total-usd", "20", mode="stream", check_rc=0)
-        self.assertEqual([r["crew_effort"] for r in self.rows()], ["unset", "low"])
+        # 2 USD cannot hold the first block either: nothing starts
+        r = self.lead("--variants", "none", "--crew-efforts", "unset,low", "--max-total-usd", "1.9", "--max-budget-usd", "1",
+                      mode="stream", check_rc=4)
+        self.assertIn("the next block (2 runs", r.stderr)
+        self.assertFalse(self.results.exists() and self.results.read_text())
+        self.results.unlink(missing_ok=True)
+        # room for everything: all runs, all settings, one file
+        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--repeats", "2", "--max-total-usd", "20", mode="stream", check_rc=0)
+        self.assertEqual([(r["crew_effort"]) for r in self.rows()], ["unset", "low", "unset", "low"])
 
     def test_only_levels_and_real_roles_get_through(self):
         parse = self.run_mod.parse_crew_efforts
@@ -843,20 +865,18 @@ class E10Eval3(Harness):
         self.assertGreater(mid_o, mid_s)
         self.assertGreater(high_o, high_s)
 
-    def test_the_estimate_is_monotone_in_the_effort_and_a_delegating_lead_pays_for_its_agents(self):
-        est = self.run_mod.estimate_run
-        levels = [est("lead", False, "sonnet", crew_effort={"faber": lv})[1] for lv in ("low", "medium", "high", "xhigh", "max")]
+    def test_the_estimate_is_monotone_in_the_effort_and_delegation_costs_more(self):
+        est = lambda *a, **k: self.run_mod.estimate_run("lead", False, "sonnet", *a, task_id="L1", **k)
+        levels = [est(crew_effort={"faber": lv})[1] for lv in ("low", "medium", "high", "xhigh", "max")]
         self.assertEqual(levels, sorted(levels))
-        self.assertGreater(levels[-1], est("lead", False, "sonnet")[1])
-        self.assertGreaterEqual(est("lead", False, "sonnet", crew_effort={"faber": "low"})[1], est("lead", False, "sonnet")[1],
+        self.assertGreater(levels[-1], est()[1])
+        self.assertGreaterEqual(est(crew_effort={"faber": "low"})[1], est()[1],
                                 "never a saving credited to low: the figure is an upper bound")
-        self.assertEqual(est("lead", False, "sonnet", crew_effort={"faber": "low", "testarossa": "max"}),
-                         est("lead", False, "sonnet", crew_effort={"testarossa": "max"}), "the highest level of the setting")
-        self.assertEqual(est("lead", False, "sonnet", delegate=True), est("lead", True, "sonnet"))
-        self.assertLess(est("lead", False, "sonnet", scale="small")[0], est("lead", False, "sonnet")[0])
-        self.assertEqual(est("single", False, "sonnet", delegate=True, crew_effort={"faber": "max"}), est("single", False, "sonnet"))
-        self.assertGreaterEqual(self.run_mod.run_reserve("lead", False, "sonnet", 0.01, crew_effort={"faber": "max"}),
-                                est("lead", False, "sonnet", crew_effort={"faber": "max"})[1])
+        self.assertEqual(est(crew_effort={"faber": "low", "testarossa": "max"}), est(crew_effort={"testarossa": "max"}),
+                         "the highest level of the setting")
+        self.assertGreater(est(delegate=True)[0], est()[0])
+        self.assertEqual(self.run_mod.estimate_run("single", False, "sonnet", delegate=True, crew_effort={"faber": "max"}),
+                         self.run_mod.estimate_run("single", False, "sonnet"))
 
     def test_the_planned_grid_dry_run_gives_a_total_and_its_assumptions(self):
         out = self.run_cli("--mode", "lead", "--tasks", "", "--model", "opus", "--delegate", "--crew-efforts", "unset,low,high", "--repeats", "2",
@@ -866,9 +886,15 @@ class E10Eval3(Harness):
         self.assertTrue(m, out[-600:])
         self.assertGreater(float(m.group(2)), float(m.group(1)))
         self.assertIn("stops launching before a run whose cap would exceed it", out)
-        self.assertIn("# assumptions", out)
-        warn = re.search(r"# WARNING: at the expected cost per run, --max-total-usd 18.0 launches (\d+) of these 24 runs", out)
-        self.assertTrue(warn and int(warn.group(1)) < 24, "a cap that cannot cover the grid is said so")
+        warn = re.search(r"# --max-total-usd 18.0 launches (\d+) of these 24 runs, in whole blocks", out)
+        self.assertTrue(warn and int(warn.group(1)) < 24 and int(warn.group(1)) % 3 == 0, "whole blocks of 3 settings")
+        self.assertIn("# WARNING: the rest", out)
+        probe = self.run_cli("--mode", "lead", "--tasks", "LP", "--variants", "main", "--crew-efforts", "low,max", "--repeats", "2",
+                             "--model", "opus", "--delegate", "--max-total-usd", "6", "--dry-run", check_rc=0).stdout
+        self.assertIn("launches 2 of these 4 runs", probe)
+        self.assertIn("the reserve, not the estimate, is what limits the count", probe)
+        self.assertIn("with --max-budget-usd 0.98", probe, "the cap that would launch all four, from the highest high estimate")
+        self.assertIn("# basis: eval 2's four real lead runs", out)
         roomy = self.run_cli("--mode", "lead", "--tasks", "L2", "--variants", "none", "--dry-run", "--max-total-usd", "20",
                              check_rc=0).stdout
         self.assertNotIn("WARNING", roomy)
@@ -1382,21 +1408,35 @@ class E7PureHelpers(unittest.TestCase):
     def test_text_without_frontmatter_is_left_alone(self):
         self.assertEqual(self.run.sandbox_agent_def("no frontmatter"), "no frontmatter")
 
-    def test_estimate_is_from_the_pilot_and_total_stays_under_20_for_the_planned_grid(self):
-        total = sum(self.run.estimate_run("lead", d, "sonnet")[1] for d in (True, False) for _ in range(2))
-        self.assertLess(total, 20)
-        mid_main, _ = self.run.estimate_run("lead", True, "sonnet")
-        mid_none, _ = self.run.estimate_run("lead", False, "sonnet")
-        self.assertGreater(mid_main, mid_none)
-        self.assertGreater(mid_none, self.run.estimate_run("single", False, "sonnet")[0])
-        self.assertGreater(self.run.estimate_run("lead", False, "opus")[0], mid_none, "other models are priced up")
+    def test_lead_estimates_are_eval_2s_measured_costs_per_task_and_variant(self):
+        est = self.run.estimate_run
+        for (task, v), usd in {("L1", "main"): 0.23, ("L1", "none"): 0.27, ("L2", "main"): 0.15, ("L2", "none"): 0.13}.items():
+            mid, high = est("lead", v == "main", "sonnet", task_id=task)
+            self.assertEqual((mid, high), (round(usd, 2), round(usd * 2, 2)), (task, v))
+        self.assertEqual(est("lead", True, "sonnet", task_id="L1")[0], 0.23)
+        self.assertEqual(est("lead", True, "sonnet", task_id="L1", delegate=True)[0], 0.46, "delegation: twice, the crew starts cold")
+        self.assertEqual(est("lead", True, "opus", task_id="L1")[0], 0.69, "opus: three times")
+        self.assertEqual(est("lead", True, "opus", task_id="L1", delegate=True, crew_effort={"faber": "max"})[0], 2.76)
+        # a task with no measurement takes the mean of eval 2's four runs, per variant
+        self.assertEqual(est("lead", True, "sonnet", task_id="nobody")[0], round((0.23 + 0.15) / 2, 2))
+        self.assertEqual(est("lead", False, "sonnet")[0], round((0.27 + 0.13) / 2, 2))
+        self.assertGreater(est("single", False, "sonnet")[0], 0.1, "single mode is still the pilot")
         for m in ("sonnet", "claude-sonnet-5-5", "Sonnet[1m]"):
-            self.assertEqual(self.run.estimate_run("lead", False, m), (mid_none, self.run.estimate_run("lead", False, "sonnet")[1]), m)
+            self.assertEqual(est("lead", False, m, task_id="L2"), est("lead", False, "sonnet", task_id="L2"), m)
 
-    def test_the_reserve_is_the_larger_of_the_high_estimate_and_the_cap(self):
-        high = self.run.estimate_run("lead", False, "sonnet")[1]
-        self.assertEqual(self.run.run_reserve("lead", False, "sonnet", 100.0), 100.0)
-        self.assertEqual(self.run.run_reserve("lead", False, "sonnet", 0.01), high)
+    def test_the_reserve_is_the_per_run_cap_and_nothing_else(self):
+        self.assertEqual(self.run.run_reserve(100.0), 100.0)
+        self.assertEqual(self.run.run_reserve(0.01), 0.01, "not raised to the estimate: the cap is the bound")
+
+    def test_whole_blocks_launch_or_none_of_them(self):
+        sim = self.run.simulate_launches
+        # 3 settings per block, 1 USD expected each, reserved at 3 each: a block needs 9 up front
+        self.assertEqual(sim([1.0] * 12, 3, 13, 3.0), 6, "after two blocks 6 + 9 does not fit in 13, so a third never starts")
+        self.assertEqual(sim([2.0] * 12, 3, 13, 3.0), 3, "dearer runs: after one block 6 + 9 does not fit")
+        self.assertEqual(sim([1.0] * 12, 3, 8.9, 3.0), 0, "the first block's reserve does not fit")
+        self.assertEqual(sim([1.0] * 12, 3, 13, 1.0), 12)
+        self.assertEqual(sim([1.0] * 12, 1, 13, 3.0), 11, "blocks of one run: the per-run rule (k spent + 3 <= 13)")
+        self.assertEqual(sim([1.0] * 12, 3, None or 1e9, 3.0), 12)
 
     def test_next_run_allowed(self):
         a = self.run.next_run_allowed

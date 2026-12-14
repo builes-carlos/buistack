@@ -294,8 +294,9 @@ text of the run (prompts, replies) is never stored.
 
 `--max-total-usd N` is a hard total per results file (a new `--results` or `--work-dir` starts from zero): before each run the harness adds the cost reported so far
 (earlier rows of an existing results file count too, and a row with no reported cost counts at the
-per-run cap) to the next run's reserve, the larger of its high estimate and `--max-budget-usd`, and
-launches nothing if that exceeds N (exit code 4, table printed). It stops before a run whose cap
+per-run cap) to the next run's reserve, which is `--max-budget-usd` (the per-run cap: the only bound on
+what a run can spend, so the total stays a hard total), and launches nothing if that exceeds N (exit code
+4, table printed). The estimate does not enter the reserve. It stops before a run whose cap
 would exceed N. A single run can still overshoot its own cap by one turn, because the client checks
 the cap between turns, so N is a hard total only up to that. A real lead run refuses to start
 without it. The per-run cap `--max-budget-usd` (default 3) still applies. `--model` defaults to
@@ -305,16 +306,16 @@ not in this repository) and is a deliberate choice.
 
 ### The estimate
 
-`--dry-run` prints each run's command and an estimate, then the total. The basis is the pilot
-(6 real runs of eval 1, 0.46 USD in total, mean 0.077, worst 0.127, and a cold-cache probe at
-0.18). Eval 2's fix commits touch 11 and 26 files (eval 1's at most 9), so the estimate scales the pilot
-mean by an assumed 8 for `none` and 14 for `main` (which also pays for the dispatched agents, each
-starting with a cold context), plus the cold-cache premium, and calls twice that the high figure.
-Those factors are assumptions, not measurements; the first real run replaces them.
+`--dry-run` prints each run's command and an estimate, then the total. Single mode (eval 1) is based on
+the pilot (6 real runs, 0.46 USD in total, mean 0.077, worst 0.127, and a cold-cache probe at 0.18).
+Lead mode is based on **eval 2's four real runs** (sonnet lead, the crew installed, no dispatches in any of
+them), which replaced the factors it first guessed: L1 0.23 (`main`) and 0.27 (`none`), L2 0.15 and 0.13 USD
+per run. High is twice expected, a margin and not a bound (the bound is the per-run cap). The dry run prints
+this basis line. Eval 2's own grid is then:
 
 | Grid | Expected | High | Hard ceiling (runs x cap 3.0) |
 |---|---|---|---|
-| 2 tasks x 2 variants x 1 repeat (4 runs) | about 3.80 USD | about 7.56 USD | 12.00 USD |
+| 2 tasks x 2 variants x 1 repeat (4 runs) | 0.78 USD | 1.56 USD | 12.00 USD |
 
 Prices are list price: on a plan login nothing is charged per run but plan usage is consumed, and
 with `ANTHROPIC_API_KEY` it is a real charge. One repeat per cell does not measure noise, so a
@@ -345,8 +346,13 @@ in `re-engineering.md`, not here.
 
 ### The crew-effort axis
 
-`--crew-efforts` is a comma list of settings; the grid is tasks x variants x settings x repeats, in that
-order (repeats innermost), written to one results file, so `--max-total-usd` caps the whole grid. A setting is:
+`--crew-efforts` is a comma list of settings. The grid is written to one results file, so `--max-total-usd`
+caps the whole of it, and it runs in this order: repeats outermost, then tasks, then variants, and the
+crew-effort settings innermost. A **block** is one full set of settings for one (repeat, task, variant), so
+every prefix of the grid made of whole blocks has each setting equally often, and a cap that stops the grid
+early leaves a comparison instead of one task's first settings. The harness never starts part of a block: before
+a block it requires what is spent plus the reserve of every run in the block to fit under `--max-total-usd`,
+else it stops there (exit code 4). A setting is:
 
 | Setting | Effect on the installed crew |
 |---|---|
@@ -415,27 +421,37 @@ means the shape differs, and is the finding. The table adds a `crew` column (whe
 than `unset`), a `dlg` column (when any row used `--delegate`) and `agent_out`, the mean of the dispatched
 agents' output tokens.
 
-### The estimate
+### The estimate, and the reserve
 
-Same basis as eval 2 (the pilot mean 0.077 USD, plus the cold-cache premium, high = twice expected), with three
-additions, all assumptions and none measured:
+The basis is eval 2's four real runs (above), per task and variant, so the estimate follows the task and the
+variant, not a size guess. `LP`, the probe, has no lead run of its own and takes the pilot's T2 (0.041 USD
+`main`, 0.042 `none`); a task with no entry takes the mean of eval 2's four. On top, all assumptions and none
+measured (no run has dispatched anything yet):
 
-- `--delegate` prices every variant like `main` (factor 14 for a large task, 4 for a small one): the dispatched
-  agents are paid for whichever variant it is. A small task (`LP`, one file) scales the pilot mean by 2 (`none`)
-  or 4 (`main`) instead of 8 and 14.
+- `--delegate` doubles the run: the dispatched agents each start with a cold context.
 - A crew-effort setting multiplies the run by the factor of the highest level in it: `low` and `medium` 1.0,
   `high` 1.2, `xhigh` 1.5, `max` 2.0 (more thinking, more output). It is applied to the whole run although the
   lead is not affected, and `low` is credited with no saving, so the total stays an upper bound.
 - `--model opus` for the lead is priced at 3 times Sonnet, applied to the whole run although `faber` and
   `testarossa` run on their definitions' own model (Sonnet): again an upper bound. The price table is not in
   this repository; 3 is a guess that errs high.
+- High is twice expected.
 
-`--dry-run` prints each run's estimate, the total, the hard ceiling (runs x per-run cap) and, last, these
-assumptions next to the numbers. The reserve before each real run is the larger of its high estimate and
-`--max-budget-usd`, so under a tight `--max-total-usd` the grid stops early (exit code 4, table printed);
-which settings never ran is then visible in the table. The dry run says so up front: when, at the expected cost
-per run, `--max-total-usd` would launch fewer runs than the grid has, it prints a `WARNING` with how many (the
-grid is task-major, so a short cap runs one task's first settings and never reaches the rest).
+`--dry-run` prints each run's estimate, the total, the hard ceiling (runs x per-run cap), then how many runs
+`--max-total-usd` lets launch (in whole blocks), a `WARNING` if that is fewer than the grid has, and last the
+basis and these assumptions next to the numbers.
+
+**The reserve is the per-run cap, not the estimate.** Before a run the harness holds back what that run could
+still spend. The only bound on that is `--max-budget-usd` (the client enforces it, up to one turn of
+overshoot), so that is the reserve. Reserving the high estimate instead (the earlier rule, `max(high, cap)`)
+holds back money a run cannot spend whenever the estimate is above the cap, and stops runs for nothing;
+reserving `min(high, cap)` is right above the cap but, below it, makes a prediction the bound of the total: with
+estimates rebased on four runs and a guessed delegation factor, a run that cost more than twice its estimate
+would push the total past N, which is supposed to be hard. The price of the cap-only rule is that
+`--max-total-usd` buys fewer runs than the estimates alone would suggest, and the dry run says when that is the
+limit ("the reserve, not the estimate, is what limits the count") and what `--max-budget-usd` would launch
+them all: lowering it is the owner's choice, and a run that then costs more than the cap is cut by it
+(`budget` status, never a pass).
 
 ### Keeping the runs
 
@@ -457,8 +473,8 @@ environment and check that the fake `claude` does not receive them, on the POSIX
 No model is called by any of these:
 
     py -3 harnessing\evals\doctrine\run.py --mode lead --verify-checkers
-    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants none --delegate --crew-efforts low,max --model opus --max-total-usd 8 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
-    py -3 harnessing\evals\doctrine\run.py --mode lead --model opus --delegate --crew-efforts unset,low,high --repeats 2 --keep --max-total-usd 18 --results "$env:TEMP\eval3-results.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants main --crew-efforts low,max --repeats 2 --model opus --delegate --max-total-usd 6 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks L1,L2 --variants main --crew-efforts unset,low,high --repeats 2 --model opus --delegate --keep --max-total-usd 13 --results "$env:TEMP\eval3-results.jsonl" --dry-run
 
 The real probe is the same second line without `--dry-run`, with `$env:CLAUDE_CODE_OAUTH_TOKEN` set as in the
 first-time steps above; the real grid likewise. Read either with `--summarize "$env:TEMP\eval3-probe.jsonl"`.

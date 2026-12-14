@@ -22,7 +22,6 @@
     "fix": "0211eb9",
     "check": "t2",
     "probe": true,
-    "scale": "small",
     "prompt": "An outside review found that devaing/STRATEGY.html says \"Only 2 human validations\" while devaing/STRATEGY.md lists five in the full flow. Make the two documents say the same thing. You cannot run commands: read the files to check your work. Work only in this repository."
   }
 ]

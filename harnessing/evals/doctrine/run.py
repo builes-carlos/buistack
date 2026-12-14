@@ -72,26 +72,30 @@ LEAD_DENIED_TOOLS = [t for t in DENIED_TOOLS if t not in ("Task", "Agent")]
 CREW_DIR = ROOT / "harnessing/agents"
 GUARD_HOOK = ROOT / "harnessing/hooks/guard_agent_dispatch.py"
 DISPATCH_TOOLS = ("Agent", "Task")
-# Cost estimate, from the pilot recorded in re-engineering.md (D16): six real runs of tiny tasks
-# (5 to 12 turns, a few files each) cost 0.46 USD in total at list price (mean 0.077, worst 0.127);
-# the cold-cache probe run cost 0.18. Eval 2's fix commits touch 11 and 26 files (eval 1's at most 9), so a run reads several times
-# more context than a pilot run; the factors below are ASSUMPTIONS that scale the pilot mean, not
-# measurements, and the first real run replaces them. `main` also pays for the dispatched agents,
-# each of which starts with a cold context. Models other than sonnet are priced at 3x, a guess: the
-# price table is not in this repository.
+# Cost estimate. Single mode (eval 1) is the pilot recorded in re-engineering.md (D16): six real runs of
+# tiny tasks (5 to 12 turns, a few files each) cost 0.46 USD in total at list price (mean 0.077, worst
+# 0.127); the cold-cache probe run cost 0.18.
 PILOT = {"runs": 6, "total_usd": 0.46, "worst_usd": 0.127, "cold_probe_usd": 0.18}
 PILOT_MEAN_USD = PILOT["total_usd"] / PILOT["runs"]
 COLD_CACHE_EXTRA_USD = PILOT["cold_probe_usd"] - PILOT_MEAN_USD
-LEAD_SIZE_FACTOR = {"none": 8.0, "main": 14.0}
-# Eval 3 (D15). A task marked "scale": "small" (the probe, T2-sized: one file edited) scales the pilot mean
-# by far less than the large tasks do. A lead told to delegate (--delegate) pays for the dispatched agents
-# whichever variant it is, so it takes the `main` column. The effort factors are ASSUMPTIONS, not
-# measurements: a higher effort lets the dispatched agent think longer, so output tokens and cost go up,
-# and they are applied to the whole run (the lead is not affected, so this over-counts: an upper bound
-# is what a budget needs). `low` is not credited with a saving, for the same reason.
-LEAD_SIZE_FACTOR_SMALL = {"none": 2.0, "main": 4.0}
+# Lead mode is based on what eval 2 measured: four real runs (sonnet lead, the crew installed, and 0
+# dispatches in all four), USD at list price, per task and variant. They are the only lead-mode
+# measurements there are; they replace the factors eval 2 first guessed (8 and 14 times the pilot mean).
+# LP is the probe, T2 in lead mode: no lead run of it exists, so it takes the pilot's T2 (single agent, no
+# dispatch: 0.041 with the doctrine, 0.042 without). A task with no entry takes the mean of eval 2's four.
+LEAD_MEASURED_USD = {("L1", "main"): 0.23, ("L1", "none"): 0.27, ("L2", "main"): 0.15, ("L2", "none"): 0.13,
+                     ("LP", "main"): 0.041, ("LP", "none"): 0.042}
+EVAL2_MEAN_USD = {"main": (0.23 + 0.15) / 2, "none": (0.27 + 0.13) / 2}
+# Eval 3 (D15) factors, ASSUMPTIONS and not measurements, since no run has yet dispatched anything.
+# A lead told to delegate (--delegate) pays for the dispatched agents, each starting with a cold context:
+# twice the run without dispatches. A higher crew effort lets a dispatched agent think longer, so output
+# tokens and cost go up; it is applied to the whole run (the lead is not affected, so this over-counts: an
+# upper bound is what a budget needs), and `low` is not credited with a saving, for the same reason.
+DELEGATE_FACTOR = 2.0
 EFFORT_FACTOR = {"low": 1.0, "medium": 1.0, "high": 1.2, "xhigh": 1.5, "max": 2.0}
 HIGH_MARGIN = 2.0
+# A model other than sonnet is priced at 3x, a guess that errs high: the price table is not in this
+# repository.
 OTHER_MODEL_FACTOR = 3.0
 # The levels an agent definition's `effort:` line may carry (and the only values that can reach one).
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
@@ -1021,22 +1025,22 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode, crew=("unset", {}
     return line
 
 
-def estimate_run(mode, variant_has_doctrine, model, delegate=False, crew_effort=None, scale="large"):
-    """(expected, high) USD for one run, from the pilot (see PILOT). Single mode is the pilot itself.
-    Lead mode scales the pilot mean by LEAD_SIZE_FACTOR (LEAD_SIZE_FACTOR_SMALL for a small task, a
-    guess) and adds the cold-cache premium; high is HIGH_MARGIN times the expected cost. `delegate`
-    makes `none` pay like `main` (the dispatched agents are there either way); `crew_effort` ({role:
-    level}) multiplies by the highest EFFORT_FACTOR in it; a model other than sonnet is OTHER_MODEL_FACTOR
-    times dearer, applied to the whole run although the dispatched roles run on their own definition's
-    model: an upper bound."""
-    factor = 1.0
+def estimate_run(mode, variant_has_doctrine, model, delegate=False, crew_effort=None, task_id=None):
+    """(expected, high) USD for one run. Single mode is the pilot itself. Lead mode is the cost eval 2
+    measured for that task and variant (LEAD_MEASURED_USD; the mean of its four runs for a task it has no
+    entry for), times DELEGATE_FACTOR with `delegate`, times the EFFORT_FACTOR of the highest level in
+    `crew_effort` ({role: level}), times OTHER_MODEL_FACTOR for a model other than sonnet (applied to the
+    whole run although the dispatched roles run on their definition's own model: an upper bound). High is
+    HIGH_MARGIN times expected: a margin, not a bound; the bound is the per-run cap (see run_reserve)."""
     if mode == "lead":
-        table_ = LEAD_SIZE_FACTOR_SMALL if scale == "small" else LEAD_SIZE_FACTOR
-        factor = table_["main" if (variant_has_doctrine or delegate) else "none"]
-        factor *= max([EFFORT_FACTOR[l] for l in (crew_effort or {}).values()] or [1.0])
+        v = "main" if variant_has_doctrine else "none"
+        mid = LEAD_MEASURED_USD.get((task_id, v), EVAL2_MEAN_USD[v])
+        mid *= DELEGATE_FACTOR if delegate else 1.0
+        mid *= max([EFFORT_FACTOR[l] for l in (crew_effort or {}).values()] or [1.0])
+    else:
+        mid = PILOT_MEAN_USD + COLD_CACHE_EXTRA_USD
     if model and "sonnet" not in model.lower():
-        factor *= OTHER_MODEL_FACTOR
-    mid = PILOT_MEAN_USD * factor + COLD_CACHE_EXTRA_USD
+        mid *= OTHER_MODEL_FACTOR
     return round(mid, 2), round(mid * HIGH_MARGIN, 2)
 
 
@@ -1053,8 +1057,14 @@ def spent_so_far(rows, per_run_cap):
     return sum(r["cost_usd"] if isinstance(r.get("cost_usd"), (int, float)) else per_run_cap for r in rows)
 
 
-def run_reserve(mode, has_doctrine, model, per_run_cap, **estimate_kw):
-    return max(estimate_run(mode, has_doctrine, model, **estimate_kw)[1], per_run_cap)
+def run_reserve(per_run_cap):
+    """What is held back for one run that has not started: its per-run cap, `--max-budget-usd`. That is the
+    only bound on what a run can spend (the client enforces it, up to one turn of overshoot), so reserving
+    exactly it keeps the total a hard total. Not the high estimate: below the cap it is a prediction, and a
+    run that overran it would push the total past the cap; above the cap it holds back money the run cannot
+    spend, and stops runs for nothing. The estimate decides nothing here; lower `--max-budget-usd` to fit
+    more runs under one total (the dry run says what would)."""
+    return per_run_cap
 
 
 def _cell(r):
@@ -1130,13 +1140,28 @@ def verify_checkers(tasks, work):
     return bad
 
 
-def grid(tasks, variants, settings, repeats):
-    """The runs, in order: tasks x variants x crew-effort settings x repeats (repeats innermost)."""
-    for t in tasks:
-        for v in variants.items():
-            for setting in settings:
-                for r in range(1, repeats + 1):
-                    yield t, v, setting, r
+def blocks(tasks, variants, settings, repeats):
+    """The grid as blocks, in order: repeats outermost, then tasks, then variants. A block is one full set
+    of crew-effort settings (innermost) for one (repeat, task, variant), so every prefix made of whole blocks
+    has each setting equally often, and a cap that stops the grid early leaves a comparison, not one task's
+    first settings. Each block is a list of (task, (variant name, file), (setting label, roles), repeat)."""
+    for r in range(1, repeats + 1):
+        for t in tasks:
+            for v in variants.items():
+                yield [(t, v, setting, r) for setting in settings]
+
+
+def simulate_launches(costs, block_size, max_total, reserve):
+    """How many of the runs (`costs`: expected USD of each, in grid order, grouped in blocks of `block_size`)
+    the total cap lets launch, by the rule the real loop applies before each run: what is spent plus the
+    reserve of this run and of the rest of its block must fit, so a block never starts unless all of it fits."""
+    spent, n = 0.0, 0
+    for i, c in enumerate(costs):
+        left = block_size - i % block_size
+        if not next_run_allowed(spent, reserve * left, max_total):
+            break
+        spent, n = spent + c, n + 1
+    return n
 
 
 def main():
@@ -1228,7 +1253,8 @@ def main():
                                       "NOT available: a real run is refused unless --allow-no-job-object is given"))
         n = 0
         est = []
-        for t, (vname, vfile), (ce_label, ce_roles), r in grid(tasks, variants, settings, args.repeats):
+        for t, (vname, vfile), (ce_label, ce_roles), r in (run for blk in blocks(tasks, variants, settings, args.repeats)
+                                                           for run in blk):
             n += 1
             rd = work / run_dir_name(t["id"], vname, ce_label, r)
             print(f"\n## run {n}: {t['id']} variant={vname}"
@@ -1259,8 +1285,8 @@ def main():
                   f"(base {rd / 'base'}), sanitized env, {checks.COMMAND_TIMEOUT_S}s per command, {checks.CHECK_BUDGET_S}s total; "
                   f"one JSON line to {results}")
             mid, high = estimate_run(args.mode, vfile is not None, args.model, args.delegate, ce_roles,
-                                     t.get("scale", "large"))
-            est.append((mid, high, max(high, args.max_budget_usd)))
+                                     t["id"])
+            est.append((mid, high))
             print(f"# estimate for this run: about ${mid:.2f}, high ${high:.2f} (cap ${args.max_budget_usd})")
             print(f"rm -rf {rd}")
         print(f"\n# {n} runs. Each consumes plan usage (or is charged to the API key); caps per run: "
@@ -1269,23 +1295,31 @@ def main():
               f"hard ceiling ${n * args.max_budget_usd:.2f} (runs x per-run cap)"
               + (f"; --max-total-usd {args.max_total_usd} stops launching before a run whose cap would exceed it"
                  if args.max_total_usd is not None and sum(e[1] for e in est) > args.max_total_usd else "")
-              + ". From the pilot's 6 runs scaled by assumed factors: see README.md.")
+              + (". Basis: eval 2's four real runs, scaled by assumed factors: see the basis line below and README.md."
+                 if args.mode == "lead" else ". From the pilot's 6 runs: see README.md."))
         if args.max_total_usd is not None:
-            spent, fits = 0.0, 0
-            for mid, _, reserve in est:
-                if not next_run_allowed(spent, reserve, args.max_total_usd):
-                    break
-                spent, fits = spent + mid, fits + 1
+            costs = [e[0] for e in est]
+            fits = simulate_launches(costs, len(settings), args.max_total_usd, run_reserve(args.max_budget_usd))
+            top = max(e[1] for e in est)
+            fits_lower = simulate_launches(costs, len(settings), args.max_total_usd, min(top, args.max_budget_usd))
+            print(f"# --max-total-usd {args.max_total_usd} launches {fits} of these {n} runs, in whole blocks (a block is one "
+                  f"full set of crew-effort settings of one repeat, task and variant; a block does not start unless all of "
+                  f"its runs' reserves fit). Each run is reserved at its per-run cap, --max-budget-usd {args.max_budget_usd}, "
+                  f"the only bound on what it can spend, not at its estimate"
+                  + (f"; here the reserve, not the estimate, is what limits the count: with --max-budget-usd {min(top, args.max_budget_usd)} "
+                     f"(the highest high estimate in this grid) {fits_lower} would launch, but a run that costs more than "
+                     f"that is then cut by the cap and never passes" if fits_lower > fits else "") + ".")
             if fits < n:
-                print(f"# WARNING: at the expected cost per run, --max-total-usd {args.max_total_usd} launches {fits} of these "
-                      f"{n} runs, in the order printed above (tasks, then variants, then crew-effort settings, then repeats); "
-                      f"the rest would never run. Raise it, or narrow the grid (--tasks, --variants, --crew-efforts, --repeats).")
+                print(f"# WARNING: the rest ({n - fits} runs) would never run. Raise --max-total-usd, lower --max-budget-usd, or "
+                      f"narrow the grid (--tasks, --variants, --crew-efforts, --repeats).")
         if args.mode == "lead":
-            print(f"# assumptions (guesses, not measurements; the first real run replaces them): pilot mean x size factor "
-                  f"{LEAD_SIZE_FACTOR} for large tasks, {LEAD_SIZE_FACTOR_SMALL} for small ones (L1, L2 large; LP small); "
-                  f"--delegate prices every variant like `main`; crew-effort factor {EFFORT_FACTOR} (the highest level of the "
-                  f"setting, on the whole run); a model other than sonnet x{OTHER_MODEL_FACTOR} on the whole run, although "
-                  f"the dispatched roles run on their definition's own model (an upper bound); high = {HIGH_MARGIN} x expected")
+            print(f"# basis: eval 2's four real lead runs (sonnet lead, no dispatches; USD per run): "
+                  + ", ".join(f"{t} {v} {c}" for (t, v), c in LEAD_MEASURED_USD.items() if t != "LP")
+                  + f"; LP (the probe) has none, so it takes the pilot's T2 ({LEAD_MEASURED_USD[('LP', 'main')]} main, "
+                  f"{LEAD_MEASURED_USD[('LP', 'none')]} none). Assumed, not measured: --delegate x{DELEGATE_FACTOR} (the crew "
+                  f"starts cold), crew-effort factor {EFFORT_FACTOR} (the highest level of the setting, on the whole run), a "
+                  f"model other than sonnet x{OTHER_MODEL_FACTOR} on the whole run although the dispatched roles run on their "
+                  f"definition's own model (an upper bound), high = {HIGH_MARGIN} x expected")
         return 0
 
     install_auth_check = auth_var() if args.auth == "env" else None
@@ -1306,28 +1340,30 @@ def main():
     rows = []
     prior = load_results(results) if results.is_file() else []   # earlier runs count against the total
     with open(results, "a", encoding="utf-8", newline="\n") as fh:
-        for t, (vname, vfile), (ce_label, ce_roles), r in grid(tasks, variants, settings, args.repeats):
-            spent = spent_so_far(prior + rows, args.max_budget_usd)
-            reserve = run_reserve(args.mode, vfile is not None, args.model, args.max_budget_usd,
-                                  delegate=args.delegate, crew_effort=ce_roles, scale=t.get("scale", "large"))
-            if not next_run_allowed(spent, reserve, args.max_total_usd):
-                print(f"STOPPED: --max-total-usd {args.max_total_usd} would be exceeded by the next run "
-                      f"({t['id']} {vname} {ce_label} #{r}, reserved at its cap); spent so far ${spent:.2f}"
-                      f"{' (including earlier runs in the results file)' if prior else ''}",
-                      file=sys.stderr)
-                print("\n" + table(rows))
-                return 4
-            row = one_run(args, t, vname, vfile, r, work, args.auth, (ce_label, ce_roles))
-            rows.append(row)
-            fh.write(json.dumps(row) + "\n")
-            fh.flush()
-            cost = row.get("cost_usd")
-            print(f"{t['id']} {vname}{'' if ce_label == 'unset' else ' ' + ce_label} #{r}: {'PASS' if row['passed'] else 'fail'} status={row['status']} "
-                  f"cost={'unknown' if cost is None else f'${cost}'} turns={row.get('turns')} {row['seconds']}s", flush=True)
-            if row["status"] in ("tamper", "hook_not_fired"):
-                print(f"STOPPED: {row['status']}; see {results}", file=sys.stderr)
-                print("\n" + table(rows))
-                return 3
+        for blk in blocks(tasks, variants, settings, args.repeats):
+            for i, (t, (vname, vfile), (ce_label, ce_roles), r) in enumerate(blk):
+                spent = spent_so_far(prior + rows, args.max_budget_usd)
+                # this run and the rest of its block must fit: a block never starts unless all of it does
+                if not next_run_allowed(spent, run_reserve(args.max_budget_usd) * (len(blk) - i), args.max_total_usd):
+                    print(f"STOPPED: --max-total-usd {args.max_total_usd} would be exceeded by "
+                          + (f"the next block ({len(blk)} runs, {t['id']} {vname} repeat {r}, each reserved at its cap)" if i == 0 else
+                             f"the rest of the block ({t['id']} {vname} repeat {r}, from {ce_label}, each reserved at its cap)")
+                          + f"; spent so far ${spent:.2f}"
+                          f"{' (including earlier runs in the results file)' if prior else ''}",
+                          file=sys.stderr)
+                    print("\n" + table(rows))
+                    return 4
+                row = one_run(args, t, vname, vfile, r, work, args.auth, (ce_label, ce_roles))
+                rows.append(row)
+                fh.write(json.dumps(row) + "\n")
+                fh.flush()
+                cost = row.get("cost_usd")
+                print(f"{t['id']} {vname}{'' if ce_label == 'unset' else ' ' + ce_label} #{r}: {'PASS' if row['passed'] else 'fail'} status={row['status']} "
+                      f"cost={'unknown' if cost is None else f'${cost}'} turns={row.get('turns')} {row['seconds']}s", flush=True)
+                if row["status"] in ("tamper", "hook_not_fired"):
+                    print(f"STOPPED: {row['status']}; see {results}", file=sys.stderr)
+                    print("\n" + table(rows))
+                    return 3
     print("\n" + table(rows))
     return 0
 
