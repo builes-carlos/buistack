@@ -117,7 +117,7 @@ def _drift_notes(condensed_path: str) -> list[str]:
 
     cwd = Path.cwd()
     try:
-        raw = sys.stdin.read()
+        raw = sys.stdin.buffer.read().decode("utf-8")   # UTF-8, never the locale's code page
         payload = json.loads(raw) if raw.strip() else {}
         if payload.get("cwd"):
             cwd = Path(payload["cwd"])

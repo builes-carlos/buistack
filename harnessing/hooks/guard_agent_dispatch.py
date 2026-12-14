@@ -350,7 +350,7 @@ def emit(decision: str, reason: str) -> None:
 
 def main() -> int:
     try:
-        raw = sys.stdin.read()
+        raw = sys.stdin.buffer.read().decode("utf-8")   # the payload is UTF-8, never the locale's code page
         payload = json.loads(raw) if raw.strip() else {}
     except Exception as e:
         print(f"guard_agent_dispatch: could not parse hook input ({e}); allowing.", file=sys.stderr)

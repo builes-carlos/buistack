@@ -125,10 +125,11 @@ sys.exit(guard.main())
         env["HOME"] = env["USERPROFILE"] = str(home)
         env.pop("HARNESSING_GUARD_ASK", None)
         env.update(extra_env or {})
-        return subprocess.run(
-            [sys.executable, "-c", wrapper],
-            input=stdin_text, capture_output=True, text=True, env=env,
-        )
+        # Claude Code writes the payload as UTF-8 bytes, whatever the locale.
+        r = subprocess.run([sys.executable, "-c", wrapper],
+                           input=stdin_text.encode("utf-8"), capture_output=True, env=env)
+        return subprocess.CompletedProcess(r.args, r.returncode,
+                                           r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace"))
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -467,6 +468,16 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.strip(), "")
         self.assertEqual(guard.load_register(self.tmp / "sess-1.jsonl"), [])
+
+    def test_non_ascii_payload_is_read_as_utf8_whatever_the_locale(self):
+        """Under a non-UTF-8 stdin encoding (Windows' ANSI code page) a payload
+        with non-ASCII text used to fail to decode, and the guard failed open.
+        Claude Code's JSON carries the characters raw, not as \\u escapes."""
+        payload = json.dumps(json.loads(agent_input(description="Faber: Ángel revisa Á", model=None)),
+                             ensure_ascii=False)
+        result = run_hook(payload, self.tmp,
+                          {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+        self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_malformed_stdin_fails_open(self):
         result = subprocess.run(
