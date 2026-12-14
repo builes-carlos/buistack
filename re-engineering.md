@@ -1141,16 +1141,23 @@ después de la primera implementación. Qué se hizo:
   puede continuar un agente.
 - **Por qué falló la primera sonda.** En sus cuatro ejecuciones (0,28 USD) el líder llamó una vez
   a `Agent`, la llamada no volvió como éxito y el líder se detuvo. El comando del hook guardián
-  llevaba un prefijo `VAR=x` de bash, que PowerShell no acepta, y hay rastro de un PowerShell
-  lanzado durante la ejecución; es la causa probable, no comprobada. Con el comando neutral
-  respecto al shell, los despachos funcionan. La eval 2 es otro caso: allí el líder no llamó nunca
-  a `Agent` (0 despachos y 0 rechazados).
+  llevaba un prefijo `VAR=x` de bash, que PowerShell no acepta, y Claude Code avisa de que, sin
+  Git Bash a la vista, ejecuta los hooks en PowerShell; en esas cuatro ejecuciones el guardián no
+  escribió su registro, y en las que funcionaron sí. Entre la sonda que falló y las que funcionaron
+  cambiaron dos cosas a la vez (el comando neutral respecto al shell y `--forward-subagent-text`),
+  así que la causa es probable, no aislada. La eval 2 es otro caso: allí el líder no llamó nunca
+  a `Agent` (0 despachos y 0 rechazados en `eval2-results.jsonl`).
 - **Sonda real (14 de diciembre de 2026, líder Opus 5.5, crew en Sonnet 5.5, `--delegate`, LP,
   una ejecución por celda).** Con esfuerzo `low` en faber y testarossa: aprueba, 0,24 USD, 80 s,
   2 despachos; otra ejecución de diagnóstico con `low` también aprueba, 0,76 USD, 198 s y
   5 despachos (el líder decidió hacer más rondas). Con esfuerzo `max`: agota el tope de 1,40 USD
-  a los 484 s con un solo despacho de faber, sin terminar una tarea de una línea. Lectura: el
-  campo `effort` de la definición sí tiene efecto en Claude Code 2.1.312, y `max` es
-  desproporcionado para tareas pequeñas. Con una ejecución por celda no se mide el ruido ni la
-  calidad en tareas grandes. Gasto de la eval 3 hasta aquí: 2,69 USD; con la eval 2, 3,47 de los
+  a los 484 s con un solo despacho de faber; el árbol que dejó pasa el comprobador, pero el corte
+  llegó antes del informe de faber y de la verificación de testarossa, así que la ejecución cuenta
+  como no aprobada. Lectura: el resultado es coherente con que el campo `effort` de la definición
+  tenga efecto en Claude Code 2.1.312 (casi seis veces el coste y el tiempo), sin probarlo: es un
+  solo par de ejecuciones, y el coste no se puede repartir entre líder y crew porque la fila no
+  guardaba el uso por modelo. Los tokens de salida por despacho que registraba el arnés
+  (`agent_output_tokens`) cuentan casi solo el informe final del agente y no sirven para esta
+  comparación; se corrigen antes de medir más. Con una ejecución por celda no se mide el ruido ni
+  la calidad en tareas grandes. Gasto de la eval 3 hasta aquí: 2,69 USD; con la eval 2, 3,47 de los
   20 autorizados.
