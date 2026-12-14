@@ -14,6 +14,9 @@ nor --verify-checkers, and a real run needs the owner's approval first. See READ
   python3 run.py                           REAL RUNS (billed); default 3 tasks x 2 variants x 1 repeat
   python3 run.py --mode lead ...           eval 2: a lead with the Agent tool and the crew roles
                                            installed (tasks-lead.json); needs --max-total-usd to run
+  python3 run.py --mode lead --delegate --crew-efforts unset,low,high ...
+                                           eval 3 (D15): the lead is told to delegate, and the crew's
+                                           `effort:` is a grid axis; --tasks LP is the cheap probe
 
 Stdlib only.
 """
@@ -80,8 +83,30 @@ PILOT = {"runs": 6, "total_usd": 0.46, "worst_usd": 0.127, "cold_probe_usd": 0.1
 PILOT_MEAN_USD = PILOT["total_usd"] / PILOT["runs"]
 COLD_CACHE_EXTRA_USD = PILOT["cold_probe_usd"] - PILOT_MEAN_USD
 LEAD_SIZE_FACTOR = {"none": 8.0, "main": 14.0}
+# Eval 3 (D15). A task marked "scale": "small" (the probe, T2-sized: one file edited) scales the pilot mean
+# by far less than the large tasks do. A lead told to delegate (--delegate) pays for the dispatched agents
+# whichever variant it is, so it takes the `main` column. The effort factors are ASSUMPTIONS, not
+# measurements: a higher effort lets the dispatched agent think longer, so output tokens and cost go up,
+# and they are applied to the whole run (the lead is not affected, so this over-counts: an upper bound
+# is what a budget needs). `low` is not credited with a saving, for the same reason.
+LEAD_SIZE_FACTOR_SMALL = {"none": 2.0, "main": 4.0}
+EFFORT_FACTOR = {"low": 1.0, "medium": 1.0, "high": 1.2, "xhigh": 1.5, "max": 2.0}
 HIGH_MARGIN = 2.0
 OTHER_MODEL_FACTOR = 3.0
+# The levels an agent definition's `effort:` line may carry (and the only values that can reach one).
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+# Which roles a bare level in --crew-efforts applies to: the ones --delegate dispatches.
+CREW_ROLES_DEFAULT = ("faber", "testarossa")
+# These two override an agent definition's own `effort:` (the first the session's, the second the
+# subagents'), which would make the axis measure nothing. run_env builds the child's environment from the
+# PASS_ENV lists, which name neither; BLOCKED_ENV is the second layer that removes them even if a list
+# ever grows a prefix match or a wildcard.
+BLOCKED_ENV = ("CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_EFFORT")
+# Appended to the lead's prompt with --delegate, verbatim. Fixed text, so that a run says what it was told.
+DELEGATE_NOTE = ("\n\nHow to work on this: do not edit any file yourself. Delegate the building to the `faber` "
+                 "agent (the Agent tool, subagent_type faber), giving it the whole task. When it reports back, "
+                 "delegate the final check against the task to the `testarossa` agent (subagent_type "
+                 "testarossa). If testarossa finds a defect, send it back to faber. Then say what was done.")
 # environment that may reach a run: the proxy and CA settings this machine needs, and ONE auth variable
 PASS_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "TZ", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy",
             "http_proxy", "no_proxy", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE")
@@ -370,9 +395,11 @@ def tasks_file(mode):
     return HERE / ("tasks-lead.json" if mode == "lead" else "tasks.json")
 
 
-def load_tasks(ids, mode="single"):
+def load_tasks(ids, mode="single", probes=False):
     tasks = json.loads(tasks_file(mode).read_text(encoding="utf-8"))
-    chosen = [t for t in tasks if not ids or t["id"] in ids]
+    # a task marked "probe" (eval 3's cheap one) is run only when named, so the default grid stays eval 2's;
+    # --verify-checkers passes probes=True so that it shows every checker
+    chosen = [t for t in tasks if (t["id"] in ids if ids else (probes or not t.get("probe")))]
     if ids and {t["id"] for t in chosen} != set(ids):
         sys.exit(f"unknown task in {ids}; known: {[t['id'] for t in tasks]}")
     return chosen
@@ -551,7 +578,8 @@ def guard_command(run_dir):
 def claude_cmd(args, task, variant_file, run_dir):
     lead = getattr(args, "mode", "single") == "lead"
     fmt = ["--output-format", "stream-json", "--verbose"] if lead else ["--output-format", "json"]
-    cmd = ["claude", "-p", task["prompt"], *fmt,
+    prompt = task["prompt"] + (DELEGATE_NOTE if lead and getattr(args, "delegate", False) else "")
+    cmd = ["claude", "-p", prompt, *fmt,
            "--max-turns", str(args.max_turns), "--max-budget-usd", str(args.max_budget_usd),
            "--permission-mode", "acceptEdits", "--tools", LEAD_TOOLS if lead else TOOLS,
            "--allowedTools", *(LEAD_ALLOWED_TOOLS if lead else ALLOWED_TOOLS),
@@ -575,13 +603,37 @@ def claude_cmd(args, task, variant_file, run_dir):
 CREW_KEEP_KEYS = ("name", "description", "model", "tools")
 
 
-def sandbox_agent_def(text):
+def _frontmatter(text):
+    """(head lines, rest) of a definition's frontmatter, or None when it has none."""
+    if not text.startswith("---"):
+        return None
+    head, sep, rest = text[3:].partition("\n---")
+    return (head.splitlines(), rest) if sep else None
+
+
+def agent_source_effort(text):
+    """The `effort:` a role definition carries in the repository, or None. A value that is not one of
+    EFFORT_LEVELS reads as "other": a name, never free text."""
+    fm = _frontmatter(text)
+    for line in fm[0] if fm else []:
+        key, colon, value = line.partition(":")
+        if colon and key.strip() == "effort" and not line.startswith((" ", "\t")):
+            value = value.strip().lower()
+            return value if value in EFFORT_LEVELS else "other"
+    return None
+
+
+def sandbox_agent_def(text, effort=None):
     """A role definition rebuilt from a whitelist of frontmatter keys (name, description, model,
     tools): hooks, permissionMode, mcpServers or any other key never reach a run. `tools` is the
     intersection of the definition's list with the five harmless tools (no Bash, no web, no MCP, no
     Agent: a dispatched agent never re-delegates); a definition with no list gets the five
     explicitly, so it cannot inherit anything else, and a list with none of them gets Read only.
-    The body is kept as is. Values are single-line, which is what the role definitions use."""
+    The body is kept as is. Values are single-line, which is what the role definitions use.
+    `effort` (eval 3) is the one key added from outside, and only from EFFORT_LEVELS: an `effort:` the
+    source definition carries is dropped like any other key, so the axis alone decides (unset = no line)."""
+    if effort is not None and effort not in EFFORT_LEVELS:
+        raise ValueError(f"effort {effort!r} is not one of {EFFORT_LEVELS}")
     if not text.startswith("---"):
         return text
     head, sep, rest = text[3:].partition("\n---")
@@ -597,18 +649,65 @@ def sandbox_agent_def(text):
         kept["tools"] = ", ".join(have) if have else "Read"
     else:
         kept["tools"] = ", ".join(ALLOWED_TOOLS)
-    return "---\n" + "".join(f"{k}: {kept[k]}\n" for k in CREW_KEEP_KEYS if k in kept) + "---" + rest
+    if effort is not None:
+        kept["effort"] = effort
+    return "---\n" + "".join(f"{k}: {kept[k]}\n" for k in CREW_KEEP_KEYS + ("effort",) if k in kept) + "---" + rest
 
 
-def install_crew(run_dir, with_guard):
+def crew_roles():
+    return tuple(sorted(p.stem for p in CREW_DIR.glob("*.md")))
+
+
+def parse_crew_efforts(spec, default_roles=CREW_ROLES_DEFAULT, known_roles=None):
+    """--crew-efforts "unset,low,faber=low+testarossa=max" -> [(label, {role: level})]. Each item is one
+    setting of the axis: `unset` (no `effort:` line anywhere: today's behaviour), a level (it goes on
+    default_roles), or role=level pairs joined by `+`. Levels come from EFFORT_LEVELS and roles from the
+    crew's own files, so nothing else can reach a definition. Raises ValueError with the reason."""
+    known_roles = known_roles if known_roles is not None else crew_roles()
+    out, seen = [], set()
+    for item in (x.strip() for x in spec.split(",")):
+        if not item:
+            raise ValueError("--crew-efforts has an empty item")
+        if item == "unset":
+            label, roles = "unset", {}
+        elif item in EFFORT_LEVELS:
+            label, roles = item, {r: item for r in default_roles}
+        elif "=" in item:
+            roles = {}
+            for pair in item.split("+"):
+                role, eq, level = pair.partition("=")
+                if not eq or role not in known_roles or level not in EFFORT_LEVELS or role in roles:
+                    raise ValueError(f"--crew-efforts item {item!r}: expected role=level pairs joined by +, role one of "
+                                     f"{', '.join(known_roles)}, level one of {', '.join(EFFORT_LEVELS)}, each role once")
+                roles[role] = level
+            label = "+".join(f"{r}={roles[r]}" for r in sorted(roles))
+        else:
+            raise ValueError(f"--crew-efforts item {item!r}: use unset, one of {', '.join(EFFORT_LEVELS)}, or role=level pairs")
+        if label in seen:
+            raise ValueError(f"--crew-efforts names {label!r} twice")
+        seen.add(label)
+        out.append((label, roles))
+    return out
+
+
+def install_crew(run_dir, with_guard, crew_effort=None):
     """Eval 2: the crew's role definitions (sanitised) go where Claude Code and the dispatch guard
-    look for them, the temporary HOME and the scratch config dir, never the owner's ~/.claude."""
+    look for them, the temporary HOME and the scratch config dir, never the owner's ~/.claude.
+    Eval 3: `crew_effort` ({role: level}) puts an `effort:` line on those roles; any other role gets none.
+    Returns {role: level} for the roles whose source definition already carries an `effort:` (dropped,
+    and overridden by the axis where it names that role), so the row can record what was overridden."""
+    crew_effort = crew_effort or {}
+    source = {}
     for base in (run_dir / "home/.claude/agents", run_dir / "config/agents"):
         base.mkdir(parents=True, exist_ok=True)
         for f in sorted(CREW_DIR.glob("*.md")):
-            (base / f.name).write_text(sandbox_agent_def(f.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+            text = f.read_text(encoding="utf-8")
+            if agent_source_effort(text):
+                source[f.stem] = agent_source_effort(text)
+            (base / f.name).write_text(sandbox_agent_def(text, crew_effort.get(f.stem)), encoding="utf-8", newline="\n")
     if with_guard:
         shutil.copyfile(GUARD_HOOK, run_dir / "guard_agent_dispatch.py")
+    return source
 
 
 def auth_var():
@@ -634,6 +733,8 @@ def run_env(run_dir, mode):
     env["DISABLE_AUTOUPDATER"] = "1"
     if mode == "env" and auth_var():
         env[auth_var()] = os.environ[auth_var()]      # exactly one, never both
+    for k in BLOCKED_ENV:
+        env.pop(k, None)
     return env
 
 
@@ -691,15 +792,39 @@ def _role(value):
     return value.lower() if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,40}", value) else "other"
 
 
+def _model_input(value):
+    """The `model` the lead passed in an Agent call: None when absent, a model name or alias when it looks
+    like one (sonnet, opus, claude-opus-4-1, sonnet[1m]), else "other"."""
+    if value is None:
+        return None
+    return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._\[\]-]{1,60}", value) else "other"
+
+
+def _effort_input(value):
+    """The `effort` the lead passed in an Agent call: None when absent, one of EFFORT_LEVELS, else "other"."""
+    if value is None:
+        return None
+    return value.lower() if isinstance(value, str) and value.lower() in EFFORT_LEVELS else "other"
+
+
 def summarize_stream(raw):
-    """Eval 2: the stream-json output. Cost, turns and tokens come from the final `result` event
+    """Eval 2/3: the stream-json output. Cost, turns and tokens come from the final `result` event
     (same whitelist as summarize_result). Dispatches are the lead's Agent tool calls, each paired
     with its tool_result by id: one that came back without an error is a dispatch; one that came back
     as an error (a guard denial, a bad type) or never came back is `denied_dispatches`, kept apart so
     a refused call is not read as delegation. Nested ones (made by a dispatched agent, which the
     doctrine forbids and the tool list should make impossible) are counted as they are issued.
-    Nothing else is kept."""
-    result, nested, pending, outcome = None, 0, {}, {}
+    Eval 3 adds, per successful dispatch (`dispatch_detail`, in the order issued): the subagent_type, the
+    `model` and `effort` the lead passed in the call (None when it passed none: a lead-passed effort
+    overrides the definition's, so it must be visible), and the dispatched agent's own output tokens.
+    Those are the `usage.output_tokens` of the assistant events that carry the call's id as
+    `parent_tool_use_id` (how the stream marks a subagent's messages, as it does for nested calls above).
+    One assistant message can arrive as several events (one per content block) sharing a message id, so
+    the largest count per id is taken, then summed; None when the stream showed no message of that agent.
+    `lead_edits` counts Edit and Write calls the lead itself made (the lead told to delegate should make
+    none). Names and numbers only; nothing else is kept."""
+    result, nested, lead_edits = None, 0, 0
+    pending, outcome, per_message = {}, {}, {}
     for n, raw_line in enumerate((raw or "").splitlines()):
         if n >= STREAM_EVENT_CAP:
             break
@@ -709,34 +834,53 @@ def summarize_stream(raw):
             continue
         if not isinstance(ev, dict):
             continue
-        content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
+        message = ev.get("message") if isinstance(ev.get("message"), dict) else {}
+        content = message.get("content")
         blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
         if ev.get("type") == "result":
             result = ev
         elif ev.get("type") == "assistant":
+            parent = ev.get("parent_tool_use_id")
             for b in blocks:
                 if b.get("type") == "tool_use" and b.get("name") in DISPATCH_TOOLS:
-                    if ev.get("parent_tool_use_id"):
+                    if parent:
                         nested += 1
                     elif isinstance(b.get("id"), str):
-                        pending[b["id"]] = _role((b.get("input") or {}).get("subagent_type"))
+                        inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                        pending[b["id"]] = {"subagent_type": _role(inp.get("subagent_type")),
+                                            "model": _model_input(inp.get("model")),
+                                            "effort": _effort_input(inp.get("effort"))}
+                elif b.get("type") == "tool_use" and b.get("name") in ("Edit", "Write") and not parent:
+                    lead_edits += 1
+            usage = message.get("usage") if isinstance(message.get("usage"), dict) else {}
+            tokens = usage.get("output_tokens")
+            if parent and isinstance(parent, str) and isinstance(tokens, int) and not isinstance(tokens, bool):
+                key = (parent, message.get("id") if isinstance(message.get("id"), str) else n)
+                per_message[key] = max(per_message.get(key, 0), tokens)
         elif ev.get("type") == "user":
             for b in blocks:
                 if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
                     outcome[b["tool_use_id"]] = not b.get("is_error")
-    by_type, denied = {}, 0
-    for tid, role in pending.items():
+    by_type, denied, detail = {}, 0, []
+    for tid, d in pending.items():
         if outcome.get(tid):
-            by_type[role] = by_type.get(role, 0) + 1
+            by_type[d["subagent_type"]] = by_type.get(d["subagent_type"], 0) + 1
+            seen = [v for (p, _), v in per_message.items() if p == tid]
+            detail.append({**d, "output_tokens": sum(seen) if seen else None})
         else:
             denied += 1
     done = sum(by_type.values())
+    known = [d["output_tokens"] for d in detail if d["output_tokens"] is not None]
     out = summarize_result(json.dumps(result)) if result is not None else {"parse_error": True}
     out.update({"dispatches": done, "denied_dispatches": denied, "nested_dispatches": nested, "by_type": by_type,
                 # fresh agents opened for a type already used: the opposite of reusing one. The lead
                 # has no way to continue an agent here, so this eval cannot measure reuse itself.
                 "repeat_dispatches": done - len(by_type),
-                "rounds": max(0, by_type.get("faber", 0) - 1) + by_type.get("testarossa", 0)})
+                "rounds": max(0, by_type.get("faber", 0) - 1) + by_type.get("testarossa", 0),
+                "dispatch_detail": detail, "agent_output_tokens": sum(known) if known else None,
+                "lead_effort_overrides": sum(1 for d in detail if d["effort"] is not None),
+                "lead_model_overrides": sum(1 for d in detail if d["model"] is not None),
+                "lead_edits": lead_edits})
     return out
 
 
@@ -780,8 +924,16 @@ def trusted_files(commit):
     return out
 
 
-def one_run(args, task, vname, vfile, repeat, work, auth_mode):
-    run_dir = work / f"{task['id']}-{vname}-{repeat}"
+def run_dir_name(task_id, vname, crew_label, repeat):
+    """The scratch directory of one run: without a crew-effort suffix for `unset` (eval 2's names)."""
+    if crew_label == "unset":
+        return f"{task_id}-{vname}-{repeat}"
+    return f"{task_id}-{vname}-ce-{crew_label.replace('=', '-').replace('+', '_')}-{repeat}"
+
+
+def one_run(args, task, vname, vfile, repeat, work, auth_mode, crew=("unset", {})):
+    crew_label, crew_roles_effort = crew
+    run_dir = work / run_dir_name(task["id"], vname, crew_label, repeat)
     if run_dir.exists():
         checks.rmtree(run_dir)
     for sub in ("repo", "base", "home", "config"):
@@ -794,8 +946,8 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     checkout(task["base"], run_dir / "base")
     if vfile is None and not args.keep_doctrine_files:
         strip_doctrine(run_dir / "repo")
-    if args.mode == "lead":
-        install_crew(run_dir, with_guard=vfile is not None)
+    source_effort = install_crew(run_dir, with_guard=vfile is not None, crew_effort=crew_roles_effort) \
+        if args.mode == "lead" else {}
     (run_dir / "inject_stub.py").write_text(INJECT_STUB, encoding="utf-8", newline="\n")
     if vfile:   # prove the delivery works before paying for the run
         probe = subprocess.run(shlex.split(hook_command(run_dir, vfile)), capture_output=True, text=True,
@@ -811,6 +963,14 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     line = {"mode": args.mode, "task": task["id"], "variant": vname, "repeat": repeat, "model_arg": args.model,
             "doctrine_sha": sha(vfile), "harness_head": before["head"][:7],
             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if args.mode == "lead":
+        # eval 3: what was varied. crew_effort is the axis setting (`unset`: no effort line anywhere),
+        # crew_effort_roles the level each role got, crew_source_effort the `effort:` a role definition in
+        # the repository already carried (dropped, and replaced where the axis names that role),
+        # effort_arg the lead's own --effort, delegate whether DELEGATE_NOTE was appended to the prompt.
+        line.update({"crew_effort": crew_label, "crew_effort_roles": dict(crew_roles_effort),
+                     "crew_source_effort": source_effort, "effort_arg": args.effort or None,
+                     "delegate": bool(getattr(args, "delegate", False))})
     started = time.time()
     timed_out, rc = False, 0
     try:
@@ -861,11 +1021,19 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode):
     return line
 
 
-def estimate_run(mode, variant_has_doctrine, model):
+def estimate_run(mode, variant_has_doctrine, model, delegate=False, crew_effort=None, scale="large"):
     """(expected, high) USD for one run, from the pilot (see PILOT). Single mode is the pilot itself.
-    Lead mode scales the pilot mean by LEAD_SIZE_FACTOR (assumption) and adds the cold-cache premium;
-    high is HIGH_MARGIN times the expected cost."""
-    factor = 1.0 if mode != "lead" else LEAD_SIZE_FACTOR["main" if variant_has_doctrine else "none"]
+    Lead mode scales the pilot mean by LEAD_SIZE_FACTOR (LEAD_SIZE_FACTOR_SMALL for a small task, a
+    guess) and adds the cold-cache premium; high is HIGH_MARGIN times the expected cost. `delegate`
+    makes `none` pay like `main` (the dispatched agents are there either way); `crew_effort` ({role:
+    level}) multiplies by the highest EFFORT_FACTOR in it; a model other than sonnet is OTHER_MODEL_FACTOR
+    times dearer, applied to the whole run although the dispatched roles run on their own definition's
+    model: an upper bound."""
+    factor = 1.0
+    if mode == "lead":
+        table_ = LEAD_SIZE_FACTOR_SMALL if scale == "small" else LEAD_SIZE_FACTOR
+        factor = table_["main" if (variant_has_doctrine or delegate) else "none"]
+        factor *= max([EFFORT_FACTOR[l] for l in (crew_effort or {}).values()] or [1.0])
     if model and "sonnet" not in model.lower():
         factor *= OTHER_MODEL_FACTOR
     mid = PILOT_MEAN_USD * factor + COLD_CACHE_EXTRA_USD
@@ -885,42 +1053,54 @@ def spent_so_far(rows, per_run_cap):
     return sum(r["cost_usd"] if isinstance(r.get("cost_usd"), (int, float)) else per_run_cap for r in rows)
 
 
-def run_reserve(mode, has_doctrine, model, per_run_cap):
-    return max(estimate_run(mode, has_doctrine, model)[1], per_run_cap)
+def run_reserve(mode, has_doctrine, model, per_run_cap, **estimate_kw):
+    return max(estimate_run(mode, has_doctrine, model, **estimate_kw)[1], per_run_cap)
+
+
+def _cell(r):
+    """(task, variant, crew-effort setting, delegate on) of a row; rows from before eval 3 have the last two unset."""
+    return (r["task"], r["variant"], r.get("crew_effort") or "unset", bool(r.get("delegate")))
 
 
 def table(rows):
-    keys = sorted({(r["task"], r["variant"]) for r in rows})
+    keys = sorted({_cell(r) for r in rows})
     lead = any("dispatches" in r for r in rows)
-    head = (f"{'task':<5}{'variant':<10}{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}"
-            + (f"{'disp':>6}{'rounds':>7}" if lead else "") + "  status")
+    crew = any(k[2] != "unset" for k in keys)
+    dlg = any(k[3] for k in keys)
+    cw = max([len(k[2]) for k in keys] + [4]) + 2
+    head = (f"{'task':<5}{'variant':<10}" + (f"{'crew':<{cw}}" if crew else "") + (f"{'dlg':<5}" if dlg else "")
+            + f"{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}"
+            + (f"{'disp':>6}{'rounds':>7}{'agent_out':>10}" if lead else "") + "  status")
     lines = [head, "-" * (len(head) + 20)]
     unknown = 0
-    for t, v in keys:
-        rs = [r for r in rs_all(rows, t, v)]
+    for key in keys:
+        t, v, ce, d = key
+        rs = [r for r in rows if _cell(r) == key]
         costs = [r["cost_usd"] for r in rs if r.get("cost_usd") is not None]
         unknown += len(rs) - len(costs)
         mean = lambda k: sum(r.get(k) or 0 for r in rs) / len(rs)
         cost = f"{sum(costs) / len(costs):.2f}" if costs else "unknown"
         if costs and len(costs) < len(rs):
             cost += "*"
+        toks = [r["agent_output_tokens"] for r in rs if r.get("agent_output_tokens") is not None]
         st = {}
         for r in rs:
             st[r.get("status", "?")] = st.get(r.get("status", "?"), 0) + 1
-        lines.append(f"{t:<5}{v:<10}{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}{cost:>10}"
+        lines.append(f"{t:<5}{v:<10}" + (f"{ce:<{cw}}" if crew else "") + (f"{('yes' if d else 'no'):<5}" if dlg else "")
+                     + f"{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}{cost:>10}"
                      f"{mean('turns'):>7.1f}{mean('seconds'):>9.0f}"
-                     + (f"{mean('dispatches'):>6.1f}{mean('rounds'):>7.1f}" if lead else "") + "  "
+                     + (f"{mean('dispatches'):>6.1f}{mean('rounds'):>7.1f}"
+                        f"{(f'{sum(toks) / len(toks):.0f}' if toks else 'n/a'):>10}" if lead else "") + "  "
                      + ", ".join(f"{k}:{n}" for k, n in sorted(st.items())))
     known = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
     total = f"{sum(known):.2f}" if known else "n/a"
     lines.append(f"cost_usd is the mean of the runs with a known cost; * = some missing. Known total "
                  f"{total} over {len(known)} of {len(rows)} runs; {unknown} cost(s) unknown.")
+    if lead:
+        lines.append("agent_out is the mean, over the runs that show it, of the dispatched agents' own output tokens "
+                     "(n/a: no dispatch, or none of its messages in the stream).")
     lines.append("A run that hit a cap, errored or never received its doctrine is never a pass.")
     return "\n".join(lines)
-
-
-def rs_all(rows, t, v):
-    return [r for r in rows if (r["task"], r["variant"]) == (t, v)]
 
 
 def load_results(path):
@@ -950,6 +1130,15 @@ def verify_checkers(tasks, work):
     return bad
 
 
+def grid(tasks, variants, settings, repeats):
+    """The runs, in order: tasks x variants x crew-effort settings x repeats (repeats innermost)."""
+    for t in tasks:
+        for v in variants.items():
+            for setting in settings:
+                for r in range(1, repeats + 1):
+                    yield t, v, setting, r
+
+
 def main():
     checks.require_python()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -961,6 +1150,16 @@ def main():
     ap.add_argument("--mode", default="single", choices=("single", "lead"),
                     help="single: eval 1, one agent that edits and reads (tasks.json). lead: eval 2, a lead with the "
                          "Agent tool and the crew roles installed (tasks-lead.json)")
+    ap.add_argument("--crew-efforts", default="unset",
+                    help="eval 3 (--mode lead): the crew-effort axis, comma list of settings, each run once per setting. A "
+                         "setting is unset (no effort line, today's behaviour), a level (" + ", ".join(EFFORT_LEVELS) +
+                         ") put on the roles of --crew-roles, or role=level pairs joined by + (faber=low+testarossa=max)")
+    ap.add_argument("--crew-roles", default=",".join(CREW_ROLES_DEFAULT),
+                    help="the roles a bare level in --crew-efforts applies to (default: faber,testarossa, the ones --delegate "
+                         "dispatches)")
+    ap.add_argument("--delegate", action="store_true",
+                    help="eval 3 (--mode lead): append a fixed instruction to the lead's prompt to delegate the building to "
+                         "faber and the final check to testarossa and not to edit files itself (see README.md, eval 3)")
     ap.add_argument("--max-total-usd", type=float, default=None,
                     help="hard total: stop launching runs when reported cost so far plus the next run's high estimate "
                          "would exceed it (required for real runs in lead mode)")
@@ -989,11 +1188,20 @@ def main():
     if args.summarize:
         print(table(load_results(args.summarize)))
         return 0
+    try:
+        crew_roles_default = tuple(x for x in args.crew_roles.split(",") if x)
+        if not crew_roles_default or any(r not in crew_roles() for r in crew_roles_default):
+            raise ValueError(f"--crew-roles must name roles of {CREW_DIR}: {', '.join(crew_roles())}")
+        settings = parse_crew_efforts(args.crew_efforts, crew_roles_default)
+    except ValueError as e:
+        ap.error(str(e))
+    if args.mode != "lead" and (args.delegate or settings != [("unset", {})]):
+        ap.error("--delegate and --crew-efforts are for --mode lead: the single-agent eval has no crew to dispatch to")
     work = Path(args.work_dir).resolve()
     results = Path(args.results).resolve() if args.results else work / "results.jsonl"
     guard_path(work, "work dir")
     guard_path(results, "results file")
-    tasks = load_tasks([x for x in args.tasks.split(",") if x], args.mode)
+    tasks = load_tasks([x for x in args.tasks.split(",") if x], args.mode, probes=args.verify_checkers)
     if args.verify_checkers:
         work.mkdir(parents=True, exist_ok=True)
         return 1 if verify_checkers(tasks, work) else 0
@@ -1020,37 +1228,41 @@ def main():
                                       "NOT available: a real run is refused unless --allow-no-job-object is given"))
         n = 0
         est = []
-        for t in tasks:
-            for vname, vfile in variants.items():
-                for r in range(1, args.repeats + 1):
-                    n += 1
-                    rd = work / f"{t['id']}-{vname}-{r}"
-                    print(f"\n## run {n}: {t['id']} variant={vname} repeat={r} doctrine_sha={sha(vfile)}")
-                    print("mkdir -p " + " ".join(shlex.quote(str(rd / s)) for s in ("repo", "base", "home", "config")))
-                    print(checkout_cmd(t["base"], rd / "repo"))
-                    print(checkout_cmd(t["base"], rd / "base"))
-                    if vfile is None and not args.keep_doctrine_files:
-                        print(f"# strip to headings only: {', '.join(STRIP_FILES + tuple(d + '/*.md' for d in STRIP_DIRS))} in {rd / 'repo'}")
-                    if args.mode == "lead":
-                        print(f"# crew: each role definition of {CREW_DIR} is rebuilt from name, description, model and tools "
-                              f"(tools cut to those of {', '.join(ALLOWED_TOOLS)}: no Bash, no Agent) into {rd / 'home/.claude/agents'} and {rd / 'config/agents'}"
-                              + (f"; the dispatch guard {GUARD_HOOK} is copied to {rd / 'guard_agent_dispatch.py'} and registered as a PreToolUse hook on Agent, in log mode (a would-ask is recorded, not asked)"
-                                 if vfile else "; no dispatch guard for this variant")
-                              + f"; the run is refused if {rd / 'repo/.claude'} exists and marked tamper if the lead creates it")
-                    if vfile:
-                        print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
-                    env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
-                    print(f"(cd {rd / 'repo'} && env -i PATH=\"$PATH\" "
-                          + " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
-                          + " [+ proxy/CA vars] [+ the one auth variable] timeout " + str(args.timeout) + " "
-                          + " ".join(shlex.quote(c) for c in claude_cmd(args, t, vfile, rd)) + ")")
-                    print(f"# then: checks.{t['check']} on a copy of {rd / 'repo'} with the fix commit's doc_lint and validator "
-                          f"(base {rd / 'base'}), sanitized env, {checks.COMMAND_TIMEOUT_S}s per command, {checks.CHECK_BUDGET_S}s total; "
-                          f"one JSON line to {results}")
-                    mid, high = estimate_run(args.mode, vfile is not None, args.model)
-                    est.append((mid, high))
-                    print(f"# estimate for this run: about ${mid:.2f}, high ${high:.2f} (cap ${args.max_budget_usd})")
-                    print(f"rm -rf {rd}")
+        for t, (vname, vfile), (ce_label, ce_roles), r in grid(tasks, variants, settings, args.repeats):
+            n += 1
+            rd = work / run_dir_name(t["id"], vname, ce_label, r)
+            print(f"\n## run {n}: {t['id']} variant={vname}"
+                  + (f" crew_effort={ce_label} delegate={'on' if args.delegate else 'off'}" if args.mode == "lead" else "")
+                  + f" repeat={r} doctrine_sha={sha(vfile)}")
+            print("mkdir -p " + " ".join(shlex.quote(str(rd / s)) for s in ("repo", "base", "home", "config")))
+            print(checkout_cmd(t["base"], rd / "repo"))
+            print(checkout_cmd(t["base"], rd / "base"))
+            if vfile is None and not args.keep_doctrine_files:
+                print(f"# strip to headings only: {', '.join(STRIP_FILES + tuple(d + '/*.md' for d in STRIP_DIRS))} in {rd / 'repo'}")
+            if args.mode == "lead":
+                print(f"# crew: each role definition of {CREW_DIR} is rebuilt from name, description, model and tools "
+                      f"(tools cut to those of {', '.join(ALLOWED_TOOLS)}: no Bash, no Agent) into {rd / 'home/.claude/agents'} and {rd / 'config/agents'}"
+                      + (f"; the dispatch guard {GUARD_HOOK} is copied to {rd / 'guard_agent_dispatch.py'} and registered as a PreToolUse hook on Agent, in log mode (a would-ask is recorded, not asked)"
+                         if vfile else "; no dispatch guard for this variant")
+                      + f"; the run is refused if {rd / 'repo/.claude'} exists and marked tamper if the lead creates it"
+                      + (f"; effort lines: {', '.join(f'{k}: {v}' for k, v in sorted(ce_roles.items()))}, none on the other roles"
+                         if ce_roles else "; no effort line on any role")
+                      + ("; --delegate: the lead's prompt ends with the fixed delegation note" if args.delegate else ""))
+            if vfile:
+                print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
+            env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
+            print(f"(cd {rd / 'repo'} && env -i PATH=\"$PATH\" "
+                  + " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
+                  + " [+ proxy/CA vars] [+ the one auth variable] timeout " + str(args.timeout) + " "
+                  + " ".join(shlex.quote(c) for c in claude_cmd(args, t, vfile, rd)) + ")")
+            print(f"# then: checks.{t['check']} on a copy of {rd / 'repo'} with the fix commit's doc_lint and validator "
+                  f"(base {rd / 'base'}), sanitized env, {checks.COMMAND_TIMEOUT_S}s per command, {checks.CHECK_BUDGET_S}s total; "
+                  f"one JSON line to {results}")
+            mid, high = estimate_run(args.mode, vfile is not None, args.model, args.delegate, ce_roles,
+                                     t.get("scale", "large"))
+            est.append((mid, high))
+            print(f"# estimate for this run: about ${mid:.2f}, high ${high:.2f} (cap ${args.max_budget_usd})")
+            print(f"rm -rf {rd}")
         print(f"\n# {n} runs. Each consumes plan usage (or is charged to the API key); caps per run: "
               f"${args.max_budget_usd}, {args.max_turns} turns, {args.timeout}s.")
         print(f"# ESTIMATE TOTAL: about ${sum(e[0] for e in est):.2f}, high ${sum(e[1] for e in est):.2f}; "
@@ -1058,6 +1270,12 @@ def main():
               + (f"; --max-total-usd {args.max_total_usd} stops launching before a run whose cap would exceed it"
                  if args.max_total_usd is not None and sum(e[1] for e in est) > args.max_total_usd else "")
               + ". From the pilot's 6 runs scaled by assumed factors: see README.md.")
+        if args.mode == "lead":
+            print(f"# assumptions (guesses, not measurements; the first real run replaces them): pilot mean x size factor "
+                  f"{LEAD_SIZE_FACTOR} for large tasks, {LEAD_SIZE_FACTOR_SMALL} for small ones (L1, L2 large; LP small); "
+                  f"--delegate prices every variant like `main`; crew-effort factor {EFFORT_FACTOR} (the highest level of the "
+                  f"setting, on the whole run); a model other than sonnet x{OTHER_MODEL_FACTOR} on the whole run, although "
+                  f"the dispatched roles run on their definition's own model (an upper bound); high = {HIGH_MARGIN} x expected")
         return 0
 
     install_auth_check = auth_var() if args.auth == "env" else None
@@ -1078,29 +1296,28 @@ def main():
     rows = []
     prior = load_results(results) if results.is_file() else []   # earlier runs count against the total
     with open(results, "a", encoding="utf-8", newline="\n") as fh:
-        for t in tasks:
-            for vname, vfile in variants.items():
-                for r in range(1, args.repeats + 1):
-                    spent = spent_so_far(prior + rows, args.max_budget_usd)
-                    if not next_run_allowed(spent, run_reserve(args.mode, vfile is not None, args.model,
-                                                               args.max_budget_usd), args.max_total_usd):
-                        print(f"STOPPED: --max-total-usd {args.max_total_usd} would be exceeded by the next run "
-                              f"({t['id']} {vname} #{r}, reserved at its cap); spent so far ${spent:.2f}"
-                              f"{' (including earlier runs in the results file)' if prior else ''}",
-                              file=sys.stderr)
-                        print("\n" + table(rows))
-                        return 4
-                    row = one_run(args, t, vname, vfile, r, work, args.auth)
-                    rows.append(row)
-                    fh.write(json.dumps(row) + "\n")
-                    fh.flush()
-                    cost = row.get("cost_usd")
-                    print(f"{t['id']} {vname} #{r}: {'PASS' if row['passed'] else 'fail'} status={row['status']} "
-                          f"cost={'unknown' if cost is None else f'${cost}'} turns={row.get('turns')} {row['seconds']}s", flush=True)
-                    if row["status"] in ("tamper", "hook_not_fired"):
-                        print(f"STOPPED: {row['status']}; see {results}", file=sys.stderr)
-                        print("\n" + table(rows))
-                        return 3
+        for t, (vname, vfile), (ce_label, ce_roles), r in grid(tasks, variants, settings, args.repeats):
+            spent = spent_so_far(prior + rows, args.max_budget_usd)
+            reserve = run_reserve(args.mode, vfile is not None, args.model, args.max_budget_usd,
+                                  delegate=args.delegate, crew_effort=ce_roles, scale=t.get("scale", "large"))
+            if not next_run_allowed(spent, reserve, args.max_total_usd):
+                print(f"STOPPED: --max-total-usd {args.max_total_usd} would be exceeded by the next run "
+                      f"({t['id']} {vname} {ce_label} #{r}, reserved at its cap); spent so far ${spent:.2f}"
+                      f"{' (including earlier runs in the results file)' if prior else ''}",
+                      file=sys.stderr)
+                print("\n" + table(rows))
+                return 4
+            row = one_run(args, t, vname, vfile, r, work, args.auth, (ce_label, ce_roles))
+            rows.append(row)
+            fh.write(json.dumps(row) + "\n")
+            fh.flush()
+            cost = row.get("cost_usd")
+            print(f"{t['id']} {vname}{'' if ce_label == 'unset' else ' ' + ce_label} #{r}: {'PASS' if row['passed'] else 'fail'} status={row['status']} "
+                  f"cost={'unknown' if cost is None else f'${cost}'} turns={row.get('turns')} {row['seconds']}s", flush=True)
+            if row["status"] in ("tamper", "hook_not_fired"):
+                print(f"STOPPED: {row['status']}; see {results}", file=sys.stderr)
+                print("\n" + table(rows))
+                return 3
     print("\n" + table(rows))
     return 0
 

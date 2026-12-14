@@ -624,6 +624,299 @@ class E6LeadMode(Harness):
         self.assertFalse(self.results.exists() and self.results.read_text())
 
 
+class E10Eval3(Harness):
+    """Eval 3 (D15): the crew-effort axis, the delegation instruction, what a dispatch shows, the probe."""
+
+    def setUp(self):
+        super().setUp()
+        import run
+        self.run_mod = run
+
+    def lead(self, *args, **kw):
+        return self.run_cli("--mode", "lead", "--tasks", "L2", *args, **kw)
+
+    def agent_efforts(self, run_name):
+        """{role: effort line or None} of the crew installed in a kept run's scratch HOME."""
+        out = {}
+        for p in sorted((self.work / run_name / "home/.claude/agents").glob("*.md")):
+            m = re.findall(r"^effort:(.*)$", p.read_text(encoding="utf-8"), re.M)
+            self.assertLessEqual(len(m), 1, p)
+            out[p.stem] = m[0].strip() if m else None
+        return out
+
+    def test_the_axis_installs_an_effort_line_per_setting_and_rows_record_it(self):
+        self.lead("--variants", "none", "--crew-efforts", "unset,low,faber=high+testarossa=max", "--max-total-usd", "20",
+                  "--keep", mode="stream", check_rc=0)
+        rows = self.rows()
+        self.assertEqual([r["crew_effort"] for r in rows], ["unset", "low", "faber=high+testarossa=max"])
+        self.assertEqual([r["crew_effort_roles"] for r in rows],
+                         [{}, {"faber": "low", "testarossa": "low"}, {"faber": "high", "testarossa": "max"}])
+        none = dict.fromkeys(("faber", "gaudi", "janus", "marcopolo", "testarossa"))
+        self.assertEqual(self.agent_efforts("L2-none-1"), none, "unset is today's behaviour: no line anywhere")
+        self.assertEqual(self.agent_efforts("L2-none-ce-low-1"), {**none, "faber": "low", "testarossa": "low"})
+        self.assertEqual(self.agent_efforts("L2-none-ce-faber-high_testarossa-max-1"),
+                         {**none, "faber": "high", "testarossa": "max"})
+        for r in rows:
+            self.assertEqual((r["crew_source_effort"], r["delegate"], r["effort_arg"]), ({}, False, None))
+
+    def test_the_grid_is_tasks_variants_settings_repeats_in_one_file_under_one_total(self):
+        r = self.run_cli("--mode", "lead", "--tasks", "L1,L2", "--variants", "none,main", "--crew-efforts", "unset,low",
+                         "--repeats", "2", "--dry-run", "--max-total-usd", "20", check_rc=0)
+        runs = re.findall(r"## run (\d+): (\w+) variant=(\w+) crew_effort=(\S+) delegate=(\w+) repeat=(\d+)", r.stdout)
+        self.assertEqual(len(runs), 2 * 2 * 2 * 2)
+        self.assertEqual([x[1:4] + (x[5],) for x in runs[:4]],
+                         [("L1", "none", "unset", "1"), ("L1", "none", "unset", "2"), ("L1", "none", "low", "1"),
+                          ("L1", "none", "low", "2")], "repeats innermost, then the axis, then variants, then tasks")
+        # one results file, one cap: the cap stops the grid across settings, not per setting
+        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--max-total-usd", "1.8", "--max-budget-usd", "1",
+                  mode="stream", check_rc=4)
+        self.assertEqual([r["crew_effort"] for r in self.rows()], ["unset"])
+        self.results.unlink()
+        self.lead("--variants", "none", "--crew-efforts", "unset,low", "--max-total-usd", "20", mode="stream", check_rc=0)
+        self.assertEqual([r["crew_effort"] for r in self.rows()], ["unset", "low"])
+
+    def test_only_levels_and_real_roles_get_through(self):
+        parse = self.run_mod.parse_crew_efforts
+        self.assertEqual(parse("unset"), [("unset", {})])
+        self.assertEqual(parse("max"), [("max", {"faber": "max", "testarossa": "max"})])
+        self.assertEqual(parse("testarossa=low+faber=xhigh"),
+                         [("faber=xhigh+testarossa=low", {"faber": "xhigh", "testarossa": "low"})])
+        for bad in ("", "ultra", "LOW", "low,", "low,low", "faber=ultra", "nobody=low", "faber=low+faber=high",
+                    "unset=low", "faber=unset", "low;touch x", "faber=low\nhooks: x", "faber=low+"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                parse(bad)
+        r = self.lead("--dry-run", "--crew-efforts", "low;touch x", "--max-total-usd", "20")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--crew-efforts", r.stderr)
+        r = self.lead("--dry-run", "--crew-roles", "faber,nobody", "--crew-efforts", "low", "--max-total-usd", "20")
+        self.assertNotEqual(r.returncode, 0)
+        for bad in ("high\nhooks: x", "", "ULTRA"):
+            with self.assertRaises(ValueError):
+                self.run_mod.sandbox_agent_def("---\nname: x\n---\nb\n", effort=bad)
+
+    def test_crew_roles_chooses_what_a_bare_level_applies_to(self):
+        self.assertEqual(self.run_mod.parse_crew_efforts("low", ("gaudi",)), [("low", {"gaudi": "low"})])
+        self.lead("--variants", "none", "--crew-roles", "faber", "--crew-efforts", "high", "--max-total-usd", "20", "--keep",
+                  mode="stream", check_rc=0)
+        self.assertEqual({k: v for k, v in self.agent_efforts("L2-none-ce-high-1").items() if v}, {"faber": "high"})
+
+    def test_the_axis_and_delegation_are_refused_in_single_mode(self):
+        for flag in (("--crew-efforts", "low"), ("--delegate",)):
+            r = self.run_cli("--dry-run", *flag)
+            self.assertNotEqual(r.returncode, 0, flag)
+            self.assertIn("--mode lead", r.stderr)
+        self.run_cli("--dry-run", "--crew-efforts", "unset", check_rc=0)
+
+    def test_a_source_effort_is_dropped_overridden_and_recorded(self):
+        run = self.run_mod
+        crew = self.tmp / "crew"
+        crew.mkdir()
+        (crew / "faber.md").write_text("---\nname: faber\nmodel: sonnet\neffort: high\n---\nbody\n", encoding="utf-8")
+        (crew / "gaudi.md").write_text("---\nname: gaudi\neffort: ultra\n---\nbody\n", encoding="utf-8")
+        (crew / "janus.md").write_text("---\nname: janus\n---\nbody\n", encoding="utf-8")
+        old = run.CREW_DIR
+        run.CREW_DIR = crew
+        try:
+            unset, low = self.tmp / "r1", self.tmp / "r2"
+            self.assertEqual(run.install_crew(unset, with_guard=False), {"faber": "high", "gaudi": "other"})
+            self.assertEqual(run.install_crew(low, with_guard=False, crew_effort={"faber": "low"}),
+                             {"faber": "high", "gaudi": "other"})
+        finally:
+            run.CREW_DIR = old
+        for d in (unset, low):
+            for role in ("faber", "gaudi", "janus"):
+                text = (d / "home/.claude/agents" / f"{role}.md").read_text(encoding="utf-8")
+                self.assertEqual(re.findall(r"^effort:.*$", text, re.M), ["effort: low"] if (d, role) == (low, "faber") else [])
+        self.assertEqual(run.agent_source_effort("---\nname: x\n effort: high\n---\n"), None, "indented is not a key")
+        self.assertEqual(run.agent_source_effort("no frontmatter\neffort: high\n"), None)
+
+    def test_the_real_crew_carries_no_effort_of_its_own(self):
+        for f in self.run_mod.CREW_DIR.glob("*.md"):
+            self.assertIsNone(self.run_mod.agent_source_effort(f.read_text(encoding="utf-8")), f.name)
+
+    def test_delegate_appends_one_fixed_note_and_nothing_else_changes(self):
+        note = self.run_mod.DELEGATE_NOTE
+        for needle in ("do not edit any file yourself", "`faber`", "`testarossa`", "final check"):
+            self.assertIn(needle, note)
+        task = self.run_mod.load_tasks(["L2"], "lead")[0]
+        self.lead("--variants", "none", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        argv = json.loads((self.work / "L2-none-1/fake.json").read_text())["argv"]
+        self.assertEqual(argv[argv.index("-p") + 1], task["prompt"], "without the flag the prompt is unchanged")
+        self.assertIs(self.rows()[0]["delegate"], False)
+        self.results.unlink()
+        self.lead("--variants", "none", "--delegate", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        argv = json.loads((self.work / "L2-none-1/fake.json").read_text())["argv"]
+        self.assertEqual(argv[argv.index("-p") + 1], task["prompt"] + note)
+        self.assertIs(self.rows()[0]["delegate"], True)
+        out = self.lead("--variants", "none", "--delegate", "--dry-run", "--max-total-usd", "20", check_rc=0).stdout
+        self.assertIn(note, out)
+
+    def test_a_dispatch_shows_its_type_the_lead_passed_inputs_and_the_agents_output_tokens(self):
+        def ev(**kw):
+            return json.dumps(kw)
+
+        def call(tid, **inp):
+            return ev(type="assistant", parent_tool_use_id=None, message={
+                "id": "lead-" + tid, "usage": {"output_tokens": 999},
+                "content": [{"type": "tool_use", "id": tid, "name": "Agent", "input": dict(prompt="SECRETTEXT", **inp)}]})
+
+        def sub(parent, mid, tokens):
+            return ev(type="assistant", parent_tool_use_id=parent, message={
+                "id": mid, "usage": {"output_tokens": tokens}, "content": [{"type": "text", "text": "SECRETTEXT"}]})
+
+        def back(tid, ok=True):
+            return ev(type="user", parent_tool_use_id=None, message={"content": [
+                {"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": "SECRETTEXT"}]})
+        stream = "\n".join([
+            ev(type="system", subtype="init"),
+            call("toolu_a", subagent_type="faber", model="opus", effort="LOW"),
+            sub("toolu_a", "m1", 5), sub("toolu_a", "m1", 120), sub("toolu_a", "m2", 80),   # m1 arrives as two events
+            back("toolu_a"),
+            call("toolu_b", subagent_type="testarossa"),
+            sub("toolu_b", "m3", 40), back("toolu_b"),
+            call("toolu_c", subagent_type="faber", model="bad model!", effort="ultra; rm -rf /"),
+            sub("toolu_c", "m4", 7), back("toolu_c", ok=False),                             # refused: not a dispatch
+            call("toolu_d", subagent_type="faber"), back("toolu_d"),                        # no message of it in the stream
+            sub("toolu_zzz", "m5", 1000),                                                   # belongs to no dispatch
+            ev(type="assistant", parent_tool_use_id=None, message={"id": "e", "content": [
+                {"type": "tool_use", "id": "toolu_e", "name": "Edit", "input": {"file_path": "x"}}]}),
+            ev(type="result", subtype="success", is_error=False, num_turns=3, total_cost_usd=0.1, usage={"input_tokens": 1})])
+        out = self.run_mod.summarize_stream(stream)
+        self.assertEqual(out["dispatch_detail"], [
+            {"subagent_type": "faber", "model": "opus", "effort": "low", "output_tokens": 200},
+            {"subagent_type": "testarossa", "model": None, "effort": None, "output_tokens": 40},
+            {"subagent_type": "faber", "model": None, "effort": None, "output_tokens": None}])
+        self.assertEqual((out["dispatches"], out["denied_dispatches"]), (3, 1))
+        self.assertEqual((out["agent_output_tokens"], out["lead_effort_overrides"], out["lead_model_overrides"],
+                          out["lead_edits"]), (240, 1, 1, 1))
+        self.assertNotIn("SECRETTEXT", json.dumps(out))
+        self.assertNotIn("rm -rf", json.dumps(out))
+        self.assertNotIn("bad model", json.dumps(out))
+        # an event without a message id counts on its own; a failed dispatch shows no detail; no dispatch, no tokens
+        bare = "\n".join([call("toolu_a", subagent_type="faber"), ev(type="assistant", parent_tool_use_id="toolu_a",
+                           message={"usage": {"output_tokens": 3}}), ev(type="assistant", parent_tool_use_id="toolu_a",
+                           message={"usage": {"output_tokens": 4}}), back("toolu_a")])
+        self.assertEqual(self.run_mod.summarize_stream(bare)["dispatch_detail"][0]["output_tokens"], 7)
+        none = self.run_mod.summarize_stream("")
+        self.assertEqual((none["dispatch_detail"], none["agent_output_tokens"]), ([], None))
+
+    def test_the_row_of_a_run_carries_the_detail_and_never_the_text(self):
+        r = self.lead("--variants", "none", "--crew-efforts", "low", "--delegate", "--max-total-usd", "20",
+                      mode="stream", check_rc=0)
+        row = self.rows()[0]
+        self.assertEqual([d["subagent_type"] for d in row["dispatch_detail"]], ["faber", "faber", "testarossa", "other"])
+        self.assertTrue(all(set(d) == {"subagent_type", "model", "effort", "output_tokens"} for d in row["dispatch_detail"]))
+        self.assertNotIn("SECRETTEXT", self.results.read_text() + r.stdout)
+        self.assertIn("low", r.stdout, "the table names the crew-effort setting")
+        self.assertIn("agent_out", r.stdout)
+
+    def test_the_probe_runs_only_when_named_and_its_checker_fails_on_base_and_passes_on_fix(self):
+        ids = [t["id"] for t in self.run_mod.load_tasks([], "lead")]
+        self.assertNotIn("LP", ids)
+        self.assertEqual([t["id"] for t in self.run_mod.load_tasks(["LP"], "lead")], ["LP"])
+        self.assertIn("LP", [t["id"] for t in self.run_mod.load_tasks([], "lead", probes=True)])
+        probe = self.run_mod.load_tasks(["LP"], "lead")[0]
+        t2 = self.run_mod.load_tasks(["T2"], "single")[0]
+        self.assertEqual((probe["base"], probe["fix"], probe["check"], probe["prompt"]),
+                         (t2["base"], t2["fix"], t2["check"], t2["prompt"]))
+        r = self.run_cli("--mode", "lead", "--tasks", "LP", "--verify-checkers", check_rc=0)
+        self.assertRegex(r.stdout, r"LP OK  base\(\w+\): fail .* fix\(\w+\): PASS")
+        out = self.run_cli("--mode", "lead", "--tasks", "LP", "--variants", "none", "--delegate", "--crew-efforts", "low,max",
+                           "--dry-run", "--max-total-usd", "10", check_rc=0).stdout
+        self.assertEqual(out.count("## run "), 2)
+        self.assertIn("crew_effort=low delegate=on", out)
+        self.assertIn("crew_effort=max delegate=on", out)
+
+    def test_the_default_lead_grid_is_still_eval_2s(self):
+        out = self.run_cli("--mode", "lead", "--tasks", "", "--dry-run", "--max-total-usd", "20", check_rc=0).stdout
+        self.assertEqual(out.count("## run "), 4)
+        self.assertNotRegex(out, r"## run \d+: LP ")
+
+    def test_an_opus_lead_is_accepted_and_priced_up(self):
+        def total(*args):
+            out = self.lead("--dry-run", "--max-total-usd", "50", *args, check_rc=0).stdout
+            return [float(x) for x in re.search(r"ESTIMATE TOTAL: about \$([\d.]+), high \$([\d.]+)", out).groups()], out
+        (mid_o, high_o), out = total("--model", "opus")
+        (mid_s, high_s), _ = total("--model", "sonnet")
+        self.assertIn("--model opus", out)
+        self.assertIn("x3.0", out, "the assumption is printed next to the numbers")
+        self.assertGreater(mid_o, mid_s)
+        self.assertGreater(high_o, high_s)
+
+    def test_the_estimate_is_monotone_in_the_effort_and_a_delegating_lead_pays_for_its_agents(self):
+        est = self.run_mod.estimate_run
+        levels = [est("lead", False, "sonnet", crew_effort={"faber": lv})[1] for lv in ("low", "medium", "high", "xhigh", "max")]
+        self.assertEqual(levels, sorted(levels))
+        self.assertGreater(levels[-1], est("lead", False, "sonnet")[1])
+        self.assertGreaterEqual(est("lead", False, "sonnet", crew_effort={"faber": "low"})[1], est("lead", False, "sonnet")[1],
+                                "never a saving credited to low: the figure is an upper bound")
+        self.assertEqual(est("lead", False, "sonnet", crew_effort={"faber": "low", "testarossa": "max"}),
+                         est("lead", False, "sonnet", crew_effort={"testarossa": "max"}), "the highest level of the setting")
+        self.assertEqual(est("lead", False, "sonnet", delegate=True), est("lead", True, "sonnet"))
+        self.assertLess(est("lead", False, "sonnet", scale="small")[0], est("lead", False, "sonnet")[0])
+        self.assertEqual(est("single", False, "sonnet", delegate=True, crew_effort={"faber": "max"}), est("single", False, "sonnet"))
+        self.assertGreaterEqual(self.run_mod.run_reserve("lead", False, "sonnet", 0.01, crew_effort={"faber": "max"}),
+                                est("lead", False, "sonnet", crew_effort={"faber": "max"})[1])
+
+    def test_the_planned_grid_dry_run_gives_a_total_and_its_assumptions(self):
+        out = self.run_cli("--mode", "lead", "--tasks", "", "--model", "opus", "--delegate", "--crew-efforts", "unset,low,high", "--repeats", "2",
+                           "--keep", "--max-total-usd", "18", "--dry-run", check_rc=0).stdout
+        self.assertEqual(out.count("## run "), 24)
+        m = re.search(r"ESTIMATE TOTAL: about \$([\d.]+), high \$([\d.]+); hard ceiling \$([\d.]+)", out)
+        self.assertTrue(m, out[-600:])
+        self.assertGreater(float(m.group(2)), float(m.group(1)))
+        self.assertIn("stops launching before a run whose cap would exceed it", out)
+        self.assertIn("# assumptions", out)
+
+    def test_keep_keeps_the_repo_and_base_for_a_by_hand_diff_and_never_credentials(self):
+        self.lead("--variants", "none", "--crew-efforts", "low", "--max-total-usd", "20", "--keep",
+                  "--auth", "copy-credentials", "--allow-credential-copy", mode="stream", check_rc=0, env=self.env())
+        d = self.work / "L2-none-ce-low-1"
+        self.assertTrue((d / "repo").is_dir() and (d / "base").is_dir())
+        self.assertTrue((d / "repo/brainia").is_dir() and (d / "base/brainia").is_dir())
+        self.assertFalse((d / "config").exists())
+        self.assertEqual([p for p in self.work.rglob("*") if p.name == ".credentials.json"], [])
+        self.assertNotIn(SECRET, "".join(p.read_text(errors="ignore") for p in self.work.rglob("*") if p.is_file()))
+        shutil.rmtree(self.work)
+        self.results.unlink()
+        self.lead("--variants", "none", "--max-total-usd", "20", mode="stream", check_rc=0)
+        self.assertFalse((self.work / "L2-none-1").exists(), "without --keep the run's directory goes")
+
+    def test_the_effort_overrides_never_reach_the_child(self):
+        leak = {"CLAUDE_CODE_EFFORT_LEVEL": "max", "CLAUDE_CODE_SUBAGENT_EFFORT": "max"}
+        self.lead("--variants", "main", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0,
+                  env=self.env(CLAUDE_CODE_OAUTH_TOKEN="tok-plan-1234567890", **leak))
+        rec = json.loads((self.work / "L2-main-1/fake.json").read_text())
+        for k in leak:
+            self.assertNotIn(k, rec["env_keys"])
+        self.assertNotIn("effort", rec["argv"][rec["argv"].index("--settings") + 1].lower())
+        run = self.run_mod
+        for k in leak:
+            self.assertNotIn(k, run.PASS_ENV + run.PASS_ENV_WINDOWS)
+            self.assertIn(k, run.BLOCKED_ENV)
+        for platform_name in ("linux", "win32"):
+            for auth in ("env", "none"):
+                with mock.patch.object(sys, "platform", platform_name), mock.patch.dict(os.environ, leak):
+                    self.assertFalse(set(leak) & set(run.run_env(Path("/scratch/run"), auth)))
+        # even a pass-list that named them (a future edit, a wildcard) is cut by the second layer
+        with mock.patch.object(run, "PASS_ENV", run.PASS_ENV + tuple(leak)), mock.patch.object(
+                run, "PASS_ENV_WINDOWS", run.PASS_ENV_WINDOWS + tuple(leak)), mock.patch.dict(os.environ, leak):
+            self.assertFalse(set(leak) & set(run.run_env(Path("/scratch/run"), "env")))
+
+    def test_the_table_tells_the_settings_apart_and_old_rows_still_print(self):
+        row = dict(mode="lead", task="LP", variant="none", passed=True, cost_usd=1.0, turns=5, seconds=9, status="ok",
+                   dispatches=2, rounds=1)
+        text = self.run_mod.table([
+            {**row, "crew_effort": "low", "delegate": True, "agent_output_tokens": 100},
+            {**row, "crew_effort": "max", "delegate": True, "agent_output_tokens": 300},
+            {**row, "crew_effort": "max", "delegate": True, "agent_output_tokens": None}])
+        lines = text.splitlines()
+        self.assertTrue(any(l.startswith("LP   none      low") and "100" in l for l in lines), text)
+        self.assertTrue(any(l.startswith("LP   none      max") and "300" in l and "  2 " in l for l in lines), text)
+        old = self.run_mod.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 0, "rounds": 0}])
+        self.assertNotIn("crew", old)
+
+
 class E9Platform(unittest.TestCase):
     """The branches that differ between POSIX and Windows. The Windows ones are selected by patching
     sys.platform where that is enough to show which call is made; what only a real Windows can show
@@ -1125,6 +1418,7 @@ class E7PureHelpers(unittest.TestCase):
                 self.assertTrue(t["base"] and t["fix"] and t["prompt"])
         self.assertEqual(len(ids), len(set(ids)), "task ids are unique across both files")
         self.assertTrue(2 <= len(self.run.load_tasks([], "lead")) <= 3)
+        self.assertIn("LP", [t["id"] for t in self.run.load_tasks(["LP"], "lead")])
 
 
 if __name__ == "__main__":

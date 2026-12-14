@@ -14,5 +14,15 @@
     "fix": "1e8b1b7",
     "check": "t5",
     "prompt": "An outside review found that brainia, whose product name is Brainia, still calls itself COG (the old name of the engine it is built on) in text that users read: the first-run greeting of skills (\"Welcome to COG!\"), the update section of the onboarding skill and of docs/configuration.md, the one-line update-brainia rows in the front profile tables, and the titles of the skills under brainia/fronts. Make that text say Brainia (or brainia in running text). Leave the sentence that names COG as the engine it runs on, and leave the history in CHANGELOG.md alone. Keep every link and heading valid. Work only in this repository."
+  },
+  {
+    "id": "LP",
+    "title": "probe for eval 3: T2 (STRATEGY.html contradicts STRATEGY.md) in lead mode, run with --delegate to force one dispatch",
+    "base": "04348c4",
+    "fix": "0211eb9",
+    "check": "t2",
+    "probe": true,
+    "scale": "small",
+    "prompt": "An outside review found that devaing/STRATEGY.html says \"Only 2 human validations\" while devaing/STRATEGY.md lists five in the full flow. Make the two documents say the same thing. You cannot run commands: read the files to check your work. Work only in this repository."
   }
 ]
