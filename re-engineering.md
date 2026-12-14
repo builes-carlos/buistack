@@ -1139,10 +1139,12 @@ después de la primera implementación. Qué se hizo:
   en modo líder). La grilla va en bloques completos de ajustes, de modo que el tope total nunca
   corta una comparación a medias. D14 sigue sin poder medirse: una ejecución de un solo prompt no
   puede continuar un agente.
-- **Por qué la eval 2 no vio despachos en Windows.** El comando del hook guardián llevaba un prefijo
-  `VAR=x` de bash. Claude Code lo lanzó por PowerShell, donde ese prefijo no es válido, y la
-  llamada a `Agent` no volvió nunca. Con el comando neutral respecto al shell, los despachos
-  funcionan. Las cuatro ejecuciones de la primera sonda (0,28 USD) se perdieron por esto.
+- **Por qué falló la primera sonda.** En sus cuatro ejecuciones (0,28 USD) el líder llamó una vez
+  a `Agent`, la llamada no volvió como éxito y el líder se detuvo. El comando del hook guardián
+  llevaba un prefijo `VAR=x` de bash, que PowerShell no acepta, y hay rastro de un PowerShell
+  lanzado durante la ejecución; es la causa probable, no comprobada. Con el comando neutral
+  respecto al shell, los despachos funcionan. La eval 2 es otro caso: allí el líder no llamó nunca
+  a `Agent` (0 despachos y 0 rechazados).
 - **Sonda real (14 de diciembre de 2026, líder Opus 5.5, crew en Sonnet 5.5, `--delegate`, LP,
   una ejecución por celda).** Con esfuerzo `low` en faber y testarossa: aprueba, 0,24 USD, 80 s,
   2 despachos; otra ejecución de diagnóstico con `low` también aprueba, 0,76 USD, 198 s y
