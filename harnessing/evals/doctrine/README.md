@@ -182,7 +182,7 @@ fake `claude.exe`, never the real one.
 
 Other flags: `--tasks T1,T3`, `--repeats N`, `--model` (default `sonnet`), `--effort`,
 `--max-turns`, `--max-budget-usd`, `--timeout`, `--work-dir`, `--results`, `--keep`, `--allow-no-job-object` (Windows);
-and, for `--mode lead` only, eval 3's `--delegate`, `--crew-efforts` and `--crew-roles`.
+and, for `--mode lead` only, eval 3's `--delegate`, `--crew-efforts`, `--crew-roles` and `--save-stream`.
 The agent cannot run the validators, so grading is the only place they run.
 
 A run that hits a cap (`max_turns`, `budget`, `timeout`), errors, or never received its
@@ -412,6 +412,13 @@ about the definition.
 | `agent_output_tokens` | the sum of those, null if none is known |
 | `lead_effort_overrides`, `lead_model_overrides` | how many successful dispatches carried an `effort` or `model` from the lead (a lead-passed effort overrides the definition's, so such a row does not measure the axis) |
 | `lead_edits` | `Edit` and `Write` calls made by the lead itself |
+| `refused_dispatches`, `unanswered_dispatches` | the lead's Agent calls whose `tool_result` came back with `is_error` (a guard denial, a bad type, a failed call), and those that got no `tool_result` at all; `denied_dispatches` stays their sum, as in eval 2 |
+
+**`--forward-subagent-text` is always passed in lead mode.** Without it Claude Code does not put a
+dispatched agent's messages in the stream at all, so `output_tokens` could never be measured (`claude --help`,
+2.1.312: "Forward subagent text and thinking blocks as assistant/user messages with parent_tool_use_id set (only
+works with --print and --output-format=stream-json)"; found when the first real probe had no dispatch to read).
+The forwarded text is parsed for numbers and never stored.
 
 The tokens come from the `stream-json` events, not from any documented contract of this build, which is
 the one thing to check on the first real run. The shape relied on is the one the existing parser and its
@@ -425,6 +432,16 @@ count per id is taken and summed; an event with no id counts on its own. Tests b
 means the shape differs, and is the finding. The table adds a `crew` column (when any row has a setting other
 than `unset`), a `dlg` column (when any row used `--delegate`) and, when either of those shows, `agent_out`,
 the mean of the dispatched agents' output tokens. A table of eval 2 rows is unchanged.
+
+### Diagnosing a run: `--save-stream`
+
+The results hold names and numbers only, so a run that ends strangely (the first real probe: one Agent call
+that never came back, then a stop) cannot be explained from its row. `--save-stream` (lead mode, and it
+**refuses to run without `--keep`**) writes the run's raw `stream-json` to `<run dir>/stream.jsonl`, passed
+through the same `redact()` as everything else (auth values and anything token-shaped become `[redacted]`).
+**It stores the run's text**: the prompts, the lead's and the subagents' replies, tool inputs. It is for
+diagnosis only, lives in the local scratch directory beside the kept `repo/` and `base/`, and is never copied
+into the results file. Delete the run directory when done.
 
 ### The estimate, and the reserve
 

@@ -123,6 +123,8 @@ if mode == "stream":
     use("faber"); use("faber"); use("testarossa"); use("weird role; rm -rf /")
     use("faber", ok=False); use("testarossa", answer=False); use("faber", parent="toolu_1")
     ev(type="assistant", parent_tool_use_id=None, message={{"content": [{{"type": "text", "text": "SECRETTEXT"}}]}})
+    ev(type="assistant", parent_tool_use_id=None, message={{"content": [{{"type": "text",
+       "text": "leak " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "") + " sk-ant-api03-ABCDEFGH12345678"}}]}})
     ev(type="result", subtype="success", is_error=False, num_turns=9, duration_ms=5, total_cost_usd=0.5,
        usage={{"input_tokens": 1}}, result="SECRETTEXT")
     sys.exit(0)
@@ -550,6 +552,7 @@ class E6LeadMode(Harness):
         r = self.lead("--variants", "none", "--max-total-usd", "20", mode="stream", check_rc=0)
         row = self.rows()[0]
         self.assertEqual((row["dispatches"], row["denied_dispatches"], row["nested_dispatches"]), (4, 2, 1))
+        self.assertEqual((row["refused_dispatches"], row["unanswered_dispatches"]), (1, 1), "is_error result vs no result at all")
         self.assertEqual(row["by_type"], {"faber": 2, "testarossa": 1, "other": 1})
         self.assertEqual(row["repeat_dispatches"], 1)
         self.assertNotIn("reuses", row)
@@ -808,7 +811,10 @@ class E10Eval3(Harness):
             {"subagent_type": "faber", "model": "opus", "effort": "low", "output_tokens": 200},
             {"subagent_type": "testarossa", "model": None, "effort": None, "output_tokens": 40},
             {"subagent_type": "faber", "model": None, "effort": None, "output_tokens": None}])
-        self.assertEqual((out["dispatches"], out["denied_dispatches"]), (3, 1))
+        self.assertEqual((out["dispatches"], out["denied_dispatches"], out["refused_dispatches"], out["unanswered_dispatches"]),
+                         (3, 1, 1, 0))
+        unanswered = self.run_mod.summarize_stream(call("toolu_u", subagent_type="faber"))
+        self.assertEqual((unanswered["refused_dispatches"], unanswered["unanswered_dispatches"], unanswered["denied_dispatches"]), (0, 1, 1))
         self.assertEqual((out["agent_output_tokens"], out["lead_effort_overrides"], out["lead_model_overrides"],
                           out["lead_edits"]), (240, 1, 1, 1))
         self.assertNotIn("SECRETTEXT", json.dumps(out))
@@ -979,6 +985,37 @@ class E10Eval3(Harness):
         r = self.lead("--dry-run", "--crew-efforts", "low,faber=low+testarossa=low", "--max-total-usd", "20")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("same setting twice", r.stderr)
+
+    def test_lead_mode_always_forwards_the_subagents_text_and_single_mode_does_not(self):
+        out = self.run_cli("--mode", "lead", "--tasks", "L2", "--variants", "none", "--dry-run", "--max-total-usd", "20",
+                           check_rc=0).stdout
+        self.assertEqual(out.count("--forward-subagent-text"), 1)
+        single = self.run_cli("--variants", "none", "--dry-run", check_rc=0).stdout
+        self.assertNotIn("--forward-subagent-text", single)
+        self.lead("--variants", "none", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        argv = json.loads((self.work / "L2-none-1/fake.json").read_text())["argv"]
+        self.assertIn("--forward-subagent-text", argv)
+        self.assertIn("--verbose", argv)
+
+    def test_save_stream_needs_keep_and_lead_mode_and_keeps_the_redacted_stream_out_of_the_results(self):
+        for args in (("--save-stream",), ("--mode", "single", "--keep", "--save-stream")):
+            r = self.run_cli("--dry-run", "--max-total-usd", "20", *args) if args[0] != "--mode" else self.run_cli("--dry-run", *args)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertIn("--save-stream needs --keep", r.stderr)
+        r = self.lead("--variants", "none", "--max-total-usd", "20", "--keep", "--save-stream", mode="stream", check_rc=0)
+        saved = (self.work / "L2-none-1/stream.jsonl").read_text(encoding="utf-8")
+        self.assertIn("SECRETTEXT", saved, "it is the run's text, for diagnosis")
+        for secret in ("tok-plan-1234567890", "sk-ant-api03-ABCDEFGH12345678"):
+            self.assertNotIn(secret, saved)
+        self.assertIn("[redacted]", saved)
+        self.assertNotIn(b"\r", (self.work / "L2-none-1/stream.jsonl").read_bytes())
+        self.assertNotIn("SECRETTEXT", self.results.read_text() + r.stdout, "never in the results")
+        self.assertNotIn("stream.jsonl", self.results.read_text())
+        shutil.rmtree(self.work)
+        self.lead("--variants", "none", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        self.assertFalse((self.work / "L2-none-1/stream.jsonl").exists(), "off unless asked for")
+        dry = self.lead("--variants", "none", "--max-total-usd", "20", "--keep", "--save-stream", "--dry-run", check_rc=0).stdout
+        self.assertIn("# --save-stream:", dry)
 
     def test_the_planned_grid_dry_run_gives_a_total_and_its_assumptions(self):
         out = self.run_cli("--mode", "lead", "--tasks", "", "--model", "opus", "--delegate", "--crew-efforts", "unset,low,high", "--repeats", "2",

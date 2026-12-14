@@ -590,6 +590,12 @@ def claude_cmd(args, task, variant_file, run_dir):
            "--disallowedTools", *(LEAD_DENIED_TOOLS if lead else DENIED_TOOLS),
            "--strict-mcp-config", "--setting-sources", "user",
            "--disable-slash-commands", "--no-session-persistence"]
+    if lead:
+        # Without this the subagents' own messages never appear in the stream, so their output tokens (the
+        # point of eval 3's dispatch_detail) cannot be measured. `claude --help` (2.1.312): "Forward subagent
+        # text and thinking blocks as assistant/user messages with parent_tool_use_id set (only works with
+        # --print and --output-format=stream-json)". Those blocks are parsed for numbers and never stored.
+        cmd += ["--forward-subagent-text"]
     if args.model:
         cmd += ["--model", args.model]
     if args.effort:
@@ -885,18 +891,22 @@ def summarize_stream(raw):
             for b in blocks:
                 if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
                     outcome[b["tool_use_id"]] = not b.get("is_error")
-    by_type, denied, detail = {}, 0, []
+    by_type, refused, unanswered, detail = {}, 0, 0, []
     for tid, d in pending.items():
         if outcome.get(tid):
             by_type[d["subagent_type"]] = by_type.get(d["subagent_type"], 0) + 1
             seen = [v for (p, _), v in per_message.items() if p == tid]
             detail.append({**d, "output_tokens": sum(seen) if seen else None})
+        elif tid in outcome:
+            refused += 1          # a tool_result came back with is_error: a guard denial, a bad type, a failed call
         else:
-            denied += 1
+            unanswered += 1       # no tool_result at all: the run ended, or the call never completed
+    denied = refused + unanswered
     done = sum(by_type.values())
     known = [d["output_tokens"] for d in detail if d["output_tokens"] is not None]
     out = summarize_result(json.dumps(result)) if result is not None else {"parse_error": True}
-    out.update({"dispatches": done, "denied_dispatches": denied, "nested_dispatches": nested, "by_type": by_type,
+    out.update({"dispatches": done, "denied_dispatches": denied, "refused_dispatches": refused,
+                "unanswered_dispatches": unanswered, "nested_dispatches": nested, "by_type": by_type,
                 # fresh agents opened for a type already used: the opposite of reusing one. The lead
                 # has no way to continue an agent here, so this eval cannot measure reuse itself.
                 "repeat_dispatches": done - len(by_type),
@@ -1016,6 +1026,10 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode, crew=("unset", {}
             out, err = drain(proc)
             timed_out = True
         line.update(summarize_stream(out) if args.mode == "lead" else summarize_result(out))
+        if getattr(args, "save_stream", False):
+            # diagnosis only: the run's own text (prompts, replies), redacted, in the scratch run directory,
+            # which only survives with --keep. Never in the results file.
+            (run_dir / "stream.jsonl").write_text(redact(out), encoding="utf-8", newline="\n")
         if rc and not timed_out:
             line["stderr_tail"] = redact(err)[-200:]
     finally:
@@ -1230,6 +1244,9 @@ def main():
     ap.add_argument("--keep-doctrine-files", action="store_true",
                     help="for the none variant, do NOT reduce harnessing/doctrine/ and devaing/DOCTRINE.md to headings")
     ap.add_argument("--keep", action="store_true", help="keep each run's repo and base (never credentials)")
+    ap.add_argument("--save-stream", action="store_true",
+                    help="--mode lead, needs --keep: write each run's raw stream-json, redacted, to <run dir>/stream.jsonl. "
+                         "It holds the run's text (prompts, replies): for diagnosis only, local scratch, never in the results")
     ap.add_argument("--allow-no-job-object", action="store_true",
                     help="Windows: start a billed run even if no Job Object can be set up (a killed harness can then "
                          "orphan claude)")
@@ -1250,6 +1267,8 @@ def main():
         settings = parse_crew_efforts(args.crew_efforts, crew_roles_default)
     except ValueError as e:
         ap.error(str(e))
+    if args.save_stream and not (args.keep and args.mode == "lead"):
+        ap.error("--save-stream needs --keep (the stream lives in the kept run directory, never in the results) and --mode lead")
     if args.mode != "lead" and (args.delegate or settings != [("unset", {})]):
         ap.error("--delegate and --crew-efforts are for --mode lead: the single-agent eval has no crew to dispatch to")
     work = Path(args.work_dir).resolve()
@@ -1304,6 +1323,9 @@ def main():
                       + (f"; effort lines: {', '.join(f'{k}: {v}' for k, v in sorted(ce_roles.items()))}, none on the other roles"
                          if ce_roles else "; no effort line on any role")
                       + ("; --delegate: the lead's prompt ends with the fixed delegation note" if args.delegate else ""))
+            if args.save_stream:
+                print(f"# --save-stream: the raw stream-json, redacted, is written to {rd / 'stream.jsonl'} (it holds the run's "
+                      f"text; kept with --keep, never in the results)")
             if vfile:
                 print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
             env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
