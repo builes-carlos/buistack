@@ -51,6 +51,8 @@ process (too slow for early-stage). Built for Claude Code.
                           sub-agent. Self-verifies AC, runs an    generates issues.
                           adversarial review on the last          One call per issue
                           issue, auto-merges epic to phase.       (or Cascade mode).
+                          One implementer sub-agent per epic
+                          within a session.
 
   /devaing-ship           Deploy to prod: detect changes since   When a phase or
                           last tag, run migrations/seeds,         hotfix is ready
@@ -74,7 +76,7 @@ process (too slow for early-stage). Built for Claude Code.
        ↓
   /devaing-phase-def         ← once per phase
        ↓
-  /devaing-work #N  (×N)     ← one per issue until epic done
+  /devaing-work #N  (×N)     ← one per issue until epic done (same implementer per epic, per session)
        ↓
   /devaing-ship              ← when phase is complete (merges phase-<n> to main), or for a hotfix (main is then merged into an open phase branch)
        ↓

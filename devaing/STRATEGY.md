@@ -100,7 +100,9 @@ devaing-phase-def detects setup state at every invocation, enabling safe re-entr
 | — | Yes | Definition closed — active phase | Block |
 
 ### Sub-agent with fresh context
-Each issue is implemented by a sub-agent spawned with a clean context. The parent skill passes a filtered CONTEXT.md (only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints` — not Phases history) plus the full issue content. The sub-agent commits and reports back. This isolates context rot to the sub-agent, not the orchestrating session.
+Issues are implemented by a sub-agent spawned with a clean context. The parent skill passes a filtered CONTEXT.md (only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints` — not Phases history) plus the full issue content. The sub-agent commits and reports back. This isolates context rot to the sub-agent, not the orchestrating session.
+
+The implementer is one agent per epic (D14 of the re-engineering plan, following the doctrine: an agent lives a slice, not a task). In Claude Code it is spawned on the epic's first issue, then continued with SendMessage (naming the new issue number and its `(closes #<N>)` commit message) for the epic's next issues in the same session, including separate `/devaing-work #N` calls, and for the fix rounds of its own issue. A fresh one starts when the epic changes (the previous one is closed: its id is discarded and never messaged again), in a new session, after a Revert (its context describes commits that no longer exist), when most of what it holds is finished work, or when it goes in circles, hangs or breaks a constraint it used to respect. The `subagent_cli` pipe of other environments cannot keep an agent alive, so there every call is a new invocation. Reviewers and verifiers (adversarial review, data integrity check, known-limitations check) are always fresh and never the implementer.
 
 ### Progressive scope
 Issues are generated phase by phase, never for the whole product upfront. Scope for a future phase is genuinely unknown until the current one ships, and generating it early would just be backlog that rots before anyone touches it. Deferred epics are tracked in `CONTEXT.md ## Next phase backlog` until their phase is defined.
@@ -111,7 +113,7 @@ Skills run their own checks and commands directly instead of printing a command 
 If Claude can run the check, it runs it. The only time it stops and asks the user is when something fails or the step genuinely requires a human (an interactive browser login, creating an external account, filling in a `.env` with secret credentials). The exit code decides whether something worked, not a user confirmation.
 
 ### Self-verification before closing
-After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (spawn another sub-agent with the failure output; two fix rounds per issue in total, counted across all its fix loops (tests, acceptance criteria, review findings); after that the person decides), document in Known limitations, or revert (reset to the commit before the issue's first commit, discarding any fix commits too). Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
+After the sub-agent commits, devaing-work runs the project's test suite (auto-detected: `npm test` / `pytest` / `cargo test`). If tests fail, the user chooses: fix now (send the failure output to the epic's implementer; two fix rounds per issue in total, counted across all its fix loops (tests, acceptance criteria, review findings); after that the person decides), document in Known limitations, or revert (reset to the commit before the issue's first commit, discarding any fix commits too). Then it reads each `- [ ]` acceptance criterion from the issue and checks it against the diff (`git show` and the changed files), not against the sub-agent's report. All confirmed: it continues without asking. Any not covered, or that the diff does not settle (reported as unchecked): it stops and lists them.
 
 ### Adversarial review
 After each implementation commit, a review pass constructs failure scenarios (not pattern-matching against known issues). devaing-work decides automatically, without asking: it runs when the issue being closed is the only open one left in the milestone (before the auto-merge into the phase branch), and skips otherwise (the person can still ask for it explicitly). The diff reviewed at epic close is `origin/phase-<n>...epic/<slug>` (three-dot, after a fetch) (the full epic), not just the issue's commits; for intermediate issues, only the issue's commits. A HIGH finding cannot be documented away: fix now (it uses one of the issue's two fix rounds; after the cap the person fixes it by hand or reverts); MEDIUM/LOW findings can go to Known limitations. Uses `ce-adversarial-reviewer` on Claude Code; other environments pipe an inline adversarial prompt to `subagent_cli`.
@@ -284,13 +286,13 @@ human picks task (or uses /devaing-director to find it)
         create epic/<slug> branch lazily if first issue in milestone
     Step 2 — Implement:
         read DESIGN.md if exists (Stitch design system tokens)
-        spawn sub-agent via subagent_cli with filtered CONTEXT.md
+        spawn the epic's implementer via subagent_cli (Claude Code: reuse it for the epic's later issues) with filtered CONTEXT.md
             (only ## Project, ## Domain glossary, ## Architecture, ## Key constraints)
         sub-agent commits directly to epic branch
     Step 3 — Verify and close:
         self-verification: detect test command (npm test / pytest / cargo test),
             run it, check each AC from issue against the diff (confirmed / not covered / unchecked)
-            on failure: Fix now (spawn sub-agent with failure output; two fix rounds per issue in total, then the person decides) / Document / Revert (reset to the issue's first-commit parent)
+            on failure: Fix now (send failure output to the epic's implementer; two fix rounds per issue in total, then the person decides) / Document / Revert (reset to the issue's first-commit parent)
         adversarial review: runs automatically if this is the last open issue in the epic, skipped otherwise (no prompt)
             spawn ce-adversarial-reviewer (or inline prompt for other LLMs)
             triage HIGH per-finding (fix now, within the issue's two rounds / revert; never documented), MEDIUM/LOW as table → document in Known limitations
