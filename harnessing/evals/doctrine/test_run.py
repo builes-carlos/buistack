@@ -867,6 +867,11 @@ class E10Eval3(Harness):
         self.assertGreater(float(m.group(2)), float(m.group(1)))
         self.assertIn("stops launching before a run whose cap would exceed it", out)
         self.assertIn("# assumptions", out)
+        warn = re.search(r"# WARNING: at the expected cost per run, --max-total-usd 18.0 launches (\d+) of these 24 runs", out)
+        self.assertTrue(warn and int(warn.group(1)) < 24, "a cap that cannot cover the grid is said so")
+        roomy = self.run_cli("--mode", "lead", "--tasks", "L2", "--variants", "none", "--dry-run", "--max-total-usd", "20",
+                             check_rc=0).stdout
+        self.assertNotIn("WARNING", roomy)
 
     def test_keep_keeps_the_repo_and_base_for_a_by_hand_diff_and_never_credentials(self):
         self.lead("--variants", "none", "--crew-efforts", "low", "--max-total-usd", "20", "--keep",

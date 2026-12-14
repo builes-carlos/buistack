@@ -433,7 +433,9 @@ additions, all assumptions and none measured:
 `--dry-run` prints each run's estimate, the total, the hard ceiling (runs x per-run cap) and, last, these
 assumptions next to the numbers. The reserve before each real run is the larger of its high estimate and
 `--max-budget-usd`, so under a tight `--max-total-usd` the grid stops early (exit code 4, table printed);
-which settings never ran is then visible in the table.
+which settings never ran is then visible in the table. The dry run says so up front: when, at the expected cost
+per run, `--max-total-usd` would launch fewer runs than the grid has, it prints a `WARNING` with how many (the
+grid is task-major, so a short cap runs one task's first settings and never reaches the rest).
 
 ### Keeping the runs
 

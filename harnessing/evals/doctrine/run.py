@@ -1260,7 +1260,7 @@ def main():
                   f"one JSON line to {results}")
             mid, high = estimate_run(args.mode, vfile is not None, args.model, args.delegate, ce_roles,
                                      t.get("scale", "large"))
-            est.append((mid, high))
+            est.append((mid, high, max(high, args.max_budget_usd)))
             print(f"# estimate for this run: about ${mid:.2f}, high ${high:.2f} (cap ${args.max_budget_usd})")
             print(f"rm -rf {rd}")
         print(f"\n# {n} runs. Each consumes plan usage (or is charged to the API key); caps per run: "
@@ -1270,6 +1270,16 @@ def main():
               + (f"; --max-total-usd {args.max_total_usd} stops launching before a run whose cap would exceed it"
                  if args.max_total_usd is not None and sum(e[1] for e in est) > args.max_total_usd else "")
               + ". From the pilot's 6 runs scaled by assumed factors: see README.md.")
+        if args.max_total_usd is not None:
+            spent, fits = 0.0, 0
+            for mid, _, reserve in est:
+                if not next_run_allowed(spent, reserve, args.max_total_usd):
+                    break
+                spent, fits = spent + mid, fits + 1
+            if fits < n:
+                print(f"# WARNING: at the expected cost per run, --max-total-usd {args.max_total_usd} launches {fits} of these "
+                      f"{n} runs, in the order printed above (tasks, then variants, then crew-effort settings, then repeats); "
+                      f"the rest would never run. Raise it, or narrow the grid (--tasks, --variants, --crew-efforts, --repeats).")
         if args.mode == "lead":
             print(f"# assumptions (guesses, not measurements; the first real run replaces them): pilot mean x size factor "
                   f"{LEAD_SIZE_FACTOR} for large tasks, {LEAD_SIZE_FACTOR_SMALL} for small ones (L1, L2 large; LP small); "
