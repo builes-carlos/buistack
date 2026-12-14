@@ -2,7 +2,7 @@
 
 Steps that say "Spawn a sub-agent" or "invoke Agent":
 - **Claude Code**: use the `Agent` tool (no `isolation` parameter — work in current directory).
-- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model claude-sonnet-4-6`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`.
+- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model claude-sonnet-4-6`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here.
 
 For adversarial review and the data integrity check, Claude Code can additionally use `subagent_type=compound-engineering:ce-adversarial-reviewer` / `ce-data-integrity-guardian` — but only when that plugin is actually present. This is a suggestion with a fallback, never a requirement: check live before each use, do not assume it's there just because the session is Claude Code.
 
@@ -153,9 +153,11 @@ REMOTE=$(git ls-remote --heads origin epic/<slug>)
 
 ## Step 2 — Implement via sub-agent
 
-Before spawning the sub-agent, record the base of this issue and keep it in a file so later steps can re-read it even if they run in a separate shell: `ISSUE_BASE=$(git rev-parse HEAD); echo "$ISSUE_BASE" > .git/devaing-issue-base-<N>`. If `$ISSUE_BASE` is unset later, re-read it with `ISSUE_BASE=$(cat .git/devaing-issue-base-<N>)`, or re-derive it as the parent of the issue's first commit (`git rev-parse <first-commit>^`, the first commit being the one whose message ends `(closes #<N>)`). Every Revert below resets to `ISSUE_BASE`, the commit before the issue's first commit, however many fix commits came after it. Every per-issue diff below is `git diff $ISSUE_BASE..HEAD`.
+Before handing the issue to the sub-agent, record the base of this issue and keep it in a file so later steps can re-read it even if they run in a separate shell: `ISSUE_BASE=$(git rev-parse HEAD); echo "$ISSUE_BASE" > .git/devaing-issue-base-<N>`. If `$ISSUE_BASE` is unset later, re-read it with `ISSUE_BASE=$(cat .git/devaing-issue-base-<N>)`, or re-derive it as the parent of the issue's first commit (`git rev-parse <first-commit>^`, the first commit being the one whose message ends `(closes #<N>)`). Every Revert below resets to `ISSUE_BASE`, the commit before the issue's first commit, however many fix commits came after it. Every per-issue diff below is `git diff $ISSUE_BASE..HEAD`.
 
 **Fix-round cap (one rule for all of Step 3):** an issue gets two fix rounds in total, counted across every fix loop in Step 3 (tests, acceptance criteria, data integrity and adversarial findings). A fix that trades one failure for another still uses a round. After the second round there is no third: stop and the person decides. For a test failure or an unmet criterion the person chooses fix by hand, Document, or Revert. For a HIGH finding the person chooses fix by hand or Revert, never Document. MEDIUM/LOW findings may be documented.
+
+**Implementer reuse (Claude Code):** the implementer is one agent per epic, not per issue (the zone is the epic branch `epic/<slug>`). The first issue of an epic spawns it with the prompt below; keep the agent id the Agent tool returns. Later issues of the same epic (mode All, within one epic in Cascade, or a later `/devaing-work #N` of the same epic in the same session) and every fix round of Step 3 (tests, criteria, adversarial findings) go to that same agent with SendMessage to its id (`SendMessage` may be a deferred tool: load it first, e.g. with ToolSearch `select:SendMessage`). A message for a new issue starts by naming issue #<N> and says the commit message ends `(closes #<N>)` with that number; then it sends the filtered CONTEXT, the issue, the design system and the prototype screen as below; the Instructions already hold. Start a fresh implementer when the epic changes (Cascade moves on; close the previous one: discard its id, never message it again), in a new session (the id is gone), after any Revert (its context describes commits that no longer exist), when most of what it holds is finished work (a long epic after several closed issues), or when it goes in circles, hangs, or breaks a constraint it used to respect. If the id is lost or SendMessage fails, spawn a fresh one. Reviewers and verifiers (data integrity check, adversarial review, known-limitations check) are always fresh and never the implementer: whoever verifies did not build it.
 
 Check for prototype and design system:
 
@@ -167,7 +169,7 @@ Read DESIGN.md if it exists at the project root.
 
 Build a **filtered** CONTEXT for the sub-agent: include only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints`. Exclude `## Phases`, `## Next phase backlog`, and any compressed milestone history (reduces tokens, focuses the agent).
 
-Spawn an Agent (no `isolation` parameter — work in current directory on the active epic branch) with this prompt:
+Spawn an Agent (no `isolation` parameter — work in current directory on the active epic branch) with this prompt, unless this epic's implementer is already alive (see Implementer reuse above):
 
 > You are implementing GitHub issue #<N> for the project "<name>".
 >
@@ -216,15 +218,15 @@ If a test command is detected, run it. If exit code ≠ 0:
 <last 30 lines of output>
 
 Options:
-  1. Fix now    — spawn sub-agent to fix the failures
+  1. Fix now    — implementer fixes the failures
   2. Document   — add to CONTEXT.md Known limitations and continue
   3. Revert     — git reset --hard $ISSUE_BASE (discards all of this issue's commits)
 ```
 
 Wait for response.
-- "Fix now": spawn a sub-agent (same structure as Step 2) with the test output as the task. Commit the fix, re-run tests. This uses one of the issue's two fix rounds (see the cap above); when both are used and it still fails, stop and give the person the fork instead of a third round.
+- "Fix now": send the test output as the task to the implementer of this work (the epic's implementer in the backlog flow, the Direct sub-agent in the Direct flow; Claude Code, see Implementer reuse in Step 2; other environments: a new invocation with the Step 2 structure). Commit the fix, re-run tests. This uses one of the issue's two fix rounds (see the cap above); when both are used and it still fails, stop and give the person the fork instead of a third round.
 - "Document": continue — the failure will go into Known limitations below.
-- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Stop and return to issue selection.
+- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Drop the implementer (see Implementer reuse). Stop and return to issue selection.
 
 **AC validation:** read the issue body with `gh issue view <N>`. Extract all `- [ ]` lines from `## Acceptance criteria`.
 
@@ -370,8 +372,8 @@ Process findings:
   HIGH: <finding>
   Fix now / Revert? (f/r)
   ```
-  "Fix now": spawn sub-agent, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. This uses one of the issue's two fix rounds (see the cap above). When both are used and the finding is still open, stop: the person fixes it by hand or chooses Revert; Document is never offered for a HIGH finding.
-  "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection.
+  "Fix now": send the finding to the implementer of this work (a new invocation in other environments), commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. This uses one of the issue's two fix rounds (see the cap above). When both are used and the finding is still open, stop: the person fixes it by hand or chooses Revert; Document is never offered for a HIGH finding.
+  "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection. Drop the implementer (see Implementer reuse).
 - MEDIUM/LOW findings: show as a table, ask once:
   ```
   MEDIUM/LOW findings:
@@ -461,7 +463,7 @@ If 0 (epic complete):
 
    If there are no entries: skip this step silently.
 
-   If there are entries: spawn a sub-agent with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff origin/phase-<phase-num>...epic/<slug>` (after `git fetch origin`) if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
+   If there are entries: spawn a fresh sub-agent (never the implementer) with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff origin/phase-<phase-num>...epic/<slug>` (after `git fetch origin`) if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
 
    If the sub-agent finds none resolved: continue silently.
 
@@ -569,7 +571,7 @@ SLUG=$(echo "<direct-description>" | tr '[:upper:]' '[:lower:]' \
 git checkout -b hotfix/$SLUG
 ```
 
-Spawn a sub-agent (same structure as Step 2) but pass `<direct-description>` instead of an issue. Record `ISSUE_BASE` as in Step 2 (use `direct-$SLUG` in the file name instead of `<N>`). Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
+Spawn a new sub-agent (same structure as Step 2; Direct is its own zone, so no epic implementer is carried over; its fix rounds in Step 3 go to this same agent) but pass `<direct-description>` instead of an issue. Record `ISSUE_BASE` as in Step 2 (use `direct-$SLUG` in the file name instead of `<N>`). Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
 
 After sub-agent completes: run Step 3 (CONTEXT.md update + push). Push hotfix branch:
 

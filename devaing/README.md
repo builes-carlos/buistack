@@ -28,7 +28,7 @@ Each issue is a miniature spec that is always current because it is the thing yo
 
 Three things prevent context rot:
 
-**1. Fresh sub-agent per issue.** Every issue is implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. Sub-agents start at a clean context, which keeps them in the range the 30/50/70% heuristic (a practitioner's working figure, not a measurement) treats as peak quality, on every issue, regardless of how long the phase has been running.
+**1. One implementer sub-agent per epic, fresh reviewers.** Issues are implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. In Claude Code the implementer stays alive across the issues of the same epic within a session (including separate `/devaing-work #N` calls) and receives its own fix rounds; a fresh one starts when the epic changes (the previous one is closed), in a new session, after a Revert, when most of what it holds is finished work, or when it goes in circles, hangs or breaks a constraint it used to respect (other environments pipe to `subagent_cli`, which cannot keep an agent alive: one invocation per call). The sub-agent starts at a clean context, which keeps it in the range the 30/50/70% heuristic (a practitioner's working figure, not a measurement) treats as peak quality, and the window is bounded by the epic and by the rule that a long, mostly finished context gets a fresh agent. Reviewers and verifiers are always fresh and never the implementer.
 
 **2. CONTEXT.md as the living truth.** One file at the project root, updated after every issue closes. Domain glossary, architecture decisions, key constraints, known limitations. Any session can pick up any issue without a briefing.
 
@@ -43,7 +43,7 @@ Three things prevent context rot:
 | `/devaing-director` | Every session | Project state + health audit + next step recommendation. Type `y` to execute the recommended skill. Full workflow navigable from a single command. |
 | `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, seeds infrastructure. Kicks off Phase 1 via discovery interview. |
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
-| `/devaing-work` | Every build session | Claim an epic branch, implement via fresh sub-agent, self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
+| `/devaing-work` | Every build session | Claim an epic branch, implement via sub-agent (one per epic), self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
 | `/devaing-phase-revise` | During implementation, or after the phase completes and before it ships | Adjust scope, prototype, or business logic. Add a net-new feature area. Reopens a Complete phase that has not shipped. After a ship, additions go Direct (`/devaing-work`) or into a new phase. |
 | `/devaing-ship` | Phase complete, or hotfix / Direct work ready | Merge `phase-<n>` to main (phase complete only), then deploy to prod: diff from last tag, ordered checklist (snapshot → migrations → seeds → code), git tag, archive shipped phases. A hotfix or Direct ship works with no phase, or while a phase is In Progress, and does not merge the unfinished phase; afterwards it merges main into the open `phase-<n>` so the phase does not diverge (a conflict stops and goes to the person). |
 | `/devaing-bug "..."` | When something breaks | Bug description → structured GitHub issue with diagnosis and regression test criteria. |
@@ -85,7 +85,7 @@ Per issue:
 
 1. Checks for an orphaned branch from a prior session (offers to resume instead of starting over)
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
-3. Spawns a **fresh sub-agent** with filtered CONTEXT.md + full issue + relevant prototype screen
+3. Hands the issue to the epic's **implementer sub-agent** (spawned on the epic's first issue, reused for the rest of the epic within the session and for its fix rounds in Claude Code; fresh when the epic changes, in a new session or after a Revert) with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
 5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked). Fix loops share a cap of two fix rounds per issue in total, then the person decides (fix by hand, known limitation, revert)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
@@ -144,7 +144,7 @@ After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
 2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
-3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (new sub-agent) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
+3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (the epic's implementer; a new invocation outside Claude Code) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.
 
