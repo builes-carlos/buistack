@@ -563,8 +563,9 @@ def resolve_claude(path):
 def hook_python():
     """The interpreter the hook commands name. POSIX: python3. Windows: this interpreter's path, since
     `python3` there is often the Microsoft Store stub, which exits 9009 without running anything. Claude
-    Code runs hook commands through Git Bash on Windows, so a path with forward slashes is quoted the
-    POSIX way and the other paths below (single-quoted, backslashes literal) are fine as they are."""
+    Code runs hook commands through Git Bash on Windows, and possibly through PowerShell (see GUARD_ENV), so
+    the command is written to read the same in both: a path with forward slashes, unquoted unless it has a
+    space, and the other paths below single-quoted with backslashes literal."""
     return shlex.quote(Path(sys.executable).as_posix()) if sys.platform == "win32" else "python3"
 
 
@@ -573,10 +574,21 @@ def hook_command(run_dir, vfile):
     return f"{hook_python()} {q(str(run_dir / 'inject_stub.py'))} {q(str(vfile))} {q(str(run_dir / 'hook-fired'))}"
 
 
+# Log mode: a headless run cannot answer the guard's "ask" on a second dispatch of a role, so the guard records
+# the would-ask and allows it; both variants can then re-dispatch. It reaches the guard through the run's
+# environment (run_env(..., guard=True)), not as a `VAR=x` prefix on the hook command: that prefix is bash
+# syntax, and Claude Code may run a hook command through PowerShell on Windows (the first real probe left a
+# PowerShell start-up artefact and no guard register), where it is "not recognized" and the guard never runs.
+GUARD_ENV = {"HARNESSING_GUARD_ASK": "log"}
+
+
 def guard_command(run_dir):
-    # log mode: a headless run cannot answer the guard's "ask" on a second dispatch of a role, so
-    # the guard records the would-ask and allows it; both variants can then re-dispatch.
-    return f"HARNESSING_GUARD_ASK=log {hook_python()} {shlex.quote(str(run_dir / 'guard_agent_dispatch.py'))}"
+    """The PreToolUse hook command: the interpreter and the quoted script path, and nothing a shell must
+    interpret (no env assignment, no `&`), so bash, Git Bash and PowerShell read it alike. The quoted
+    arguments are single-quoted, valid in both. The one thing left that differs is an interpreter path
+    that needs quoting (a space in it): PowerShell would need `&` before it. That shows as a SessionStart
+    hook that never fires, which the harness already refuses (`hook_not_fired`)."""
+    return f"{hook_python()} {shlex.quote(str(run_dir / 'guard_agent_dispatch.py'))}"
 
 
 def claude_cmd(args, task, variant_file, run_dir):
@@ -734,7 +746,9 @@ def auth_var():
     return None
 
 
-def run_env(run_dir, mode):
+def run_env(run_dir, mode, guard=False):
+    """The child's environment: the pass lists, a scratch HOME and config dir, at most one auth variable.
+    `guard` (lead mode with the dispatch guard) adds GUARD_ENV, which the guard hook inherits."""
     env = {k: os.environ[k] for k in PASS_ENV if k in os.environ}
     env["HOME"] = str(run_dir / "home")
     env["CLAUDE_CONFIG_DIR"] = str(run_dir / "config")
@@ -749,6 +763,8 @@ def run_env(run_dir, mode):
     env["DISABLE_AUTOUPDATER"] = "1"
     if mode == "env" and auth_var():
         env[auth_var()] = os.environ[auth_var()]      # exactly one, never both
+    if guard:
+        env.update(GUARD_ENV)
     for k in BLOCKED_ENV:
         env.pop(k, None)
     return env
@@ -1009,7 +1025,7 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode, crew=("unset", {}
     timed_out, rc = False, 0
     try:
         install_auth(auth_mode, run_dir)
-        env = run_env(run_dir, auth_mode)
+        env = run_env(run_dir, auth_mode, guard=args.mode == "lead" and vfile is not None)
         cmd[:1] = resolve_claude(env.get("PATH"))
         proc = subprocess.Popen(cmd, cwd=run_dir / "repo", env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -1328,7 +1344,8 @@ def main():
                       f"text; kept with --keep, never in the results)")
             if vfile:
                 print(f"# hook command (probed once before the run; run is invalid if it never fires): {hook_command(rd, vfile)}")
-            env = {k: v for k, v in run_env(rd, "none").items() if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER")}
+            env = {k: v for k, v in run_env(rd, "none", guard=args.mode == "lead" and vfile is not None).items()
+                   if k in ("HOME", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER", *GUARD_ENV)}
             print(f"(cd {rd / 'repo'} && env -i PATH=\"$PATH\" "
                   + " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
                   + " [+ proxy/CA vars] [+ the one auth variable] timeout " + str(args.timeout) + " "

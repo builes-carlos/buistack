@@ -619,7 +619,18 @@ class E6LeadMode(Harness):
         self.lead("--variants", "main", "--max-total-usd", "20", mode="stream", check_rc=0)
         self.assertEqual(self.rows()[0]["guard_would_ask"], 0)
         _, line = self.cmd_line("--variants", "main")
-        self.assertIn("HARNESSING_GUARD_ASK=log", line)
+        env_part, settings_part = line.split(" claude -p ")[0], line.split("--settings ")[1]
+        self.assertIn("HARNESSING_GUARD_ASK=log", env_part, "through the run's environment")
+        self.assertNotIn("HARNESSING_GUARD_ASK", settings_part, "not in the hook command")
+        _, none_line = self.cmd_line("--variants", "none")
+        self.assertNotIn("HARNESSING_GUARD_ASK", none_line, "no guard, no variable")
+        self.lead("--variants", "main,none", "--max-total-usd", "20", "--keep", mode="stream", check_rc=0)
+        for v, has in (("main", True), ("none", False)):
+            keys = json.loads((self.work / f"L2-{v}-1/fake.json").read_text())["env_keys"]
+            self.assertEqual("HARNESSING_GUARD_ASK" in keys, has, v)
+        self.run_cli("--variants", "main", "--keep", check_rc=0)
+        self.assertNotIn("HARNESSING_GUARD_ASK", json.loads((self.work / "T2-main-1/fake.json").read_text())["env_keys"],
+                         "eval 1 has no guard")
 
     def test_a_cap_too_small_for_even_the_first_run_launches_nothing(self):
         r = self.lead("--variants", "none", "--max-total-usd", "0.1", mode="stream")
@@ -1281,9 +1292,49 @@ class E9Platform(unittest.TestCase):
         with self.on("linux"):
             posix = self.run.hook_command(d, f), self.run.guard_command(d)
         self.assertTrue(win[0].startswith(self.run.shlex.quote(Path(sys.executable).as_posix()) + " "), win[0])
-        self.assertTrue(win[1].startswith("HARNESSING_GUARD_ASK=log "), "the VAR=x prefix is bash syntax, kept")
+        self.assertTrue(win[1].startswith(self.run.shlex.quote(Path(sys.executable).as_posix()) + " "), win[1])
         self.assertIn(Path(sys.executable).as_posix(), win[1])
-        self.assertTrue(posix[0].startswith("python3 ") and posix[1].startswith("HARNESSING_GUARD_ASK=log python3 "), posix)
+        self.assertTrue(posix[0].startswith("python3 ") and posix[1].startswith("python3 "), posix)
+
+    def test_no_hook_command_carries_an_env_assignment_or_anything_else_only_bash_reads(self):
+        """A `VAR=x cmd` prefix is not a command in PowerShell, where Claude Code may run a hook on Windows: the
+        guard never ran in the first real probe. The log mode goes through the environment instead."""
+        d, f = Path("/r"), Path("/d.md")
+        for platform_name in ("win32", "linux"):
+            with self.on(platform_name):
+                for cmd in (self.run.hook_command(d, f), self.run.guard_command(d)):
+                    self.assertNotRegex(cmd, r"^\s*[A-Za-z_][A-Za-z0-9_]*=", (platform_name, cmd))
+                    self.assertNotIn("HARNESSING_GUARD_ASK", cmd)
+                    for bad in ("&&", "||", ";", "|", "$(", "`", "export ", "env "):
+                        self.assertNotIn(bad, cmd, (platform_name, cmd))
+        with self.on("win32"), mock.patch.dict(os.environ, {}):
+            self.assertEqual(self.run.run_env(Path("/r"), "none", guard=True)["HARNESSING_GUARD_ASK"], "log")
+            self.assertNotIn("HARNESSING_GUARD_ASK", self.run.run_env(Path("/r"), "none"))
+        settings = json.loads(self.run.claude_cmd(argparse_ns(mode="lead", max_turns=1, max_budget_usd=1, model="", effort="",
+                                                             delegate=False), {"prompt": "p"}, Path("/d.md"), Path("/r"))[-1])
+        self.assertNotIn("HARNESSING_GUARD_ASK", json.dumps(settings))
+
+    @unittest.skipUnless(WIN and shutil.which("powershell"), "PowerShell on Windows")
+    def test_the_hook_commands_also_run_through_powershell(self):
+        """What the first real probe suggests Claude Code did: hand the command string to PowerShell."""
+        if self.run.shlex.quote(Path(sys.executable).as_posix()) != Path(sys.executable).as_posix():
+            self.skipTest("this interpreter's path needs quoting, which PowerShell cannot take as a command name")
+        tmp = Path(tempfile.mkdtemp(prefix="eval hook ps "))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        doc = tmp / "my doctrine.md"
+        doc.write_text("# Candidate\n- a rule\n", encoding="utf-8")
+        (tmp / "inject_stub.py").write_text(self.run.INJECT_STUB, encoding="utf-8")
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", self.run.hook_command(tmp, doc)],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("additionalContext", r.stdout)
+        self.assertTrue((tmp / "hook-fired").exists())
+        (tmp / "guard.py").write_text("import os; print(os.environ['HARNESSING_GUARD_ASK'])\n", encoding="utf-8")
+        env = {**os.environ, **self.run.GUARD_ENV}
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                            self.run.guard_command(tmp).replace("guard_agent_dispatch.py", "guard.py")],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.stdout.strip(), "log", r.stderr)
 
     def test_run_env_on_windows_has_the_home_variables_and_what_a_child_needs(self):
         rd = Path("/scratch/run")
@@ -1490,10 +1541,11 @@ class E9Platform(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("additionalContext", r.stdout)
         self.assertTrue((tmp / "hook-fired").exists())
-        # the VAR=x prefix form of the guard command
+        # the guard command, with the variable the run's environment carries
         (tmp / "guard.py").write_text("import os, sys; print(os.environ['HARNESSING_GUARD_ASK'])\n", encoding="utf-8")
         cmd = self.run.guard_command(tmp).replace("guard_agent_dispatch.py", "guard.py")
-        r = subprocess.run([str(self.run.checks.git_bash()), "-c", cmd], capture_output=True, text=True)
+        r = subprocess.run([str(self.run.checks.git_bash()), "-c", cmd], capture_output=True, text=True,
+                           env={**os.environ, **self.run.GUARD_ENV})
         self.assertEqual(r.stdout.strip(), "log", r.stderr)
 
 

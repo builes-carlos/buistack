@@ -248,7 +248,9 @@ definitions, so `none` measures what the lead does with the crew available and n
 The guard's second-dispatch "ask" cannot be answered in a headless `claude -p`, and the lead has no
 way to continue an agent it dispatched, so left as is it would forbid in `main` the second Faber or
 Testarossa pass that `none` may open. The guard therefore runs in log mode
-(`HARNESSING_GUARD_ASK=log`, in `guard_agent_dispatch.py`, with tests): the would-ask is recorded in
+(`HARNESSING_GUARD_ASK=log`, in `guard_agent_dispatch.py`, with tests; set in the run's environment, not as a
+`VAR=x` prefix on the hook command, which PowerShell cannot run and Claude Code may use for hooks on Windows;
+a test runs both hook commands through PowerShell): the would-ask is recorded in
 its register and the dispatch is allowed, so both variants can re-dispatch. The count of would-asks
 is the row's `guard_would_ask`; the model check still denies. What this eval measures is
 **delegation and fresh re-dispatch** (a second agent of a role already used). It does **not**
