@@ -181,7 +181,8 @@ are uncovered. Archives and every file the harness writes are LF. The real-run p
 fake `claude.exe`, never the real one.
 
 Other flags: `--tasks T1,T3`, `--repeats N`, `--model` (default `sonnet`), `--effort`,
-`--max-turns`, `--max-budget-usd`, `--timeout`, `--work-dir`, `--results`, `--keep`, `--allow-no-job-object` (Windows).
+`--max-turns`, `--max-budget-usd`, `--timeout`, `--work-dir`, `--results`, `--keep`, `--allow-no-job-object` (Windows);
+and, for `--mode lead` only, eval 3's `--delegate`, `--crew-efforts` and `--crew-roles`.
 The agent cannot run the validators, so grading is the only place they run.
 
 A run that hits a cap (`max_turns`, `budget`, `timeout`), errors, or never received its
@@ -323,3 +324,140 @@ Known limits: the checkers read text (patterns plus the trusted linters), so the
 correct fix worded in a way they do not expect, as T3's did; read the diff of a failed run before
 counting it. The tool name `Agent` is the current one; if a Claude Code version rejects the
 flags, the run fails before any model call.
+
+## Eval 3: delegation instructed, and the crew's effort (`--mode lead` with `--delegate` and `--crew-efforts`)
+
+Eval 2 never saw a dispatch (0 in the four runs), so it measured nothing about delegation, and role effort
+could not have varied anyway: the role definitions are rebuilt from a whitelist, so an `effort:` line never
+reached a run, and `--effort` sets only the lead's. Eval 3 is what D15 in `re-engineering.md` needs: the
+question "which `effort` should each role in `harnessing/agents/` carry, once it is dispatched?", asked by
+making the lead delegate instead of hoping it will, and by making the role's effort a grid axis. Same
+isolation, same trusted grading and same cost rules as eval 2: **every real run bills the owner's plan, and
+needs his approval**. `--dry-run`, `--verify-checkers` and the tests call no model.
+
+**What it measures:** per crew-effort setting, the dispatched agents' own output tokens, the run's cost, turns
+and seconds, and whether the trusted checker passes; plus what the lead itself passed to the dispatch (see
+the row fields). **What it does not measure:** agent reuse (D14), which needs a way to continue an agent that a
+one-prompt headless run has not; quality beyond what the checkers read (read the kept diffs, `--keep`); the
+effective effort a dispatched agent ran at, which this harness cannot observe (it infers it, at best, from the
+output tokens); and any verdict, with the repeats the budget allows. The decision rule and the results belong
+in `re-engineering.md`, not here.
+
+### The crew-effort axis
+
+`--crew-efforts` is a comma list of settings; the grid is tasks x variants x settings x repeats, in that
+order (repeats innermost), written to one results file, so `--max-total-usd` caps the whole grid. A setting is:
+
+| Setting | Effect on the installed crew |
+|---|---|
+| `unset` (the default) | no `effort:` line on any role: eval 2's behaviour |
+| `low`, `medium`, `high`, `xhigh`, `max` | that level on the roles of `--crew-roles` (default `faber,testarossa`, the two `--delegate` dispatches); every other role gets no line |
+| `faber=low+testarossa=max` | role=level pairs joined by `+`, each role once, any role of `harnessing/agents/`; the rest get no line |
+
+Only those levels and the crew's own role names are accepted (anything else is a usage error before anything
+runs), and `sandbox_agent_def` itself refuses a level outside the list, so nothing else can ride in through
+the axis. The line is written into the run's scratch `HOME` and config dir, never into the repository.
+
+An `effort:` that a role definition in the repository already carries is handled deliberately: it is always
+dropped (the whitelist never copied it), the axis alone decides, and the row's `crew_source_effort` records
+which roles had one and what it was (`{}` today: no definition carries one, and a test says so). A scratch
+directory for a setting other than `unset` is named `<task>-<variant>-ce-<setting>-<repeat>`.
+
+### Delegation instructed: `--delegate`
+
+Appends this fixed text to the lead's prompt, and nothing else changes (a test compares the bytes):
+
+> How to work on this: do not edit any file yourself. Delegate the building to the `faber` agent (the Agent
+> tool, subagent_type faber), giving it the whole task. When it reports back, delegate the final check against
+> the task to the `testarossa` agent (subagent_type testarossa). If testarossa finds a defect, send it back to
+> faber. Then say what was done.
+
+The text is `DELEGATE_NOTE` in `run.py`. It is an instruction, not enforcement: the lead still has `Edit` and
+`Write`, so the row's `lead_edits` says whether it obeyed. The `main` variant's dispatch guard (log mode) and
+the model check still apply.
+
+### The probe, `LP`
+
+`tasks-lead.json` holds a cheap third task, `LP`: T2 (`STRATEGY.html` says 2 validations, `STRATEGY.md` lists
+five) with T2's prompt, base, fix and checker, one file to edit. It is marked `"probe": true`, so it runs only
+when named (`--tasks LP`) and the default lead grid stays eval 2's two tasks; `--verify-checkers` includes it.
+It exists to answer one question before the larger grid is paid for: does this Claude Code build honour an
+`effort:` line in an agent definition at all? Force a dispatch with `--delegate`, run `--crew-efforts low,max`,
+and compare the output tokens of the `faber` dispatch (`dispatch_detail`, or the `agent_out` column) between
+the two. A clear gap is evidence it does; no gap is weak evidence it does not (one small task is noisy: use
+`--repeats`), and a dispatch whose `effort` field is not null was overridden by the lead and says nothing
+about the definition.
+
+### What a dispatch shows (new row fields, lead mode)
+
+| Field | Meaning |
+|---|---|
+| `crew_effort` | the axis setting's label: `unset`, a level, or `faber=high+testarossa=max` |
+| `crew_effort_roles` | the level each role actually got (`{}` for `unset`) |
+| `crew_source_effort` | roles whose definition in the repository carries an `effort:` (dropped and replaced by the axis), with its value, or `other` if it is not a level |
+| `delegate` | whether `--delegate`'s note was appended |
+| `effort_arg` | the lead's own `--effort`, or null |
+| `dispatch_detail` | one object per successful dispatch, in the order issued: `subagent_type`, `model` and `effort` (what the lead passed in the Agent call, null when it passed none; a name or `other`, never free text) and `output_tokens` (the dispatched agent's own, null when the stream showed none of its messages) |
+| `agent_output_tokens` | the sum of those, null if none is known |
+| `lead_effort_overrides`, `lead_model_overrides` | how many successful dispatches carried an `effort` or `model` from the lead (a lead-passed effort overrides the definition's, so such a row does not measure the axis) |
+| `lead_edits` | `Edit` and `Write` calls made by the lead itself |
+
+The tokens come from the `stream-json` events, not from any documented contract of this build, which is
+the one thing to check on the first real run. The shape relied on is the one the existing parser and its
+tests already use for nested dispatches: an `assistant` event whose `message.content` holds a `tool_use`
+block (`name` `Agent` or `Task`, `id`, `input.subagent_type`), a later `user` event with the matching
+`tool_result`, and, for everything the dispatched agent says, `assistant` events carrying that `tool_use`'s id
+as `parent_tool_use_id`. The tokens are `message.usage.output_tokens` of those events. A message can arrive as
+several events (one per content block) sharing `message.id`, with the same or a partial count, so the largest
+count per id is taken and summed; an event with no id counts on its own. Tests build this shape with a fake
+`claude`; the real stream was not available to check against, so a `null` in `output_tokens` on a real run
+means the shape differs, and is the finding. The table adds a `crew` column (when any row has a setting other
+than `unset`), a `dlg` column (when any row used `--delegate`) and `agent_out`, the mean of the dispatched
+agents' output tokens.
+
+### The estimate
+
+Same basis as eval 2 (the pilot mean 0.077 USD, plus the cold-cache premium, high = twice expected), with three
+additions, all assumptions and none measured:
+
+- `--delegate` prices every variant like `main` (factor 14 for a large task, 4 for a small one): the dispatched
+  agents are paid for whichever variant it is. A small task (`LP`, one file) scales the pilot mean by 2 (`none`)
+  or 4 (`main`) instead of 8 and 14.
+- A crew-effort setting multiplies the run by the factor of the highest level in it: `low` and `medium` 1.0,
+  `high` 1.2, `xhigh` 1.5, `max` 2.0 (more thinking, more output). It is applied to the whole run although the
+  lead is not affected, and `low` is credited with no saving, so the total stays an upper bound.
+- `--model opus` for the lead is priced at 3 times Sonnet, applied to the whole run although `faber` and
+  `testarossa` run on their definitions' own model (Sonnet): again an upper bound. The price table is not in
+  this repository; 3 is a guess that errs high.
+
+`--dry-run` prints each run's estimate, the total, the hard ceiling (runs x per-run cap) and, last, these
+assumptions next to the numbers. The reserve before each real run is the larger of its high estimate and
+`--max-budget-usd`, so under a tight `--max-total-usd` the grid stops early (exit code 4, table printed);
+which settings never ran is then visible in the table.
+
+### Keeping the runs
+
+`--keep` keeps each run's directory except `config` (so never credentials): `repo/` (what the lead left) and
+`base/` (the pristine base commit), so `diff -r base repo` (or `git diff --no-index`) shows what changed, and
+`home/.claude/agents/` shows the exact crew, effort lines included, that the run had. The stream itself is not
+kept (it holds the prompts and replies; the results are names and numbers only). A test covers it in lead mode,
+with the credentials copy.
+
+### The environment cannot override the axis
+
+`CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_EFFORT` would override an agent definition's `effort:`.
+Neither is in `PASS_ENV` or `PASS_ENV_WINDOWS` (the child's environment is built from those lists, not
+inherited), and `BLOCKED_ENV` removes them even if a list ever grows one. Tests set both in the harness's own
+environment and check that the fake `claude` does not receive them, on the POSIX and the Windows branch.
+
+### Run it (Windows, PowerShell, from the repo root; `python` if `py -3` is not the one that works)
+
+No model is called by any of these:
+
+    py -3 harnessing\evals\doctrine\run.py --mode lead --verify-checkers
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants none --delegate --crew-efforts low,max --model opus --max-total-usd 8 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --model opus --delegate --crew-efforts unset,low,high --repeats 2 --keep --max-total-usd 18 --results "$env:TEMP\eval3-results.jsonl" --dry-run
+
+The real probe is the same second line without `--dry-run`, with `$env:CLAUDE_CODE_OAUTH_TOKEN` set as in the
+first-time steps above; the real grid likewise. Read either with `--summarize "$env:TEMP\eval3-probe.jsonl"`.
+On Linux or macOS the same lines work with `python3` and `/tmp/...` paths.
