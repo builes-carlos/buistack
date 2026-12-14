@@ -347,8 +347,9 @@ in `re-engineering.md`, not here.
 ### The crew-effort axis
 
 `--crew-efforts` is a comma list of settings. The grid is written to one results file, so `--max-total-usd`
-caps the whole of it, and it runs in this order: repeats outermost, then tasks, then variants, and the
-crew-effort settings innermost. A **block** is one full set of settings for one (repeat, task, variant), so
+caps the whole of it. With a single setting (eval 1, eval 2, or an axis of one) the order is what it always
+was: tasks, then variants, then repeats. With several settings it runs repeats outermost, then tasks, then
+variants, and the crew-effort settings innermost. A **block** is one full set of settings for one (repeat, task, variant), so
 every prefix of the grid made of whole blocks has each setting equally often, and a cap that stops the grid
 early leaves a comparison instead of one task's first settings. The harness never starts part of a block: before
 a block it requires what is spent plus the reserve of every run in the block to fit under `--max-total-usd`,
@@ -359,6 +360,10 @@ else it stops there (exit code 4). A setting is:
 | `unset` (the default) | no `effort:` line on any role: eval 2's behaviour |
 | `low`, `medium`, `high`, `xhigh`, `max` | that level on the roles of `--crew-roles` (default `faber,testarossa`, the two `--delegate` dispatches); every other role gets no line |
 | `faber=low+testarossa=max` | role=level pairs joined by `+`, each role once, any role of `harnessing/agents/`; the rest get no line |
+
+Settings are normalised by effect: one level on exactly the `--crew-roles` roles is labelled by that level
+however it was written (`low` and `faber=low+testarossa=low` are the same setting, and naming both is a usage
+error), and anything else is its role=level pairs sorted by role.
 
 Only those levels and the crew's own role names are accepted (anything else is a usage error before anything
 runs), and `sandbox_agent_def` itself refuses a level outside the list, so nothing else can ride in through
@@ -403,7 +408,7 @@ about the definition.
 | `crew_source_effort` | roles whose definition in the repository carries an `effort:` (dropped and replaced by the axis), with its value, or `other` if it is not a level |
 | `delegate` | whether `--delegate`'s note was appended |
 | `effort_arg` | the lead's own `--effort`, or null |
-| `dispatch_detail` | one object per successful dispatch, in the order issued: `subagent_type`, `model` and `effort` (what the lead passed in the Agent call, null when it passed none; a name or `other`, never free text) and `output_tokens` (the dispatched agent's own, null when the stream showed none of its messages) |
+| `dispatch_detail` | one object per successful dispatch, in the order issued: `subagent_type`, `model` and `effort` (what the lead passed in the Agent call, null when it passed none; `subagent_type` is an installed role, a built-in agent or `other`, `model` a known alias or a `claude-*` id or `other`, `effort` a level or `other`: never free text) and `output_tokens` (the dispatched agent's own, null when the stream showed none of its messages) |
 | `agent_output_tokens` | the sum of those, null if none is known |
 | `lead_effort_overrides`, `lead_model_overrides` | how many successful dispatches carried an `effort` or `model` from the lead (a lead-passed effort overrides the definition's, so such a row does not measure the axis) |
 | `lead_edits` | `Edit` and `Write` calls made by the lead itself |
@@ -418,8 +423,8 @@ several events (one per content block) sharing `message.id`, with the same or a 
 count per id is taken and summed; an event with no id counts on its own. Tests build this shape with a fake
 `claude`; the real stream was not available to check against, so a `null` in `output_tokens` on a real run
 means the shape differs, and is the finding. The table adds a `crew` column (when any row has a setting other
-than `unset`), a `dlg` column (when any row used `--delegate`) and `agent_out`, the mean of the dispatched
-agents' output tokens.
+than `unset`), a `dlg` column (when any row used `--delegate`) and, when either of those shows, `agent_out`,
+the mean of the dispatched agents' output tokens. A table of eval 2 rows is unchanged.
 
 ### The estimate, and the reserve
 
@@ -473,8 +478,16 @@ environment and check that the fake `claude` does not receive them, on the POSIX
 No model is called by any of these:
 
     py -3 harnessing\evals\doctrine\run.py --mode lead --verify-checkers
-    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants main --crew-efforts low,max --repeats 2 --model opus --delegate --max-total-usd 6 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
-    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks L1,L2 --variants main --crew-efforts unset,low,high --repeats 2 --model opus --delegate --keep --max-total-usd 13 --results "$env:TEMP\eval3-results.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants main --crew-efforts low,max --repeats 2 --model opus --delegate --max-budget-usd 1.5 --max-total-usd 6 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks L1,L2 --variants main --crew-efforts unset,low,high --repeats 2 --model opus --delegate --keep --max-budget-usd 2.5 --max-total-usd 20 --results "$env:TEMP\eval3-results.jsonl" --dry-run
+
+Sizing the two together: every run is reserved at `--max-budget-usd`, and a block of settings does not start
+unless all its reserves fit, so `--max-total-usd` of at least (runs x `--max-budget-usd`) always launches the
+whole grid, and less can still do (the dry run says how many launch) when runs cost less than their cap. The
+probe's 4 runs at 1.5 need 6; the grid's 12 runs at 2.5 need 30 for a guarantee, and 20 launches all 12 at the
+estimated costs (about 14.60). A cap below what a run really costs cuts that run (`budget` status, never a
+pass): the highest high estimate in the grid is printed by the dry run when the cap limits the count. A test
+runs these two README lines as dry-runs and checks that each launches every run.
 
 The real probe is the same second line without `--dry-run`, with `$env:CLAUDE_CODE_OAUTH_TOKEN` set as in the
 first-time steps above; the real grid likewise. Read either with `--summarize "$env:TEMP\eval3-probe.jsonl"`.

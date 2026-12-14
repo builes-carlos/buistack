@@ -638,10 +638,10 @@ def sandbox_agent_def(text, effort=None):
     source definition carries is dropped like any other key, so the axis alone decides (unset = no line)."""
     if effort is not None and effort not in EFFORT_LEVELS:
         raise ValueError(f"effort {effort!r} is not one of {EFFORT_LEVELS}")
-    if not text.startswith("---"):
-        return text
-    head, sep, rest = text[3:].partition("\n---")
+    head, sep, rest = text[3:].partition("\n---") if text.startswith("---") else ("", "", "")
     if not sep:
+        if effort is not None:      # there is nowhere to put the line: the axis would silently measure nothing
+            raise ValueError("a role definition with no (or an unterminated) frontmatter cannot take an effort line")
         return text
     kept = {}
     for line in head.splitlines():
@@ -684,12 +684,18 @@ def parse_crew_efforts(spec, default_roles=CREW_ROLES_DEFAULT, known_roles=None)
                     raise ValueError(f"--crew-efforts item {item!r}: expected role=level pairs joined by +, role one of "
                                      f"{', '.join(known_roles)}, level one of {', '.join(EFFORT_LEVELS)}, each role once")
                 roles[role] = level
-            label = "+".join(f"{r}={roles[r]}" for r in sorted(roles))
+            label = None      # set below, from the effect
         else:
             raise ValueError(f"--crew-efforts item {item!r}: use unset, one of {', '.join(EFFORT_LEVELS)}, or role=level pairs")
-        if label in seen:
-            raise ValueError(f"--crew-efforts names {label!r} twice")
-        seen.add(label)
+        if roles:
+            # one canonical label per effect: one level on exactly the default roles is that level, however it
+            # was written; anything else is its sorted role=level pairs
+            same = set(roles) == set(default_roles) and len(set(roles.values())) == 1
+            label = next(iter(roles.values())) if same else "+".join(f"{r}={roles[r]}" for r in sorted(roles))
+        effect = tuple(sorted(roles.items()))
+        if effect in seen:
+            raise ValueError(f"--crew-efforts names the same setting twice ({label!r}: the same effort on the same roles)")
+        seen.add(effect)
         out.append((label, roles))
     return out
 
@@ -791,17 +797,31 @@ def summarize_result(raw):
             "models": sorted((j.get("modelUsage") or {}).keys())}
 
 
+BUILTIN_AGENTS = ("general-purpose", "explore", "plan")
+MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable", "opusplan", "inherit", "default")
+MODEL_ID_RE = re.compile(r"claude-[a-z0-9][a-z0-9.-]{0,38}(\[1m\])?")
+
+
 def _role(value):
-    """A dispatch's agent type, kept only if it looks like a name (no free text reaches the results)."""
-    return value.lower() if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,40}", value) else "other"
+    """A dispatch's agent type: one of the installed crew's role names or Claude Code's own built-in agents
+    (lower-cased), else "other". Not a character-class check: a token-shaped string a lead typed there
+    must not reach the results, and the roles installed are a closed list."""
+    v = value.lower() if isinstance(value, str) else None
+    return v if v in crew_roles() + BUILTIN_AGENTS else "other"
 
 
 def _model_input(value):
-    """The `model` the lead passed in an Agent call: None when absent, a model name or alias when it looks
-    like one (sonnet, opus, claude-opus-4-1, sonnet[1m]), else "other"."""
+    """The `model` the lead passed in an Agent call: None when absent; a known alias (sonnet, opus, haiku...,
+    optionally with `[1m]`) or a claude-* model id of a sane length that redact() leaves alone; else "other"."""
     if value is None:
         return None
-    return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._\[\]-]{1,60}", value) else "other"
+    if not isinstance(value, str):
+        return "other"
+    v = value.lower()
+    base = v[:-4] if v.endswith("[1m]") else v
+    if base in MODEL_ALIASES or (MODEL_ID_RE.fullmatch(v) and redact(v) == v):
+        return v
+    return "other"
 
 
 def _effort_input(value):
@@ -1032,23 +1052,23 @@ def estimate_run(mode, variant_has_doctrine, model, delegate=False, crew_effort=
     `crew_effort` ({role: level}), times OTHER_MODEL_FACTOR for a model other than sonnet (applied to the
     whole run although the dispatched roles run on their definition's own model: an upper bound). High is
     HIGH_MARGIN times expected: a margin, not a bound; the bound is the per-run cap (see run_reserve)."""
+    other = bool(model) and "sonnet" not in model.lower()
     if mode == "lead":
         v = "main" if variant_has_doctrine else "none"
         mid = LEAD_MEASURED_USD.get((task_id, v), EVAL2_MEAN_USD[v])
         mid *= DELEGATE_FACTOR if delegate else 1.0
         mid *= max([EFFORT_FACTOR[l] for l in (crew_effort or {}).values()] or [1.0])
-    else:
-        mid = PILOT_MEAN_USD + COLD_CACHE_EXTRA_USD
-    if model and "sonnet" not in model.lower():
-        mid *= OTHER_MODEL_FACTOR
+        mid *= OTHER_MODEL_FACTOR if other else 1.0
+    else:   # eval 1, as it always was: the pilot mean (times 3 for another model) plus the cold-cache premium
+        mid = PILOT_MEAN_USD * (OTHER_MODEL_FACTOR if other else 1.0) + COLD_CACHE_EXTRA_USD
     return round(mid, 2), round(mid * HIGH_MARGIN, 2)
 
 
 def next_run_allowed(spent, reserve, max_total):
-    """The hard total: no run is launched when what is already spent plus the reserve for the next run
-    would exceed the cap. The reserve is the larger of the run's high estimate and the per-run cap, so
-    a run that spends up to its own cap cannot push the total over (one turn of overshoot past a run's
-    own cap is possible: the client checks the cap between turns)."""
+    """The hard total: no run is launched when what is already spent plus the reserve for it would exceed
+    the cap. The reserve is the run's per-run cap (see run_reserve), so a run that spends up to its own cap
+    cannot push the total over (one turn of overshoot past a run's own cap is possible: the client checks
+    the cap between turns); `reserve` is that of one run, or of the rest of a block (see blocks)."""
     return max_total is None or spent + reserve <= max_total
 
 
@@ -1077,10 +1097,11 @@ def table(rows):
     lead = any("dispatches" in r for r in rows)
     crew = any(k[2] != "unset" for k in keys)
     dlg = any(k[3] for k in keys)
+    agent_out = lead and (crew or dlg)      # eval 3's column: shown only for runs that used its flags
     cw = max([len(k[2]) for k in keys] + [4]) + 2
     head = (f"{'task':<5}{'variant':<10}" + (f"{'crew':<{cw}}" if crew else "") + (f"{'dlg':<5}" if dlg else "")
             + f"{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}"
-            + (f"{'disp':>6}{'rounds':>7}{'agent_out':>10}" if lead else "") + "  status")
+            + (f"{'disp':>6}{'rounds':>7}" if lead else "") + (f"{'agent_out':>10}" if agent_out else "") + "  status")
     lines = [head, "-" * (len(head) + 20)]
     unknown = 0
     for key in keys:
@@ -1099,14 +1120,14 @@ def table(rows):
         lines.append(f"{t:<5}{v:<10}" + (f"{ce:<{cw}}" if crew else "") + (f"{('yes' if d else 'no'):<5}" if dlg else "")
                      + f"{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}{cost:>10}"
                      f"{mean('turns'):>7.1f}{mean('seconds'):>9.0f}"
-                     + (f"{mean('dispatches'):>6.1f}{mean('rounds'):>7.1f}"
-                        f"{(f'{sum(toks) / len(toks):.0f}' if toks else 'n/a'):>10}" if lead else "") + "  "
+                     + (f"{mean('dispatches'):>6.1f}{mean('rounds'):>7.1f}" if lead else "")
+                     + (f"{(f'{sum(toks) / len(toks):.0f}' if toks else 'n/a'):>10}" if agent_out else "") + "  "
                      + ", ".join(f"{k}:{n}" for k, n in sorted(st.items())))
     known = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
     total = f"{sum(known):.2f}" if known else "n/a"
     lines.append(f"cost_usd is the mean of the runs with a known cost; * = some missing. Known total "
                  f"{total} over {len(known)} of {len(rows)} runs; {unknown} cost(s) unknown.")
-    if lead:
+    if agent_out:
         lines.append("agent_out is the mean, over the runs that show it, of the dispatched agents' own output tokens "
                      "(n/a: no dispatch, or none of its messages in the stream).")
     lines.append("A run that hit a cap, errored or never received its doctrine is never a pass.")
@@ -1141,10 +1162,18 @@ def verify_checkers(tasks, work):
 
 
 def blocks(tasks, variants, settings, repeats):
-    """The grid as blocks, in order: repeats outermost, then tasks, then variants. A block is one full set
-    of crew-effort settings (innermost) for one (repeat, task, variant), so every prefix made of whole blocks
-    has each setting equally often, and a cap that stops the grid early leaves a comparison, not one task's
-    first settings. Each block is a list of (task, (variant name, file), (setting label, roles), repeat)."""
+    """The grid as blocks of (task, (variant name, file), (setting label, roles), repeat).
+    One crew-effort setting (single mode, eval 2, or an axis of one): the order is what it always was,
+    tasks, then variants, then repeats, one run per block. Several settings: repeats outermost, then tasks,
+    then variants, and the settings innermost, so a block is one full set of settings for one (repeat,
+    task, variant); every prefix made of whole blocks has each setting equally often, and a cap that
+    stops the grid early leaves a comparison instead of one task's first settings."""
+    if len(settings) == 1:
+        for t in tasks:
+            for v in variants.items():
+                for r in range(1, repeats + 1):
+                    yield [(t, v, settings[0], r)]
+        return
     for r in range(1, repeats + 1):
         for t in tasks:
             for v in variants.items():
@@ -1186,8 +1215,9 @@ def main():
                     help="eval 3 (--mode lead): append a fixed instruction to the lead's prompt to delegate the building to "
                          "faber and the final check to testarossa and not to edit files itself (see README.md, eval 3)")
     ap.add_argument("--max-total-usd", type=float, default=None,
-                    help="hard total: stop launching runs when reported cost so far plus the next run's high estimate "
-                         "would exceed it (required for real runs in lead mode)")
+                    help="hard total: stop launching runs when the cost reported so far plus the reserve of the next run "
+                         "(its --max-budget-usd cap; of a whole block of crew-effort settings, when --crew-efforts has "
+                         "several) would exceed it (required for real runs in lead mode)")
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--max-budget-usd", type=float, default=3.0, help="per-run spend cap")
     ap.add_argument("--timeout", type=int, default=900, help="wall-clock seconds per run")

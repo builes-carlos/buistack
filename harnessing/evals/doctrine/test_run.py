@@ -878,6 +878,108 @@ class E10Eval3(Harness):
         self.assertEqual(self.run_mod.estimate_run("single", False, "sonnet", delegate=True, crew_effort={"faber": "max"}),
                          self.run_mod.estimate_run("single", False, "sonnet"))
 
+    def test_without_the_axis_the_order_is_what_it_always_was(self):
+        run = self.run_mod
+        tasks = run.load_tasks(["L1", "L2"], "lead")
+        variants = run.resolve_variants(["none", "main"])
+        for spec in ("unset", "low"):               # an axis of one setting is no axis
+            seq = [(b[0][0]["id"], b[0][1][0], b[0][3]) for b in run.blocks(tasks, variants, run.parse_crew_efforts(spec), 2)]
+            self.assertEqual(seq, [("L1", "none", 1), ("L1", "none", 2), ("L1", "main", 1), ("L1", "main", 2),
+                                   ("L2", "none", 1), ("L2", "none", 2), ("L2", "main", 1), ("L2", "main", 2)], spec)
+            self.assertTrue(all(len(b) == 1 for b in run.blocks(tasks, variants, run.parse_crew_efforts(spec), 2)))
+        seq = [(b[0][0]["id"], b[0][1][0], b[0][3]) for b in run.blocks(tasks, variants, [("unset", {}), ("low", {"faber": "low"})], 2)]
+        self.assertEqual(seq[:3], [("L1", "none", 1), ("L1", "main", 1), ("L2", "none", 1)], "several settings: repeats outermost")
+        # and through the CLI, eval 1's single mode keeps its order too
+        out = self.run_cli("--tasks", "T1,T2", "--variants", "none", "--repeats", "2", "--dry-run", check_rc=0).stdout
+        self.assertEqual(re.findall(r"## run \d+: (\w+) variant=\w+ repeat=(\d+)", out), [("T1", "1"), ("T1", "2"), ("T2", "1"), ("T2", "2")])
+
+    def test_the_single_mode_estimate_is_the_pilots_with_the_model_factor_on_the_mean_only(self):
+        run = self.run_mod
+        self.assertEqual(run.estimate_run("single", False, "sonnet")[0], round(run.PILOT_MEAN_USD + run.COLD_CACHE_EXTRA_USD, 2))
+        self.assertEqual(run.estimate_run("single", False, "opus")[0], 0.33)
+        self.assertEqual(run.estimate_run("single", False, "opus"),
+                         (round(run.PILOT_MEAN_USD * 3 + run.COLD_CACHE_EXTRA_USD, 2), round((run.PILOT_MEAN_USD * 3 + run.COLD_CACHE_EXTRA_USD) * 2, 2)))
+
+    def test_no_stale_text_about_the_reserve_and_the_eval_2_table_is_unchanged(self):
+        run = self.run_mod
+        self.assertNotIn("larger of", run.next_run_allowed.__doc__)
+        help_text = subprocess.run([sys.executable, str(RUN), "--help"], capture_output=True, text=True).stdout
+        self.assertNotIn("high estimate", re.sub(r"\s+", " ", help_text))
+        text = run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1, "rounds": 0,
+                           "agent_output_tokens": 10}])
+        self.assertNotIn("agent_out", text, "eval 2's table gained nothing")
+        self.assertIn("disp", text)
+        self.assertIn("agent_out", run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1,
+                                               "rounds": 0, "delegate": True, "agent_output_tokens": 10}]))
+
+    def test_the_readme_example_dry_runs_launch_every_run_they_describe(self):
+        text = (HERE / "README.md").read_text(encoding="utf-8")
+        lines = [l.strip() for l in text.splitlines() if l.startswith("    py -3 harnessing") and "--dry-run" in l and "--crew-efforts" in l]
+        self.assertEqual(len(lines), 2, lines)
+        self.fake("ok")
+        import shlex
+        for line in lines:
+            argv = [t.replace("$env:TEMP\\", str(self.tmp) + os.sep) for t in shlex.split(line.replace("\\", "/"), posix=True)[2:]]
+            argv = [a.replace("$env:TEMP/", str(self.tmp) + "/") for a in argv]
+            r = subprocess.run([sys.executable, str(RUN), *argv[1:]], capture_output=True, text=True,
+                               env=self.env(CLAUDE_CODE_OAUTH_TOKEN="tok-plan-1234567890"))
+            self.assertEqual(r.returncode, 0, r.stdout[-300:] + r.stderr)
+            n = r.stdout.count("## run ")
+            self.assertRegex(r.stdout, rf"launches {n} of these {n} runs")
+            self.assertNotIn("WARNING", r.stdout, line)
+
+    def test_an_effort_cannot_be_dropped_silently_for_a_role_with_nowhere_to_put_it(self):
+        sandbox = self.run_mod.sandbox_agent_def
+        for text in ("no frontmatter at all\n", "---\nname: x\nno closing fence\n"):
+            with self.subTest(text), self.assertRaises(ValueError):
+                sandbox(text, effort="low")
+            self.assertEqual(sandbox(text), text, "with no effort requested the text is left as it was")
+        crew = self.tmp / "badcrew"
+        crew.mkdir()
+        (crew / "faber.md").write_text("no frontmatter\n", encoding="utf-8")
+        old = self.run_mod.CREW_DIR
+        self.run_mod.CREW_DIR = crew
+        try:
+            with self.assertRaises(ValueError):
+                self.run_mod.install_crew(self.tmp / "r", with_guard=False, crew_effort={"faber": "low"})
+            self.run_mod.install_crew(self.tmp / "r2", with_guard=False, crew_effort={"gaudi": "low"})   # not that role: fine
+        finally:
+            self.run_mod.CREW_DIR = old
+
+    def test_a_token_shaped_model_or_type_never_reaches_the_row(self):
+        def stream(**inp):
+            return "\n".join([json.dumps({"type": "assistant", "parent_tool_use_id": None, "message": {"content": [
+                {"type": "tool_use", "id": "t1", "name": "Agent", "input": inp}]}}),
+                json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": False}]}})])
+        run = self.run_mod
+        secret = "sk-ant-api03-ABCDEFGH12345678abcdef"
+        for value in (secret, "claude-" + "a" * 36, "A" * 40, "Bearer abcdef0123456789"):
+            out = run.summarize_stream(stream(subagent_type=value, model=value))
+            d = out["dispatch_detail"][0]
+            self.assertEqual((d["subagent_type"], d["model"]), ("other", "other"), value)
+            self.assertNotIn(value, json.dumps(out))
+            self.assertEqual(list(out["by_type"]), ["other"])
+        for model in ("sonnet", "Opus", "haiku", "sonnet[1m]", "claude-opus-4-1", "claude-sonnet-4-5-20250929", "inherit"):
+            self.assertEqual(run.summarize_stream(stream(subagent_type="faber", model=model))["dispatch_detail"][0]["model"], model.lower())
+        for role in ("faber", "Testarossa", "general-purpose", "Explore"):
+            self.assertEqual(run.summarize_stream(stream(subagent_type=role))["dispatch_detail"][0]["subagent_type"], role.lower())
+        self.assertEqual(run.summarize_stream(stream(subagent_type="somebody-else"))["dispatch_detail"][0]["subagent_type"], "other")
+
+    def test_settings_with_the_same_effect_are_one_setting_with_one_label(self):
+        parse = self.run_mod.parse_crew_efforts
+        self.assertEqual(parse("faber=low+testarossa=low"), [("low", {"faber": "low", "testarossa": "low"})])
+        self.assertEqual(parse("testarossa=max+faber=low"), [("faber=low+testarossa=max", {"faber": "low", "testarossa": "max"})])
+        self.assertEqual(parse("low", ("gaudi",)), [("low", {"gaudi": "low"})])
+        self.assertEqual(parse("gaudi=low", ("gaudi",)), [("low", {"gaudi": "low"})])
+        self.assertEqual(parse("faber=low", ("faber", "testarossa"))[0][0], "faber=low", "one of two default roles is not the bare level")
+        for dup in ("low,faber=low+testarossa=low", "faber=low+testarossa=low,low", "faber=high+testarossa=max,testarossa=max+faber=high",
+                    "low,testarossa=low+faber=low"):
+            with self.subTest(dup), self.assertRaises(ValueError):
+                parse(dup)
+        r = self.lead("--dry-run", "--crew-efforts", "low,faber=low+testarossa=low", "--max-total-usd", "20")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("same setting twice", r.stderr)
+
     def test_the_planned_grid_dry_run_gives_a_total_and_its_assumptions(self):
         out = self.run_cli("--mode", "lead", "--tasks", "", "--model", "opus", "--delegate", "--crew-efforts", "unset,low,high", "--repeats", "2",
                            "--keep", "--max-total-usd", "18", "--dry-run", check_rc=0).stdout
