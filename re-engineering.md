@@ -1129,3 +1129,26 @@ después de la primera implementación. Qué se hizo:
 - **Siguiente:** D15 sigue sin fijar. Rediseñar una eval que pueda medir la delegación (tareas
   que la fuercen, un líder Opus, más de una repetición, `--keep`) y, con ella, medir el efecto de
   D14 y decidir D15.
+
+### Sesión 4: la eval 3, que puede medir el esfuerzo por rol (D15)
+
+- **El arnés (rama `harnessing/eval3-role-effort`, harnessing 1.2.7).** Añade un eje de esfuerzo
+  por rol (`--crew-efforts`), una orden opcional al líder de delegar en `faber` y `testarossa`
+  (`--delegate`), el detalle de cada despacho (tipo, modelo y esfuerzo que pasó el líder, tokens
+  de salida del agente, gracias a `--forward-subagent-text`) y una tarea sonda barata (`LP`, la T2
+  en modo líder). La grilla va en bloques completos de ajustes, de modo que el tope total nunca
+  corta una comparación a medias. D14 sigue sin poder medirse: una ejecución de un solo prompt no
+  puede continuar un agente.
+- **Por qué la eval 2 no vio despachos en Windows.** El comando del hook guardián llevaba un prefijo
+  `VAR=x` de bash. Claude Code lo lanzó por PowerShell, donde ese prefijo no es válido, y la
+  llamada a `Agent` no volvió nunca. Con el comando neutral respecto al shell, los despachos
+  funcionan. Las cuatro ejecuciones de la primera sonda (0,28 USD) se perdieron por esto.
+- **Sonda real (14 de diciembre de 2026, líder Opus 5.5, crew en Sonnet 5.5, `--delegate`, LP,
+  una ejecución por celda).** Con esfuerzo `low` en faber y testarossa: aprueba, 0,24 USD, 80 s,
+  2 despachos; otra ejecución de diagnóstico con `low` también aprueba, 0,76 USD, 198 s y
+  5 despachos (el líder decidió hacer más rondas). Con esfuerzo `max`: agota el tope de 1,40 USD
+  a los 484 s con un solo despacho de faber, sin terminar una tarea de una línea. Lectura: el
+  campo `effort` de la definición sí tiene efecto en Claude Code 2.1.312, y `max` es
+  desproporcionado para tareas pequeñas. Con una ejecución por celda no se mide el ruido ni la
+  calidad en tareas grandes. Gasto de la eval 3 hasta aquí: 2,69 USD; con la eval 2, 3,47 de los
+  20 autorizados.
