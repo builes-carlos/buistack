@@ -416,7 +416,7 @@ If one qualifies, append to `docs/agents/conventions-and-gotchas.md` (read on de
 - **<name>**: <what the wrong pattern looks like> → <correct pattern>. [Why: <one-line reason>]
 ```
 
-If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
 
 Tell the user in one line what was added:
 ```

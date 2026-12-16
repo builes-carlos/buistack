@@ -603,7 +603,7 @@ test -f CLAUDE.md && echo "exists" || echo "missing"
 
 **If CLAUDE.md doesn't exist:** note in the final report that `## Critical Patterns` should be added when the developer creates it.
 
-**`<re-antipatterns>`, whether or not CLAUDE.md exists:** if non-empty, keep only the entries that pass the admission filter (not discoverable by reading the code, generalizes past one component, the obvious approach is wrong). Append them to `docs/agents/conventions-and-gotchas.md`, creating it as in Step 3 (docs/agents/ files) if absent. Never write them to CLAUDE.md or AGENTS.md, which load every session. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+**`<re-antipatterns>`, whether or not CLAUDE.md exists:** if non-empty, keep only the entries that pass the admission filter (not discoverable by reading the code, generalizes past one component, the obvious approach is wrong) and tell the user which ones you left out. Append those not already there to `docs/agents/conventions-and-gotchas.md`, creating it as in Step 3 (docs/agents/ files) if absent. Never write them to CLAUDE.md or AGENTS.md, which load every session. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
 
 ```markdown
 - **<name>**: <wrong pattern> → <correct pattern>. [Why: <reason>]
