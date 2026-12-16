@@ -101,15 +101,18 @@ git push
 
 If nothing new emerged, skip.
 
-If the bug itself is a pattern — the wrong implementation looked plausible from reading existing code — also append to `CLAUDE.md ## Tactical anti-patterns`:
+If the bug itself is a gotcha — the wrong implementation looked plausible from reading existing code — also record it, but only if all three hold: it is not discoverable by reading the code, it generalizes past one component, and the obvious approach is wrong. Append to `docs/agents/conventions-and-gotchas.md` (read on demand; never to CLAUDE.md or AGENTS.md, which load every session), creating it with the heading `# Conventions & gotchas` if absent:
 
 ```
 - **<name>**: <what the wrong pattern looks like> → <correct pattern>. [Why: <one-line reason>]
 ```
 
+If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+
 ```bash
-git add CLAUDE.md
-git commit -m "docs: add tactical anti-pattern surfaced by bug #N"
+git add docs/agents/conventions-and-gotchas.md 2>/dev/null
+git add AGENTS.md 2>/dev/null
+git commit -m "docs: add gotcha surfaced by bug #N"
 git push
 ```
 

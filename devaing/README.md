@@ -202,7 +202,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 | `.devaing/skills/` | Portable skill bodies for Codex/Aider/Cursor and other LLM runtimes |
 | `.devaing/AGENTS.md` | Routing table for non-Claude Code runtimes |
 | `docs/adr/` | Architecture Decision Records, created by devaing-work for non-obvious decisions |
-| `docs/agents/` | Supporting agent docs: issue-tracker.md, triage-labels.md, domain.md |
+| `docs/agents/` | Supporting agent docs: issue-tracker.md, triage-labels.md, domain.md, conventions-and-gotchas.md (traps found while working, read on demand) |
 | `prisma/seeds/` (or `db/seeds/`) | Seed migration runner + `_seed_migrations` tracking table |
 | `.github/workflows/ci.yml` | CI pipeline created by init based on detected stack |
 | `.github/workflows/devaing-gate.yml` (optional) | Docs-sync + migration-collision + documentation-lint checks — installed only if you opt in during init (`enforcement: gate`) |
