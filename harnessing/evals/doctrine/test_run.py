@@ -116,6 +116,11 @@ if mode == "stream":
         tid = "toolu_%d" % n[0]
         ev(type="assistant", parent_tool_use_id=parent,
            message={{"content": [{{"type": "tool_use", "id": tid, "name": "Agent", "input": {{"subagent_type": role, "prompt": "SECRETTEXT"}}}}]}})
+        if answer and ok and parent is None:
+            ev(type="system", subtype="task_progress", tool_use_id=tid, task_id="a" + tid, subagent_type=role,
+               usage={{"total_tokens": 400, "tool_uses": 1, "duration_ms": 10}})
+            ev(type="system", subtype="task_notification", tool_use_id=tid, task_id="a" + tid, status="completed",
+               usage={{"total_tokens": 1000, "tool_uses": 2, "duration_ms": 50}})
         if answer:
             ev(type="user", parent_tool_use_id=parent,
                message={{"content": [{{"type": "tool_result", "tool_use_id": tid, "is_error": not ok, "content": "SECRETTEXT"}}]}})
@@ -126,7 +131,12 @@ if mode == "stream":
     ev(type="assistant", parent_tool_use_id=None, message={{"content": [{{"type": "text",
        "text": "leak " + os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "") + " sk-ant-api03-ABCDEFGH12345678"}}]}})
     ev(type="result", subtype="success", is_error=False, num_turns=9, duration_ms=5, total_cost_usd=0.5,
-       usage={{"input_tokens": 1}}, result="SECRETTEXT")
+       usage={{"input_tokens": 1}}, result="SECRETTEXT",
+       modelUsage={{"claude-sonnet-5-5": {{"inputTokens": 10, "outputTokens": 500, "cacheReadInputTokens": 7,
+                                           "cacheCreationInputTokens": 3, "thinkingTokens": 40, "costUSD": 0.4}},
+                    "claude-opus-5-5": {{"inputTokens": 1, "outputTokens": 90, "cacheReadInputTokens": 0,
+                                         "cacheCreationInputTokens": 0, "thinkingTokens": 0, "costUSD": 0.1}}}},
+       subagent_stats={{"spawned": 4, "completed": 3, "failed": 1}})
     sys.exit(0)
 out = {{"type": "result", "subtype": {{"max_turns": "error_max_turns", "budget": "error_max_budget_usd"}}.get(mode, "success"),
         "is_error": False, "num_turns": 7, "duration_ms": 5, "usage": {{"input_tokens": 1}}, "result": "SECRETTEXT"}}
@@ -787,7 +797,13 @@ class E10Eval3(Harness):
         out = self.lead("--variants", "none", "--delegate", "--dry-run", "--max-total-usd", "20", check_rc=0).stdout
         self.assertIn(note, out)
 
-    def test_a_dispatch_shows_its_type_the_lead_passed_inputs_and_the_agents_output_tokens(self):
+    def test_a_dispatch_shows_its_type_the_lead_passed_inputs_and_the_tasks_reported_totals(self):
+        """A hand-written fixture in the shapes a real 2.1.312 stream has (checked against a real one; no text from
+        it): `system` events task_started, task_progress and task_notification keyed to the Agent call by
+        `tool_use_id`, with `usage` {total_tokens, tool_uses, duration_ms}; the subagents' assistant events
+        (--forward-subagent-text) carrying `parent_tool_use_id` and a streaming-snapshot `usage.output_tokens`
+        (3, 4, 7, 16 ... on thinking and tool_use blocks, final only on the last); and the result event's
+        `modelUsage` and `subagent_stats`."""
         def ev(**kw):
             return json.dumps(kw)
 
@@ -796,9 +812,14 @@ class E10Eval3(Harness):
                 "id": "lead-" + tid, "usage": {"output_tokens": 999},
                 "content": [{"type": "tool_use", "id": tid, "name": "Agent", "input": dict(prompt="SECRETTEXT", **inp)}]})
 
-        def sub(parent, mid, tokens):
+        def snap(parent, mid, tokens):
             return ev(type="assistant", parent_tool_use_id=parent, message={
                 "id": mid, "usage": {"output_tokens": tokens}, "content": [{"type": "text", "text": "SECRETTEXT"}]})
+
+        def task(tid, sub, total, uses, ms, final):
+            return ev(type="system", subtype="task_notification" if final else "task_progress", task_id="a" + tid,
+                      tool_use_id=tid, subagent_type=sub, status="completed" if final else None, summary="SECRETTEXT",
+                      usage={"total_tokens": total, "tool_uses": uses, "duration_ms": ms})
 
         def back(tid, ok=True):
             return ev(type="user", parent_tool_use_id=None, message={"content": [
@@ -806,48 +827,119 @@ class E10Eval3(Harness):
         stream = "\n".join([
             ev(type="system", subtype="init"),
             call("toolu_a", subagent_type="faber", model="opus", effort="LOW"),
-            sub("toolu_a", "m1", 5), sub("toolu_a", "m1", 120), sub("toolu_a", "m2", 80),   # m1 arrives as two events
+            ev(type="system", subtype="task_started", task_id="atoolu_a", tool_use_id="toolu_a", subagent_type="faber", prompt="SECRETTEXT"),
+            snap("toolu_a", "m1", 3), snap("toolu_a", "m1", 4), snap("toolu_a", "m1", 16), snap("toolu_a", "m2", 7),   # snapshots
+            task("toolu_a", "faber", 5100, 1, 1650, final=False), task("toolu_a", "faber", 29851, 8, 22589, final=True),
+            ev(type="system", subtype="thinking_tokens", estimated_tokens=50, estimated_tokens_delta=50),
             back("toolu_a"),
             call("toolu_b", subagent_type="testarossa"),
-            sub("toolu_b", "m3", 40), back("toolu_b"),
+            task("toolu_b", "testarossa", 800, 2, 90, final=False), back("toolu_b"),             # only a progress event
             call("toolu_c", subagent_type="faber", model="bad model!", effort="ultra; rm -rf /"),
-            sub("toolu_c", "m4", 7), back("toolu_c", ok=False),                             # refused: not a dispatch
-            call("toolu_d", subagent_type="faber"), back("toolu_d"),                        # no message of it in the stream
-            sub("toolu_zzz", "m5", 1000),                                                   # belongs to no dispatch
+            task("toolu_c", "faber", 123456, 3, 3, final=True), back("toolu_c", ok=False),         # refused: not a dispatch
+            call("toolu_d", subagent_type="faber"), back("toolu_d"),                              # no task event for it
+            snap("toolu_zzz", "m5", 1000),                                                        # belongs to no dispatch
             ev(type="assistant", parent_tool_use_id=None, message={"id": "e", "content": [
                 {"type": "tool_use", "id": "toolu_e", "name": "Edit", "input": {"file_path": "x"}}]}),
-            ev(type="result", subtype="success", is_error=False, num_turns=3, total_cost_usd=0.1, usage={"input_tokens": 1})])
+            ev(type="result", subtype="success", is_error=False, num_turns=3, total_cost_usd=0.1, usage={"input_tokens": 1},
+               result="SECRETTEXT",
+               modelUsage={"claude-opus-5-5": {"inputTokens": 14, "outputTokens": 3958, "cacheReadInputTokens": 92838,
+                                               "cacheCreationInputTokens": 14056, "thinkingTokens": 386, "costUSD": 0.21,
+                                               "contextWindow": 1000000, "webSearchRequests": 0},
+                           "claude-sonnet-5-5": {"inputTokens": 66, "outputTokens": 16740, "cacheReadInputTokens": 642968,
+                                                 "cacheCreationInputTokens": 126826, "thinkingTokens": 2819, "costUSD": 0.55},
+                           "sk-ant-api03-ABCDEFGH12345678abcdef": {"inputTokens": 1, "outputTokens": 2}},
+               subagent_stats={"spawned": 5, "completed": 4, "failed": 1, "by_type": {"faber": 3}})])
         out = self.run_mod.summarize_stream(stream)
+        keys = {"subagent_type", "model", "effort", "status", "total_tokens", "tool_uses", "duration_ms"}
         self.assertEqual(out["dispatch_detail"], [
-            {"subagent_type": "faber", "model": "opus", "effort": "low", "output_tokens": 200},
-            {"subagent_type": "testarossa", "model": None, "effort": None, "output_tokens": 40},
-            {"subagent_type": "faber", "model": None, "effort": None, "output_tokens": None}])
+            {"subagent_type": "faber", "model": "opus", "effort": "low", "status": "completed", "total_tokens": 29851,
+             "tool_uses": 8, "duration_ms": 22589},
+            {"subagent_type": "testarossa", "model": None, "effort": None, "status": None, "total_tokens": 800,
+             "tool_uses": 2, "duration_ms": 90},
+            {"subagent_type": "faber", "model": None, "effort": None, "status": None, "total_tokens": None,
+             "tool_uses": None, "duration_ms": None}])
+        self.assertTrue(all(set(d) == keys for d in out["dispatch_detail"]))
         self.assertEqual((out["dispatches"], out["denied_dispatches"], out["refused_dispatches"], out["unanswered_dispatches"]),
                          (3, 1, 1, 0))
+        self.assertEqual((out["agent_total_tokens"], out["lead_effort_overrides"], out["lead_model_overrides"],
+                          out["lead_edits"]), (30651, 1, 1, 1))
+        self.assertNotIn("output_tokens", json.dumps(out["dispatch_detail"]), "the snapshots are not a count of anything")
+        self.assertNotIn("agent_output_tokens", out)
+        self.assertEqual(out["model_usage"]["claude-sonnet-5-5"], {"input": 66, "output": 16740, "thinking": 2819,
+                                                                  "cache_read": 642968, "cache_write": 126826, "cost_usd": 0.55})
+        self.assertEqual(out["model_usage"]["claude-opus-5-5"]["output"], 3958)
+        self.assertEqual(out["model_usage"]["other"]["output"], 2, "an id that is not a model name is pooled, never kept")
+        self.assertEqual(out["subagent_stats"], {"spawned": 5, "completed": 4, "failed": 1})
+        text = json.dumps(out)
+        for leak in ("SECRETTEXT", "rm -rf", "bad model", "sk-ant", "contextWindow", "by_type\": {\"faber\": 3}"):
+            self.assertNotIn(leak, text)
         unanswered = self.run_mod.summarize_stream(call("toolu_u", subagent_type="faber"))
         self.assertEqual((unanswered["refused_dispatches"], unanswered["unanswered_dispatches"], unanswered["denied_dispatches"]), (0, 1, 1))
-        self.assertEqual((out["agent_output_tokens"], out["lead_effort_overrides"], out["lead_model_overrides"],
-                          out["lead_edits"]), (240, 1, 1, 1))
-        self.assertNotIn("SECRETTEXT", json.dumps(out))
-        self.assertNotIn("rm -rf", json.dumps(out))
-        self.assertNotIn("bad model", json.dumps(out))
-        # an event without a message id counts on its own; a failed dispatch shows no detail; no dispatch, no tokens
-        bare = "\n".join([call("toolu_a", subagent_type="faber"), ev(type="assistant", parent_tool_use_id="toolu_a",
-                           message={"usage": {"output_tokens": 3}}), ev(type="assistant", parent_tool_use_id="toolu_a",
-                           message={"usage": {"output_tokens": 4}}), back("toolu_a")])
-        self.assertEqual(self.run_mod.summarize_stream(bare)["dispatch_detail"][0]["output_tokens"], 7)
         none = self.run_mod.summarize_stream("")
-        self.assertEqual((none["dispatch_detail"], none["agent_output_tokens"]), ([], None))
+        self.assertEqual((none["dispatch_detail"], none["agent_total_tokens"], none["model_usage"], none["subagent_stats"]),
+                         ([], None, {}, None))
+
+    def test_a_role_that_cannot_take_an_effort_stops_the_grid_before_its_first_run(self):
+        run = self.run_mod
+        crew = self.tmp / "crew2"
+        crew.mkdir()
+        (crew / "faber.md").write_text("---\nname: faber\nmodel: sonnet\n---\nbody\n", encoding="utf-8")
+        (crew / "testarossa.md").write_text("no frontmatter\n", encoding="utf-8")
+        old = run.CREW_DIR
+        run.CREW_DIR = crew
+        try:
+            run.check_crew_takes_effort([("unset", {}), ("faber=low", {"faber": "low"})])       # fine
+            with self.assertRaises(ValueError):
+                run.check_crew_takes_effort([("low", {"faber": "low", "testarossa": "low"})])
+            # through main(): refused before anything is created or run, even for a dry run
+            argv = ["run.py", "--mode", "lead", "--tasks", "L2", "--crew-efforts", "testarossa=low", "--max-total-usd", "20",
+                    "--work-dir", str(self.work), "--results", str(self.results), "--dry-run"]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stderr", io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as cm:
+                run.main()
+            self.assertNotEqual(cm.exception.code, 0)
+            self.assertIn("cannot take the requested effort", err.getvalue())
+            self.assertFalse(self.work.exists() or self.results.exists())
+        finally:
+            run.CREW_DIR = old
+
+    def test_a_real_stream_if_there_is_one_agrees_with_its_own_model_usage(self):
+        """Local scratch only (it holds text, and is never copied into the repository): the streams a diagnosis
+        run (--keep --save-stream) left under <tmp>/eval3-diag. Skips when there are none."""
+        streams = sorted((Path(tempfile.gettempdir()) / "eval3-diag").glob("*/stream.jsonl"))
+        if not streams:
+            self.skipTest("no real stream under <tmp>/eval3-diag")
+        for path in streams:
+            out = self.run_mod.summarize_stream(path.read_text(encoding="utf-8"))
+            usage = out["model_usage"]
+            self.assertTrue(usage, path)
+            total_out = sum(m["output"] or 0 for m in usage.values())
+            everything = sum((m[k] or 0) for m in usage.values() for k in ("input", "output", "cache_read", "cache_write"))
+            agent = out["agent_total_tokens"]
+            if out["dispatches"]:
+                self.assertEqual(out["dispatches"], (out["subagent_stats"] or {}).get("spawned", out["dispatches"]), path)
+                self.assertIsNotNone(agent, path)
+                self.assertGreaterEqual(agent, total_out // 2, "the tasks' totals contain at least their own output")
+                self.assertLessEqual(agent, 100 * total_out, "same order of magnitude as modelUsage's output, not a snapshot")
+                self.assertLessEqual(agent, everything, path)
+                self.assertTrue(all(d["total_tokens"] for d in out["dispatch_detail"]), path)
 
     def test_the_row_of_a_run_carries_the_detail_and_never_the_text(self):
         r = self.lead("--variants", "none", "--crew-efforts", "low", "--delegate", "--max-total-usd", "20",
                       mode="stream", check_rc=0)
         row = self.rows()[0]
         self.assertEqual([d["subagent_type"] for d in row["dispatch_detail"]], ["faber", "faber", "testarossa", "other"])
-        self.assertTrue(all(set(d) == {"subagent_type", "model", "effort", "output_tokens"} for d in row["dispatch_detail"]))
+        self.assertTrue(all(set(d) == {"subagent_type", "model", "effort", "status", "total_tokens", "tool_uses", "duration_ms"}
+                            for d in row["dispatch_detail"]))
+        self.assertEqual([d["total_tokens"] for d in row["dispatch_detail"]], [1000] * 4)
+        self.assertEqual(row["agent_total_tokens"], 4000)
+        self.assertEqual(row["model_usage"]["claude-sonnet-5-5"]["output"], 500)
+        self.assertEqual(row["model_usage"]["claude-opus-5-5"]["cost_usd"], 0.1)
+        self.assertEqual(row["subagent_stats"], {"spawned": 4, "completed": 3, "failed": 1})
         self.assertNotIn("SECRETTEXT", self.results.read_text() + r.stdout)
         self.assertIn("low", r.stdout, "the table names the crew-effort setting")
-        self.assertIn("agent_out", r.stdout)
+        self.assertIn("agent_tok", r.stdout)
+        self.assertNotIn("agent_out", r.stdout)
 
     def test_the_probe_runs_only_when_named_and_its_checker_fails_on_base_and_passes_on_fix(self):
         ids = [t["id"] for t in self.run_mod.load_tasks([], "lead")]
@@ -923,11 +1015,11 @@ class E10Eval3(Harness):
         help_text = subprocess.run([sys.executable, str(RUN), "--help"], capture_output=True, text=True).stdout
         self.assertNotIn("high estimate", re.sub(r"\s+", " ", help_text))
         text = run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1, "rounds": 0,
-                           "agent_output_tokens": 10}])
-        self.assertNotIn("agent_out", text, "eval 2's table gained nothing")
+                           "agent_total_tokens": 10}])
+        self.assertNotIn("agent_tok", text, "eval 2's table gained nothing")
         self.assertIn("disp", text)
-        self.assertIn("agent_out", run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1,
-                                               "rounds": 0, "delegate": True, "agent_output_tokens": 10}]))
+        self.assertIn("agent_tok", run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1,
+                                               "rounds": 0, "delegate": True, "agent_total_tokens": 10}]))
 
     def test_the_readme_example_dry_runs_launch_every_run_they_describe(self):
         text = (HERE / "README.md").read_text(encoding="utf-8")
@@ -1088,9 +1180,9 @@ class E10Eval3(Harness):
         row = dict(mode="lead", task="LP", variant="none", passed=True, cost_usd=1.0, turns=5, seconds=9, status="ok",
                    dispatches=2, rounds=1)
         text = self.run_mod.table([
-            {**row, "crew_effort": "low", "delegate": True, "agent_output_tokens": 100},
-            {**row, "crew_effort": "max", "delegate": True, "agent_output_tokens": 300},
-            {**row, "crew_effort": "max", "delegate": True, "agent_output_tokens": None}])
+            {**row, "crew_effort": "low", "delegate": True, "agent_total_tokens": 100},
+            {**row, "crew_effort": "max", "delegate": True, "agent_total_tokens": 300},
+            {**row, "crew_effort": "max", "delegate": True, "agent_total_tokens": None}])
         lines = text.splitlines()
         self.assertTrue(any(l.startswith("LP   none      low") and "100" in l for l in lines), text)
         self.assertTrue(any(l.startswith("LP   none      max") and "300" in l and "  2 " in l for l in lines), text)

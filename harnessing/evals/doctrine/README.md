@@ -338,12 +338,12 @@ making the lead delegate instead of hoping it will, and by making the role's eff
 isolation, same trusted grading and same cost rules as eval 2: **every real run bills the owner's plan, and
 needs his approval**. `--dry-run`, `--verify-checkers` and the tests call no model.
 
-**What it measures:** per crew-effort setting, the dispatched agents' own output tokens, the run's cost, turns
+**What it measures:** per crew-effort setting, what each dispatched agent used (the platform's per-task total, not output tokens), the run's cost per model, turns
 and seconds, and whether the trusted checker passes; plus what the lead itself passed to the dispatch (see
 the row fields). **What it does not measure:** agent reuse (D14), which needs a way to continue an agent that a
 one-prompt headless run has not; quality beyond what the checkers read (read the kept diffs, `--keep`); the
-effective effort a dispatched agent ran at, which this harness cannot observe (it infers it, at best, from the
-output tokens); and any verdict, with the repeats the budget allows. The decision rule and the results belong
+effective effort a dispatched agent ran at, which this harness cannot observe (compare the crew model's output and thinking tokens in
+`model_usage` across settings for evidence); and any verdict, with the repeats the budget allows. The decision rule and the results belong
 in `re-engineering.md`, not here.
 
 ### The crew-effort axis
@@ -396,8 +396,8 @@ five) with T2's prompt, base, fix and checker, one file to edit. It is marked `"
 when named (`--tasks LP`) and the default lead grid stays eval 2's two tasks; `--verify-checkers` includes it.
 It exists to answer one question before the larger grid is paid for: does this Claude Code build honour an
 `effort:` line in an agent definition at all? Force a dispatch with `--delegate`, run `--crew-efforts low,max`,
-and compare the output tokens of the `faber` dispatch (`dispatch_detail`, or the `agent_out` column) between
-the two. A clear gap is evidence it does; no gap is weak evidence it does not (one small task is noisy: use
+and compare the crew model's `output` and `thinking` tokens in `model_usage` (and the `faber` dispatch's
+`total_tokens` in `dispatch_detail`) between the two. A clear gap is evidence it does; no gap is weak evidence it does not (one small task is noisy: use
 `--repeats`), and a dispatch whose `effort` field is not null was overridden by the lead and says nothing
 about the definition.
 
@@ -410,30 +410,35 @@ about the definition.
 | `crew_source_effort` | roles whose definition in the repository carries an `effort:` (dropped and replaced by the axis), with its value, or `other` if it is not a level |
 | `delegate` | whether `--delegate`'s note was appended |
 | `effort_arg` | the lead's own `--effort`, or null |
-| `dispatch_detail` | one object per successful dispatch, in the order issued: `subagent_type`, `model` and `effort` (what the lead passed in the Agent call, null when it passed none; `subagent_type` is an installed role, a built-in agent or `other`, `model` a known alias or a `claude-*` id or `other`, `effort` a level or `other`: never free text) and `output_tokens` (the dispatched agent's own, null when the stream showed none of its messages) |
-| `agent_output_tokens` | the sum of those, null if none is known |
+| `dispatch_detail` | one object per successful dispatch, in the order issued: `subagent_type`, `model` and `effort` (what the lead passed in the Agent call, null when it passed none; `subagent_type` is an installed role, a built-in agent or `other`, `model` a known alias or a `claude-*` id or `other`, `effort` a level or `other`: never free text), then what the platform reported for that task in its last `task_progress` / `task_notification` event, matched to the Agent call by `tool_use_id`: `status`, `total_tokens`, `tool_uses`, `duration_ms` (null when no such event came). **`total_tokens` is the task's whole token total as the platform counts it, input side included. It is not output tokens and is not a measure of work done**; use it to see that a dispatch ran and how big it was |
+| `agent_total_tokens` | the sum of the `total_tokens` that are known, null if none is; same caveat |
+| `model_usage` | from the `result` event's `modelUsage`, per model id (a known alias or `claude-*` id, anything else pooled as `other`): `input`, `output`, `thinking`, `cache_read`, `cache_write` tokens and `cost_usd`. Numbers only. When the lead and the crew run on different models this is what separates them: the crew model's `output` and `thinking` are the closest thing to its work, and its `cost_usd` is the crew's cost |
+| `subagent_stats` | `spawned`, `completed`, `failed` from the `result` event's `subagent_stats`, null when absent |
 | `lead_effort_overrides`, `lead_model_overrides` | how many successful dispatches carried an `effort` or `model` from the lead (a lead-passed effort overrides the definition's, so such a row does not measure the axis) |
 | `lead_edits` | `Edit` and `Write` calls made by the lead itself |
 | `refused_dispatches`, `unanswered_dispatches` | the lead's Agent calls whose `tool_result` came back with `is_error` (a guard denial, a bad type, a failed call), and those that got no `tool_result` at all; `denied_dispatches` stays their sum, as in eval 2 |
 
-**`--forward-subagent-text` is always passed in lead mode.** Without it Claude Code does not put a
-dispatched agent's messages in the stream at all, so `output_tokens` could never be measured (`claude --help`,
-2.1.312: "Forward subagent text and thinking blocks as assistant/user messages with parent_tool_use_id set (only
-works with --print and --output-format=stream-json)"; found when the first real probe had no dispatch to read).
-The forwarded text is parsed for numbers and never stored.
+**`--forward-subagent-text` is always passed in lead mode** (`claude --help`, 2.1.312: "Forward subagent text and
+thinking blocks as assistant/user messages with parent_tool_use_id set"), so a kept `--save-stream` shows what
+a dispatched agent did. No figure in the row is taken from those messages, and their text is never stored.
 
-The tokens come from the `stream-json` events, not from any documented contract of this build, which is
-the one thing to check on the first real run. The shape relied on is the one the existing parser and its
-tests already use for nested dispatches: an `assistant` event whose `message.content` holds a `tool_use`
-block (`name` `Agent` or `Task`, `id`, `input.subagent_type`), a later `user` event with the matching
-`tool_result`, and, for everything the dispatched agent says, `assistant` events carrying that `tool_use`'s id
-as `parent_tool_use_id`. The tokens are `message.usage.output_tokens` of those events. A message can arrive as
-several events (one per content block) sharing `message.id`, with the same or a partial count, so the largest
-count per id is taken and summed; an event with no id counts on its own. Tests build this shape with a fake
-`claude`; the real stream was not available to check against, so a `null` in `output_tokens` on a real run
-means the shape differs, and is the finding. The table adds a `crew` column (when any row has a setting other
-than `unset`), a `dlg` column (when any row used `--delegate`) and, when either of those shows, `agent_out`,
-the mean of the dispatched agents' output tokens. A table of eval 2 rows is unchanged.
+**Where the numbers come from, and what they are not.** Per dispatch, from the `system` events
+`task_progress` and `task_notification`, whose `tool_use_id` is the lead's Agent call and whose `usage` holds
+`total_tokens`, `tool_uses` and `duration_ms` (the last one seen wins: they are running totals, the final one
+is the task's). Per run, from the `result` event: `modelUsage` per model and `subagent_stats`. The `usage` of
+the per-message `assistant` events is deliberately not used: it is a streaming snapshot of a message still
+being written (3, 4, 7, 16 ... and the real count only on the closing block), so summing or maxing it
+undercounted a dispatch's output by about 4.5 times on the first real stream. A `null` in `total_tokens` or an
+empty `model_usage` on a real run means the build's event shape changed, and is the finding. The table adds a
+`crew` column (when any row has a setting other than `unset`), a `dlg` column (when any row used `--delegate`)
+and, when either of those shows, `agent_tok`, the mean of `agent_total_tokens`: the platform's per-task total
+(input side included), not output tokens, so it shows that crew work happened and how big it was and must not
+be compared across settings as if it were effort-sensitive output. Compare `model_usage` for that. A table of
+eval 2 rows is unchanged.
+
+**Before the first run.** With a crew-effort axis, every role the axis names is checked up front: a definition
+with no frontmatter, or an unterminated one, stops the whole grid before anything is launched, not in the
+middle of it.
 
 ### Diagnosing a run: `--save-stream`
 

@@ -718,6 +718,16 @@ def parse_crew_efforts(spec, default_roles=CREW_ROLES_DEFAULT, known_roles=None)
     return out
 
 
+def check_crew_takes_effort(settings):
+    """Before the first run: every role a setting puts an effort on must have a frontmatter to put it in.
+    Raises ValueError naming the role (the same check sandbox_agent_def makes at install, brought forward so
+    a grid does not start and then fail inside run N)."""
+    for _, roles in settings:
+        for role, level in roles.items():
+            sandbox_agent_def((CREW_DIR / f"{role}.md").read_text(encoding="utf-8"), effort=level)
+    return None
+
+
 def install_crew(run_dir, with_guard, crew_effort=None):
     """Eval 2: the crew's role definitions (sanitised) go where Claude Code and the dispatch guard
     look for them, the temporary HOME and the scratch config dir, never the owner's ~/.claude.
@@ -816,7 +826,7 @@ def summarize_result(raw):
             "input_tokens": u.get("input_tokens"), "output_tokens": u.get("output_tokens"),
             "cache_read_tokens": u.get("cache_read_input_tokens"),
             "cache_write_tokens": u.get("cache_creation_input_tokens"),
-            "models": sorted((j.get("modelUsage") or {}).keys())}
+            "models": sorted({_model_input(k) or "other" for k in (j.get("modelUsage") or {})})}
 
 
 BUILTIN_AGENTS = ("general-purpose", "explore", "plan")
@@ -853,24 +863,62 @@ def _effort_input(value):
     return value.lower() if isinstance(value, str) and value.lower() in EFFORT_LEVELS else "other"
 
 
+TASK_STATUSES = ("completed", "failed", "killed", "stopped", "cancelled")
+
+
+def _count(value):
+    """A non-negative integer from the stream, else None (a number only: never text, never a bool)."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _usd(value):
+    return round(float(value), 6) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _model_usage(result):
+    """Per model, from the result event's `modelUsage`: input, output, thinking, cache read and cache write
+    tokens, and the client's cost estimate. Numbers under a model id; an id that is not a known alias or a
+    claude-* id (see _model_input) is pooled under "other". This is what separates the lead's cost from the
+    crew's when they run on different models (an opus lead, sonnet crew)."""
+    usage = result.get("modelUsage") if isinstance(result, dict) else None
+    out = {}
+    for name, u in (usage.items() if isinstance(usage, dict) else []):
+        if not isinstance(u, dict):
+            continue
+        key = _model_input(name) or "other"
+        row = {"input": _count(u.get("inputTokens")), "output": _count(u.get("outputTokens")),
+               "thinking": _count(u.get("thinkingTokens")), "cache_read": _count(u.get("cacheReadInputTokens")),
+               "cache_write": _count(u.get("cacheCreationInputTokens")), "cost_usd": _usd(u.get("costUSD"))}
+        if key in out:      # two unknown ids pooled
+            row = {k: (row[k] or 0) + (out[key][k] or 0) if (row[k] is not None or out[key][k] is not None) else None for k in row}
+        out[key] = row
+    return out
+
+
 def summarize_stream(raw):
     """Eval 2/3: the stream-json output. Cost, turns and tokens come from the final `result` event
     (same whitelist as summarize_result). Dispatches are the lead's Agent tool calls, each paired
     with its tool_result by id: one that came back without an error is a dispatch; one that came back
-    as an error (a guard denial, a bad type) or never came back is `denied_dispatches`, kept apart so
-    a refused call is not read as delegation. Nested ones (made by a dispatched agent, which the
-    doctrine forbids and the tool list should make impossible) are counted as they are issued.
+    as an error (a guard denial, a bad type) is `refused_dispatches`, one that never came back
+    `unanswered_dispatches`, and `denied_dispatches` is their sum, kept apart so a refused call is not read
+    as delegation. Nested ones (made by a dispatched agent, which the doctrine forbids and the tool list
+    should make impossible) are counted as they are issued.
     Eval 3 adds, per successful dispatch (`dispatch_detail`, in the order issued): the subagent_type, the
     `model` and `effort` the lead passed in the call (None when it passed none: a lead-passed effort
-    overrides the definition's, so it must be visible), and the dispatched agent's own output tokens.
-    Those are the `usage.output_tokens` of the assistant events that carry the call's id as
-    `parent_tool_use_id` (how the stream marks a subagent's messages, as it does for nested calls above).
-    One assistant message can arrive as several events (one per content block) sharing a message id, so
-    the largest count per id is taken, then summed; None when the stream showed no message of that agent.
+    overrides the definition's, so it must be visible), and what the stream reports for that task: the
+    `system` events `task_started`, `task_progress` and `task_notification` carry the Agent call's id as
+    `tool_use_id` and a `usage` of {total_tokens, tool_uses, duration_ms}; the notification (on completion)
+    is final, the last progress event stands in until it. `total_tokens` is the platform's own total for the
+    task, NOT the agent's output tokens (it counts the whole task, input side included). Per run, `model_usage`
+    is the result event's `modelUsage` by model (input, output, thinking, cache read and write tokens, cost),
+    which is where the crew's output and thinking tokens are, apart from the lead's when the models differ,
+    and `subagent_stats` its spawned, completed and failed counts. What this does not use: the usage of the
+    assistant events a subagent emits (with --forward-subagent-text): those are streaming snapshots (3, 4,
+    7, 16 ...) of the message so far, not final counts, and summing them undercounts by several times.
     `lead_edits` counts Edit and Write calls the lead itself made (the lead told to delegate should make
     none). Names and numbers only; nothing else is kept."""
     result, nested, lead_edits = None, 0, 0
-    pending, outcome, per_message = {}, {}, {}
+    pending, outcome, task_usage, task_status = {}, {}, {}, {}
     for n, raw_line in enumerate((raw or "").splitlines()):
         if n >= STREAM_EVENT_CAP:
             break
@@ -885,6 +933,14 @@ def summarize_stream(raw):
         blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
         if ev.get("type") == "result":
             result = ev
+        elif ev.get("type") == "system" and ev.get("subtype") in ("task_progress", "task_notification"):
+            tid, u = ev.get("tool_use_id"), ev.get("usage") if isinstance(ev.get("usage"), dict) else {}
+            if isinstance(tid, str):
+                task_usage[tid] = {"total_tokens": _count(u.get("total_tokens")), "tool_uses": _count(u.get("tool_uses")),
+                                   "duration_ms": _count(u.get("duration_ms"))}
+                if ev["subtype"] == "task_notification":
+                    st = ev.get("status")
+                    task_status[tid] = st if st in TASK_STATUSES else "other"
         elif ev.get("type") == "assistant":
             parent = ev.get("parent_tool_use_id")
             for b in blocks:
@@ -898,36 +954,34 @@ def summarize_stream(raw):
                                             "effort": _effort_input(inp.get("effort"))}
                 elif b.get("type") == "tool_use" and b.get("name") in ("Edit", "Write") and not parent:
                     lead_edits += 1
-            usage = message.get("usage") if isinstance(message.get("usage"), dict) else {}
-            tokens = usage.get("output_tokens")
-            if parent and isinstance(parent, str) and isinstance(tokens, int) and not isinstance(tokens, bool):
-                key = (parent, message.get("id") if isinstance(message.get("id"), str) else n)
-                per_message[key] = max(per_message.get(key, 0), tokens)
         elif ev.get("type") == "user":
             for b in blocks:
                 if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
                     outcome[b["tool_use_id"]] = not b.get("is_error")
     by_type, refused, unanswered, detail = {}, 0, 0, []
+    none = {"total_tokens": None, "tool_uses": None, "duration_ms": None}
     for tid, d in pending.items():
         if outcome.get(tid):
             by_type[d["subagent_type"]] = by_type.get(d["subagent_type"], 0) + 1
-            seen = [v for (p, _), v in per_message.items() if p == tid]
-            detail.append({**d, "output_tokens": sum(seen) if seen else None})
+            detail.append({**d, "status": task_status.get(tid), **task_usage.get(tid, none)})
         elif tid in outcome:
             refused += 1          # a tool_result came back with is_error: a guard denial, a bad type, a failed call
         else:
             unanswered += 1       # no tool_result at all: the run ended, or the call never completed
     denied = refused + unanswered
     done = sum(by_type.values())
-    known = [d["output_tokens"] for d in detail if d["output_tokens"] is not None]
+    known = [d["total_tokens"] for d in detail if d["total_tokens"] is not None]
     out = summarize_result(json.dumps(result)) if result is not None else {"parse_error": True}
+    stats = result.get("subagent_stats") if isinstance(result, dict) and isinstance(result.get("subagent_stats"), dict) else {}
     out.update({"dispatches": done, "denied_dispatches": denied, "refused_dispatches": refused,
                 "unanswered_dispatches": unanswered, "nested_dispatches": nested, "by_type": by_type,
                 # fresh agents opened for a type already used: the opposite of reusing one. The lead
                 # has no way to continue an agent here, so this eval cannot measure reuse itself.
                 "repeat_dispatches": done - len(by_type),
                 "rounds": max(0, by_type.get("faber", 0) - 1) + by_type.get("testarossa", 0),
-                "dispatch_detail": detail, "agent_output_tokens": sum(known) if known else None,
+                "dispatch_detail": detail, "agent_total_tokens": sum(known) if known else None,
+                "model_usage": _model_usage(result),
+                "subagent_stats": {k: _count(stats.get(k)) for k in ("spawned", "completed", "failed")} if stats else None,
                 "lead_effort_overrides": sum(1 for d in detail if d["effort"] is not None),
                 "lead_model_overrides": sum(1 for d in detail if d["model"] is not None),
                 "lead_edits": lead_edits})
@@ -1127,11 +1181,11 @@ def table(rows):
     lead = any("dispatches" in r for r in rows)
     crew = any(k[2] != "unset" for k in keys)
     dlg = any(k[3] for k in keys)
-    agent_out = lead and (crew or dlg)      # eval 3's column: shown only for runs that used its flags
+    agent_tok = lead and (crew or dlg)      # eval 3's column: shown only for runs that used its flags
     cw = max([len(k[2]) for k in keys] + [4]) + 2
     head = (f"{'task':<5}{'variant':<10}" + (f"{'crew':<{cw}}" if crew else "") + (f"{'dlg':<5}" if dlg else "")
             + f"{'runs':>5}{'pass':>6}{'cost_usd':>10}{'turns':>7}{'seconds':>9}"
-            + (f"{'disp':>6}{'rounds':>7}" if lead else "") + (f"{'agent_out':>10}" if agent_out else "") + "  status")
+            + (f"{'disp':>6}{'rounds':>7}" if lead else "") + (f"{'agent_tok':>10}" if agent_tok else "") + "  status")
     lines = [head, "-" * (len(head) + 20)]
     unknown = 0
     for key in keys:
@@ -1143,7 +1197,7 @@ def table(rows):
         cost = f"{sum(costs) / len(costs):.2f}" if costs else "unknown"
         if costs and len(costs) < len(rs):
             cost += "*"
-        toks = [r["agent_output_tokens"] for r in rs if r.get("agent_output_tokens") is not None]
+        toks = [r["agent_total_tokens"] for r in rs if r.get("agent_total_tokens") is not None]
         st = {}
         for r in rs:
             st[r.get("status", "?")] = st.get(r.get("status", "?"), 0) + 1
@@ -1151,15 +1205,16 @@ def table(rows):
                      + f"{len(rs):>5}{sum(1 for r in rs if r['passed']):>6}{cost:>10}"
                      f"{mean('turns'):>7.1f}{mean('seconds'):>9.0f}"
                      + (f"{mean('dispatches'):>6.1f}{mean('rounds'):>7.1f}" if lead else "")
-                     + (f"{(f'{sum(toks) / len(toks):.0f}' if toks else 'n/a'):>10}" if agent_out else "") + "  "
+                     + (f"{(f'{sum(toks) / len(toks):.0f}' if toks else 'n/a'):>10}" if agent_tok else "") + "  "
                      + ", ".join(f"{k}:{n}" for k, n in sorted(st.items())))
     known = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
     total = f"{sum(known):.2f}" if known else "n/a"
     lines.append(f"cost_usd is the mean of the runs with a known cost; * = some missing. Known total "
                  f"{total} over {len(known)} of {len(rows)} runs; {unknown} cost(s) unknown.")
-    if agent_out:
-        lines.append("agent_out is the mean, over the runs that show it, of the dispatched agents' own output tokens "
-                     "(n/a: no dispatch, or none of its messages in the stream).")
+    if agent_tok:
+        lines.append("agent_tok is the mean, over the runs that show it, of the dispatched tasks' total_tokens as the stream "
+                     "reports them (the whole task, input side included: not output tokens; n/a: no completed task). "
+                     "The crew's own output and thinking tokens are in each row's model_usage.")
     lines.append("A run that hit a cap, errored or never received its doctrine is never a pass.")
     return "\n".join(lines)
 
@@ -1281,6 +1336,11 @@ def main():
         if not crew_roles_default or any(r not in crew_roles() for r in crew_roles_default):
             raise ValueError(f"--crew-roles must name roles of {CREW_DIR}: {', '.join(crew_roles())}")
         settings = parse_crew_efforts(args.crew_efforts, crew_roles_default)
+        if args.mode == "lead":
+            try:
+                check_crew_takes_effort(settings)
+            except (ValueError, OSError) as e:
+                raise ValueError(f"the crew cannot take the requested effort: {e}")
     except ValueError as e:
         ap.error(str(e))
     if args.save_stream and not (args.keep and args.mode == "lead"):
