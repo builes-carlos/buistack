@@ -1190,6 +1190,160 @@ class E10Eval3(Harness):
         self.assertNotIn("crew", old)
 
 
+class E11Eval3Review(Harness):
+    """The review of eval 3's measurement (commit 60e7837): what a stream may put in a row, in any event order,
+    what the comparison needs of the lead's model, and what the table and the README say about it."""
+
+    BAD = ("5", True, False, -1, "sk-ant-api03-ABCDEFGH12345678abcdef", "A" * 40)
+
+    def setUp(self):
+        super().setUp()
+        import run
+        self.run_mod = run
+
+    @staticmethod
+    def ev(**kw):
+        return json.dumps(kw)
+
+    def dispatch(self, *events, result=None):
+        """A stream with one answered Agent call, toolu_1, its task events in the order given, and a result."""
+        ev = self.ev
+        return "\n".join([
+            ev(type="assistant", parent_tool_use_id=None, message={"content": [
+                {"type": "tool_use", "id": "toolu_1", "name": "Agent", "input": {"subagent_type": "faber"}}]}),
+            *events,
+            ev(type="user", message={"content": [{"type": "tool_result", "tool_use_id": "toolu_1", "is_error": False}]}),
+            ev(type="result", subtype="success", is_error=False, num_turns=1, total_cost_usd=0.1, **(result or {}))])
+
+    def task(self, subtype, usage="absent", status=None):
+        kw = {} if usage == "absent" else {"usage": usage}
+        return self.ev(type="system", subtype=subtype, tool_use_id="toolu_1", status=status, **kw)
+
+    def test_a_string_a_bool_a_negative_or_a_token_in_a_numeric_slot_is_never_kept(self):
+        run = self.run_mod
+        counts = ("total_tokens", "tool_uses", "duration_ms")
+        usage_slots = ("inputTokens", "outputTokens", "thinkingTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "costUSD")
+        good = {k: 7 for k in usage_slots}
+        for bad in self.BAD:
+            for slot in counts:           # the task events
+                with self.subTest(task=slot, bad=bad):
+                    usage = {k: 3 for k in counts}
+                    usage[slot] = bad
+                    out = run.summarize_stream(self.dispatch(self.task("task_notification", usage, "completed")))
+                    self.assertIsNone(out["dispatch_detail"][0][slot])
+                    self.assertEqual([v for k, v in out["dispatch_detail"][0].items() if k in counts and k != slot], [3, 3])
+                    self.assertNotIn("sk-ant", json.dumps(out))
+            for slot in usage_slots:      # modelUsage, counts and the dollar figure
+                with self.subTest(model_usage=slot, bad=bad):
+                    out = run.summarize_stream(self.dispatch(result={"modelUsage": {"claude-sonnet-5-5": {**good, slot: bad}}}))
+                    got = out["model_usage"]["claude-sonnet-5-5"]
+                    name = {"inputTokens": "input", "outputTokens": "output", "thinkingTokens": "thinking",
+                            "cacheReadInputTokens": "cache_read", "cacheCreationInputTokens": "cache_write", "costUSD": "cost_usd"}[slot]
+                    self.assertIsNone(got[name])
+                    self.assertEqual([v for k, v in got.items() if k != name], [7] * 5)
+                    self.assertNotIn("sk-ant", json.dumps(out))
+            for slot in ("spawned", "completed", "failed"):      # subagent_stats
+                with self.subTest(stats=slot, bad=bad):
+                    out = run.summarize_stream(self.dispatch(result={"subagent_stats": {"spawned": 1, "completed": 1, "failed": 1, slot: bad}}))
+                    self.assertIsNone(out["subagent_stats"][slot])
+                    self.assertEqual([v for k, v in out["subagent_stats"].items() if k != slot], [1, 1])
+        out = run.summarize_stream(self.dispatch(result={"modelUsage": {"claude-sonnet-5-5": {"costUSD": float("inf"), "outputTokens": 1}}}))
+        self.assertIsNone(out["model_usage"]["claude-sonnet-5-5"]["cost_usd"], "Infinity parses as a float and is no dollar figure")
+        self.assertEqual(run._usd(0.1234567891), 0.123457)
+
+    def test_an_unknown_task_status_is_named_other_and_never_kept(self):
+        for status in ("weird; rm -rf /", "sk-ant-api03-ABCDEFGH12345678abcdef", 5, ["completed"], {"a": 1}, True):
+            with self.subTest(status=status):
+                out = self.run_mod.summarize_stream(self.dispatch(
+                    self.task("task_notification", {"total_tokens": 9, "tool_uses": 1, "duration_ms": 2}, status)))
+                self.assertEqual(out["dispatch_detail"][0]["status"], "other")
+                self.assertNotIn("sk-ant", json.dumps(out))
+                self.assertNotIn("rm -rf", json.dumps(out))
+        for status in self.run_mod.TASK_STATUSES:
+            out = self.run_mod.summarize_stream(self.dispatch(self.task("task_notification", {"total_tokens": 9}, status)))
+            self.assertEqual(out["dispatch_detail"][0]["status"], status)
+
+    def test_two_unknown_model_ids_are_pooled_as_other_and_their_numbers_add_up(self):
+        secret = "sk-ant-api03-ABCDEFGH12345678abcdef"
+        usage = {"claude-sonnet-5-5": {"outputTokens": 100, "costUSD": 0.5},
+                 secret: {"inputTokens": 1, "outputTokens": 2, "thinkingTokens": 4, "cacheReadInputTokens": 8, "costUSD": 0.25},
+                 "Bearer abcdef0123456789": {"outputTokens": 20, "thinkingTokens": "x", "cacheCreationInputTokens": 16, "costUSD": 0.125},
+                 "some model": {"outputTokens": 200}}
+        out = self.run_mod.summarize_stream(self.dispatch(result={"modelUsage": usage}))["model_usage"]
+        self.assertEqual(sorted(out), ["claude-sonnet-5-5", "other"], "one pooled entry, not one per unknown id")
+        self.assertEqual(out["other"], {"input": 1, "output": 222, "thinking": 4, "cache_read": 8, "cache_write": 16, "cost_usd": 0.375})
+        self.assertEqual(out["claude-sonnet-5-5"]["output"], 100, "a known id is not swept into the pool")
+        self.assertNotIn(secret, json.dumps(out))
+        self.assertNotIn("Bearer", json.dumps(out))
+        # a figure that no pooled id reported stays unknown, not zero
+        out = self.run_mod.summarize_stream(self.dispatch(result={"modelUsage": {"a b": {"outputTokens": 1}, "c d": {"outputTokens": 2}}}))["model_usage"]
+        self.assertEqual(out["other"], {"input": None, "output": 3, "thinking": None, "cache_read": None, "cache_write": None, "cost_usd": None})
+
+    def test_a_notification_without_usage_keeps_the_progress_totals(self):
+        t = self.task
+        progress = {"total_tokens": 400, "tool_uses": 1, "duration_ms": 10}
+        for after in ("absent", {}, {"total_tokens": "x"}):
+            with self.subTest(notification_usage=after):
+                out = self.run_mod.summarize_stream(self.dispatch(t("task_progress", progress), t("task_notification", after, "completed")))
+                self.assertEqual(out["dispatch_detail"][0], {"subagent_type": "faber", "model": None, "effort": None, "status": "completed",
+                                                             **progress})
+                self.assertEqual(out["agent_total_tokens"], 400)
+
+    def test_a_progress_event_after_the_notification_does_not_overwrite_the_final_figures(self):
+        t = self.task
+        final = {"total_tokens": 1000, "tool_uses": 2, "duration_ms": 50}
+        late = {"total_tokens": 400, "tool_uses": 1, "duration_ms": 10}
+        for events in ((t("task_progress", late), t("task_notification", final, "completed")),
+                       (t("task_notification", final, "completed"), t("task_progress", late)),
+                       (t("task_notification", final, "completed"), t("task_progress", late), t("task_notification", "absent", "completed"))):
+            out = self.run_mod.summarize_stream(self.dispatch(*events))
+            self.assertEqual((out["dispatch_detail"][0]["total_tokens"], out["dispatch_detail"][0]["tool_uses"],
+                              out["dispatch_detail"][0]["duration_ms"], out["dispatch_detail"][0]["status"]), (1000, 2, 50, "completed"))
+        # a progress after a usage-less notification is the only figure there is: it is kept
+        out = self.run_mod.summarize_stream(self.dispatch(t("task_notification", "absent", "completed"), t("task_progress", late)))
+        self.assertEqual(out["dispatch_detail"][0]["total_tokens"], 400)
+
+    def test_the_table_footnote_is_true_for_an_older_row_and_for_a_run_with_no_task_event(self):
+        base = {"task": "L2", "variant": "none", "passed": True, "status": "ok", "dispatches": 2, "rounds": 0, "delegate": True}
+        older = self.run_mod.table([base])                                         # no agent_total_tokens field at all
+        nonevent = self.run_mod.table([{**base, "agent_total_tokens": None}])
+        for text in (older, nonevent):
+            self.assertIn("n/a", text)
+            self.assertIn("older row", text)
+            self.assertIn("no task event", text)
+            self.assertNotIn("no completed task", text, "an older row had completed dispatches")
+
+    def test_the_readme_probe_compares_model_usage_and_states_the_shared_model_limit(self):
+        text = (HERE / "README.md").read_text(encoding="utf-8")
+        probe = text[text.index("### The probe"):text.index("### What a dispatch shows")]
+        compare = re.search(r"compare[^.]*", probe).group(0)
+        self.assertIn("model_usage", compare)
+        self.assertNotIn("total_tokens", compare, "the per-dispatch total does not measure work")
+        flat = re.sub(r"\s+", " ", text)
+        self.assertIn("only when they run on different models", flat)
+        self.assertIn("the harness prints a warning", flat)
+        self.assertIn("`faber` and `testarossa` are pooled together", flat)
+
+    def test_a_crew_effort_axis_with_the_lead_on_the_crews_model_warns(self):
+        def warn(*args):
+            r = self.run_cli("--mode", "lead", "--tasks", "L2", "--dry-run", "--max-total-usd", "20", *args, check_rc=0)
+            return r.stderr
+        for model in ("sonnet", "claude-sonnet-5-5", "Sonnet[1m]"):
+            err = warn("--model", model, "--crew-efforts", "low,max")
+            self.assertIn("WARNING", err, model)
+            self.assertIn("same model as faber, testarossa", err)
+            self.assertIn("model_usage", err)
+        self.assertIn("same model as faber", warn("--crew-efforts", "faber=low"), "the harness default is the crew's model")
+        self.assertNotIn("faber, testarossa", warn("--crew-efforts", "faber=low"), "only the roles that get an effort")
+        for quiet in (("--model", "opus", "--crew-efforts", "low,max"),          # the lead on another model
+                      ("--model", "sonnet", "--crew-efforts", "unset"),           # no axis
+                      ("--model", "sonnet", "--crew-efforts", "gaudi=low")):      # a role on opus
+            self.assertNotIn("WARNING", warn(*quiet), quiet)
+        self.assertEqual(self.run_mod.crew_source_model("faber"), "sonnet")
+        self.assertEqual(self.run_mod.crew_source_model("gaudi"), "opus")
+        self.assertEqual(self.run_mod.crew_source_model("nobody"), "inherit")
+
+
 class E9Platform(unittest.TestCase):
     """The branches that differ between POSIX and Windows. The Windows ones are selected by patching
     sys.platform where that is enough to show which call is made; what only a real Windows can show

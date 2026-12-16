@@ -718,6 +718,46 @@ def parse_crew_efforts(spec, default_roles=CREW_ROLES_DEFAULT, known_roles=None)
     return out
 
 
+def crew_source_model(role):
+    """The `model:` a role definition carries (lower-cased, `[1m]` dropped), "inherit" when it has none or the
+    file is unreadable: a subagent with no model runs on the lead's."""
+    try:
+        fm = _frontmatter((CREW_DIR / f"{role}.md").read_text(encoding="utf-8"))
+    except OSError:
+        fm = None
+    for line in fm[0] if fm else []:
+        key, colon, value = line.partition(":")
+        if colon and key.strip() == "model" and not line.startswith((" ", "\t")):
+            return value.strip().lower().removesuffix("[1m]") or "inherit"
+    return "inherit"
+
+
+def roles_on_lead_model(lead_model, settings):
+    """The roles that a non-`unset` crew-effort setting gives an effort and that run on the lead's own model:
+    then `model_usage` cannot tell the lead's output from the crew's (it is split per model, not per agent).
+    `inherit` is the lead's model by definition; `opusplan` and `default` switch or hide it, so they count as
+    shared rather than risk a quiet false negative."""
+    lead = (lead_model or "default").strip().lower().removesuffix("[1m]")
+    roles = sorted({r for _, roles in settings for r in roles})
+    shared = []
+    for role in roles:
+        crew = crew_source_model(role)
+        if crew == "inherit" or lead in ("default", "opusplan", "inherit") or crew in lead or lead in crew:
+            shared.append(role)
+    return shared
+
+
+def shared_model_warning(lead_model, settings):
+    """The warning for a crew-effort axis whose lead runs on the crew's model, or None."""
+    shared = roles_on_lead_model(lead_model, settings)
+    if not shared:
+        return None
+    return (f"WARNING: the lead (--model {lead_model}) runs on the same model as {', '.join(shared)}. model_usage is per model, "
+            f"not per agent, so here it adds the lead's output and thinking to the crew's: the comparison across crew-effort "
+            f"settings is blurred by the lead's own (unvaried) share. Run the lead on another model (--model opus) to read "
+            f"the crew's work from model_usage. faber and testarossa are pooled in any case when they share a model.")
+
+
 def check_crew_takes_effort(settings):
     """Before the first run: every role a setting puts an effort on must have a frontmatter to put it in.
     Raises ValueError naming the role (the same check sandbox_agent_def makes at install, brought forward so
@@ -872,7 +912,9 @@ def _count(value):
 
 
 def _usd(value):
-    return round(float(value), 6) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else None
+    """A non-negative finite number of dollars from the stream, else None (never text, never a bool)."""
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+    return round(float(value), 6) if ok else None
 
 
 def _model_usage(result):
@@ -908,7 +950,8 @@ def summarize_stream(raw):
     overrides the definition's, so it must be visible), and what the stream reports for that task: the
     `system` events `task_started`, `task_progress` and `task_notification` carry the Agent call's id as
     `tool_use_id` and a `usage` of {total_tokens, tool_uses, duration_ms}; the notification (on completion)
-    is final, the last progress event stands in until it. `total_tokens` is the platform's own total for the
+    is final (a progress event after it, or a notification with no usage, changes nothing it has), the last progress
+    event stands in until it. `total_tokens` is the platform's own total for the
     task, NOT the agent's output tokens (it counts the whole task, input side included). Per run, `model_usage`
     is the result event's `modelUsage` by model (input, output, thinking, cache read and write tokens, cost),
     which is where the crew's output and thinking tokens are, apart from the lead's when the models differ,
@@ -918,7 +961,7 @@ def summarize_stream(raw):
     `lead_edits` counts Edit and Write calls the lead itself made (the lead told to delegate should make
     none). Names and numbers only; nothing else is kept."""
     result, nested, lead_edits = None, 0, 0
-    pending, outcome, task_usage, task_status = {}, {}, {}, {}
+    pending, outcome, task_usage, task_status, task_final = {}, {}, {}, {}, set()
     for n, raw_line in enumerate((raw or "").splitlines()):
         if n >= STREAM_EVENT_CAP:
             break
@@ -936,8 +979,15 @@ def summarize_stream(raw):
         elif ev.get("type") == "system" and ev.get("subtype") in ("task_progress", "task_notification"):
             tid, u = ev.get("tool_use_id"), ev.get("usage") if isinstance(ev.get("usage"), dict) else {}
             if isinstance(tid, str):
-                task_usage[tid] = {"total_tokens": _count(u.get("total_tokens")), "tool_uses": _count(u.get("tool_uses")),
-                                   "duration_ms": _count(u.get("duration_ms"))}
+                seen = {"total_tokens": _count(u.get("total_tokens")), "tool_uses": _count(u.get("tool_uses")),
+                        "duration_ms": _count(u.get("duration_ms"))}
+                # order does not matter: a progress event after the final notification is stale, and a notification
+                # (or progress) with no usable usage leaves what is already known in place
+                if tid not in task_final:
+                    cur = task_usage.setdefault(tid, {k: None for k in seen})
+                    cur.update({k: v for k, v in seen.items() if v is not None})
+                    if ev["subtype"] == "task_notification" and any(v is not None for v in seen.values()):
+                        task_final.add(tid)
                 if ev["subtype"] == "task_notification":
                     st = ev.get("status")
                     task_status[tid] = st if st in TASK_STATUSES else "other"
@@ -1213,7 +1263,8 @@ def table(rows):
                  f"{total} over {len(known)} of {len(rows)} runs; {unknown} cost(s) unknown.")
     if agent_tok:
         lines.append("agent_tok is the mean, over the runs that show it, of the dispatched tasks' total_tokens as the stream "
-                     "reports them (the whole task, input side included: not output tokens; n/a: no completed task). "
+                     "reports them (the whole task, input side included: not output tokens; n/a: no run of the cell has a task total, "
+                     "because it is an older row without that field or no task event reported one). "
                      "The crew's own output and thinking tokens are in each row's model_usage.")
     lines.append("A run that hit a cap, errored or never received its doctrine is never a pass.")
     return "\n".join(lines)
@@ -1347,6 +1398,8 @@ def main():
         ap.error("--save-stream needs --keep (the stream lives in the kept run directory, never in the results) and --mode lead")
     if args.mode != "lead" and (args.delegate or settings != [("unset", {})]):
         ap.error("--delegate and --crew-efforts are for --mode lead: the single-agent eval has no crew to dispatch to")
+    if args.mode == "lead" and shared_model_warning(args.model, settings):
+        print(shared_model_warning(args.model, settings), file=sys.stderr)
     work = Path(args.work_dir).resolve()
     results = Path(args.results).resolve() if args.results else work / "results.jsonl"
     guard_path(work, "work dir")
