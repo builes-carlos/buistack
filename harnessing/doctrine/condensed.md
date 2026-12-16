@@ -37,9 +37,9 @@ Full text: `doctrine/universal.md`.
 - **The tell:** about to write an `Agent` call and can't name the live agent of that
   role this session? You haven't checked. Name it before the call, and say why it
   isn't the one to use.
-- Kill one for four reasons only: the zone changed, it is going in circles, it hung, or
-  most of what it holds is finished work. Breaking a constraint it used to respect is
-  the clearest signal.
+- Kill one for five reasons only: the zone changed, it is going in circles, it hung, it
+  holds mostly finished work, or it sat idle over about five minutes with a large
+  context and little left.
 - The criterion is usefulness, never a token count. Mid stretch, the one that knows the
   zone beats a fresh one.
 - Fixed names by role: `Gaudi` architecture, `MarcoPolo` reconnaissance, `Faber`

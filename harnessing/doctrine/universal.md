@@ -182,17 +182,21 @@ code. That is tens of thousands of tokens before any work happens, paid once per
 to read CSS, alive or not: a fresh agent is cheaper there, because it drags none of the
 useless context behind it.
 
-Agents keep their context until the lead kills them, for four
-reasons and no others: the work moves to another zone, the agent goes in circles, it
-hangs, or most of what it holds is finished work rather than work in flight. The fourth
-is a variant of the first: a builder carrying a replaced brief, discarded decisions and
-an architecture that no longer exists is holding dead history, and what still matters
-of it is already in the project's documents.
+Agents keep their context until the lead kills them, for five reasons and no others: the
+work moves to another zone, the agent goes in circles, it hangs, most of what it holds is
+finished work rather than work in flight, or it has sat idle (below). The fourth is a
+variant of the first: a builder carrying a replaced brief, discarded decisions and an
+architecture that no longer exists is holding dead history, and what still matters of it
+is already in the project's documents.
 
 **The signals are worth more than any threshold.** It rereads files it already read, or
 asks for something it was already told. It breaks constraints it used to respect, or
 reintroduces something that had been taken out: the clearest sign of degradation there
 is. Or it closed a stretch and the stretch is documented, the cheapest moment of all.
+
+**Idle has a price.** An agent idle for more than about five minutes reloads its whole
+context when you write to it again. Send it everything in one message. If its context is
+large and what is left is small, close it and open a fresh one from its written handoff.
 
 **The counterweight.** A large agent that knows its zone intimately and is halfway
 through a stretch is worth more than a fresh one. Killing it there costs the handoff plus
@@ -223,9 +227,9 @@ an agent's head, a compaction costs nothing and the kill is bookkeeping.
 
 **The tell:** about to write an `Agent` call and can't name the live agent of that
 role from this session? You haven't checked yet. Name it before the call, and say why
-it isn't the one to use: the zone changed, it's going in circles, it hung, or what it
-holds is finished work. A fresh `Testarossa` for a fresh review still answers that; a
-new role name is how the check gets skipped.
+it isn't the one to use: the zone changed, it's going in circles, it hung, what it
+holds is finished work, or it sat idle with a large context. A fresh `Testarossa` for a
+fresh review still answers that; a new role name is how the check gets skipped.
 
 ### What is delegated and what is not
 
