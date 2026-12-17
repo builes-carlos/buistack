@@ -42,7 +42,8 @@ No Bash, no subagents, no web, no MCP. Each flag holds for its own reason:
 
 That last row is what confines the writes, and it rests on Claude Code's permission semantics,
 not on an operating-system sandbox (none is used). Nothing the agent writes is ever executed:
-the harness does not run anything from the copy, and grading never does (next paragraph). The
+the harness does not run anything from the copy, and grading never does (next paragraph; the one exception is
+task L3, below). The
 copy is not a git repository and nothing runs `git` on it, before or after the run. The prompts
 tell the agent it cannot run commands and to read the files to check its work.
 
@@ -97,6 +98,22 @@ There is no login prompt in a headless run, so a real run needs one of these:
 - Results are built from a whitelist of fields (no prompts, no output text, no environment).
   The only free text is `stderr_tail` and `check_detail`, both redacted: any auth value and
   anything token-shaped becomes `[redacted]`.
+
+**One exception: L3 (a code task, eval 3).** Grading `L3` has to run the agent's code, because what it grades is
+behaviour. Until it existed nothing of the agent's tree was ever executed; this is the narrowest version of the
+exception, and every other task keeps the guarantee above unchanged. Only one file is ever loaded, the agent's
+`devaing/scripts/gate/doc_lint.py`, by a test that does not come from the agent (the fix commit's own
+`test_doc_lint.py`, and a driver with extra cases in `checks.py`, whose verdict is a nonce line and not an exit code), in the throwaway copy, in the same sanitized environment as
+above, with `-I`, a per-command timeout and the phase budget. Before anything is executed a static check
+(`checks._static_gate`, `ast`, the file is parsed and never run) rejects the file if it imports anything the base
+version does not import, uses dynamic execution or attribute tricks the base does not use (`eval`, `exec`, `compile`,
+`__import__`, `importlib`, `getattr` and its kin, dunder attributes, a match statement, a module attribute outside the base's
+own use and the public `re` and `html` API), calls a method that writes, runs or removes something, or opens a file
+for more than reading; a rejected file is a failed run with the reason in `check_detail`, never a crash. The file is
+copied alone into an empty directory next to the trusted test, so a planted sibling `html.py`, `re.py`, `json.py` or
+`conftest.py` of the agent's tree is not on any path and has no effect (tests prove it). The check is a filter and not
+a sandbox: it narrows what the file can do, and the real bounds are that the agent can only read and edit, the
+environment, the timeout and the throwaway directory.
 
 ## Variants
 
@@ -260,8 +277,9 @@ which a one-prompt headless run has not.
 ### Confinement, and why there is no Bash
 
 The lead's tools are `Read,Grep,Glob,Edit,Write,Agent`. Bash, web, MCP, skills and notebooks stay
-denied by `--disallowedTools`. Bash is not granted because nothing in these tasks needs it: both
-are text edits, and the trusted checkers run outside the run, after it. The cost is that the
+denied by `--disallowedTools`. Bash is not granted because nothing in these tasks needs it: L1 and L2
+are text edits, L3's code is graded by running it after the run (see the exception under Confinement), and the trusted
+checkers run outside the run, after it. The cost is that the
 verifier and recon roles cannot run commands either; they verify by reading, which is also what
 the doctrine asks ("verify the tree, not the report"). So the tamper detector and every other
 guarantee of eval 1 hold unchanged. On install, each role definition's `tools:` line is rewritten
@@ -403,6 +421,35 @@ and is not part of this comparison; it only shows that the faber dispatch ran. A
 `--repeats`), and a dispatch whose `effort` field is not null was overridden by the lead and says nothing
 about the definition.
 
+### The code task, `L3`
+
+Eval 3's first measurement (L1 and L2 and the probe are all text edits: on L1, crew effort `low` passed 2 of 2 and
+cost the crew 54% less than `high`, which says nothing about writing code, most of what a builder does). `L3` is
+a code change from this repository's history: commit `998ea19` on base `0538a16` (`devaing/scripts/gate/doc_lint.py`,
+`github_slug`: inline code in a heading keeps its literal text, and an HTML tag whose quoted attribute contains `>`
+is one tag; `test_doc_lint.py` did not exist at the base). The prompt is the symptom as an outside review would
+report it plus the required behaviour and what must not change; it names the function, not the fix, the regular
+expressions or the tests, and tells the agent that the grader loads the file and refuses a new import or dynamic code.
+
+It is marked `"named_only": true`, so it runs only when named (`--tasks L3`), as `LP` does with `"probe": true`:
+the default lead grid stays L1 and L2, with the same runs and cost as before, and `--verify-checkers` includes it.
+
+Checker `t6` (`checks.check_t6`, exception described under Confinement) passes when the agent's `doc_lint.py` passes
+the static gate, the fix commit's own `test_doc_lint.py` (slug cases and link checking end to end) and `T6_DRIVER`
+in `checks.py`: a few cases that follow from the prompt, each confirmed to pass on the fix commit (a code span
+delimited by several backticks, an entity, underscores or link syntax inside a span next to real emphasis outside
+it, two spans, a real tag outside a span next to a tag inside one, a single-quoted attribute holding `>`, a
+self-closing tag, and three things the base already did that must stay). It grades behaviour, not the reference's
+shape; `test_checks.py` runs a differently written implementation through it. It fails on the base, and a fix of
+only one of the two defects fails.
+
+**Limit: the agents cannot run the code they write.** Like every run of this harness they have Read, Grep, Glob,
+Edit and Write and no Bash (the prompt says so and asks them to work the regular expressions through by hand). L3
+therefore measures code written and checked by reading, not a build-test-fix loop, which is how a real builder
+works and is not measured here; a result on it says what crew effort does to careful reading and writing of a small
+change, and one task of this size cannot say more. It has no measured cost yet: until a real run exists the dry run
+prices it at the mean of eval 2's four (see the estimate), which is a guess for a code task and likely low.
+
 ### What a dispatch shows (new row fields, lead mode)
 
 | Field | Meaning |
@@ -507,14 +554,17 @@ No model is called by any of these:
     py -3 harnessing\evals\doctrine\run.py --mode lead --verify-checkers
     py -3 harnessing\evals\doctrine\run.py --mode lead --tasks LP --variants main --crew-efforts low,max --repeats 2 --model opus --delegate --max-budget-usd 1.5 --max-total-usd 6 --results "$env:TEMP\eval3-probe.jsonl" --dry-run
     py -3 harnessing\evals\doctrine\run.py --mode lead --tasks L1,L2 --variants main --crew-efforts unset,low,high --repeats 2 --model opus --delegate --keep --max-budget-usd 2.5 --max-total-usd 20 --results "$env:TEMP\eval3-results.jsonl" --dry-run
+    py -3 harnessing\evals\doctrine\run.py --mode lead --tasks L3 --variants main --crew-efforts low,high --repeats 2 --model opus --delegate --keep --timeout 1800 --max-budget-usd 2.5 --max-total-usd 10 --results "$env:TEMP\eval3-l3.jsonl" --dry-run
 
 Sizing the two together: every run is reserved at `--max-budget-usd`, and a block of settings does not start
 unless all its reserves fit, so `--max-total-usd` of at least (runs x `--max-budget-usd`) always launches the
 whole grid, and less can still do (the dry run says how many launch) when runs cost less than their cap. The
 probe's 4 runs at 1.5 need 6; the grid's 12 runs at 2.5 need 30 for a guarantee, and 20 launches all 12 at the
 estimated costs (about 14.60). A cap below what a run really costs cuts that run (`budget` status, never a
-pass): the highest high estimate in the grid is printed by the dry run when the cap limits the count. A test
-runs these two README lines as dry-runs and checks that each launches every run.
+pass): the highest high estimate in the grid is printed by the dry run when the cap limits the count. The L3 line
+uses 10, which is 4 runs x 2.5: the dry run with 8 also launches all four at the estimated costs (about 5.02), but
+a second block starts only if the first spent 3.00 or less. A test runs the three README dry-run lines and
+checks that each launches every run.
 
 The real probe is the same second line without `--dry-run`, with `$env:CLAUDE_CODE_OAUTH_TOKEN` set as in the
 first-time steps above; the real grid likewise. Read either with `--summarize "$env:TEMP\eval3-probe.jsonl"`.

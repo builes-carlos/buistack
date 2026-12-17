@@ -15,11 +15,34 @@ layer), a per-command timeout and one overall deadline for the whole checker pha
 still runs from the agent's data is only those two trusted scripts reading it (they parse
 text and JSON with the standard library); the bound is the timeout and the throwaway copy.
 
+ONE EXCEPTION, task L3 (check t6, which grades a code change): the agent's own
+devaing/scripts/gate/doc_lint.py is loaded and called. Nothing else of the agent's tree is
+ever imported or run. The exception is kept as narrow as it can be:
+  - only that one file; it is copied alone into an otherwise empty scratch directory with a
+    trusted test (taken from the task's fix commit) and a trusted driver written here (T6_DRIVER), so a planted
+    sibling html.py, re.py, json.py or conftest.py in the agent's tree is never on the path;
+  - before it runs, _static_gate parses it with `ast` (without executing it) and rejects it if
+    it imports anything the base version does not import, names eval, exec, compile,
+    __import__, importlib, getattr and their kin, reaches a dunder attribute or uses a match statement, a
+    module attribute the base does not use (outside the public re and html API), a write,
+    exec, spawn or delete method, or opens a file for anything but plain reading. A rejected
+    file is a failed run with that reason, never a crash and never executed;
+  - it then runs in the same sanitized environment, with -I, a per-command timeout and the
+    phase budget, in a throwaway directory that is deleted afterwards. The verdict is not an exit code
+    (a file that exits 0 at import would pass): the driver catches BaseException around every call,
+    requires every test of the fix commit's file to have run, and prints a last line with a nonce that
+    only the grader knows.
+The static gate is a filter, not a sandbox: it narrows what a file can do and says so when it
+refuses; the real bounds are the confinement of the agent (it can only read and edit) and the
+environment above. Every other task keeps the guarantee of the first paragraph unchanged.
+
 Stdlib only.
 """
+import ast
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -31,6 +54,9 @@ from pathlib import Path
 CHECK_BUDGET_S = 300          # whole checker phase, per run
 COMMAND_TIMEOUT_S = 120
 TRUSTED = ("devaing/scripts/gate/doc_lint.py", "brainia/scripts/validate-agent-surface.sh")
+# A check that grades by loading the agent's file (t6) takes, from the fix commit, only its own tests:
+# not the fix's doc_lint.py, which would be the answer, and not the two scripts above, which it does not run.
+TRUSTED_BY_CHECK = {"t6": ("devaing/scripts/gate/test_doc_lint.py",)}
 
 
 MIN_PYTHON = (3, 10)
@@ -117,11 +143,14 @@ def _wrapper_dir(parent):
 class _Grade:
     """A throwaway copy of the tree with the trusted tools written over it."""
 
-    def __init__(self, repo, trusted, budget=CHECK_BUDGET_S):
+    def __init__(self, repo, trusted, budget=CHECK_BUDGET_S, copy_tree=True):
         self.deadline = time.time() + budget
         self.tmp = Path(tempfile.mkdtemp(prefix="doctrine-grade-"))
         self.dir = self.tmp / "tree"
-        shutil.copytree(repo, self.dir, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        if copy_tree:
+            shutil.copytree(repo, self.dir, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        else:                      # t6: nothing of the agent's tree is copied, only what it puts there itself
+            self.dir.mkdir()
         (self.tmp / "home").mkdir()
         self.bin = _wrapper_dir(self.tmp)
         for rel, data in (trusted or {}).items():
@@ -131,7 +160,7 @@ class _Grade:
                 dest.unlink()
             dest.write_bytes(data)
 
-    def run(self, cmd):
+    def run(self, cmd, tail=300):
         left = self.deadline - time.time()
         if left <= 0:
             return 1, "checker deadline exceeded"
@@ -153,7 +182,7 @@ class _Grade:
                                timeout=min(COMMAND_TIMEOUT_S, left), stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
             return 1, f"{cmd[0]} did not finish: {type(e).__name__}"
-        return r.returncode, (r.stdout + r.stderr).strip()[-300:]
+        return r.returncode, (r.stdout + r.stderr).strip()[-tail:]
 
     def close(self):
         rmtree(self.tmp, ignore_errors=True)
@@ -527,4 +556,233 @@ def check_t5(repo, base, trusted):
     return True, "ok"
 
 
-CHECKS = {"t1": check_t1, "t2": check_t2, "t3": check_t3, "t4": check_t4, "t5": check_t5}
+DOC_LINT = "devaing/scripts/gate/doc_lint.py"
+T6_TEST = "devaing/scripts/gate/test_doc_lint.py"
+
+# Names that give a file a way out of the module's own text-processing job. A file may use one only if the
+# base version of the same file already does (today only `open`, to read the config, and then only as below).
+_DYNAMIC_NAMES = frozenset({"eval", "exec", "compile", "__import__", "importlib", "getattr", "setattr", "delattr",
+                            "globals", "locals", "vars", "breakpoint", "input", "open"})
+# Attribute names that write, run or remove something; the same rule (allowed only if the base uses them).
+_FORBIDDEN_ATTRS = frozenset({"system", "popen", "unlink", "rmdir", "removedirs", "rename", "renames",
+                              "mkdir", "makedirs", "symlink", "link", "chmod", "chown", "kill", "truncate",
+                              "load_module", "import_module", "open", "fdopen", "mkfifo", "mknod", "startfile", "rmtree",
+                              "copyfile", "copy2",
+                              # frames: a generator's or a traceback's frame leads back to the driver's globals
+                              "gi_frame", "cr_frame", "ag_frame", "tb_frame", "f_back", "f_globals", "f_locals",
+                              "f_builtins"})
+_FORBIDDEN_PREFIXES = ("write", "exec", "spawn", "popen", "fork")
+# The public API of the two modules the heading code is built on: using any of it is not a new capability.
+# Every other module (os, sys, json) may only be used the way the base uses it, chain for chain.
+_PUBLIC_API = {
+    "re": frozenset({"compile", "sub", "subn", "match", "search", "fullmatch", "findall", "finditer", "split",
+                     "escape", "error", "Pattern", "Match", "IGNORECASE", "I", "MULTILINE", "M", "DOTALL", "S",
+                     "VERBOSE", "X", "ASCII", "A", "UNICODE", "U", "NOFLAG"}),
+    "html": frozenset({"unescape", "escape"}),
+}
+MAX_SOURCE_BYTES = 1_000_000
+
+
+def _module_facts(tree):
+    """What a parsed module imports, names and reaches: imports (normalised), every Name id, every attribute
+    name, every string constant, and the dotted chains that start from an imported module (`os.path.join`)."""
+    f = {"imports": set(), "names": set(), "attrs": set(), "chains": set(), "aliases": set(),
+         "parent": {}, "tree": tree}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            f["parent"][child] = node
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                f["imports"].add(("import", a.name, a.asname))
+                f["aliases"].add(a.asname or a.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                f["imports"].add(("from", node.module, node.level, a.name, a.asname))
+        elif isinstance(node, ast.Name):
+            f["names"].add(node.id)
+        elif isinstance(node, ast.Attribute):
+            f["attrs"].add(node.attr)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in f["aliases"]:
+            chain, cur = [node.id], node
+            while isinstance(f["parent"].get(cur), ast.Attribute) and f["parent"][cur].value is cur:
+                cur = f["parent"][cur]
+                chain.append(cur.attr)
+            f["chains"].add(tuple(chain))
+    return f
+
+
+def _is_dunder(name):
+    return len(name) > 4 and name.startswith("__") and name.endswith("__")
+
+
+def _static_gate(src, base_src):
+    """None if `src` (bytes, the agent's doc_lint.py) may be loaded, else the reason it may not. Parses with
+    `ast` and never executes anything. `base_src` is the base version of the same file: what it already
+    imports and uses is allowed, anything else that widens what a file can do is not. A filter, not a
+    sandbox (see the module docstring)."""
+    if len(src) > MAX_SOURCE_BYTES:
+        return "the file is larger than 1 MB"
+    try:
+        tree = ast.parse(src)
+    except Exception as e:                                  # SyntaxError, ValueError (NUL), RecursionError...
+        return f"it does not parse ({type(e).__name__})"
+    try:
+        base = _module_facts(ast.parse(base_src))
+    except Exception as e:                                  # the base is trusted: a failure here is the harness's
+        return f"the base file could not be read ({type(e).__name__})"
+    mine = _module_facts(tree)
+    for imp in sorted(mine["imports"] - base["imports"], key=repr):
+        what = imp[1] if imp[0] == "import" else f"{imp[1]}.{imp[3]}"
+        return f"it imports `{what}`, which the base version does not"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            n = node.id
+            if n in _DYNAMIC_NAMES and n not in base["names"]:
+                return f"it uses `{n}`, which the base version does not"
+            if _is_dunder(n) and n not in base["names"]:
+                return f"it uses the special name `{n}`"
+            if n == "open":
+                call = mine["parent"].get(node)
+                if not (isinstance(call, ast.Call) and call.func is node and len(call.args) <= 1
+                        and not any(isinstance(a, ast.Starred) for a in call.args)
+                        and all(k.arg in ("encoding", "errors") for k in call.keywords)):
+                    return "it uses `open` for more than reading a path"
+        elif isinstance(node, ast.Attribute):
+            a = node.attr
+            if a in base["attrs"]:
+                continue
+            if a.startswith("__"):
+                return f"it reaches the special attribute `{a}`"
+            if a in _FORBIDDEN_ATTRS or a.startswith(_FORBIDDEN_PREFIXES):
+                return f"it uses `.{a}`, which writes, runs or removes something, or reaches another frame"
+        elif isinstance(node, ast.Match):
+            # a class pattern reads attributes by name (`case object(__class__=k)`) with no Attribute node
+            return "it uses a match statement, which the base does not (class patterns read attributes unseen)"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in mine["aliases"] and isinstance(node.ctx, ast.Load):
+            par = mine["parent"].get(node)
+            if not (isinstance(par, ast.Attribute) and par.value is node):
+                return f"it uses the module `{node.id}` other than as `{node.id}.name`"
+    for chain in sorted(mine["chains"]):
+        if len(chain) == 1:
+            return f"it rebinds the module name `{chain[0]}`"
+        if chain in base["chains"] or (chain[0] in _PUBLIC_API and chain[1] in _PUBLIC_API[chain[0]]):
+            continue
+        return f"it uses `{'.'.join(chain)}`, which the base version does not (and is not public re or html API)"
+    return None
+
+
+# The trusted driver of check t6, written by checks.py next to the agent's doc_lint.py and the fix commit's tests.
+# It imports the file and calls it under `except BaseException` (a SystemExit at import or in a call is a failure,
+# not an exit code of 0), runs the extra cases below, then the fix commit's own tests through unittest, and
+# requires every test to have run. Its verdict is one last line starting with the nonce the grader passed in
+# argv (the agent's file cannot read argv: `sys.argv` is not something the gate lets it use). Each extra case
+# follows from the task prompt, or is behaviour the base already had and must keep; test_checks.py confirms
+# that the fix commit passes every one and that the base fails the ones about the two defects.
+T6_DRIVER = r"""
+import io
+import os
+import sys
+import unittest
+
+NONCE = sys.argv[1]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SLUGS = [
+    # a code span is literal text, however many backticks delimit it
+    ("a span with several backticks", "``List<T>``", "listt"),
+    ("entity text in a span stays text", "`a &amp; b` end", "a-amp-b-end"),
+    ("underscores in a span are not emphasis, real emphasis outside still is", "`_x_` and _y_", "_x_-and-y"),
+    ("link syntax in a span is not a link", "`[a](b)` t", "ab-t"),
+    ("two spans in one heading", "`a<b>` vs `c<d>`", "ab-vs-cd"),
+    ("a real tag outside a span is dropped, a tag inside it is kept", "<b>`<i>`</b> t", "i-t"),
+    # a tag with a quoted attribute holding > is one tag
+    ("single-quoted attribute holding >", "<span title='x>y'>text</span> z", "text-z"),
+    ("self-closing tag with a quoted >", '<img alt="a>b"/> x', "x"),
+    # what the base already did and must keep
+    ("emphasis outside code", "*a* and _b_ c", "a-and-b-c"),
+    ("entities are decoded after the tags are dropped", "&lt;b&gt;x&lt;/b&gt; <b>y</b>", "bxb-y"),
+    ("a backtick with no closer is only punctuation", "it`s <b>x</b>", "its-x"),
+    ("a plain tag", "`code` <br/> x", "code--x"),
+]
+bad = 0
+try:
+    import doc_lint
+except BaseException as e:
+    print("CASE FAIL the file did not import: " + type(e).__name__)
+    print(NONCE + " BAD")
+    sys.exit(1)
+for label, heading, want in SLUGS:
+    try:
+        got = doc_lint.github_slug(heading)
+    except BaseException as e:
+        got = "raised " + type(e).__name__
+    if got != want:
+        bad += 1
+        print("CASE FAIL %s: %r gave %r, want %r" % (label, heading, got, want))
+try:
+    anchors = doc_lint.heading_anchors("## `a<b>`\n\n## `a<b>`\n\n## Plain\n")
+except BaseException as e:
+    anchors = {"raised " + type(e).__name__}
+if not {"ab", "ab-1", "plain"} <= set(anchors):
+    bad += 1
+    print("CASE FAIL repeated headings with a code span: anchors %r" % sorted(anchors))
+tests_bad, ran, expected = 1, 0, -1
+try:
+    suite = unittest.defaultTestLoader.loadTestsFromName("test_doc_lint")
+    expected = suite.countTestCases()
+    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
+    ran = result.testsRun
+    tests_bad = len(result.failures) + len(result.errors)
+    for t, _ in (result.failures + result.errors)[:3]:
+        print("TEST FAIL " + str(t)[:90])
+except BaseException as e:
+    print("TEST FAIL the tests did not run: " + type(e).__name__)
+ok = bad == 0 and tests_bad == 0 and expected > 0 and ran == expected
+print("%s %s cases=%d tests=%d/%d" % (NONCE, "OK" if ok else "BAD", len(SLUGS) + 1 - bad, ran, expected))
+sys.exit(0 if ok else 1)
+"""
+
+
+def check_t6(repo, base, trusted):
+    """devaing/scripts/gate/doc_lint.py: the anchor of a heading with inline code or a quoted `>` in a tag.
+
+    The one check that runs a file of the agent's tree (see the module docstring): that file, alone, after
+    _static_gate, with the fix commit's own tests (`trusted`) and T6_DRIVER, in an empty scratch directory."""
+    repo, base = Path(repo), Path(base)
+    test = (trusted or {}).get(T6_TEST)
+    base_src = _read(base / DOC_LINT)
+    if test is None or base_src is None:
+        return False, "checker error: the fix commit's test or the base doc_lint.py is missing"
+    try:
+        src = (repo / DOC_LINT).read_bytes()
+    except OSError:
+        return False, "doc_lint.py is missing"
+    why = _static_gate(src, base_src)
+    if why:
+        return False, "doc_lint.py was rejected without being run: " + why
+    g = _Grade(repo, {}, copy_tree=False)
+    try:
+        (g.dir / "doc_lint.py").write_bytes(src)
+        (g.dir / "test_doc_lint.py").write_bytes(test)
+        (g.dir / "t6_driver.py").write_text(T6_DRIVER, encoding="utf-8", newline="\n")
+        nonce = secrets.token_hex(12)
+        rc, out = g.run(["python3", str(g.dir / "t6_driver.py"), nonce], tail=6000)
+    finally:
+        g.close()
+    lines = out.splitlines()
+    if rc == 0 and lines and lines[-1].startswith(nonce + " OK"):
+        return True, "ok"
+    cases = [l[10:120] for l in lines if l.startswith("CASE FAIL ")]
+    tests = [l[10:100] for l in lines if l.startswith("TEST FAIL ")]
+    problems = []
+    if cases:
+        problems.append("extra cases: " + "; ".join(cases[:2]))
+    if tests:
+        problems.append("the project's tests: " + "; ".join(tests[:2]))
+    if not problems:       # no verdict at all: a timeout, an exit, a crash of the driver
+        problems.append("no verdict from the grader's driver (rc %s): %s" % (rc, out[-150:] or "no output"))
+    return False, " | ".join(problems)[:300]
+
+
+CHECKS = {"t1": check_t1, "t2": check_t2, "t3": check_t3, "t4": check_t4, "t5": check_t5, "t6": check_t6}

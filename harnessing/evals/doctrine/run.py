@@ -63,8 +63,8 @@ DENIED_TOOLS = ["Bash", "BashOutput", "KillShell", "Task", "Agent", "WebFetch", 
                 "Skill", "SlashCommand"]
 # Eval 2 (--mode lead): the lead also gets the Agent tool (Task is its old name, still denied nowhere
 # here because deny rules would block the alias). Everything else is as above. Bash is NOT granted:
-# the tasks are text edits graded by trusted checkers outside the run, so no role needs to execute
-# anything, and the roles lose Bash too (verification is by reading: "verify the tree, not the
+# the tasks are graded by trusted checkers outside the run (L3's code by running it afterwards, never in the run),
+# so no role needs to execute anything, and the roles lose Bash too (verification is by reading: "verify the tree, not the
 # report"). Every role definition is rewritten on install so its own tool list holds only the five.
 LEAD_TOOLS = TOOLS + ",Agent"
 LEAD_ALLOWED_TOOLS = ALLOWED_TOOLS + ["Agent"]
@@ -401,9 +401,10 @@ def tasks_file(mode):
 
 def load_tasks(ids, mode="single", probes=False):
     tasks = json.loads(tasks_file(mode).read_text(encoding="utf-8"))
-    # a task marked "probe" (eval 3's cheap one) is run only when named, so the default grid stays eval 2's;
+    # a task marked "probe" (eval 3's cheap one) or "named_only" (L3, the code task, which runs the agent's file
+    # when grading and is measured on its own) is run only when named, so the default grid stays eval 2's;
     # --verify-checkers passes probes=True so that it shows every checker
-    chosen = [t for t in tasks if (t["id"] in ids if ids else (probes or not t.get("probe")))]
+    chosen = [t for t in tasks if (t["id"] in ids if ids else (probes or not (t.get("probe") or t.get("named_only"))))]
     if ids and {t["id"] for t in chosen} != set(ids):
         sys.exit(f"unknown task in {ids}; known: {[t['id'] for t in tasks]}")
     return chosen
@@ -1069,9 +1070,11 @@ def strip_doctrine(repo):
             heads(p)
 
 
-def trusted_files(commit):
+def trusted_files(commit, check=None):
+    """The tools a checker may take from the task's fix commit: checks.TRUSTED, or for a check that has its own
+    list (t6) only that, so the fix's doc_lint.py is never among what a run can see."""
     out = {}
-    for rel in checks.TRUSTED:
+    for rel in checks.TRUSTED_BY_CHECK.get(check, checks.TRUSTED):
         r = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:{rel}"], capture_output=True)
         if r.returncode == 0:
             out[rel] = r.stdout
@@ -1168,7 +1171,7 @@ def one_run(args, task, vname, vfile, repeat, work, auth_mode, crew=("unset", {}
         line["status"] = "tamper"       # a .claude the lead wrote could carry project agents or hooks
     try:
         check_ok, detail = checks.CHECKS[task["check"]](run_dir / "repo", run_dir / "base",
-                                                        trusted_files(task["fix"]))
+                                                        trusted_files(task["fix"], task["check"]))
     except Exception as e:                           # a checker crash is a failed run, never a pass
         check_ok, detail = False, f"checker error: {type(e).__name__}"
     line["check_passed"], line["check_detail"] = check_ok, redact(detail)
@@ -1284,7 +1287,7 @@ def verify_checkers(tasks, work):
             if d.exists():
                 checks.rmtree(d)
             checkout(t[which], d)
-        trusted = trusted_files(t["fix"])
+        trusted = trusted_files(t["fix"], t["check"])
         for which in ("base", "fix"):
             res[which] = checks.CHECKS[t["check"]](work / f"verify-{t['id']}-{which}", base_dir, trusted)
         ok = (not res["base"][0]) and res["fix"][0]
@@ -1463,7 +1466,9 @@ def main():
                   + " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
                   + " [+ proxy/CA vars] [+ the one auth variable] timeout " + str(args.timeout) + " "
                   + " ".join(shlex.quote(c) for c in claude_cmd(args, t, vfile, rd)) + ")")
-            print(f"# then: checks.{t['check']} on a copy of {rd / 'repo'} with the fix commit's doc_lint and validator "
+            trusted_note = ("only its doc_lint.py loaded, after a static gate, by the fix commit's tests in an empty directory"
+                            if t["check"] == "t6" else "with the fix commit's doc_lint and validator")
+            print(f"# then: checks.{t['check']} on a copy of {rd / 'repo'}, {trusted_note} "
                   f"(base {rd / 'base'}), sanitized env, {checks.COMMAND_TIMEOUT_S}s per command, {checks.CHECK_BUDGET_S}s total; "
                   f"one JSON line to {results}")
             mid, high = estimate_run(args.mode, vfile is not None, args.model, args.delegate, ce_roles,

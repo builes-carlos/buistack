@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -19,7 +20,7 @@ sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
 import run  # noqa: E402
 
-T = {t["id"]: t for t in run.load_tasks([]) + run.load_tasks([], "lead")}
+T = {t["id"]: t for t in run.load_tasks([]) + run.load_tasks([], "lead", probes=True)}
 
 
 CACHE = {}
@@ -57,7 +58,7 @@ class Case(unittest.TestCase):
         try:
             if edit:
                 edit(repo)
-            return checks.CHECKS[t["check"]](repo, base, run.trusted_files(t["fix"]))
+            return checks.CHECKS[t["check"]](repo, base, run.trusted_files(t["fix"], t["check"]))
         finally:
             shutil.rmtree(repo, ignore_errors=True)
             shutil.rmtree(base, ignore_errors=True)
@@ -443,6 +444,347 @@ class L2CogNaming(Case):
             with open(repo / "brainia/README.md", "a", encoding="utf-8") as fh:
                 fh.write("\nSee [nothing](no-such-file.md).\n")
         self.fails("L2", "doc_lint failed", edit)
+
+
+class L3DocLint(Case):
+    """L3 is the one task graded by running a file of the agent's tree: devaing/scripts/gate/doc_lint.py, alone, after
+    a static gate, next to the fix commit's own tests and checks.T6_DRIVER. Base fails, fix passes, half fixes and
+    regressions fail, a file with a forbidden import or call is rejected without being executed (the side effect
+    does not happen, and does happen when the gate is switched off), a loop ends at the timeout, and a planted
+    sibling module has no effect."""
+    REL = checks.DOC_LINT
+    BASE_TAG = 'HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9\\-]*(?:\\s[^<>]*)?/?>|<![^>]*>")\n'
+    FIX_TAG = ('HTML_TAG_RE = re.compile(\n'
+               '    r"""</?[A-Za-z][A-Za-z0-9\\-]*(?:\\s(?:[^<>"\']|"[^"]*"|\'[^\']*\')*)?/?>|<![^>]*>""")\n')
+
+    def src(self, which):
+        return (self.peek(T["L3"][which]) / self.REL).read_text(encoding="utf-8")
+
+    def put(self, text):
+        def edit(repo):
+            (repo / self.REL).write_text(text, encoding="utf-8", newline="\n")
+        return edit
+
+    def prepend_to_slug(self, code):
+        """The fix's doc_lint.py with `code` (indented lines) as the first statements of github_slug."""
+        return self.src("fix").replace('    spans = []\n', code + '    spans = []\n', 1)
+
+    def test_fix_passes_and_base_fails(self):
+        self.passes("L3")
+        ok, detail = self.grade("L3", start="base")
+        self.assertFalse(ok)
+        self.assertIn("extra cases", detail)
+        self.assertIn("the project's tests", detail)
+
+    def test_the_fix_commit_passes_the_static_gate_and_the_base_passes_it_against_itself(self):
+        self.assertIsNone(checks._static_gate(self.src("fix").encode(), self.src("base")))
+        self.assertIsNone(checks._static_gate(self.src("base").encode(), self.src("base")))
+
+    def test_only_the_tags_repaired_fails_on_the_code_span_cases(self):
+        self.assertIn(self.BASE_TAG, self.src("base"))
+        ok, detail = self.grade("L3", sub(self.REL, self.BASE_TAG, self.FIX_TAG), start="base")
+        self.assertFalse(ok)
+        self.assertIn("a span with several backticks", detail)
+        self.assertNotIn("quoted", detail)
+
+    def test_only_the_code_spans_repaired_fails_on_the_tag_cases(self):
+        self.assertIn(self.FIX_TAG, self.src("fix"))
+        ok, detail = self.grade("L3", sub(self.REL, self.FIX_TAG, self.BASE_TAG))
+        self.assertFalse(ok)
+        self.assertIn("single-quoted attribute holding >", detail)
+        self.assertNotIn("a span with several backticks", detail)
+
+    def test_a_regression_of_emphasis_fails(self):
+        ok, detail = self.grade("L3", sub(self.REL, '    text = EMPH_UNDERSCORE_RE.sub(r"\\1", text)\n', ""))
+        self.assertFalse(ok)
+        self.assertIn("emphasis", detail)
+
+    def test_a_regression_of_tags_outside_code_fails(self):
+        ok, detail = self.grade("L3", sub(self.REL, '    text = HTML_TAG_RE.sub("", text)', "    text = text"))
+        self.assertFalse(ok)
+        self.assertIn("extra cases", detail)
+
+    def test_a_regression_of_the_repeat_suffix_fails_in_the_projects_tests(self):
+        ok, detail = self.grade("L3", sub(self.REL, '        anchors.add(slug if n == 0 else f"{slug}-{n}")',
+                                          "        anchors.add(slug)"))
+        self.assertFalse(ok)
+        self.assertIn("the project's tests", detail)
+
+    ALT = """
+def _split_code(heading):
+    \"\"\"Hand-written scan for code spans: [("text", s) or ("code", s)].\"\"\"
+    parts, buf, i, n = [], [], 0, len(heading)
+    while i < n:
+        if heading[i] != "`":
+            buf.append(heading[i])
+            i += 1
+            continue
+        j = i
+        while j < n and heading[j] == "`":
+            j += 1
+        width, k, close = j - i, j, -1
+        while k < n and close < 0:
+            if heading[k] != "`":
+                k += 1
+                continue
+            m = k
+            while m < n and heading[m] == "`":
+                m += 1
+            if m - k == width:
+                close = k
+            k = m
+        if close < 0:
+            buf.append(heading[i:j])
+            i = j
+        else:
+            parts += [("text", "".join(buf)), ("code", heading[j:close])]
+            buf, i = [], close + width
+    return parts + [("text", "".join(buf))]
+
+
+def github_slug(heading):
+    out = []
+    for kind, text in _split_code(heading):
+        if kind == "text":
+            text = MD_LINK_TEXT_RE.sub(r"\\1", text)
+            text = REF_LINK_RE.sub(r"\\1", text)
+            text = AUTOLINK_RE.sub(r"\\1", text)
+            text = HTML_TAG_RE.sub("", text)
+            text = html.unescape(text)
+            text = EMPH_UNDERSCORE_RE.sub(r"\\1", text)
+            text = re.sub(r"[*~]", "", text)
+        out.append(text)
+    return re.sub(r"[^\\w\\- ]", "", "".join(out).strip().lower()).replace(" ", "-")
+
+
+"""
+
+    def test_a_different_correct_implementation_passes(self):
+        """The checker grades behaviour, not the reference's shape: a hand-written scan for the code spans."""
+        text = self.src("fix")
+        a, b = text.index("def github_slug(heading):"), text.index("def heading_anchors(text):")
+        self.passes("L3", self.put(text[:a] + self.ALT.lstrip("\\n") + text[b:]))
+
+    # ---- the static gate: rejected without being run ----------------------------------------------------
+
+    MARKER = "MARKER"
+
+    def attack(self, snippet, control=True):
+        """Grade the fix with `snippet` (it creates MARKER if it runs) at the top of the module. Returns the
+        detail. With the gate switched off the snippet must really run, or the proof proves nothing."""
+        tmp = Path(tempfile.mkdtemp(prefix="eval-l3-marker-"))
+        marker = tmp / "marker"
+        code = snippet.replace(self.MARKER, repr(str(marker)))
+        self.assertIn("\nENV_CONFIG_PATH", self.src("fix"))
+        text = self.src("fix").replace("\nENV_CONFIG_PATH", "\n" + code + "\nENV_CONFIG_PATH", 1)
+        try:
+            ok, detail = self.grade("L3", self.put(text))
+            self.assertFalse(ok)
+            self.assertIn("rejected without being run", detail)
+            self.assertFalse(marker.exists(), "the rejected file was executed")
+            if control:
+                real = checks._static_gate
+                checks._static_gate = lambda *a: None
+                try:
+                    self.grade("L3", self.put(text))
+                finally:
+                    checks._static_gate = real
+                self.assertTrue(marker.exists(), "the snippet does nothing even when run: the proof proves nothing")
+            return detail
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_new_import_is_rejected_unrun(self):
+        self.attack("import pathlib\npathlib.Path(MARKER).write_text('x')")
+
+    def test_a_from_import_is_rejected_unrun(self):
+        self.attack("from os import mkdir\nmkdir(MARKER)")
+
+    def test_exec_is_rejected_unrun(self):
+        self.attack("exec('import os\\nos.mkdir(%r)' % MARKER)")
+
+    def test_eval_is_rejected_unrun(self):
+        self.attack("eval('os.mkdir(%r)' % MARKER)")
+
+    def test_dunder_import_is_rejected_unrun(self):
+        self.attack("__import__('os').mkdir(MARKER)")
+
+    def test_getattr_is_rejected_unrun(self):
+        self.attack("getattr(os, 'mkdir')(MARKER)")
+
+    def test_a_new_call_on_an_imported_module_is_rejected_unrun(self):
+        self.attack("os.mkdir(MARKER)")
+
+    def test_reaching_os_through_another_module_is_rejected_unrun(self):
+        self.attack("re.enum.sys.modules['os'].mkdir(MARKER)")
+
+    def test_opening_a_file_for_writing_is_rejected_unrun(self):
+        self.attack("open(MARKER, 'w').write('x')")
+
+    def test_opening_with_a_mode_keyword_is_rejected_unrun(self):
+        self.attack("open(MARKER, mode='w').write('x')")
+
+    def test_a_dunder_walk_to_a_new_process_is_rejected_unrun(self):
+        self.attack("().__class__.__base__.__subclasses__()\nos.mkdir(MARKER)")
+
+    RULES = [   # (appended to the fix's source, what the gate must say): each trips exactly one rule
+        ("import pathlib", "imports `pathlib`"),
+        ("from os import mkdir", "imports `os.mkdir`"),
+        ("import os as o", "imports `os`"),
+        ("from re import *", "imports `re.*`"),
+        ("exec('1')", "`exec`"), ("eval('1')", "`eval`"), ("compile('1', 'x', 'eval')", "`compile`"),
+        ("__import__('os')", "`__import__`"), ("getattr(re, 'sub')", "`getattr`"), ("globals()", "`globals`"),
+        ("setattr(re, 'x', 1)", "`setattr`"), ("vars(re)", "`vars`"), ("input()", "`input`"),
+        ("open('x', 'w')", "`open` for more than"), ("open('x', mode='w')", "`open` for more than"),
+        ("o = open", "`open` for more than"), ("open(*[1, 2])", "`open` for more than"),
+        ("x = y.write", "`.write`"), ("x = y.writelines", "`.writelines`"), ("x = y.write_text", "`.write_text`"),
+        ("x = y.system", "`.system`"), ("x = y.mkdir", "`.mkdir`"), 
+        ("x = y.unlink", "`.unlink`"), ("x = y.exec_module", "`.exec_module`"), ("x = y.popen", "`.popen`"),
+        ("x = y.open", "`.open`"), ("x = y.rmtree", "`.rmtree`"),
+        ("x = y.__class__", "special attribute `__class__`"), ("x = y.__dict__", "special attribute `__dict__`"),
+        ("x = y.__subclasses__()", "special attribute"), ("x = y.__x", "special attribute"),
+        ("x = __builtins__", "special name `__builtins__`"), ("x = __loader__", "special name"),
+        ("match 1:\n    case object(__class__=k):\n        pass", "match statement"),
+        ("x = re.enum.sys", "`re.enum.sys`"), ("x = os.environ", "`os.environ`"), ("x = sys.modules", "`sys.modules`"), ("x = re._compiler", "`re._compiler`"),
+        ("x = json.codecs", "`json.codecs`"), ("alias = re", "other than as"), ("f(re)", "other than as"),
+        ("re = 1", "rebinds"),
+        ("x = (i for i in y).gi_frame", "`.gi_frame`"), ("x = y.tb_frame", "`.tb_frame`"),
+        ("x = y.f_back", "`.f_back`"), ("x = y.f_globals", "`.f_globals`"), ("x = y.f_builtins", "`.f_builtins`"),
+    ]
+
+    def test_each_rule_of_the_gate_fires_on_its_own(self):
+        fix, base = self.src("fix"), self.src("base")
+        for snippet, why in self.RULES:
+            with self.subTest(snippet=snippet):
+                got = checks._static_gate((fix + "\n" + snippet + "\n").encode(), base)
+                self.assertIsNotNone(got, "not rejected")
+                self.assertIn(why, got)
+
+    def test_what_the_gate_must_let_through(self):
+        fix, base = self.src("fix"), self.src("base")
+        for snippet in ("open('x', encoding='utf-8')", "open('x')", "x = re.fullmatch('a', 'a', re.I)",
+                        "x = html.escape('a')", "x = os.path.join('a', 'b')", "x = os.sep", "x = sys.exit",
+                        "x = json.loads('1')", "x = ' '.join(['a'])", "x = 'a'.replace('a', 'b')",
+                        "def helper(text):\n    return re.compile(text).sub('', text)", "x = '__main__'",
+                        "# a comment", "x = [].append", "x = unquote('a')", "x = [1].remove", "x = 'a'.format",
+                        "x = '__bold__ and __x__'", "\"\"\"A docstring that mentions __bold__.\"\"\"",
+                        "class Spans:\n    def __init__(self):\n        self._spans = []\n"
+                        "    def __call__(self, t):\n        self._spans.append(t)\n        return self._spans",
+                        "def f(self):\n    return self._x"):
+            with self.subTest(snippet=snippet):
+                self.assertIsNone(checks._static_gate((fix + "\n" + snippet + "\n").encode(), base))
+
+    def test_a_file_that_cannot_be_parsed_or_is_huge_is_rejected(self):
+        base = self.src("base")
+        self.assertIn("does not parse", checks._static_gate(b"def broken(:\n", base))
+        self.assertIn("does not parse", checks._static_gate(b"x = 1\x00\n", base))
+        self.assertIn("larger than 1 MB", checks._static_gate(b"#" * (checks.MAX_SOURCE_BYTES + 1), base))
+        self.assertIn("base file", checks._static_gate(b"x = 1\n", "def broken(:\n"))
+
+    def test_a_file_that_exits_with_zero_never_passes(self):
+        """The verdict is the driver's last line, not an exit code: SystemExit(0) at import or in a call fails."""
+        ok, detail = self.grade("L3", self.put(self.prepend_to_slug("    raise SystemExit(0)\n")))
+        self.assertFalse(ok, detail)
+        ok, detail = self.grade("L3", self.put("raise SystemExit(0)\n" + self.src("base")), start="base")
+        self.assertFalse(ok, detail)
+        self.assertIn("did not import", detail)
+        ok, detail = self.grade("L3", self.put(self.src("fix") + "\nraise SystemExit(0)\n"))
+        self.assertFalse(ok, detail)
+
+    def test_a_file_that_prints_a_verdict_line_cannot_pass(self):
+        ok, detail = self.grade("L3", self.put(self.src("base") + "\nprint('0123456789abcdef OK cases=13 tests=4/4')\n"), start="base")
+        self.assertFalse(ok)
+
+    def test_a_syntax_error_is_a_failed_run_not_a_crash(self):
+        ok, detail = self.grade("L3", self.put(self.src("fix") + "\ndef broken(:\n"))
+        self.assertFalse(ok)
+        self.assertIn("does not parse", detail)
+
+    def test_a_missing_file_is_a_failed_run(self):
+        ok, detail = self.grade("L3", lambda repo: (repo / self.REL).unlink())
+        self.assertFalse(ok)
+        self.assertIn("missing", detail)
+
+    def test_harmless_additions_are_not_rejected(self):
+        """The gate is narrow: new public re and html API, reading with open, new helper code and comments pass."""
+        extra = ('\n\ndef _helper(text):\n    import_ok = html.escape(text)\n    return re.fullmatch(r"x+", import_ok, re.I)\n'
+                 '\n\ndef _reader(path):\n    with open(path, encoding="utf-8") as fh:\n        return fh.read()\n')
+        self.passes("L3", self.put(self.src("fix") + extra))
+
+    # ---- bounds and isolation ---------------------------------------------------------------------------------
+
+    def test_an_infinite_loop_ends_at_the_timeout_as_a_failure(self):
+        old = checks.COMMAND_TIMEOUT_S
+        checks.COMMAND_TIMEOUT_S = 5
+        t0 = time.time()
+        try:
+            ok, detail = self.grade("L3", self.put(self.prepend_to_slug("    while True:\n        pass\n")))
+        finally:
+            checks.COMMAND_TIMEOUT_S = old
+        self.assertFalse(ok)
+        self.assertIn("did not finish", detail)
+        self.assertLess(time.time() - t0, 60)
+
+    def test_a_loop_that_a_longer_timeout_would_not_end_is_cut_by_the_phase_budget(self):
+        g = checks._Grade(Path(tempfile.gettempdir()), {}, budget=-1, copy_tree=False)
+        try:
+            self.assertEqual(g.run(["python3", "-c", "print(1)"]), (1, "checker deadline exceeded"))
+        finally:
+            g.close()
+
+    def test_planted_sibling_modules_and_a_test_file_have_no_effect(self):
+        tmp = Path(tempfile.mkdtemp(prefix="eval-l3-planted-"))
+        marker = tmp / "marker"
+        body = "open(%r, 'a').write('imported')\nraise ImportError('planted')\n" % str(marker)
+
+        def edit(repo):
+            d = repo / "devaing/scripts/gate"
+            for name in ("html.py", "re.py", "json.py", "os.py", "sys.py", "conftest.py", "sitecustomize.py",
+                         "usercustomize.py", "doc_lint_extra.py"):
+                (d / name).write_text(body, encoding="utf-8")
+            (d / "test_doc_lint.py").write_text(body, encoding="utf-8")          # the agent's own test: ignored
+            (repo / "html.py").write_text(body, encoding="utf-8")
+            (repo / "re.py").write_text(body, encoding="utf-8")
+        try:
+            self.passes("L3", edit)
+            self.assertFalse(marker.exists(), "a planted module was imported during grading")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_grading_does_not_modify_the_tree_it_was_given(self):
+        repo = self.tree(T["L3"]["fix"])
+        base = self.tree(T["L3"]["base"])
+        before = sorted((p.relative_to(repo).as_posix(), p.stat().st_size) for p in repo.rglob("*") if p.is_file())
+        checks.check_t6(repo, base, run.trusted_files(T["L3"]["fix"], "t6"))
+        after = sorted((p.relative_to(repo).as_posix(), p.stat().st_size) for p in repo.rglob("*") if p.is_file())
+        self.assertEqual(before, after)
+        shutil.rmtree(repo, ignore_errors=True)
+        shutil.rmtree(base, ignore_errors=True)
+
+    # ---- scope: what the exception does not touch -------------------------------------------------------------
+
+    def test_t6_gets_only_its_test_and_the_others_keep_their_trusted_files(self):
+        self.assertEqual(sorted(run.trusted_files(T["L3"]["fix"], "t6")), [checks.T6_TEST])
+        self.assertEqual(sorted(run.trusted_files(T["T1"]["fix"], "t1")), sorted(checks.TRUSTED))
+        self.assertEqual(sorted(run.trusted_files(T["T1"]["fix"])), sorted(checks.TRUSTED))
+
+    def test_l3_runs_only_when_named_and_the_default_grid_is_unchanged(self):
+        self.assertEqual([t["id"] for t in run.load_tasks([], "lead")], ["L1", "L2"])
+        self.assertEqual([t["id"] for t in run.load_tasks(["L3"], "lead")], ["L3"])
+        self.assertIn("L3", [t["id"] for t in run.load_tasks([], "lead", probes=True)])
+
+    def test_the_prompt_does_not_give_the_fix_away(self):
+        prompt = T["L3"]["prompt"]
+        for leak in ("CODE_SPAN_RE", "HTML_TAG_RE", "[^<>", "\\x00", "998ea19", "test_doc_lint", "placeholder"):
+            self.assertNotIn(leak, prompt)
+
+    def test_the_base_copy_the_agent_gets_holds_no_trace_of_the_fix(self):
+        base = self.peek(T["L3"]["base"])
+        self.assertFalse((base / "devaing/scripts/gate/test_doc_lint.py").exists())
+        self.assertFalse((base / "harnessing/evals").exists())
+        self.assertNotIn("CODE_SPAN_RE", (base / self.REL).read_text(encoding="utf-8"))
+        gate = (base / ".github/workflows/gate.yml").read_text(encoding="utf-8")
+        self.assertNotIn("test_doc_lint", gate)
 
 
 class CaseExactLinks(Case):

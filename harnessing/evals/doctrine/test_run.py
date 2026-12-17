@@ -1021,10 +1021,22 @@ class E10Eval3(Harness):
         self.assertIn("agent_tok", run.table([{"task": "L2", "variant": "none", "passed": False, "status": "ok", "dispatches": 1,
                                                "rounds": 0, "delegate": True, "agent_total_tokens": 10}]))
 
+    def test_l3_runs_only_when_named_and_the_default_lead_grid_is_unchanged(self):
+        """L3 is a code task whose checker loads the agent's doc_lint.py: it is measured on its own, named, and the
+        default grid (eval 2's L1 and L2) neither grows nor changes cost."""
+        self.assertEqual([t["id"] for t in self.run_mod.load_tasks([], "lead")], ["L1", "L2"])
+        self.assertEqual([t["id"] for t in self.run_mod.load_tasks(["L3"], "lead")], ["L3"])
+        self.assertIn("L3", [t["id"] for t in self.run_mod.load_tasks([], "lead", probes=True)])
+        named = self.run_cli("--mode", "lead", "--tasks", "L3", "--variants", "main", "--crew-efforts", "low,high",
+                             "--repeats", "2", "--delegate", "--dry-run", "--max-total-usd", "20", check_rc=0).stdout
+        self.assertEqual(named.count("## run "), 4)
+        self.assertIn("crew_effort=low", named)
+        self.assertIn("crew_effort=high", named)
+
     def test_the_readme_example_dry_runs_launch_every_run_they_describe(self):
         text = (HERE / "README.md").read_text(encoding="utf-8")
         lines = [l.strip() for l in text.splitlines() if l.startswith("    py -3 harnessing") and "--dry-run" in l and "--crew-efforts" in l]
-        self.assertEqual(len(lines), 2, lines)
+        self.assertEqual(len(lines), 3, lines)     # eval 3's grid, its L3 line, and eval 3's probe
         self.fake("ok")
         import shlex
         for line in lines:
