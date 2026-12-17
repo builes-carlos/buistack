@@ -142,8 +142,8 @@ presenting the rule as a control.
 
 ## The crew
 
-Role names make one dispatch too many visible. With anonymous dispatches every new
-agent looks legitimate, and the waste only appears when you add up the bill.
+Role names make one dispatch too many visible. Anonymous, every new agent
+looks legitimate until you add up the bill.
 
 | Role | What it does | How many | Model |
 |---|---|---|---|
@@ -171,6 +171,10 @@ wherever written, is an explicit request for the lead's model. A fork is the one
 exception: it is the lead continuing itself.
 
 Written by model tier, not version name: a pinned name is stale within months.
+
+**Effort follows the change.** The crew inherits the session's effort. Name `low` on the
+call only for a small, fully specified change (text, or code in one place) that touches
+no data, permissions or payments. Never review on `low`.
 
 ### An agent lives a slice, never a task
 
@@ -200,8 +204,7 @@ the relearning, and risks the new one undoing decisions nobody wrote down.
 
 **The criterion is never a token count.** It is how useful the agent still is. The
 token figure reported when a run ends is that run's consumption, not the agent's context
-occupancy, and the lead has no direct view of a subagent's context, which is why the
-signals are the instrument.
+occupancy, which the lead cannot see.
 
 **Reconnaissance and building are not reused on the same terms.** `MarcoPolo`'s
 deliverable is a written finding, and once it is written the context that produced it is
@@ -216,7 +219,7 @@ legitimate new work trips no kill reason while it grows without limit, so the sl
 closing is itself the moment: the only cut that loses nothing.
 
 **Compaction is not a choice, so it is not the way out either.** An agent that fills its
-window compacts on its own, silently, and goes on answering as before. What compaction destroys is what reuse was for, the located knowledge of which
+window compacts on its own, silently, and goes on answering as before. What compaction destroys is what reuse was for: which
 file, which line, which path was already ruled out and why. **So the handoff is written
 as the work happens, not when the agent dies.** Once nothing of value lives only in
 an agent's head, a compaction costs nothing and the kill is bookkeeping.

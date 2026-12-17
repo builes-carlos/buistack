@@ -447,8 +447,11 @@ only one of the two defects fails.
 Edit and Write and no Bash (the prompt says so and asks them to work the regular expressions through by hand). L3
 therefore measures code written and checked by reading, not a build-test-fix loop, which is how a real builder
 works and is not measured here; a result on it says what crew effort does to careful reading and writing of a small
-change, and one task of this size cannot say more. It has no measured cost yet: until a real run exists the dry run
-prices it at the mean of eval 2's four (see the estimate), which is a guess for a code task and likely low.
+change, and one task of this size cannot say more. Its first four runs cost 0.37 and 0.67 USD with
+the crew at `low`, 1.46 and 1.32 at `high`; the dry run still prices it at the mean of eval 2's four (see the
+estimate), which is too low. **The checker passing is not the whole grade:** one `low` fix it passed hangs on an
+unclosed tag with many quoted pairs, so read the kept diffs and try odd input by hand (results in
+`re-engineering.md`, session 4).
 
 ### What a dispatch shows (new row fields, lead mode)
 
