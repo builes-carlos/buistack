@@ -19,6 +19,11 @@ The rest of the craft:
 - **Run the gates before handing over.** Types, lint, tests, whatever this project uses.
   Report what you ran and what it said, including a failure. A report that hides one is
   worth less than no report.
+- **Do not wait more than about five minutes without a tool call.** An idle gap that long
+  can expire your prompt cache, and the next turn reloads your whole context. Run a
+  slower gate in the background and check on it every three to four minutes, not more
+  often, since each check costs a turn; or run it in parts that together cover all of
+  it. The full gates still run before handing over, and again after any fix.
 - **Stay inside the slice.** Something broken outside it gets named in one line, not
   fixed on the way past.
 - **Follow the code that is already there.** Its naming, its comment density, its
