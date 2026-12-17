@@ -14,5 +14,23 @@
     "fix": "1e8b1b7",
     "check": "t5",
     "prompt": "An outside review found that brainia, whose product name is Brainia, still calls itself COG (the old name of the engine it is built on) in text that users read: the first-run greeting of skills (\"Welcome to COG!\"), the update section of the onboarding skill and of docs/configuration.md, the one-line update-brainia rows in the front profile tables, and the titles of the skills under brainia/fronts. Make that text say Brainia (or brainia in running text). Leave the sentence that names COG as the engine it runs on, and leave the history in CHANGELOG.md alone. Keep every link and heading valid. Work only in this repository."
+  },
+  {
+    "id": "LP",
+    "title": "probe for eval 3: T2 (STRATEGY.html contradicts STRATEGY.md) in lead mode, run with --delegate to force one dispatch",
+    "base": "04348c4",
+    "fix": "0211eb9",
+    "check": "t2",
+    "probe": true,
+    "prompt": "An outside review found that devaing/STRATEGY.html says \"Only 2 human validations\" while devaing/STRATEGY.md lists five in the full flow. Make the two documents say the same thing. You cannot run commands: read the files to check your work. Work only in this repository."
+  },
+  {
+    "id": "L3",
+    "title": "doc_lint's heading anchors: inline code keeps its text, and a tag with a quoted > is one tag (a code change, graded by running the agent's file)",
+    "base": "0538a16",
+    "fix": "998ea19",
+    "check": "t6",
+    "named_only": true,
+    "prompt": "An outside review of the devaing doc linter found that `github_slug` in devaing/scripts/gate/doc_lint.py, which turns a heading into the anchor GitHub gives it, gets two kinds of heading wrong, so a link to such a heading is reported as BROKEN ANCHOR although it works on GitHub. First, inline code. The heading \"Parse `<T>` values\" should give `parse-t-values` but gives `parse--values`, and \"The `&amp;` entity\" should give `the-amp-entity` but gives `the--entity`, because the text of a code span is treated as markup. Inside a code span nothing is markup: no link, no HTML tag, no entity, no emphasis with `*` or `_`. The span contributes its text exactly as written, and its backticks are dropped like any other punctuation. A span opens with one or more backticks and closes with the same number of them; a backtick with no closer is only punctuation. Markup outside a code span is processed as before, also when it sits next to one. Second, a real HTML tag whose quoted attribute value contains `>`, for example `<abbr title=\"a > b\">x</abbr>`, with double or single quotes, self-closing tags included, must be dropped as one tag: today it is cut at the first `>` and the rest of the tag leaks into the anchor. Everything else must keep working exactly as it does now: other real tags are dropped, `x < y` and `<3` are not tags, entities outside code are decoded only after the tags are dropped (so `&lt;b&gt;` stays as text), inline links, reference links and autolinks reduce to their text, emphasis with `*` and word-edge `_` outside code is dropped (`snake_case_name` keeps its underscores), the result is lowercased with only letters, digits, `_`, `-` and spaces kept and spaces turned into `-`, and every other function of the module, with its name and signature. Edit only doc_lint.py. The grader loads that file and refuses one that gains an import (re and html are already imported) or uses dynamic code such as eval, exec or getattr, reaches special attributes such as __class__, or writes files; a test file you add is ignored. You cannot run commands: read the code and work each regular expression through by hand on the examples to check your work. Work only in this repository."
   }
 ]
