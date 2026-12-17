@@ -493,7 +493,7 @@ A few things the code can't tell me:
 2. What business rules are most important that aren't obvious from the code?
 3. Any constraints I should know about (legal, performance, integrations, third-party limits)?
 4. What bugs or mistakes have you already seen repeated in this codebase?
-   (patterns that looked plausible but were wrong — for CLAUDE.md Tactical anti-patterns)
+   (patterns that looked plausible but were wrong — for docs/agents/conventions-and-gotchas.md)
 ```
 
 Wait for response. Store as `<re-validation>`. Store Q4 answers separately as `<re-antipatterns>`.
@@ -600,14 +600,14 @@ test -f CLAUDE.md && echo "exists" || echo "missing"
 
   > Not prose — for each pattern easy to misuse, show the wrong snippet and the correct one.
   ```
-- If `<re-antipatterns>` is non-empty: append entries to `## Tactical anti-patterns` (create the section if absent):
-  ```markdown
-  ## Tactical anti-patterns
 
-  - **<name>**: <wrong pattern> → <correct pattern>. [Why: <reason>]
-  ```
+**If CLAUDE.md doesn't exist:** note in the final report that `## Critical Patterns` should be added when the developer creates it.
 
-**If CLAUDE.md doesn't exist:** note in the final report. These sections should be added when the developer creates CLAUDE.md.
+**`<re-antipatterns>`, whether or not CLAUDE.md exists:** if non-empty, keep only the entries that pass the admission filter (not discoverable by reading the code, generalizes past one component, the obvious approach is wrong) and tell the user which ones you left out. Append those not already there to `docs/agents/conventions-and-gotchas.md`, creating it as in Step 3 (docs/agents/ files) if absent. Never write them to CLAUDE.md or AGENTS.md, which load every session. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+
+```markdown
+- **<name>**: <wrong pattern> → <correct pattern>. [Why: <reason>]
+```
 
 The Phase 1 "Pre-devaing / Complete" entry represents everything built before devaing was introduced. This leaves the project in a state where `/devaing-phase-def` can define the next phase, and `/devaing-ship` can deploy what exists.
 
@@ -714,6 +714,8 @@ After each issue closes, evaluate whether domain knowledge, architecture, constr
 
 When appending to an existing file, add only the sections from `### Execution` onward.
 
+In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).`
+
 ## Step 3 — docs/agents/ files
 
 Check each file independently. Only write files that do not already exist.
@@ -768,6 +770,16 @@ Before exploring the codebase, read:
 - `docs/adr/` — ADRs that touch the area you're working in
 
 Use the vocabulary from `CONTEXT.md`. Flag any contradiction with existing ADRs instead of silently overriding.
+```
+
+**`docs/agents/conventions-and-gotchas.md`** (skip if exists; read on demand, so it costs nothing in a session that never opens it):
+
+```markdown
+# Conventions & gotchas
+
+Traps found while working. An entry is admitted only if all three hold: not discoverable by reading the code, generalizes past one component, the obvious approach is wrong.
+
+<!-- - **<name>**: <wrong pattern> → <correct pattern>. [Why: <reason>] -->
 ```
 
 ## Step 4 — GitHub labels
@@ -1349,6 +1361,7 @@ Stage only devaing setup files — never use `git add .` as it would include the
 ```bash
 git add CONTEXT.md CHECKPOINTS.md .devaing.md .devaing/ AGENTS.md \
   docs/agents/issue-tracker.md docs/agents/triage-labels.md docs/agents/domain.md \
+  docs/agents/conventions-and-gotchas.md \
   .github/workflows/ci.yml 2>/dev/null || true
 # Add seeds files if they were created in Step 7e
 git add prisma/seeds/ db/seeds/ scripts/seeds/ 2>/dev/null || true
@@ -1359,7 +1372,7 @@ git commit -m "chore: devaing project setup
 
 - AGENTS.md: devaing workflow, execution and review conventions
 - .devaing.md: runtime-agnostic skill spec (portable to any agent)
-- docs/agents/: issue-tracker, triage-labels, domain docs
+- docs/agents/: issue-tracker, triage-labels, domain, conventions-and-gotchas
 - .github/workflows/ci.yml: CI pipeline
 - CONTEXT.md: populated from codebase scan"
 git push -u origin <branch>
@@ -1391,7 +1404,8 @@ This branch is only ever updated by `devaing-ship`. `devaing-work` merges to `<b
 | CHECKPOINTS.md | created / already existed |
 | .devaing.md | created / already existed |
 | Operational skills | N created / skipped |
-| CLAUDE.md | Critical Patterns added / Tactical anti-patterns added / not found |
+| CLAUDE.md | Critical Patterns added / not found |
+| Gotchas | N entries added to docs/agents/conventions-and-gotchas.md / none |
 | Contradictions | N issues created / none |
 | Commit | N files / no changes |
 

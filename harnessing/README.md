@@ -98,16 +98,16 @@ measured rather than estimated.
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
 | Every installed skill's name and description | ~160 harnessing alone, ~790 with the skills of all three modules, ~815 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
-| `doctrine/universal.md` | ~3,200 | Only when an agent follows the pointer, which is the point of the condensed version |
+| `doctrine/universal.md` | ~3,300 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
 **The standing cost is about 960 words with harnessing alone and about 1,600 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 4,200 with
-harnessing alone and around 6,580 with all three. These sums come from what the gate
-prints: condensed 800, harnessing's skills 158, every announced skill across the
-surfaces 814, `universal.md` 3,224, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
-800 + 158 + 3,224 = 4,182. All three: 800 + 814 + 3,224 + 1,739 = 6,577. (Standing:
-800 + 158 = 958, and 800 + 814 = 1,614.)
+three installed.** The ceiling, if an agent reads every pointer, is around 4,260 with
+harnessing alone and around 6,650 with all three. These sums come from what the gate
+prints: condensed 799, harnessing's skills 158, every announced skill across the
+surfaces 814, `universal.md` 3,299, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
+799 + 158 + 3,299 = 4,256. All three: 799 + 814 + 3,299 + 1,739 = 6,651. (Standing:
+799 + 158 = 957, and 799 + 814 = 1,613.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:

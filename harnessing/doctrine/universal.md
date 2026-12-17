@@ -198,6 +198,12 @@ asks for something it was already told. It breaks constraints it used to respect
 reintroduces something that had been taken out: the clearest sign of degradation there
 is. Or it closed a stretch and the stretch is documented, the cheapest moment of all.
 
+**Idle has a price.** An agent idle for more than about five minutes reloads its whole
+context when you write to it again. Send it everything in one message. If most of what
+it holds is finished work, the reload is what keeping it costs: close it and open a
+fresh one from its written handoff. Without a handoff that carries its decisions, do
+not: asking an idle agent for one pays the reload anyway.
+
 **The counterweight.** A large agent that knows its zone intimately and is halfway
 through a stretch is worth more than a fresh one. Killing it there costs the handoff plus
 the relearning, and risks the new one undoing decisions nobody wrote down.
