@@ -405,29 +405,34 @@ Use this shape either way:
 - **<what>**: <description>. Deferred because: <reason>. Triggered by: <condition>. For now: <guidance>.
 ```
 
-**Tactical anti-patterns capture (conditional):**
+**Gotcha capture (conditional):**
 
 Derive automatically from what this Step 3 already produced: `<implementation-report>` from Step 2, and the findings from the adversarial review and the data integrity check (if they ran). Look for a fix that corrected a plausible-but-wrong pattern, a workaround that must not be replicated, or a subtle incorrect assumption an adversarial finding revealed.
 
-If a clear anti-pattern surfaces: append to `CLAUDE.md ## Tactical anti-patterns`:
+Admit it only if all three hold: it is not discoverable by reading the code, it generalizes past one component, and the obvious approach is wrong.
+
+If one qualifies, append to `docs/agents/conventions-and-gotchas.md` (read on demand; never write it to CLAUDE.md or AGENTS.md, which load every session). Create the file with the heading `# Conventions & gotchas` if absent.
 
 ```
 - **<name>**: <what the wrong pattern looks like> → <correct pattern>. [Why: <one-line reason>]
 ```
 
+If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+
 Tell the user in one line what was added:
 ```
-Tactical anti-pattern captured: <name>.
+Gotcha captured: <name>.
 ```
 
 If nothing surfaces, continue silently.
 
-**Commit project docs:** if CONTEXT.md, any file under `docs/features/`, or CLAUDE.md (anti-pattern) changed:
+**Commit project docs:** if CONTEXT.md, any file under `docs/features/`, `docs/agents/conventions-and-gotchas.md`, or AGENTS.md (pointer) changed:
 
 ```bash
 git add CONTEXT.md 2>/dev/null
 git add docs/features/ 2>/dev/null
-git add CLAUDE.md 2>/dev/null
+git add docs/agents/conventions-and-gotchas.md 2>/dev/null
+git add AGENTS.md 2>/dev/null
 git commit -m "docs: update project docs after #<N>"
 ```
 

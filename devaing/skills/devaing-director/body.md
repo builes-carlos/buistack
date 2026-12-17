@@ -105,8 +105,6 @@ lines=$(wc -l < CONTEXT.md 2>/dev/null || echo 0)
 if [ -f CLAUDE.md ]; then
   grep -q "## Critical Patterns" CLAUDE.md || \
     echo "C7: CLAUDE.md missing '## Critical Patterns' [auto-fix]"
-  grep -q "## Tactical anti-patterns" CLAUDE.md || \
-    echo "C7: CLAUDE.md missing '## Tactical anti-patterns' [auto-fix]"
 fi
 ```
 
@@ -316,13 +314,6 @@ Wait for response.
   ## Critical Patterns
 
   <!-- Code-level API-misuse patterns: Wrong: `<bad call>`. Correct: `<good call>`. -->
-  ```
-
-- **C7 (missing `## Tactical anti-patterns`)**: Append to CLAUDE.md:
-  ```markdown
-  ## Tactical anti-patterns
-
-  <!-- Wrong patterns that caused bugs: **<name>**: <wrong> → <correct>. [Why: <reason>] -->
   ```
 
 - **C8 (no operational skills)**: Ask which workflows to scaffold (push/deploy, migration, feature scaffold, debug, review). For each selected: create `.claude/skills/<name>/SKILL.md` as a skeleton pre-filled with project name, deploy mechanism, and migration path from CONTEXT.md.

@@ -31,7 +31,11 @@ root, wherever those layers exist on this machine).
 ## Project-specific gotchas
 
 <!--
-Only what is specific to this project. A gotcha that would bite in any
-project on the same stack belongs at the workspace layer instead, not
-here (see harnessing/structure/README.md's admission filter).
+Only what is specific to this project, and only the few a task in almost
+any area would hit. Everything else goes to
+docs/agents/conventions-and-gotchas.md, read on demand: this file loads
+in every session, so each line here is paid for every time. A gotcha that
+would bite in any project on the same stack belongs at the workspace
+layer instead, not here (see harnessing/structure/README.md's admission
+filter).
 -->
