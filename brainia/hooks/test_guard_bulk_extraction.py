@@ -26,6 +26,17 @@ class Guard(unittest.TestCase):
             self.assertEqual(out["permissionDecision"], "deny")
             self.assertNotIn("worker", out["permissionDecisionReason"])
 
+    def test_a_session_archive_is_exempt_but_only_a_plain_md_file_outside_an_export_folder(self):
+        for p in ("/x/alpha/.brainia/sessions/2026-12-10-claude-aaaaaaaa.md",
+                  "C:\\x\\alpha\\.brainia\\sessions\\2026-12-10-claude-aaaaaaaa.md"):
+            self.assertEqual((read(p).returncode, read(p).stdout), (0, ""), p)
+        for p in ("/x/LLM Memories/y/.brainia/sessions/conversations.json",
+                  "/x/LLM Memories/y/.brainia/sessions/2026-12-10-claude-aaaaaaaa.md",
+                  "/x/alpha/.brainia/sessions/conversations.json",
+                  "/x/alpha/.brainia/sessions/sub/conversations.json"):
+            out = json.loads(read(p).stdout)["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "deny", p)
+
     def test_silence_otherwise(self):
         for r in (read("/x/notes.md"), read("/x/conversations.json", tool="Grep"),
                   read("/x/conversations.jsonl"), run("not json"), run("")):

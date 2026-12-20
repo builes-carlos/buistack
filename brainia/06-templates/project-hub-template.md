@@ -20,6 +20,7 @@ status: active
 - {{constraint}}: context-{{slug}}.md
 
 ## State
+Distilled through: YYYY-MM-DDTHH:MM:SS (local time of the newest session turn read for decisions; write it to the second)
 {{where it stands, one line, dated YYYY-MM-DD}}. Diagnoses: analysis-YYYY-MM-DD-{{slug}}.md
 
 ## Sources

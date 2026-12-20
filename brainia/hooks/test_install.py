@@ -757,6 +757,116 @@ class LightMode(InstallerTest):
         self.assertIn("aliases", index)
 
 
+class SessionCapture(InstallerTest):
+    """The opt-in SessionStart hook that runs the instance's scripts/session_capture.py."""
+    NAME = "session capture hook"
+
+    def setUp(self):
+        super().setUp()
+        self.inst = self.work / "inst"
+
+    def make_instance(self):
+        r = self.run_install("--instance", str(self.inst))
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def registered(self):
+        data = json.loads(self.settings.read_text(encoding="utf-8"))
+        return [h for b in data.get("hooks", {}).get("SessionStart", []) for h in b["hooks"]]
+
+    def test_check_writes_nothing_and_reports_absent(self):
+        before = (listing(self.home), listing(self.work))
+        r = self.run_install("--check", "--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("[absent", self.line(r, self.NAME))
+        self.assertEqual((listing(self.home), listing(self.work)), before)
+
+    def test_without_the_flag_nothing_is_registered(self):
+        self.make_instance()
+        r = self.run_install("--instance", str(self.inst))
+        self.assertNotIn(self.NAME, r.stdout)
+        self.assertNotIn("SessionStart", self.settings.read_text(encoding="utf-8"))
+
+    def test_registers_by_absolute_path_and_the_second_run_is_no_change(self):
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[written", self.line(r, self.NAME))
+        (handler,) = self.registered()
+        script = (self.inst / "scripts" / "session_capture.py").as_posix()
+        self.assertEqual(handler["command"], f'python "{script}" --hook')
+        self.assertEqual(handler["type"], "command")
+        before = self.settings.read_bytes()
+        again = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertIn("[ok", self.line(again, self.NAME))
+        self.assertIn("no change", self.line(again, self.NAME))
+        self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_check_after_installing_is_complete_and_writes_nothing(self):
+        self.run_install("--instance", str(self.inst), "--session-capture")
+        before = (listing(self.home), listing(self.work))
+        r = self.run_install("--check", "--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual((listing(self.home), listing(self.work)), before)
+
+    def test_other_session_start_hooks_and_settings_survive(self):
+        mine = {"matcher": "startup", "hooks": [{"type": "command", "command": "echo hi"}]}
+        shared = {"hooks": [{"type": "command", "command": "echo shared"}]}
+        self.settings.write_text(json.dumps({"permissions": {"allow": ["Read"]},
+                                             "hooks": {"SessionStart": [mine, shared]}}))
+        self.run_install("--instance", str(self.inst), "--session-capture")
+        data = json.loads(self.settings.read_text())
+        self.assertEqual(data["permissions"], {"allow": ["Read"]})
+        self.assertEqual(data["hooks"]["SessionStart"][:2], [mine, shared])
+        self.assertEqual(len(self.registered()), 3)
+
+    def test_a_registration_for_another_instance_is_repaired_not_duplicated(self):
+        self.make_instance()
+        self.settings.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": 'python "/old/place/scripts/session_capture.py" --hook'},
+            {"type": "command", "command": "echo keep me"}]}]}}))
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertIn("[updated", self.line(r, self.NAME))
+        commands = [h["command"] for h in self.registered()]
+        self.assertEqual(len(commands), 2)
+        self.assertIn("echo keep me", commands)
+        self.assertNotIn("/old/place", " ".join(commands))
+
+    def test_an_instance_without_the_script_registers_nothing(self):
+        inst = self.fake_instance(self.work / "old", version="0.0.1")
+        r = self.run_install("--instance", str(inst), "--session-capture")
+        ln = self.line(r, self.NAME)
+        self.assertIn("[absent", ln)
+        self.assertIn("brainia-update.sh", ln)
+        self.assertFalse(self.settings.exists() and "SessionStart" in self.settings.read_text())
+
+    def test_an_obstructed_settings_file_is_left_alone(self):
+        self.make_instance()
+        for body in ("{ not json", json.dumps({"hooks": {"SessionStart": {}}}),
+                     json.dumps({"hooks": {"SessionStart": ["x"]}})):
+            with self.subTest(body=body):
+                self.settings.write_text(body, encoding="utf-8")
+                r = self.run_install("--instance", str(self.inst), "--session-capture")
+                self.assertIn("[obstructed", self.line(r, self.NAME))
+                # The guard item may rewrite settings around it; this item adds nothing.
+                self.assertNotIn("session_capture", self.settings.read_text(encoding="utf-8"))
+                if body.startswith("{ "):
+                    self.assertEqual(self.settings.read_text(encoding="utf-8"), body)
+                else:
+                    self.assertEqual(json.loads(self.settings.read_text())["hooks"]["SessionStart"],
+                                     json.loads(body)["hooks"]["SessionStart"])
+
+    def test_skipped_without_claude_code(self):
+        shutil.rmtree(self.home / ".claude")
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertIn("[skipped", self.line(r, self.NAME))
+
+    def test_the_flag_needs_a_full_instance(self):
+        for args in (["--session-capture"],
+                     ["--instance", str(self.inst), "--light", "--session-capture"]):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_install(*args).returncode, 2)
+
+
 class StaleMessage(InstallerTest):
     def test_a_newer_instance_is_told_to_update_the_clone_not_to_run_the_updater(self):
         inst = self.fake_instance(self.work / "ahead", version="99.0.0")

@@ -8,8 +8,16 @@ file and tells the model to pull the signal out with a script instead.
 Matches a path that contains the folder name "llm memories" or whose base name is
 conversations.json (case and slash style ignored). Anything else, a malformed payload
 included, passes by silence: the hook never gets in the way of normal work.
+
+A session archive, a .md file directly inside a .brainia/sessions/ folder, is not an export:
+reading the one or two archives a question cites is the lazy distillation brainia asks for,
+not a bulk extraction. The exemption is narrow on purpose. It never applies to a path that
+contains "llm memories", and a name ending conversations.json is never an archive. Today
+no path it exempts would be denied anyway; it states the intent and keeps it true if the
+deny rules ever widen.
 """
 import json
+import re
 import sys
 
 REASON = (
@@ -21,8 +29,17 @@ REASON = (
 )
 
 
+def is_session_archive(norm: str) -> bool:
+    """A .md file directly inside a .brainia/sessions/ folder, outside any "llm memories"
+    folder. `norm` is the lower-cased path with forward slashes."""
+    return ("llm memories" not in norm
+            and re.search(r"(?:^|/)\.brainia/sessions/[^/]+\.md$", norm) is not None)
+
+
 def is_export(path: str) -> bool:
     norm = path.replace("\\", "/").lower()
+    if is_session_archive(norm):
+        return False
     return "llm memories" in norm or norm.rsplit("/", 1)[-1] == "conversations.json"
 
 

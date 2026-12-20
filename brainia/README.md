@@ -32,6 +32,10 @@ Where each command writes and where its procedure lives: [docs/commands.md](docs
 
 Going from light to full adds machinery and moves no notes. Install the full instance, copy your light `vault/` over its `vault/` (and your `06-templates/`), keep your folder's `AGENTS.md` for the container if you want it, and run `/onboarding`, which writes the profile and detects fronts without touching existing notes.
 
+## Nothing said in a project is lost
+
+An optional, mechanical capture archives each Claude Code session that ran in a project listed in `map.md`, with no model call, and keeps one line per active day in the project's `activity.md`. The assistant reads the archives only when you ask about the project, then writes the decision and its why into the hub. Setup: [SETUP.md](SETUP.md#session-capture-optional).
+
 ## Obsidian is optional
 
 The vault is markdown, so any editor or none will do. Obsidian is a good viewer for the links and the `- [ ]` tasks, and nothing in brainia depends on it.

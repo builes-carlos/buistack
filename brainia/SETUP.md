@@ -29,6 +29,28 @@ It writes only inside `<folder>`: `vault/` with `map.md`, `entities.md` and the 
 
 With no shell, an agent does the same by hand from [LIGHT.md](LIGHT.md). Either way, finish by giving your assistant the line "Before answering, read `AGENTS.md` in <folder name>", because nothing loads the file by itself.
 
+## Session capture (optional)
+
+What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `vault/map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, secrets are redacted) and writes one line per active day to `vault/projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
+
+Needs a full instance (the script runs from it) with `scripts/session_capture.py`, so an instance made before 6.2.0 runs `bash brainia-update.sh --force` first. Then, from the clone:
+
+```bash
+python3 buistack/brainia/install.py --check --instance <instance> --session-capture    # report only
+python3 buistack/brainia/install.py --instance <instance> --session-capture            # SessionStart hook in ~/.claude/settings.json
+```
+
+The hook prints nothing, never fails a session and stops after about ten seconds, leaving the rest for the next run. The installer never creates an OS task; the same command on a schedule also catches sessions a start missed. One line per OS, with the path of your instance:
+
+```bash
+# Windows (Task Scheduler), every day at 09:00
+schtasks /Create /TN "brainia session capture" /SC DAILY /ST 09:00 /TR "pythonw \"C:\path\to\instance\scripts\session_capture.py\""
+# Linux or macOS (cron), every day at 09:17: add this line with `crontab -e`
+17 9 * * * python3 /path/to/instance/scripts/session_capture.py
+```
+
+The container is the instance's parent folder; pass `--container <dir>` (and `--config-dir <dir>` for a Claude Code config that is not `CLAUDE_CONFIG_DIR` or `~/.claude`) in the same command when it is not. To remove it, delete the `SessionStart` entry that runs `session_capture.py` from `~/.claude/settings.json` and the scheduled task; archives under `.brainia/` stay until you delete them.
+
 ## First run
 
 Open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your fronts from the sibling folders, records your integrations and interviews a first project, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
@@ -70,7 +92,7 @@ The vault is plain files, so any sync works. With iCloud, keep the container (th
 
 ## Reset
 
-Delete the instance folder to remove brainia; it holds your notes, so copy `vault/` first. To remove the global guard, delete `~/.claude/hooks/guard-bulk-extraction.py` and its `PreToolUse` entry in `~/.claude/settings.json`. To redo your profile, run `/onboarding`; it archives the old one.
+Delete the instance folder to remove brainia; it holds your notes, so copy `vault/` first. To remove session capture, see its section above. To remove the global guard, delete `~/.claude/hooks/guard-bulk-extraction.py` and its `PreToolUse` entry in `~/.claude/settings.json`. To redo your profile, run `/onboarding`; it archives the old one.
 
 ## Troubleshooting
 
