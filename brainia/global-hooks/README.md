@@ -14,6 +14,11 @@ model to pull the signal out with a short script, save a small findings file in 
 scratchpad and read that instead, delegating a wide sweep per harnessing doctrine when
 harnessing is installed.
 
+A session archive (see `docs/vault-structure.md`, session capture), a `.md` file directly inside a
+`.brainia/sessions/` folder, is exempt: reading the one or two archives a question cites is not a
+bulk extraction. The exemption never covers a path that holds `llm memories` or ends
+`conversations.json`.
+
 Everything else passes in silence: other tools, other paths and a malformed payload. The hook
 never gets in the way of normal work.
 

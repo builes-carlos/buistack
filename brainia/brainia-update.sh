@@ -63,11 +63,13 @@ FRAMEWORK_FILES=(
   "hooks/test_guard_bulk_extraction.py"
   "hooks/test_guard_vault_writes.py"
   "hooks/test_install.py"
+  "hooks/test_session_capture.py"
   "hooks/test_surface_rules.py"
   "hooks/test_update.py"
   "scripts/check_framework_files.py"
   "scripts/check_version_bump.py"
   "scripts/front.py"
+  "scripts/session_capture.py"
   "scripts/validate-agent-surface.sh"
 )
 

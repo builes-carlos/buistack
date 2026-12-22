@@ -7,7 +7,11 @@ This is NOT the update verb. `brainia-update.sh` (and the `/update-brainia` skil
 fetches framework files from an upstream into an instance. This script never does
 that and never overwrites an instance: it puts brainia onto this machine.
 
-Two independent items, each safe to re-run:
+"~/.claude" below means Claude Code's config folder: CLAUDE_CONFIG_DIR when it is set, else
+~/.claude, the same rule scripts/session_capture.py uses. Hook commands name the interpreter
+running this installer by absolute path (a bare `python` does not exist on every machine).
+
+Two independent items, each safe to re-run (a third is opt-in, see below):
 
   1. Guard hook (Claude Code only): copies global-hooks/guard-bulk-extraction.py
      into ~/.claude/hooks/ and registers it as a PreToolUse(Read) hook in
@@ -37,6 +41,14 @@ Two independent items, each safe to re-run:
      Registering the instance's opt-in vault-write hook (hooks/guard-vault-writes.py) is
      not part of this installer. brainia-update.sh needs the instance to be a git repo: run
      `git init` in it (this script does not run git).
+
+Session capture (opt-in, `--instance <path> --session-capture`): registers a SessionStart hook in
+~/.claude/settings.json that runs the instance's scripts/session_capture.py by absolute path.
+The hook archives agent sessions of registered projects with no model call and prints nothing
+(see docs/vault-structure.md). Reported as one line, `session capture hook`. It is never written
+while the instance's script is not there yet (an instance behind this clone needs
+brainia-update.sh first: `absent`), and only the handler that runs session_capture.py is ever
+replaced. The scheduled task that also covers it is documented in SETUP.md, never created here.
 
 Light mode (`--instance <path> --light`, D26): for a person with a folder and an assistant, not a
 machine. Writes only inside <path>, never into the clone, and copies no framework: the vault
@@ -73,6 +85,7 @@ Usage:
   python install.py                              # the guard hook only
   python install.py --instance AI-Coached-Life/brainia-<yourname>
   python install.py --instance <folder> --light [--claude-md]   # light mode, see above
+  python install.py --instance <folder> --session-capture       # also register the capture hook
   python install.py --check [--instance <path> [--light]]       # report only, write nothing
 """
 from __future__ import annotations
@@ -97,6 +110,10 @@ HOOK_STATUS_MESSAGE = "Guarding against raw bulk-export reads"
 # In the first docstring line of every version of the guard script. A file at the
 # install path without it is not ours, whatever else it is.
 HOOK_OWNERSHIP_MARKER = b"blocks the Read tool on raw LLM-export artifacts"
+
+CAPTURE_SCRIPT = "session_capture.py"
+CAPTURE_EVENT = "SessionStart"
+CAPTURE_TIMEOUT = 30
 
 VERSION_FILE = "BRAINIA-VERSION"
 # What makes a folder a brainia instance. Both are framework files, so every
@@ -171,6 +188,20 @@ class Step:
 
     def line(self) -> str:
         return f"  [{self.status:<10}] {self.name}: {self.detail}"
+
+
+def claude_dir() -> Path:
+    """Where Claude Code reads its settings: CLAUDE_CONFIG_DIR when set, else ~/.claude (the
+    same rule as scripts/session_capture.py's default_config_dir). A hook written anywhere
+    else is never read."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(env).expanduser() if env else Path.home() / ".claude"
+
+
+def _interpreter() -> str:
+    """The interpreter running this installer, as a quoted absolute path. A hook command
+    that says `python` fails on machines that only have `python3`."""
+    return f'"{Path(sys.executable).as_posix()}"'
 
 
 def _same_bytes(a: Path, b: Path) -> bool:
@@ -261,17 +292,17 @@ def _register(pre: list, dst: Path) -> None:
         "matcher": HOOK_MATCHER,
         "hooks": [{
             "type": "command",
-            "command": f'python "{dst.as_posix()}"',
+            "command": f'{_interpreter()} "{dst.as_posix()}"',
             "statusMessage": HOOK_STATUS_MESSAGE,
         }],
     })
 
 
 def install_guard_hook(check: bool) -> list[Step]:
-    claude_dir = Path.home() / ".claude"
-    if not claude_dir.is_dir():
+    cdir = claude_dir()
+    if not cdir.is_dir():
         return [Step("guard hook", "skipped",
-                     f"no {claude_dir}: Claude Code is not installed here, so there is "
+                     f"no {cdir}: Claude Code is not installed here, so there is "
                      f"nothing to install into (the guard only exists for Claude Code)")]
 
     if not HOOK_SRC.is_file():
@@ -280,8 +311,8 @@ def install_guard_hook(check: bool) -> list[Step]:
                      f"verified; whatever is installed is left exactly as it is")]
 
     steps: list[Step] = []
-    dst = claude_dir / "hooks" / HOOK_NAME
-    settings_path = claude_dir / "settings.json"
+    dst = cdir / "hooks" / HOOK_NAME
+    settings_path = cdir / "settings.json"
 
     # The script copy.
     if dst.exists() and not dst.is_file():
@@ -342,11 +373,15 @@ def install_guard_hook(check: bool) -> list[Step]:
                               "written" if drift == ["not registered"] else "updated",
                               f"{'; '.join(drift)}; registered PreToolUse({HOOK_MATCHER}) in "
                               f"{settings_path}"))
-    if shutil.which("python") is None:
-        # A fact about the machine this installer cannot repair, so a note and not a
-        # state: it would otherwise keep every later run incomplete forever.
-        NOTES.append("`python` is not on PATH and the registered hook runs as `python`: "
-                     "the guard stays inert until it is")
+    bare = [h for b in pre for h in b.get("hooks", [])
+            if _is_guard(h) and str(h.get("command", "")).startswith("python")]
+    if bare and shutil.which("python") is None:
+        # A fact about the machine this installer cannot repair (an older registration runs
+        # `python`, and drift is judged by the script path only, so it is left as it is), so
+        # a note and not a state: it would otherwise keep every later run incomplete forever.
+        NOTES.append("`python` is not on PATH and the registered guard hook runs as `python`: "
+                     "the guard stays inert until it is, or until its entry is removed from "
+                     "settings.json and this installer is run again")
     return steps
 
 
@@ -470,6 +505,105 @@ def _copy_instance(dest: Path) -> None:
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
+
+
+# ---------------------------------------------------- item 3: session capture
+
+def _is_capture(handler: dict) -> bool:
+    return CAPTURE_SCRIPT in str(handler.get("command", ""))
+
+
+def _capture_command(script: Path) -> str:
+    return f'{_interpreter()} "{script.as_posix()}" --hook'
+
+
+def _session_start(settings: dict, settings_path: Path) -> list:
+    """The SessionStart list, validated like _pre_tool_use. Detached empty list if none."""
+    hooks = settings.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise _Obstructed(f"`hooks` in {settings_path} is not an object")
+    lst = hooks.get(CAPTURE_EVENT, [])
+    if not isinstance(lst, list):
+        raise _Obstructed(f"`hooks.{CAPTURE_EVENT}` in {settings_path} is not a list")
+    for block in lst:
+        if not isinstance(block, dict) or not isinstance(block.get("hooks", []), list) \
+                or not all(isinstance(h, dict) for h in block.get("hooks", [])):
+            raise _Obstructed(f"`hooks.{CAPTURE_EVENT}` in {settings_path} has an entry of "
+                              f"an unexpected shape")
+    return lst
+
+
+def _capture_drift(lst: list, script: Path) -> list[str]:
+    found = [h for b in lst for h in b.get("hooks", []) if _is_capture(h)]
+    if not found:
+        return ["not registered"]
+    drift = []
+    if len(found) > 1:
+        drift.append(f"registered {len(found)} times")
+    h = found[0]
+    if h.get("type") != "command":
+        drift.append("handler type is not `command`")
+    if h.get("command") != _capture_command(script):
+        drift.append(f"command does not run {script}")
+    return drift
+
+
+def _register_capture(lst: list, script: Path) -> None:
+    """Remove only the capture handlers (and blocks that held nothing else), then add one."""
+    kept = []
+    for block in lst:
+        handlers = block.get("hooks", [])
+        remaining = [h for h in handlers if not _is_capture(h)]
+        if len(remaining) != len(handlers):
+            block["hooks"] = remaining
+            if not remaining:
+                continue
+        kept.append(block)
+    lst[:] = kept
+    lst.append({"hooks": [{
+        "type": "command",
+        "command": _capture_command(script),
+        "timeout": CAPTURE_TIMEOUT,
+    }]})
+
+
+def install_session_capture(raw_path: str | None, check: bool) -> list[Step]:
+    name = "session capture hook"
+    if raw_path is None:
+        return [Step(name, "skipped", "not requested; pass --session-capture with --instance")]
+    cdir = claude_dir()
+    if not cdir.is_dir():
+        return [Step(name, "skipped",
+                     f"no {cdir}: Claude Code is not installed here, so there is "
+                     f"nothing to install into")]
+    script = Path(raw_path).expanduser().resolve() / "scripts" / CAPTURE_SCRIPT
+    if not script.is_file():
+        return [Step(name, "absent",
+                     f"{script} does not exist yet, so nothing is registered (a hook pointing "
+                     f"at a missing script would fail every session). Create the instance, or "
+                     f"bring it to this version with brainia-update.sh, then run this again")]
+    settings_path = cdir / "settings.json"
+    try:
+        settings = _read_settings(settings_path)
+        lst = _session_start(settings, settings_path)
+    except _Obstructed as e:
+        return [Step(name, "obstructed", f"{e}; not touching it")]
+
+    drift = _capture_drift(lst, script)
+    if not drift:
+        return [Step(name, "ok", f"no change, {CAPTURE_EVENT} runs {script} in {settings_path}")]
+    if check:
+        state = "absent" if drift == ["not registered"] else "stale"
+        return [Step(name, state, f"{'; '.join(drift)}; would register in {settings_path}")]
+    lst = settings.setdefault("hooks", {}).setdefault(CAPTURE_EVENT, lst)
+    _register_capture(lst, script)
+    try:
+        settings_path.write_bytes(
+            (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    except OSError as e:
+        return [Step(name, "obstructed", f"could not write {settings_path}: {e}")]
+    return [Step(name, "written" if drift == ["not registered"] else "updated",
+                 f"{'; '.join(drift)}; registered {CAPTURE_EVENT} in {settings_path}")]
 
 
 # ------------------------------------------------------------ light mode (D26)
@@ -672,8 +806,8 @@ def _light_agents(dest: Path, block: str, check: bool, update_block: bool) -> St
 
 def _light_claude(dest: Path, asked: bool, check: bool) -> Step:
     name = "container CLAUDE.md"
-    if not asked and not (Path.home() / ".claude").is_dir():
-        return Step(name, "skipped", "Claude Code not detected (no ~/.claude); pass --claude-md "
+    if not asked and not claude_dir().is_dir():
+        return Step(name, "skipped", f"Claude Code not detected (no {claude_dir()}); pass --claude-md "
                     "to write the shell anyway")
     target = dest / "CLAUDE.md"
     link = _symlink_below(dest, target)
@@ -779,6 +913,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--light", action="store_true",
                         help="with --instance: light mode, the vault skeleton, templates and "
                              "the container AGENTS.md only; no framework copy, no guard hook")
+    parser.add_argument("--session-capture", action="store_true",
+                        help="with --instance: also register the SessionStart hook that runs "
+                             "the instance's scripts/session_capture.py (opt-in)")
     parser.add_argument("--claude-md", action="store_true",
                         help="with --light: also write the CLAUDE.md shell, even when "
                              "Claude Code is not detected")
@@ -791,6 +928,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--update-block only applies with --light")
     if args.light and args.instance is None:
         parser.error("--light needs --instance <folder>")
+    if args.session_capture and (args.instance is None or args.light):
+        parser.error("--session-capture needs --instance <folder> of a full instance "
+                     "(not --light)")
     if args.claude_md and not args.light:
         parser.error("--claude-md only applies with --light")
 
@@ -807,6 +947,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         items = (lambda: install_guard_hook(args.check),
                  lambda: install_instance(args.instance, args.check))
+        if args.session_capture:
+            items += (lambda: install_session_capture(args.instance, args.check),)
     for item in items:
         for step in item():
             print(step.line(), flush=True)

@@ -21,6 +21,7 @@ BRAINIA = pathlib.Path(__file__).resolve().parent.parent
 INSTALL = BRAINIA / "install.py"
 SHIM = BRAINIA / "global-hooks" / "install.py"
 HOOK_NAME = "guard-bulk-extraction.py"
+PY = pathlib.Path(sys.executable).as_posix()  # what a registered hook command names
 
 
 def listing(root):
@@ -42,6 +43,8 @@ class InstallerTest(unittest.TestCase):
         self.settings = self.home / ".claude" / "settings.json"
         self.hook = self.home / ".claude" / "hooks" / HOOK_NAME
         self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
+        # The installer honors CLAUDE_CONFIG_DIR: a developer's own must never leak in here.
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
 
     def run_install(self, *args, script=INSTALL):
         return subprocess.run([sys.executable, str(script), *args], env=self.env,
@@ -755,6 +758,193 @@ class LightMode(InstallerTest):
         self.assertIn("- [ ]", todo)
         index = (BRAINIA / "vault" / "entities.md").read_text()
         self.assertIn("aliases", index)
+
+
+class SessionCapture(InstallerTest):
+    """The opt-in SessionStart hook that runs the instance's scripts/session_capture.py."""
+    NAME = "session capture hook"
+
+    def setUp(self):
+        super().setUp()
+        self.inst = self.work / "inst"
+
+    def make_instance(self):
+        r = self.run_install("--instance", str(self.inst))
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def registered(self):
+        data = json.loads(self.settings.read_text(encoding="utf-8"))
+        return [h for b in data.get("hooks", {}).get("SessionStart", []) for h in b["hooks"]]
+
+    def test_check_writes_nothing_and_reports_absent(self):
+        before = (listing(self.home), listing(self.work))
+        r = self.run_install("--check", "--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("[absent", self.line(r, self.NAME))
+        self.assertEqual((listing(self.home), listing(self.work)), before)
+
+    def test_without_the_flag_nothing_is_registered(self):
+        self.make_instance()
+        r = self.run_install("--instance", str(self.inst))
+        self.assertNotIn(self.NAME, r.stdout)
+        self.assertNotIn("SessionStart", self.settings.read_text(encoding="utf-8"))
+
+    def test_registers_by_absolute_path_and_the_second_run_is_no_change(self):
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("[written", self.line(r, self.NAME))
+        (handler,) = self.registered()
+        script = (self.inst / "scripts" / "session_capture.py").as_posix()
+        self.assertEqual(handler["command"], f'"{PY}" "{script}" --hook')
+        self.assertEqual(handler["type"], "command")
+        before = self.settings.read_bytes()
+        again = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertIn("[ok", self.line(again, self.NAME))
+        self.assertIn("no change", self.line(again, self.NAME))
+        self.assertEqual(self.settings.read_bytes(), before)
+
+    def test_check_after_installing_is_complete_and_writes_nothing(self):
+        self.run_install("--instance", str(self.inst), "--session-capture")
+        before = (listing(self.home), listing(self.work))
+        r = self.run_install("--check", "--instance", str(self.inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual((listing(self.home), listing(self.work)), before)
+
+    def test_other_session_start_hooks_and_settings_survive(self):
+        mine = {"matcher": "startup", "hooks": [{"type": "command", "command": "echo hi"}]}
+        shared = {"hooks": [{"type": "command", "command": "echo shared"}]}
+        self.settings.write_text(json.dumps({"permissions": {"allow": ["Read"]},
+                                             "hooks": {"SessionStart": [mine, shared]}}))
+        self.run_install("--instance", str(self.inst), "--session-capture")
+        data = json.loads(self.settings.read_text())
+        self.assertEqual(data["permissions"], {"allow": ["Read"]})
+        self.assertEqual(data["hooks"]["SessionStart"][:2], [mine, shared])
+        self.assertEqual(len(self.registered()), 3)
+
+    def test_a_registration_for_another_instance_is_repaired_not_duplicated(self):
+        self.make_instance()
+        self.settings.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": 'python "/old/place/scripts/session_capture.py" --hook'},
+            {"type": "command", "command": "echo keep me"}]}]}}))
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertIn("[updated", self.line(r, self.NAME))
+        commands = [h["command"] for h in self.registered()]
+        self.assertEqual(len(commands), 2)
+        self.assertIn("echo keep me", commands)
+        self.assertNotIn("/old/place", " ".join(commands))
+
+    def test_an_instance_without_the_script_registers_nothing(self):
+        inst = self.fake_instance(self.work / "old", version="0.0.1")
+        r = self.run_install("--instance", str(inst), "--session-capture")
+        ln = self.line(r, self.NAME)
+        self.assertIn("[absent", ln)
+        self.assertIn("brainia-update.sh", ln)
+        self.assertFalse(self.settings.exists() and "SessionStart" in self.settings.read_text())
+
+    def test_an_obstructed_settings_file_is_left_alone(self):
+        self.make_instance()
+        for body in ("{ not json", json.dumps({"hooks": {"SessionStart": {}}}),
+                     json.dumps({"hooks": {"SessionStart": ["x"]}})):
+            with self.subTest(body=body):
+                self.settings.write_text(body, encoding="utf-8")
+                r = self.run_install("--instance", str(self.inst), "--session-capture")
+                self.assertIn("[obstructed", self.line(r, self.NAME))
+                # The guard item may rewrite settings around it; this item adds nothing.
+                self.assertNotIn("session_capture", self.settings.read_text(encoding="utf-8"))
+                if body.startswith("{ "):
+                    self.assertEqual(self.settings.read_text(encoding="utf-8"), body)
+                else:
+                    self.assertEqual(json.loads(self.settings.read_text())["hooks"]["SessionStart"],
+                                     json.loads(body)["hooks"]["SessionStart"])
+
+    def test_skipped_without_claude_code(self):
+        shutil.rmtree(self.home / ".claude")
+        r = self.run_install("--instance", str(self.inst), "--session-capture")
+        self.assertIn("[skipped", self.line(r, self.NAME))
+
+    def test_the_flag_needs_a_full_instance(self):
+        for args in (["--session-capture"],
+                     ["--instance", str(self.inst), "--light", "--session-capture"]):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_install(*args).returncode, 2)
+
+
+class ConfigDirAndInterpreter(InstallerTest):
+    """Items 4 and 5: Claude Code's settings live in CLAUDE_CONFIG_DIR when it is set, and a
+    hook command names the interpreter that ran the installer, not a bare `python`."""
+
+    def setUp(self):
+        super().setUp()
+        self.custom = self.work.parent / "custom-config"
+        self.custom.mkdir()
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.custom)
+
+    def test_both_hooks_go_to_claude_config_dir_and_nothing_to_home(self):
+        inst = self.work / "inst"
+        r = self.run_install("--instance", str(inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertTrue((self.custom / "hooks" / HOOK_NAME).is_file())
+        settings = json.loads((self.custom / "settings.json").read_text())
+        self.assertIn("SessionStart", settings["hooks"])
+        self.assertIn("PreToolUse", settings["hooks"])
+        self.assertEqual(listing(self.home / ".claude"), {})  # the default folder is not touched
+        again = self.run_install("--instance", str(inst), "--session-capture")
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertIn("no change", self.line(again, "session capture hook"))
+
+    def test_check_reads_the_same_folder_and_writes_nothing(self):
+        inst = self.work / "inst"
+        self.run_install("--instance", str(inst), "--session-capture")
+        before = (listing(self.custom), listing(self.home))
+        r = self.run_install("--check", "--instance", str(inst), "--session-capture")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual((listing(self.custom), listing(self.home)), before)
+
+    def test_a_missing_config_dir_is_skipped_not_created(self):
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.work.parent / "does-not-exist")
+        r = self.run_install("--instance", str(self.work / "inst"), "--session-capture")
+        self.assertIn("[skipped", self.line(r, "guard hook"))
+        self.assertIn("[skipped", self.line(r, "session capture hook"))
+        self.assertFalse((self.work.parent / "does-not-exist").exists())
+
+    def test_hook_commands_name_the_running_interpreter_in_quotes(self):
+        inst = self.work / "inst"
+        self.run_install("--instance", str(inst), "--session-capture")
+        settings = json.loads((self.custom / "settings.json").read_text())
+        guard = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        capture = settings["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        self.assertTrue(guard.startswith(f'"{PY}" "'), guard)
+        self.assertTrue(capture.startswith(f'"{PY}" "'), capture)
+        self.assertTrue(capture.endswith(" --hook"))
+        self.assertFalse(guard.startswith("python"))
+        self.assertFalse(capture.startswith("python"))
+
+    def test_an_entry_for_the_same_script_is_replaced_not_duplicated(self):
+        inst = self.work / "inst"
+        self.run_install("--instance", str(inst))  # makes the instance, no capture hook yet
+        script = (inst.resolve() / "scripts" / "session_capture.py").as_posix()
+        for old in ('python "%s" --hook' % script, '"/usr/bin/other-python" "%s" --hook' % script):
+            with self.subTest(old=old):
+                (self.custom / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+                    {"hooks": [{"type": "command", "command": old}]}]}}))
+                r = self.run_install("--instance", str(inst), "--session-capture")
+                self.assertIn("[updated", self.line(r, "session capture hook"))
+                data = json.loads((self.custom / "settings.json").read_text())
+                commands = [h["command"] for b in data["hooks"]["SessionStart"] for h in b["hooks"]]
+                self.assertEqual(commands, [f'"{PY}" "{script}" --hook'])
+
+    def test_an_older_bare_python_guard_entry_is_not_churned(self):
+        inst = self.work / "inst"
+        dst = (self.custom / "hooks" / HOOK_NAME).as_posix()
+        (self.custom / "hooks").mkdir()
+        shutil.copy(BRAINIA / "global-hooks" / HOOK_NAME, self.custom / "hooks" / HOOK_NAME)
+        (self.custom / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Read", "hooks": [{"type": "command", "command": f'python "{dst}"'}]}]}}))
+        before = (self.custom / "settings.json").read_bytes()
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("[ok", self.line(r, "guard registration"))
+        self.assertEqual((self.custom / "settings.json").read_bytes(), before)
 
 
 class StaleMessage(InstallerTest):

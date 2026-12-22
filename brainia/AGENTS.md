@@ -1,6 +1,6 @@
 # Brainia: agentic second brain
 
-Brainia is a person's second brain: a vault of `.md` knowledge plus skills that capture, consolidate and recall it. It works with any agent that reads markdown. Claude Code loads the skills in `.claude/skills/` natively; every other agent reads `docs/commands.md`.
+Brainia is a person's second brain: a vault of `.md` knowledge plus skills that capture, consolidate and recall it. It works with any agent that reads markdown. Claude Code loads its skills natively; other agents read `docs/commands.md`.
 
 ## Identity
 
@@ -8,7 +8,7 @@ Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name.
 
 ## Fronts and projects
 
-- A **front** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Fronts are detected from the filesystem, change over time and are never a fixed list: a new front folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping the user's data, route by life domain: a medical appointment or a CV is the substance of Health or Career, not noise.
+- A **front** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Fronts are detected from the filesystem, change over time and are never a fixed list: a new front folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping the user's data, route by life domain, not by what looks like noise.
 - A **project** is a unit apart from the fronts. It owns everything of its own, a business included, and its memory is `vault/projects/<slug>/`, with one row in `vault/map.md`.
 - `Brain/` is a role, not a name: identify it by the sibling that holds `vault/me/MY-PROFILE.md`. It is the engine across every front, not a front.
 
@@ -29,7 +29,7 @@ A session opened in a brainia instance writes only inside that instance's `vault
 
 ## Brain-first
 
-Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific, then answer. When the user corrects a fact, write the correction into the note at once.
+Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific. If a project's `activity.md` shows a `last` turn after (as instants) the hub's `Distilled through` stamp (no stamp: the three newest days, then ask), read only the later turns of the archives it cites, write the decisions and why into the hub, then set the stamp to the newest turn read. Then answer. When the user corrects a fact, write the correction into the note at once.
 
 A fact written into a durable note carries its source inline (a folder or generic description, never a file name that identifies a person):
 

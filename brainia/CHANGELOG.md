@@ -3,6 +3,19 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.2.0] - 2026-12-18
+
+### Session capture
+
+- **`scripts/session_capture.py`** (standard library, Python 3.8+): archives each Claude Code session that ran inside a working folder of a project listed in `vault/map.md`, with no model call, as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (user and assistant text only, secrets redacted, invisible to git through its own `.gitignore`). The session's working directory is read from inside the transcript, never from the encoded folder name; unregistered folders are skipped and no row is added to `map.md`.
+- **`vault/projects/<slug>/activity.md`**: one line per active day (`date | commits | last <local stamp> | archive paths relative to the container`), rebuilt idempotently from the archives. A line cites every archive with turns on that day, so a session resumed the next day is on both. The hub is never touched. A row with no vault folder still gets archives and writes nothing in the vault. Self-healing: a deleted archive or note is rebuilt, a commit count that ran out of time (`?`) is filled by a later run, and a working folder created later is picked up.
+- **Archives** carry one turn per transcript record with a local `YYYY-MM-DDTHH:MM:SS` stamp, and `days:` in the front matter. Redaction also covers `Authorization`, `Cookie` and `Set-Cookie` values, Discord webhooks, short JWTs, `pass`/`pwd` assignments, "password is X" prose and bare hex strings of 64 or more characters.
+- **Lazy distillation** in brain-first (`AGENTS.md`, details in `docs/vault-structure.md`): if a day's `last` turn in `activity.md` is after the hub's `Distilled through` timestamp, read only the later turns of the archives it cites, write the decisions with their why into the hub and set the timestamp to the newest turn read; with no timestamp, the three newest days, then ask. The project hub template gains that line.
+- **Hardening (review)**: every redaction pattern is bounded so none backtracks badly (an unbounded prefix took 13 s on 12k characters) and redaction now also covers `key`-ending assignments (`OPENAI_KEY`, `AccountKey`, `Ocp-Apim-Subscription-Key`), `whsec_`, "password is: X", "the token is X", "the api key is X" and `contraseña: X`; turn, `days:` and `last` stamps carry their UTC offset and are compared as instants; the hub's `Distilled through` is such a stamp; commit counts of the 7 most recent activity days are refreshed on every run from one `git log` per folder; one failing transcript is recorded as failed and skipped; state is saved as the run goes; the time budget is also checked while reading and rendering; an undecodable `map.md` is read with replacement; `git` runs with no console window on Windows. The installer honors `CLAUDE_CONFIG_DIR` and registers hook commands with the absolute path of its own interpreter. Documented: `.brainia/` hides from git only.
+- **Triggers**: `install.py --instance <path> --session-capture` registers a silent `SessionStart` hook in `~/.claude/settings.json` (opt-in, idempotent, `--check` writes nothing); `SETUP.md` gives the scheduled-task line for Windows and cron. Claude Code only: where Codex sessions were checked they were `.jsonl.zst`, unreadable with the Python 3.8 standard library.
+- `global-hooks/guard-bulk-extraction.py` exempts only a `.md` file directly inside `.brainia/sessions/`, never a path with `llm memories` or ending `conversations.json`. The installer contract harness covers the new item.
+- **Update**: `brainia-update.sh` delivers `scripts/session_capture.py` and its test; run `install.py` again to refresh the guard copy in `~/.claude/hooks/`. Your `vault/` is never modified.
+
 ## [6.1.0] - 2026-12-12
 
 ### Role packs retired
