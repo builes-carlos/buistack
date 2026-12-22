@@ -15,11 +15,13 @@ working folder of a project listed in vault/map.md it writes:
      so it stays invisible to git, in repos the person does not own too. No tracked file
      and no project .gitignore is ever edited.
   2. vault/projects/<slug>/activity.md
-     One factual line per active day: the date, the commit count from git (omitted when
-     the folder is not a repo, `?` until a run with time left computes it), the stamp
+     One factual line per active day: the date, the commit count from git (of the folder's
+     repo, or of the repos nested in a folder that holds several; omitted when there is
+     none, `?` until a run with time left computes it), the stamp
      of the day's last turn (`last`) and the paths of every archive with turns on that day,
      relative to the container. No interpretation and no summary. The hub is never touched.
-     A row of map.md with no vault folder gets archives and nothing in the vault.
+     A row of map.md with no vault folder gets archives and nothing in the vault; the plain
+     (not --hook) summary says how many rows that is.
 
 Reading the archives is lazy and happens only when someone asks (see brain-first in
 AGENTS.md and docs/vault-structure.md). Capture spends no tokens.
@@ -65,8 +67,10 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -80,6 +84,12 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 STATE_VERSION = 3
 CREATE_NO_WINDOW = 0x08000000  # keeps a console from flashing when run under pythonw
 RECENT_DAYS = 7  # activity days whose commit count is refreshed on every run
+REPO_DEPTH = 3  # how far down a folder of several repos is searched
+GIT_WORKERS = 8  # concurrent `git log` in the whole process, so a folder of many repos stays quick
+_GIT_SLOTS = threading.BoundedSemaphore(GIT_WORKERS)  # the pools nest, this is what caps them
+# Vendored and build directories, never searched for repos (the list front-sync skips).
+SKIP_DIRS = {"node_modules", ".git", "dist", "build", ".next", "target", "venv", ".venv",
+             "vendor", "__pycache__", ".brainia"}
 
 
 class OutOfTime(Exception):
@@ -183,12 +193,22 @@ class Project(object):
         self.vault_dir = vault_dir
 
 
+_MD_LINK = re.compile(r"^\[[^\]]*\]\(([^)]*)\)$")
+
+
 def _vault_dir(cell, vault):
-    """vault/projects/<name> as a Path for a `Vault path` cell, else None."""
-    parts = [x for x in cell.strip().strip("`").strip().replace("\\", "/").split("/") if x]
-    if len(parts) == 3 and parts[0] == "vault" and parts[1] == "projects" \
-            and SLUG_RE.match(parts[2]):
-        return Path(vault) / "projects" / parts[2]
+    """vault/projects/<name> as a Path for a `Vault path` cell, else None. The cell may be
+    relative to the vault (`projects/<name>/`) or to the instance
+    (`vault/projects/<name>/`), bare, in backticks or the target of a markdown link."""
+    cell = cell.strip().strip("`").strip()
+    link = _MD_LINK.match(cell)
+    if link:
+        cell = link.group(1).strip()
+    parts = [x for x in cell.replace("\\", "/").split("/") if x and x != "."]
+    if parts[:1] == ["vault"]:
+        parts = parts[1:]
+    if len(parts) == 2 and parts[0] == "projects" and SLUG_RE.match(parts[1]):
+        return Path(vault) / "projects" / parts[1]
     return None
 
 
@@ -246,6 +266,13 @@ def match_project(cwd, projects):
                 if best is None or len(f) > len(best[2]):
                     best = (slug, folder, f)
     return (best[0], best[1]) if best else None
+
+
+def _above_a_folder(cwd, projects):
+    """True when cwd contains a registered working folder: which project such a session
+    was about cannot be known, so it is skipped and only counted."""
+    c = norm(cwd).rstrip(os.sep) + os.sep
+    return any(norm(f).startswith(c) for p in projects.values() for f in p.folders)
 
 
 # --------------------------------------------------------------------------
@@ -470,33 +497,65 @@ _STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}(?::\d{2
 PENDING = "?"  # a commit count not computed yet (out of time); a later run fills it
 
 
-def _git_log_dates(folder, since, deadline=None):
-    """The local calendar day of every commit made in `folder` since a local day, from a
-    single `git log`. None when it is not a repo (or no git), PENDING when out of time or
-    git is too slow. The window opens at 00:00 local of `since`."""
-    timeout = 10
-    if deadline is not None:
-        timeout = min(timeout, deadline - time.time())
-        if timeout <= 0:
+def repos_in(folder, deadline=None):
+    """Where to run `git log` for a working folder. A repo (or worktree) of its own is that
+    one folder. Otherwise: the folder itself (a parent repo may hold it, and `-- .` limits
+    that log to it) plus the primary repos nested down to REPO_DEPTH. A nested linked
+    worktree (`.git` is a file there) is skipped. Raises OutOfTime."""
+    folder = Path(folder)
+    if (folder / ".git").exists():
+        return [folder]
+    found = [folder]
+    level = [folder]
+    for _ in range(REPO_DEPTH):
+        below = []
+        for parent in level:
+            check_budget(deadline)
+            try:
+                with os.scandir(str(parent)) as entries:
+                    names = sorted(e.name for e in entries if e.name not in SKIP_DIRS
+                                   and e.is_dir(follow_symlinks=False))
+            except OSError:
+                continue
+            for name in names:
+                child = parent / name
+                git = child / ".git"
+                if git.is_dir():
+                    found.append(child)
+                elif not git.exists():
+                    below.append(child)
+        level = below
+    return found
+
+
+def _git_log_days(folder, since, deadline=None):
+    """{commit hash: local calendar day} of the commits made in `folder` since a local day,
+    from a single `git log`. None when it is not a repo (or no git), PENDING when out of
+    time or git is too slow. The window opens at 00:00 local of `since`."""
+    with _GIT_SLOTS:  # the time left is read once a slot is free
+        timeout = 10
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.time())
+            if timeout <= 0:
+                return PENDING
+        kwargs = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
+        try:
+            r = subprocess.run(
+                ["git", "-C", str(folder), "log", "--all", "--format=%H %cI",
+                 f"--since={since} 00:00:00", "--", "."],
+                capture_output=True, text=True, timeout=timeout, **kwargs)
+        except subprocess.TimeoutExpired:
             return PENDING
-    kwargs = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
-    try:
-        r = subprocess.run(
-            ["git", "-C", str(folder), "log", "--all", "--format=%cI",
-             f"--since={since} 00:00:00", "--", "."],
-            capture_output=True, text=True, timeout=timeout, **kwargs)
-    except subprocess.TimeoutExpired:
-        return PENDING
-    except (OSError, subprocess.SubprocessError):
-        return None
+        except (OSError, subprocess.SubprocessError):
+            return None
     if r.returncode != 0:
         return None
-    days = []
+    days = {}
     for ln in r.stdout.splitlines():
-        ln = ln.strip()
-        if ln:
+        commit, _, stamp = ln.strip().partition(" ")
+        if stamp:
             try:
-                days.append(local_day(datetime.fromisoformat(ln)))
+                days[commit] = local_day(datetime.fromisoformat(stamp))
             except (ValueError, OverflowError, OSError):
                 pass
     return days
@@ -504,19 +563,28 @@ def _git_log_dates(folder, since, deadline=None):
 
 def commit_counts(folders, wanted, deadline=None):
     """{day: count, or None for no repo, or PENDING} for the wanted days, one `git log`
-    per folder. Counts add up across the project's folders."""
+    per repo (see repos_in). A commit seen from two places (two clones, two folders of one
+    repo) is counted once."""
     out = {d: None for d in wanted}
     if not wanted:
         return out
+    pending = {d: PENDING for d in wanted}
     since = min(wanted)
-    for folder in folders:
-        days = _git_log_dates(folder, since, deadline)
-        if days == PENDING:
-            return {d: PENDING for d in wanted}
-        if days is None:
-            continue
-        for d in wanted:
-            out[d] = (out[d] or 0) + days.count(d)
+    try:
+        repos = list(dict.fromkeys(r for f in folders for r in repos_in(f, deadline)))
+    except OutOfTime:
+        return pending
+    with ThreadPoolExecutor(max_workers=GIT_WORKERS) as pool:
+        logs = list(pool.map(lambda repo: _git_log_days(repo, since, deadline), repos))
+    if PENDING in logs:
+        return pending
+    logs = [log for log in logs if log is not None]
+    if logs:
+        commits = {}
+        for log in logs:
+            commits.update(log)
+        days = list(commits.values())
+        out = {d: days.count(d) for d in wanted}
     return out
 
 
@@ -677,11 +745,13 @@ def run(instance, container, config_dir, deadline=None, now=None):
     whose activity line is not yet, so that a kill between the two loses nothing."""
     instance = Path(instance)
     vault = instance / "vault"
-    stats = {"seen": 0, "changed": 0, "archived": 0, "skipped": 0, "failed": 0,
-             "stopped": False}
+    stats = {"seen": 0, "changed": 0, "archived": 0, "skipped": 0, "above": 0, "failed": 0,
+             "rows": 0, "no_vault": 0, "stopped": False}
     projects = read_projects(vault, container)
     if not projects:
         return stats
+    stats["rows"] = len(projects)
+    stats["no_vault"] = sum(1 for p in projects.values() if p.vault_dir is None)
     state_path = instance / STATE_REL
     state = load_state(state_path)
     fingerprint = registry_fingerprint(projects)
@@ -690,7 +760,7 @@ def run(instance, container, config_dir, deadline=None, now=None):
 
     touched = {}  # slug -> days whose activity line still has to be written
     for slug, days in (state.get("dirty") or {}).items():
-        if slug in projects and isinstance(days, list):
+        if slug in projects and projects[slug].vault_dir is not None and isinstance(days, list):
             touched[slug] = {d for d in days if isinstance(d, str)}
 
     def save(keep=None):
@@ -717,6 +787,8 @@ def run(instance, container, config_dir, deadline=None, now=None):
             hit = match_project(cwd, projects) if cwd else None
             if hit is None or not Path(hit[1]).is_dir():
                 stats["skipped"] += 1
+                if cwd and hit is None and _above_a_folder(cwd, projects):
+                    stats["above"] += 1
                 files[key] = [mtime, size, ""]
                 if stats["changed"] % 25 == 0:
                     save()
@@ -732,7 +804,8 @@ def run(instance, container, config_dir, deadline=None, now=None):
             archive = sessions / f"{local_day(start)}-claude-{session_id[:8]}.md"
             atomic_write(archive,
                          render_archive(session_id, start, cwd, turns, deadline).encode("utf-8"))
-            touched.setdefault(slug, set()).update(turn_days(turns, start))
+            if projects[slug].vault_dir is not None:  # else there is no note to write
+                touched.setdefault(slug, set()).update(turn_days(turns, start))
             stats["archived"] += 1
             files[key] = [mtime, size, str(archive)]
             save()
@@ -752,17 +825,22 @@ def run(instance, container, config_dir, deadline=None, now=None):
     # The activity notes: for what this run touched, for what an earlier run left dirty, for
     # a note that is missing and for the commit counts of the latest days.
     out_of_time = deadline is not None and time.time() > deadline
-    for slug, project in projects.items():
-        if project.vault_dir is None:
-            continue  # `no vault`: the archives are kept, nothing is written in the vault
-        if out_of_time and not touched.get(slug):
-            continue
+    def write_note(slug):
+        project = projects[slug]
         try:
             update_activity(project.vault_dir, container, slug, project.folders,
                             touched.get(slug, set()), deadline)
-            touched.pop(slug, None)
         except OSError:
-            pass  # stays dirty: a later run retries
+            return None  # stays dirty: a later run retries
+        return slug
+
+    # `no vault`: the archives are kept and nothing is written in the vault. The projects go
+    # side by side, so a run waits for the slowest `git log` and not for the sum of them.
+    due = [slug for slug, project in projects.items()
+           if project.vault_dir is not None and (touched.get(slug) or not out_of_time)]
+    with ThreadPoolExecutor(max_workers=GIT_WORKERS) as pool:
+        for slug in list(pool.map(write_note, due)):
+            touched.pop(slug, None)
 
     save(keep={str(p) for p, _m, _s in candidates})
     return stats
@@ -817,7 +895,10 @@ def main(argv=None):
     stats = run(INSTANCE, container, config_dir)
     print(f"session capture: {stats['seen']} transcript(s) in the window, "
           f"{stats['changed']} new or changed, {stats['archived']} archived, "
-          f"{stats['skipped']} outside registered projects, {stats['failed']} failed")
+          f"{stats['skipped']} outside registered projects ({stats['above']} of them above "
+          f"a registered folder), {stats['failed']} failed; {stats['no_vault']} of "
+          f"{stats['rows']} registered project(s) have no usable vault path (archived only, "
+          "no activity note)")
     return 0
 
 

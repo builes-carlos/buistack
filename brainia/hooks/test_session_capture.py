@@ -6,7 +6,9 @@ config folder and project folders. The real ~/.claude, ~/.codex and any real vau
 read or written, and every record below is made up. The secrets are assembled from pieces so
 that no scanner mistakes this file for a leak.
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -14,8 +16,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from unittest import mock
 
@@ -842,6 +846,127 @@ class CommitRefresh(CommitCounts):
 
 
 @unittest.skipUnless(HAVE_GIT, "git is not installed")
+@unittest.skipUnless(HAVE_GIT, "git not available")
+class NestedRepos(Fixture):
+    """A working folder that is not a repo but holds several."""
+
+    def repo(self, path, commits=1):
+        path.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ, GIT_AUTHOR_DATE=STAMP, GIT_COMMITTER_DATE=STAMP)
+        git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+               "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "-q"], check=True, env=env)
+        for n in range(commits):
+            (path / f"f{n}.txt").write_text(f"{path} {n}", encoding="utf-8")  # `-- .` needs a file
+            subprocess.run(git + ["add", f"f{n}.txt"], check=True, env=env)
+            subprocess.run(git + ["commit", "-q", "-m", f"{path.name} {n}"], check=True, env=env)
+        return git, env
+
+    def count(self, *folders):
+        return sc.commit_count(folders[0], day_of(STAMP)) if len(folders) == 1 else \
+            sc.commit_counts(list(folders), {day_of(STAMP)})[day_of(STAMP)]
+
+    def test_commits_of_primary_repos_down_to_three_levels_are_summed(self):
+        git, env = self.repo(self.alpha / "one", 2)
+        self.repo(self.alpha / "g" / "two", 1)
+        self.repo(self.alpha / "g" / "h" / "three", 1)
+        self.repo(self.alpha / "g" / "h" / "i" / "too-deep", 5)
+        self.repo(self.alpha / "node_modules" / "vendored", 5)
+        self.repo(self.alpha / "build" / "generated", 5)
+        subprocess.run(git + ["worktree", "add", "-q", str(self.alpha / "wt")], check=True, env=env)
+        self.assertEqual(self.count(self.alpha), 4)
+        # By name too: a worktree shares its commits, so the count alone would not show it.
+        self.assertEqual(sorted(p.relative_to(self.alpha).as_posix() for p in sc.repos_in(self.alpha)),
+                         [".", "g/h/three", "g/two", "one"])
+
+    def test_it_reaches_the_activity_note(self):
+        self.repo(self.alpha / "one", 2)
+        self.transcript("aaaaaaaa-0001", [rec("user", "work", cwd=str(self.alpha))])
+        self.run_capture()
+        self.assertIn("| 2 commits |", self.activity())
+
+    def test_the_same_commit_in_two_clones_is_counted_once(self):
+        self.repo(self.alpha / "one", 2)
+        shutil.copytree(self.alpha / "one", self.alpha / "copy")
+        self.assertEqual(self.count(self.alpha), 2)
+
+    def test_a_parent_repo_counts_only_what_touched_the_folder(self):
+        self.repo(self.container, 3)  # three commits that never touch Code/alpha
+        self.repo(self.alpha / "one", 1)
+        self.assertEqual(self.count(self.alpha), 1)
+
+    def test_no_repo_at_all_has_no_count(self):
+        (self.alpha / "plain").mkdir()
+        self.assertIsNone(self.count(self.alpha))
+
+
+class GitProcessCap(unittest.TestCase):
+    def test_nested_pools_never_exceed_the_cap(self):
+        lock, live, peak = threading.Lock(), [0], [0]
+
+        def fake(*_args, **_kwargs):
+            with lock:
+                live[0] += 1
+                peak[0] = max(peak[0], live[0])
+            time.sleep(0.02)
+            with lock:
+                live[0] -= 1
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        def project(n):
+            return sc.commit_counts([f"p{n}-{i}" for i in range(6)], {"2026-12-10"})
+
+        with mock.patch.object(sc.subprocess, "run", fake), \
+                mock.patch.object(sc, "repos_in", lambda folder, deadline=None: [folder]), \
+                ThreadPoolExecutor(max_workers=6) as pool:
+            list(pool.map(project, range(6)))
+        self.assertGreater(peak[0], 1)
+        self.assertLessEqual(peak[0], sc.GIT_WORKERS)
+
+
+class VaultPathForms(Fixture):
+    def test_both_relative_forms_and_their_decorations_are_accepted(self):
+        want = self.vault / "projects" / "alpha"
+        for cell in ("projects/alpha/", "vault/projects/alpha/", "projects/alpha",
+                     "`projects/alpha/`", "[alpha](projects/alpha/)",
+                     "[`alpha`](vault/projects/alpha)", "./projects/alpha/"):
+            self.assertEqual(sc._vault_dir(cell, self.vault), want, cell)
+
+    def test_anything_else_writes_nothing(self):
+        for cell in ("no vault", "sin vault", "", "vault/fronts/alpha/", "projects/", "projects/../x/",
+                     "projects/A b/", "projects/alpha/sub/", "Code/projects/alpha/",
+                     "[x](https://example.invalid/projects/alpha)"):
+            self.assertIsNone(sc._vault_dir(cell, self.vault), cell)
+
+    def test_a_map_written_relative_to_the_vault_gets_its_note(self):
+        (self.vault / "map.md").write_text(MAP.replace("vault/projects/", "projects/"), encoding="utf-8")
+        self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.alpha))])
+        self.run_capture()
+        self.assertIn("claude-aaaaaaaa", self.activity())
+
+
+class Unwritten(Fixture):
+    def test_a_project_without_a_vault_folder_leaves_nothing_dirty(self):
+        state = self.instance / "tmp" / "session-capture.json"
+        self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.container / "Code" / "nov"))])
+        self.run_capture()
+        self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["dirty"], {})
+        data = json.loads(state.read_text(encoding="utf-8"))
+        data["dirty"] = {"nov": [day_of(STAMP)]}  # left behind by 6.2.0
+        state.write_text(json.dumps(data), encoding="utf-8")
+        self.run_capture()
+        self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["dirty"], {})
+
+    def test_the_plain_summary_counts_rows_without_a_vault_path_and_sessions_above(self):
+        self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.container / "Code"))])
+        self.transcript("bbbbbbbb-0002", [rec("user", "hi", cwd=str(self.container / "Code" / "other"))])
+        out = io.StringIO()
+        with mock.patch.object(sc, "INSTANCE", self.instance), contextlib.redirect_stdout(out):
+            sc.main(["--container", str(self.container), "--config-dir", str(self.config)])
+        self.assertIn("2 outside registered projects (1 of them above a registered folder)", out.getvalue())
+        self.assertIn("2 of 4 registered project(s) have no usable vault path", out.getvalue())
+
+
 class CommitBudget(CommitCounts):
     def test_out_of_time_leaves_the_count_blank_and_a_later_run_fills_it(self):
         day = day_of(STAMP)
