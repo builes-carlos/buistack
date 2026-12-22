@@ -29,7 +29,7 @@ A session opened in a brainia instance writes only inside that instance's `vault
 
 ## Brain-first
 
-Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific. If a project's `activity.md` shows a `last` turn after the hub's `Distilled through` stamp (no stamp: the three newest days, then ask), read only the later turns of the archives it cites, write the decisions with their why into the hub, then set the stamp to the newest turn read. Then answer. When the user corrects a fact, write the correction into the note at once.
+Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific. If a project's `activity.md` shows a `last` turn after (as instants) the hub's `Distilled through` stamp (no stamp: the three newest days, then ask), read only the later turns of the archives it cites, write the decisions and why into the hub, then set the stamp to the newest turn read. Then answer. When the user corrects a fact, write the correction into the note at once.
 
 A fact written into a durable note carries its source inline (a folder or generic description, never a file name that identifies a person):
 

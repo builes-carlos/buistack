@@ -20,7 +20,7 @@ status: active
 - {{constraint}}: context-{{slug}}.md
 
 ## State
-Distilled through: YYYY-MM-DDTHH:MM:SS (local time of the newest session turn read for decisions; write it to the second)
+Distilled through: YYYY-MM-DDTHH:MM:SS+HH:MM (stamp of the newest session turn read for decisions, copied exactly with its UTC offset; compare stamps as instants)
 {{where it stands, one line, dated YYYY-MM-DD}}. Diagnoses: analysis-YYYY-MM-DD-{{slug}}.md
 
 ## Sources

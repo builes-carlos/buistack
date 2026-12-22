@@ -8,14 +8,15 @@ working folder of a project listed in vault/map.md it writes:
 
   1. <working folder>/.brainia/sessions/<YYYY-MM-DD>-claude-<short id>.md
      The user and assistant text turns only, one per transcript record, each with its role
-     and its own local timestamp (YYYY-MM-DDTHH:MM:SS), and `days:` in the front matter.
+     and its own timestamp (ISO 8601, local time with its UTC offset: compare as instants),
+     and `days:` in the front matter.
      Tool calls, tool results, thinking and attachments are dropped. Common secret shapes are
-     redacted before anything is written. `.brainia/` carries its own .gitignore (`*`),
+     redacted before anything is written (every pattern is bounded, see `redact`). `.brainia/` carries its own .gitignore (`*`),
      so it stays invisible to git, in repos the person does not own too. No tracked file
      and no project .gitignore is ever edited.
   2. vault/projects/<slug>/activity.md
      One factual line per active day: the date, the commit count from git (omitted when
-     the folder is not a repo, `?` until a run with time left computes it), the local stamp
+     the folder is not a repo, `?` until a run with time left computes it), the stamp
      of the day's last turn (`last`) and the paths of every archive with turns on that day,
      relative to the container. No interpretation and no summary. The hub is never touched.
      A row of map.md with no vault folder gets archives and nothing in the vault.
@@ -38,7 +39,9 @@ Incremental: a state file (tmp/session-capture.json in the instance, which every
 already ignores) remembers each transcript's size, mtime and archive, so a run only parses
 what changed. It is not trusted blindly: a deleted archive or activity.md is rebuilt, a
 pending commit count is filled, and the fingerprint of map.md includes whether each working
-folder exists, so a folder created later gets its earlier sessions. Only transcripts modified in the last 30 days are looked at (Claude Code deletes
+folder exists, so a folder created later gets its earlier sessions. It is saved as the run goes, and
+one transcript that raises an error is recorded as failed and skipped until it changes.
+Only transcripts modified in the last 30 days are looked at (Claude Code deletes
 older ones by default). Deleting the state file is safe: the next run reprocesses and
 rewrites identical files.
 
@@ -74,7 +77,18 @@ WINDOW_DAYS = 30
 HOOK_BUDGET_SECONDS = 10.0
 MAX_TURN_CHARS = 12000  # one record's text; a merged turn is not cut
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-STATE_VERSION = 2
+STATE_VERSION = 3
+CREATE_NO_WINDOW = 0x08000000  # keeps a console from flashing when run under pythonw
+RECENT_DAYS = 7  # activity days whose commit count is refreshed on every run
+
+
+class OutOfTime(Exception):
+    """The run's time budget is spent; what is unfinished is left for the next run."""
+
+
+def check_budget(deadline):
+    if deadline is not None and time.time() > deadline:
+        raise OutOfTime()
 
 
 # --------------------------------------------------------------------------
@@ -83,13 +97,18 @@ STATE_VERSION = 2
 
 REDACTED = "[redacted]"
 
+# Every pattern below is bounded or linear: a quantifier that can repeat over an unbounded
+# run is never followed by something that can fail and make the engine retry from each
+# position (a measured case: an unbounded leading `[A-Za-z0-9_.-]*` took 13 s on 12k
+# characters of "a-a-a-"). The keyword comes first and the rest is a short, capped tail.
 _PRIVATE_KEY = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)",
+    r"-----BEGIN [A-Z0-9 ]{0,30}PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]{0,30}PRIVATE KEY-----|\Z)",
     re.S)
 _KNOWN_PREFIXES = re.compile(
     r"\b(?:"
     r"sk-[A-Za-z0-9_-]{16,}"                      # OpenAI / Anthropic style
     r"|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{12,}"  # Stripe
+    r"|whsec_[A-Za-z0-9+/=]{16,}"                 # Stripe webhook signing secret
     r"|gh[pousr]_[A-Za-z0-9]{20,}"                # GitHub
     r"|github_pat_[A-Za-z0-9_]{20,}"
     r"|glpat-[A-Za-z0-9_-]{16,}"                  # GitLab
@@ -109,18 +128,25 @@ _DISCORD_HOOK = re.compile(
     r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]+")
 # The whole value of these headers, quoted or to the end of the line.
 _AUTH_HEADER = re.compile(
-    r"(?i)\b(authorization[\"']?\s*[:=]\s*)(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n,;&]+)")
+    r"(?i)\b(authorization[\"']?\s{0,20}[:=]\s{0,20})(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n,;&]+)")
 _COOKIE_HEADER = re.compile(
-    r"(?i)\b((?:set-)?cookie[\"']?\s*:\s*)(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n]+)")
-_BEARER = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{16,}")
+    r"(?i)\b((?:set-)?cookie[\"']?\s{0,20}:\s{0,20})(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n]+)")
+_BEARER = re.compile(r"(?i)\b(bearer\s{1,20})[A-Za-z0-9._~+/=-]{16,}")
+# `name = value` or `name: value`, the value quoted or a run of non-separators. A name is a
+# keyword (password, secret, token... with a short suffix such as `_FILE`-less `_TOKEN2`) or
+# one of the bare endings `key` (OPENAI_KEY, AccountKey, Ocp-Apim-Subscription-Key, api_key)
+# and `pass`. The prefix before the keyword is left in the text, which is what keeps this linear.
 _ASSIGNMENT = re.compile(
-    r"(?i)\b((?:[A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key"
-    r"|private[_-]?key|credentials?)[A-Za-z0-9_.-]*|pass)[\"']?\s*[:=]\s*)"
+    r"(?i)((?:(?:password|passwd|pwd|secret|token|credentials?|contrase[\u00f1n]a)[A-Za-z0-9_.-]{0,40}"
+    r"|key|(?<![A-Za-z])pass)[\"']?\s{0,20}[:=]\s{0,20})"
     r"(\"[^\"\r\n]{3,}\"|'[^'\r\n]{3,}'|[^\s\"',;&]{4,})")
-# Prose: "the password is X", "la contraseña es X". The next token goes.
-_PROSE_PASSWORD = re.compile(
-    r"(?i)\b((?:password|passwd|passphrase|contrase[ñn]a|secret)\s+(?:is|was|es|era)\s+)\S+")
-_URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^@\s/]+@")
+# Prose: "the password is X", "my password is: X", "the api key is X", "la contrase\u00f1a es X".
+# The next token goes.
+_PROSE_SECRET = re.compile(
+    r"(?i)\b((?:password|passwd|passphrase|contrase[\u00f1n]a|secret|token|(?:api|access|private|secret)[ _-]?key)"
+    r"\s{1,20}(?:is|was|es|era)(?:\s{0,20}:)?\s{1,20})\S+")
+_URL_CREDENTIALS = re.compile(
+    r"(?i)\b([a-z][a-z0-9+.-]{0,20}://)[^/\s:@]{1,200}:[^@\s/]{1,200}@")
 
 
 def redact(text):
@@ -135,7 +161,7 @@ def redact(text):
     text = _KNOWN_PREFIXES.sub(REDACTED, text)
     text = _BEARER.sub(lambda m: m.group(1) + REDACTED, text)
     text = _ASSIGNMENT.sub(lambda m: m.group(1) + REDACTED, text)
-    text = _PROSE_PASSWORD.sub(lambda m: m.group(1) + REDACTED, text)
+    text = _PROSE_SECRET.sub(lambda m: m.group(1) + REDACTED, text)
     text = _LONG_HEX.sub(REDACTED, text)
     return text
 
@@ -171,7 +197,7 @@ def read_projects(vault, container):
     whose working folders are `none`, contributes nothing."""
     map_md = Path(vault) / "map.md"
     try:
-        text = map_md.read_text(encoding="utf-8-sig")
+        text = map_md.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return {}
     projects = {}
@@ -226,7 +252,7 @@ def match_project(cwd, projects):
 # Claude Code transcripts
 # --------------------------------------------------------------------------
 
-_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
+_REMINDER_OPEN, _REMINDER_CLOSE = "<system-reminder>", "</system-reminder>"
 _SKIP_USER_PREFIXES = ("<local-command-stdout>", "<local-command-caveat>")
 
 
@@ -262,6 +288,20 @@ def _parse_ts(value):
     return dt
 
 
+def _strip_reminders(text):
+    """Remove <system-reminder>...</system-reminder> blocks. A scan with find(), linear
+    even on a text full of unclosed openers (a lazy regex is quadratic there)."""
+    out, pos = [], 0
+    while True:
+        i = text.find(_REMINDER_OPEN, pos)
+        j = text.find(_REMINDER_CLOSE, i + len(_REMINDER_OPEN)) if i >= 0 else -1
+        if i < 0 or j < 0:
+            out.append(text[pos:])
+            return "".join(out)
+        out.append(text[pos:i])
+        pos = j + len(_REMINDER_CLOSE)
+
+
 def _text_of(rec):
     """The text blocks of a user or assistant record, joined; '' when there are none."""
     msg = rec.get("message")
@@ -276,20 +316,22 @@ def _text_of(rec):
         parts = []
     text = "\n\n".join(parts)
     if rec.get("type") == "user":
-        text = _REMINDER.sub("", text)
+        text = _strip_reminders(text)
         if text.lstrip().startswith(_SKIP_USER_PREFIXES):
             return ""
     return text.strip()
 
 
-def read_session(path):
+def read_session(path, deadline=None):
     """(session id, start datetime, cwd, turns) of one transcript. turns is a list of
-    [role, datetime or None, text], one per record with text."""
+    [role, datetime or None, text], one per record with text. Raises OutOfTime."""
     session_id = Path(path).stem
     start = None
     cwd = None
     turns = []
-    for rec in _iter_records(path):
+    for n, rec in enumerate(_iter_records(path)):
+        if n % 200 == 0:
+            check_budget(deadline)
         ts = _parse_ts(rec.get("timestamp"))
         if start is None and ts is not None:
             start = ts
@@ -314,13 +356,17 @@ def read_session(path):
     return session_id, start, cwd, turns
 
 
-STAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
-
-
 def local_stamp(dt):
-    """Local time of the machine, to the second: the one clock the archives, the
-    activity note and the hub's `Distilled through` all use."""
-    return dt.astimezone().strftime(STAMP_FORMAT)
+    """The moment to the second, in the machine's local time WITH its UTC offset, ISO 8601
+    (2026-12-18T15:40:12-05:00). The offset makes it an instant: a DST fall-back or a move
+    to another time zone cannot put a later turn before an earlier stamp, provided stamps
+    are compared as instants and never as strings. Grouping by day uses the local date."""
+    return dt.astimezone().isoformat(timespec="seconds")
+
+
+def instant(stamp):
+    """The datetime a stamp denotes (it carries its offset)."""
+    return datetime.fromisoformat(stamp)
 
 
 def local_day(dt):
@@ -332,18 +378,21 @@ def turn_days(turns, start):
     days = {}
     for _role, ts, _text in turns:
         stamp = local_stamp(ts or start)
-        if stamp > days.get(stamp[:10], ""):
-            days[stamp[:10]] = stamp
+        day = stamp[:10]
+        if day not in days or instant(stamp) > instant(days[day]):
+            days[day] = stamp
     return days
 
 
-def render_archive(session_id, start, cwd, turns):
+def render_archive(session_id, start, cwd, turns, deadline=None):
     days = turn_days(turns, start)
     out = ["---", "type: session-archive", "tool: claude-code", f"session: {session_id}",
            f"started: {local_stamp(start)}", f"days: {', '.join(days[d] for d in sorted(days))}",
-           "time: local to the machine that archived", f"cwd: {cwd or 'unknown'}", "---", "",
-           f"# Session {session_id[:8]}", ""]
-    for role, ts, text in turns:
+           "time: ISO 8601 with UTC offset; compare as instants, not as strings",
+           f"cwd: {cwd or 'unknown'}", "---", "", f"# Session {session_id[:8]}", ""]
+    for n, (role, ts, text) in enumerate(turns):
+        if n % 50 == 0:
+            check_budget(deadline)
         out += [f"### {role} {local_stamp(ts or start)}", "", redact(text), ""]
     return "\n".join(out)
 
@@ -417,32 +466,63 @@ def registry_fingerprint(projects):
 
 _LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) \| (?:(\d+|\?) commits? \| )?")
 _DAYS = re.compile(r"^days: (.*)$", re.M)
-_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}(?::\d{2})?")
 PENDING = "?"  # a commit count not computed yet (out of time); a later run fills it
 
 
-def commit_count(folder, day, deadline=None):
-    """Commits in `folder` on a local calendar day. None: not a repo (or no git), so the
-    count is left out. PENDING: out of time or git too slow, so a later run fills it."""
+def _git_log_dates(folder, since, deadline=None):
+    """The local calendar day of every commit made in `folder` since a local day, from a
+    single `git log`. None when it is not a repo (or no git), PENDING when out of time or
+    git is too slow. The window opens at 00:00 local of `since`."""
     timeout = 10
     if deadline is not None:
         timeout = min(timeout, deadline - time.time())
         if timeout <= 0:
             return PENDING
-    d0 = datetime.strptime(day, "%Y-%m-%d")
-    d1 = d0 + timedelta(days=1)
+    kwargs = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
     try:
         r = subprocess.run(
-            ["git", "-C", str(folder), "log", "--all", "--format=%H",
-             f"--since={d0:%Y-%m-%d} 00:00:00", f"--until={d1:%Y-%m-%d} 00:00:00", "--", "."],
-            capture_output=True, text=True, timeout=timeout)
+            ["git", "-C", str(folder), "log", "--all", "--format=%cI",
+             f"--since={since} 00:00:00", "--", "."],
+            capture_output=True, text=True, timeout=timeout, **kwargs)
     except subprocess.TimeoutExpired:
         return PENDING
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode != 0:
         return None
-    return len([ln for ln in r.stdout.splitlines() if ln.strip()])
+    days = []
+    for ln in r.stdout.splitlines():
+        ln = ln.strip()
+        if ln:
+            try:
+                days.append(local_day(datetime.fromisoformat(ln)))
+            except (ValueError, OverflowError, OSError):
+                pass
+    return days
+
+
+def commit_counts(folders, wanted, deadline=None):
+    """{day: count, or None for no repo, or PENDING} for the wanted days, one `git log`
+    per folder. Counts add up across the project's folders."""
+    out = {d: None for d in wanted}
+    if not wanted:
+        return out
+    since = min(wanted)
+    for folder in folders:
+        days = _git_log_dates(folder, since, deadline)
+        if days == PENDING:
+            return {d: PENDING for d in wanted}
+        if days is None:
+            continue
+        for d in wanted:
+            out[d] = (out[d] or 0) + days.count(d)
+    return out
+
+
+def commit_count(folder, day, deadline=None):
+    """One day's count in one folder (see commit_counts)."""
+    return commit_counts([folder], {day}, deadline)[day]
 
 
 def _display_path(path, container):
@@ -471,7 +551,7 @@ def archive_days(path):
     if stamps:
         return {st[:10]: st for st in stamps}
     m = re.match(r"^(\d{4}-\d{2}-\d{2})-", Path(path).name)
-    return {m.group(1): m.group(1) + "T00:00:00"} if m else {}
+    return {m.group(1): m.group(1) + "T00:00:00+00:00"} if m else {}
 
 
 def activity_note(vault_dir):
@@ -490,9 +570,9 @@ def activity_pending(vault_dir):
 def update_activity(vault_dir, container, slug, folders, touched_days, deadline=None):
     """Regenerate <vault_dir>/activity.md from the archives on disk. A line is a day with
     the archives that have turns on it (a session resumed the next day is on both days),
-    the stamp of the last such turn and the day's commit count. A count is recomputed only
-    for a day this run touched, a new day, or a day whose count is still pending. Returns
-    True when the note changed."""
+    the stamp of the last such turn and the day's commit count. A count is recomputed for
+    a day this run touched, a new day, a pending one and the most recent RECENT_DAYS days.
+    Returns True when the note changed."""
     note = activity_note(vault_dir)
     existing = {}
     try:
@@ -514,27 +594,31 @@ def update_activity(vault_dir, container, slug, folders, touched_days, deadline=
     if not by_day:
         return False
 
+    # Counts: for a day this run touched, a new day, a pending one, and the most recent
+    # RECENT_DAYS (a commit made after the day's last turn must still be counted), all from
+    # one `git log` per folder. Out of time, a known count is kept and an unknown one is `?`.
+    newest = sorted(by_day, reverse=True)
+    refresh = {d for d in by_day
+               if d in touched_days or d not in existing or existing[d] == PENDING
+               or d in newest[:RECENT_DAYS]}
+    counts = commit_counts(folders, refresh, deadline)
+
     lines = []
-    for day in sorted(by_day, reverse=True):
-        if day in touched_days or day not in existing or existing[day] == PENDING:
-            n = None
-            for folder in folders:
-                c = commit_count(folder, day, deadline)
-                if c == PENDING:
-                    n = PENDING
-                    break
-                if c is not None:
-                    n = (n or 0) + c
-        else:
-            n = existing[day] if existing[day] is None or existing[day] == PENDING \
-                else int(existing[day])
+    for day in newest:
+        n = existing.get(day)
+        if n is not None and n != PENDING:
+            n = int(n)
+        if day in refresh:
+            c = counts[day]
+            if not (c == PENDING and n is not None and n != PENDING):
+                n = c
         if n is None:
             count = ""
         elif n == PENDING:
             count = f"{PENDING} commits | "
         else:
             count = f"{n} commit{'' if n == 1 else 's'} | "
-        last = max(stamp for _f, stamp in by_day[day])
+        last = max((stamp for _f, stamp in by_day[day]), key=instant)
         paths = ", ".join(f"`{_display_path(f, container)}`" for f, _s in by_day[day])
         lines.append(f"- {day} | {count}last {last} | {paths}")
 
@@ -586,80 +670,101 @@ def _done(entry, mtime, size):
 
 
 def run(instance, container, config_dir, deadline=None, now=None):
-    """Capture every changed in-scope session. Returns a dict of counts."""
+    """Capture every changed in-scope session. Returns a dict of counts.
+
+    State is saved as it goes, not only at the end, so a run that is killed (a hook timeout)
+    keeps its progress. `dirty` in the state holds the days whose archives are written but
+    whose activity line is not yet, so that a kill between the two loses nothing."""
     instance = Path(instance)
     vault = instance / "vault"
-    stats = {"seen": 0, "changed": 0, "archived": 0, "skipped": 0, "stopped": False}
+    stats = {"seen": 0, "changed": 0, "archived": 0, "skipped": 0, "failed": 0,
+             "stopped": False}
     projects = read_projects(vault, container)
     if not projects:
         return stats
     state_path = instance / STATE_REL
     state = load_state(state_path)
     fingerprint = registry_fingerprint(projects)
-    files_state = state.get("files", {}) if state.get("registry") == fingerprint else {}
+    files = dict(state.get("files", {})) if state.get("registry") == fingerprint else {}
     now = time.time() if now is None else now
 
-    touched = {}  # slug -> set of days
-    new_files = {}
+    touched = {}  # slug -> days whose activity line still has to be written
+    for slug, days in (state.get("dirty") or {}).items():
+        if slug in projects and isinstance(days, list):
+            touched[slug] = {d for d in days if isinstance(d, str)}
+
+    def save(keep=None):
+        data = {"version": STATE_VERSION, "registry": fingerprint,
+                "files": files if keep is None else {k: v for k, v in files.items() if k in keep},
+                "dirty": {k: sorted(v) for k, v in touched.items() if v}}
+        try:
+            atomic_write(state_path, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+        except OSError:
+            pass
+
     candidates = candidate_transcripts(config_dir, now)
     stats["seen"] = len(candidates)
     for path, mtime, size in candidates:
         key = str(path)
-        if _done(files_state.get(key), mtime, size):
-            new_files[key] = files_state[key]
+        if _done(files.get(key), mtime, size):
             continue
         if deadline is not None and time.time() > deadline:
             stats["stopped"] = True
-            continue  # not recorded: the next run picks it up
+            break  # not recorded: the next run picks it up
         stats["changed"] += 1
         try:
             cwd = transcript_cwd(path)
             hit = match_project(cwd, projects) if cwd else None
-            if hit is None:
+            if hit is None or not Path(hit[1]).is_dir():
                 stats["skipped"] += 1
-                new_files[key] = [mtime, size, ""]
+                files[key] = [mtime, size, ""]
+                if stats["changed"] % 25 == 0:
+                    save()
                 continue
             slug, folder = hit
-            if not Path(folder).is_dir():
-                stats["skipped"] += 1
-                new_files[key] = [mtime, size, ""]
-                continue
-            session_id, start, cwd, turns = read_session(path)
+            session_id, start, cwd, turns = read_session(path, deadline)
             if not turns:
-                new_files[key] = [mtime, size, ""]
+                files[key] = [mtime, size, ""]
                 continue
             if start is None:
                 start = datetime.fromtimestamp(mtime, tz=timezone.utc)
             sessions = ensure_archive_dir(folder)
             archive = sessions / f"{local_day(start)}-claude-{session_id[:8]}.md"
-            atomic_write(archive, render_archive(session_id, start, cwd, turns).encode("utf-8"))
+            atomic_write(archive,
+                         render_archive(session_id, start, cwd, turns, deadline).encode("utf-8"))
             touched.setdefault(slug, set()).update(turn_days(turns, start))
             stats["archived"] += 1
-            new_files[key] = [mtime, size, str(archive)]
+            files[key] = [mtime, size, str(archive)]
+            save()
+        except OutOfTime:
+            stats["stopped"] = True
+            break
         except OSError:
-            continue  # unreadable now: not recorded, so the next run tries again
+            continue  # unreadable now (locked, vanished): not recorded, so the next run retries
+        except Exception as exc:
+            # One bad transcript (an overflowing timestamp, a odd record) must not block the
+            # ones after it for ever: record it as failed, at this size and mtime, and go on.
+            # It is tried again only when the transcript changes.
+            stats["failed"] += 1
+            files[key] = [mtime, size, "", f"failed: {type(exc).__name__}"]
+            save()
 
-    # The activity notes. A project's note is rebuilt when this run touched it, when it is
-    # missing although archives exist (the state cannot know a file was deleted) or when it
-    # still holds a commit count that ran out of time.
+    # The activity notes: for what this run touched, for what an earlier run left dirty, for
+    # a note that is missing and for the commit counts of the latest days.
+    out_of_time = deadline is not None and time.time() > deadline
     for slug, project in projects.items():
         if project.vault_dir is None:
             continue  # `no vault`: the archives are kept, nothing is written in the vault
-        if slug in touched or activity_pending(project.vault_dir):
-            try:
-                update_activity(project.vault_dir, container, slug, project.folders,
-                                touched.get(slug, set()), deadline)
-            except OSError:
-                # The archives are written; forget the files so a later run retries.
-                for key in list(new_files):
-                    new_files.pop(key, None)
+        if out_of_time and not touched.get(slug):
+            continue
+        try:
+            update_activity(project.vault_dir, container, slug, project.folders,
+                            touched.get(slug, set()), deadline)
+            touched.pop(slug, None)
+        except OSError:
+            pass  # stays dirty: a later run retries
 
-    try:
-        atomic_write(state_path, (json.dumps(
-            {"version": STATE_VERSION, "registry": fingerprint, "files": new_files},
-            indent=1, sort_keys=True) + "\n").encode("utf-8"))
-    except OSError:
-        pass
+    save(keep={str(p) for p, _m, _s in candidates})
     return stats
 
 
@@ -712,7 +817,7 @@ def main(argv=None):
     stats = run(INSTANCE, container, config_dir)
     print(f"session capture: {stats['seen']} transcript(s) in the window, "
           f"{stats['changed']} new or changed, {stats['archived']} archived, "
-          f"{stats['skipped']} outside registered projects")
+          f"{stats['skipped']} outside registered projects, {stats['failed']} failed")
     return 0
 
 

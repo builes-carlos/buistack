@@ -193,6 +193,8 @@ def check_module(module: Module) -> list[str]:
         env = dict(os.environ)
         env["HOME"] = str(fake_home)
         env["USERPROFILE"] = str(fake_home)
+        # brainia's installer honors CLAUDE_CONFIG_DIR: never the runner's own.
+        env.pop("CLAUDE_CONFIG_DIR", None)
 
         # 1. --check on a fresh fake home: nothing installed, must be non-zero.
         digest = _digest(fake_home, fake_work)

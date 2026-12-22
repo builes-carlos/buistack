@@ -31,7 +31,7 @@ With no shell, an agent does the same by hand from [LIGHT.md](LIGHT.md). Either 
 
 ## Session capture (optional)
 
-What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `vault/map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, secrets are redacted) and writes one line per active day to `vault/projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
+What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `vault/map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, common secrets are redacted) and writes one line per active day to `vault/projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
 
 Needs a full instance (the script runs from it) with `scripts/session_capture.py`, so an instance made before 6.2.0 runs `bash brainia-update.sh --force` first. Then, from the clone:
 
@@ -40,7 +40,9 @@ python3 buistack/brainia/install.py --check --instance <instance> --session-capt
 python3 buistack/brainia/install.py --instance <instance> --session-capture            # SessionStart hook in ~/.claude/settings.json
 ```
 
-The hook prints nothing, never fails a session and stops after about ten seconds, leaving the rest for the next run. The installer never creates an OS task; the same command on a schedule also catches sessions a start missed. One line per OS, with the path of your instance:
+`.brainia/` is hidden only from git: a Docker build context, an `rsync` or a zip of the project folder still includes the archives, so add `.brainia/` to the project's `.dockerignore` (or the equivalent) when it is built, copied or shared.
+
+The installer writes to Claude Code's config folder, `CLAUDE_CONFIG_DIR` when it is set and `~/.claude` otherwise, and the hook command names the interpreter that ran the installer by absolute path. The hook prints nothing, never fails a session and stops after about ten seconds, leaving the rest for the next run. The installer never creates an OS task; the same command on a schedule also catches sessions a start missed. One line per OS, with the path of your instance:
 
 ```bash
 # Windows (Task Scheduler), every day at 09:00

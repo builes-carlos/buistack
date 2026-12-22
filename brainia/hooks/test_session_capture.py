@@ -17,6 +17,7 @@ import tempfile
 import time
 import unittest
 from datetime import datetime
+from unittest import mock
 
 BRAINIA = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = BRAINIA / "scripts" / "session_capture.py"
@@ -47,9 +48,10 @@ STAMP = "2026-12-10T15:00:00Z"
 
 
 def stamp_of(stamp):
-    """The local `YYYY-MM-DDTHH:MM:SS` the archives and the activity note use."""
-    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().strftime(
-        "%Y-%m-%dT%H:%M:%S")
+    """The local ISO 8601 stamp with its UTC offset that the archives and the activity note
+    use, e.g. 2026-12-18T15:40:12-05:00."""
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().isoformat(
+        timespec="seconds")
 
 
 def day_of(stamp):
@@ -268,6 +270,16 @@ class Redaction(Fixture):
         "password prose": "the password is " + "Tr0ub4dor",
         "spanish prose": "mi contrase\u00f1a es " + "Nube2026xyz",
         "long hex": "deadbeef" * 8,
+        "OPENAI_KEY assignment": "OPENAI_KEY=" + "vK3mQ8zT1pX9",
+        "bare key assignment": "key=" + "rT7yU2iO5pL0",
+        "STRIPE_KEY colon": "STRIPE_KEY: " + "cV6bN4mA9sD3",
+        "azure account key": "AccountKey=" + "q1W2e3R4t5Y6u7I8o9P0aSdFgHjKl==" + ";EndpointSuffix=core.windows.net",
+        "apim subscription key": "Ocp-Apim-Subscription-Key: " + "f6e5d4c3b2a1908f7e6d",
+        "stripe webhook secret": "whsec_" + "MbV5cX3zL9kJ7hG1fD2sA4pO6iU8yT0r",
+        "password is colon": "my password is: " + "Zebra-Maple-91",
+        "token prose": "the token is " + "tk8Hn2Vw5Qe7",
+        "api key prose": "the api key is " + "ak4Jm9Bz1Xc6",
+        "spanish colon": "contrase\u00f1a: " + "Lluvia2026Alta",
     }
 
     # The part of each secret that must not survive.
@@ -294,6 +306,16 @@ class Redaction(Fixture):
         "password prose": "Tr0ub4dor",
         "spanish prose": "Nube2026xyz",
         "long hex": "deadbeefdeadbeefdeadbeef",
+        "OPENAI_KEY assignment": "vK3mQ8zT1pX9",
+        "bare key assignment": "rT7yU2iO5pL0",
+        "STRIPE_KEY colon": "cV6bN4mA9sD3",
+        "azure account key": "q1W2e3R4t5Y6u7I8o9P0aSdFgHjKl",
+        "apim subscription key": "f6e5d4c3b2a1908f7e6d",
+        "stripe webhook secret": "MbV5cX3zL9kJ7hG1fD2sA4pO6iU8yT0r",
+        "password is colon": "Zebra-Maple-91",
+        "token prose": "tk8Hn2Vw5Qe7",
+        "api key prose": "ak4Jm9Bz1Xc6",
+        "spanish colon": "Lluvia2026Alta",
     }
 
     def leaked(self, text):
@@ -314,6 +336,28 @@ class Redaction(Fixture):
                 out = sc.redact("see " + secret + " done")
                 self.assertEqual(self.leaked(out), [], out)
                 self.assertIn("[redacted]", out)
+
+    def test_pathological_input_redacts_in_well_under_a_second(self):
+        """A pattern that backtracks over an unbounded run once took 13 s on 12k characters."""
+        bad = {"dashes": "a-" * 6000, "keyword run": "password" * 1500, "key run": "key" * 4000,
+               "scheme run": "x://" * 3000, "prefix run": "sk-" + "a" * 12000,
+               "bearer run": "bearer " * 1700, "header run": "Authorization:" * 800,
+               "begin run": "-----BEGIN PRIVATE KEY-----" * 400, "jwt run": "eyJ" + "a." * 6000,
+               "assign run": "a=" * 6000, "quote run": 'password="' * 1300,
+               "prose run": "token is " * 1300, "userinfo run": "a:b@" * 3000,
+               "spaces": " " * 12000 + "password", "cookie run": "cookie:" * 1700}
+        for label, text in bad.items():
+            with self.subTest(shape=label):
+                t0 = time.perf_counter()
+                sc.redact(text[:12000])
+                self.assertLess(time.perf_counter() - t0, 1.0, label)
+
+    def test_stripping_reminders_is_linear_on_unclosed_openers(self):
+        text = "<system-reminder>" * 100000 + "real words"
+        t0 = time.perf_counter()
+        self.assertEqual(sc._strip_reminders(text), text)
+        self.assertLess(time.perf_counter() - t0, 1.0)
+        self.assertEqual(sc._strip_reminders("a<system-reminder>x</system-reminder>b"), "ab")
 
     def test_a_git_sha_survives_and_a_dash_p_password_is_a_known_gap(self):
         sha = "9fceb02d0ae598e95dc970b74767f19372d61af8"  # 40 hex
@@ -386,7 +430,145 @@ class DistillationInputs(Fixture):
         text = self.archives()[0].read_text(encoding="utf-8")
         self.assertIn(f"### user {stamp_of(self.D1)}", text)
         self.assertIn(f"### assistant {stamp_of('2026-12-10T15:05:00Z')}", text)
-        self.assertIn("time: local", text)
+        self.assertIn("compare as instants", text)
+        self.assertRegex(text, r"### user \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\n")
+
+
+class Stamps(Fixture):
+    def test_stamps_carry_their_offset_and_compare_as_instants(self):
+        self.assertRegex(sc.local_stamp(datetime.fromisoformat("2026-12-10T15:00:00+00:00")),
+                         r"^2026-12-10T\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
+        # A DST fall-back: the later instant has the lexically smaller stamp.
+        early, late = "2026-11-01T01:30:00-04:00", "2026-11-01T01:10:00-05:00"
+        self.assertLess(late, early)
+        self.assertGreater(sc.instant(late), sc.instant(early))
+
+    def test_the_day_line_takes_the_latest_instant_not_the_largest_string(self):
+        early, late = "2026-11-01T01:30:00-04:00", "2026-11-01T01:10:00-05:00"
+        sessions = self.alpha / ".brainia" / "sessions"
+        sessions.mkdir(parents=True)
+        for name, stamp in (("2026-11-01-claude-aaaaaaaa.md", early), ("2026-11-01-claude-bbbbbbbb.md", late)):
+            (sessions / name).write_text(f"---\ntype: session-archive\ndays: {stamp}\n---\n", encoding="utf-8")
+        project = sc.read_projects(self.vault, self.container)["alpha"]
+        sc.update_activity(project.vault_dir, self.container, "alpha", project.folders, set())
+        (line,) = [ln for ln in self.activity().splitlines() if ln.startswith("- ")]
+        self.assertIn(f"last {late}", line)
+        self.assertNotIn(early, line)
+
+    def test_turn_days_keeps_the_latest_instant_of_a_day(self):
+        start = datetime.fromisoformat("2026-12-10T15:00:00+00:00")
+        turns = [["user", start, "a"], ["assistant", start.replace(minute=30), "b"],
+                 ["user", start.replace(minute=10), "c"]]
+        (stamp,) = sc.turn_days(turns, start).values()
+        self.assertEqual(stamp, sc.local_stamp(start.replace(minute=30)))
+
+
+class Robustness(Fixture):
+    def two_sessions(self):
+        cwd = str(self.alpha)
+        bad = self.transcript("aaaaaaaa-0001", [rec("user", "bad one", cwd=cwd)])
+        good = self.transcript("bbbbbbbb-0002", [rec("user", "good one", cwd=cwd)], folder="other")
+        old = time.time() - 3600
+        os.utime(bad, (old, old))  # oldest first: the bad one is processed first
+        return bad, good
+
+    def test_one_failing_transcript_does_not_block_the_next(self):
+        bad, good = self.two_sessions()
+        real = sc.read_session
+
+        def flaky(path, deadline=None):
+            if "aaaaaaaa" in str(path):
+                raise OverflowError("timestamp out of range")
+            return real(path, deadline)
+
+        with mock.patch.object(sc, "read_session", flaky):
+            stats = self.run_capture()
+        self.assertEqual((stats["failed"], stats["archived"]), (1, 1))
+        self.assertEqual([p.name[-11:] for p in self.archives()], ["bbbbbbbb.md"])
+        state = json.loads((self.instance / "tmp" / "session-capture.json").read_text())
+        self.assertIn("failed: OverflowError", state["files"][str(bad)])
+        # It is not retried while unchanged (that would block forever), only when it changes.
+        self.assertEqual(self.run_capture()["changed"], 0)
+        with open(bad, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec("assistant", "more", cwd=str(self.alpha))) + "\n")
+        self.assertEqual(self.run_capture()["archived"], 1)
+
+    def test_value_and_unicode_errors_are_caught_too(self):
+        for exc in (ValueError("x"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")):
+            with self.subTest(exc=type(exc).__name__):
+                self.setUp()
+                self.two_sessions()
+                real = sc.read_session
+
+                def flaky(path, deadline=None, exc=exc, real=real):
+                    if "aaaaaaaa" in str(path):
+                        raise exc
+                    return real(path, deadline)
+
+                with mock.patch.object(sc, "read_session", flaky):
+                    self.assertEqual(self.run_capture()["archived"], 1)
+
+    def test_an_undecodable_map_md_still_yields_its_rows(self):
+        (self.vault / "map.md").write_bytes(MAP.encode("utf-8") + b"\nnote: \xff\xfe bad bytes\n")
+        self.assertEqual(sorted(sc.read_projects(self.vault, self.container)),
+                         ["alpha", "beta", "nov", "outv"])
+
+    def test_the_deadline_is_checked_while_reading_and_rendering(self):
+        p = self.transcript("aaaaaaaa-0001", [rec("user", "q", cwd=str(self.alpha))])
+        with self.assertRaises(sc.OutOfTime):
+            sc.read_session(p, deadline=time.time() - 1)
+        with self.assertRaises(sc.OutOfTime):
+            sc.render_archive("s", datetime.now().astimezone(),
+                              "c", [["user", None, "t"]], deadline=time.time() - 1)
+        real = sc.read_session
+
+        def out_of_time(path, deadline=None):
+            raise sc.OutOfTime()
+
+        with mock.patch.object(sc, "read_session", out_of_time):
+            stats = self.run_capture()
+        self.assertTrue(stats["stopped"])
+        self.assertEqual(self.archives(), [])
+        self.assertEqual(self.run_capture()["archived"], 1)  # nothing was recorded as done
+
+    def test_a_killed_run_keeps_its_progress(self):
+        cwd = str(self.alpha)
+        first = self.transcript("aaaaaaaa-0001", [rec("user", "one", cwd=cwd)])
+        self.transcript("bbbbbbbb-0002", [rec("user", "two", cwd=cwd)], folder="other")
+        os.utime(first, (time.time() - 3600,) * 2)
+        real = sc.render_archive
+        calls = []
+
+        def killed(*a, **k):
+            calls.append(1)
+            if len(calls) == 2:
+                raise KeyboardInterrupt()  # not an Exception: nothing catches it
+            return real(*a, **k)
+
+        with mock.patch.object(sc, "render_archive", killed):
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_capture()
+        state = json.loads((self.instance / "tmp" / "session-capture.json").read_text())
+        self.assertIn(str(first), state["files"])
+        self.assertEqual(sorted(state["dirty"]), ["alpha"])  # its day is not in activity.md yet
+        stats = self.run_capture()
+        self.assertEqual(stats["changed"], 1)  # only the second one is redone
+        self.assertEqual(len(self.archives()), 2)
+        self.assertIn("claude-aaaaaaaa", self.activity())
+
+    def test_git_runs_without_a_console_window_on_windows_only(self):
+        seen = {}
+
+        def fake(cmd, **kw):
+            seen.update(kw)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.object(sc.subprocess, "run", fake):
+            sc.commit_counts([self.alpha], {"2026-12-10"})
+        if os.name == "nt":
+            self.assertEqual(seen["creationflags"], 0x08000000)
+        else:
+            self.assertNotIn("creationflags", seen)
 
 
 class NoVault(Fixture):
@@ -593,7 +775,8 @@ class CommitCounts(Fixture):
     def commit(self, day, n):
         env = dict(os.environ, GIT_AUTHOR_DATE=f"{day}T12:00:00", GIT_COMMITTER_DATE=f"{day}T12:00:00")
         for i in range(n):
-            (self.alpha / f"f-{day}-{i}.txt").write_text("x", encoding="utf-8")
+            self.serial = getattr(self, "serial", 0) + 1
+            (self.alpha / f"f-{day}-{self.serial}.txt").write_text("x", encoding="utf-8")
             subprocess.run(["git", "add", "-A"], cwd=self.alpha, check=True, env=env)
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
                             "commit", "-q", "-m", f"c{i}"], cwd=self.alpha, check=True, env=env)
@@ -612,6 +795,50 @@ class CommitCounts(Fixture):
         beta_line = [ln for ln in beta.splitlines() if ln.startswith("- ")][0]
         self.assertNotIn("commit", beta_line)
         self.assertTrue(beta_line.startswith(f"- {day} | last {stamp_of(STAMP)} | `Code/beta/.brainia/"))
+
+
+@unittest.skipUnless(HAVE_GIT, "git is not installed")
+class CommitRefresh(CommitCounts):
+    def test_a_commit_made_after_the_last_turn_is_counted_on_a_later_run(self):
+        day = day_of(STAMP)
+        subprocess.run(["git", "init", "-q"], cwd=self.alpha, check=True)
+        self.commit(day, 1)
+        self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.alpha))])
+        self.run_capture()
+        self.assertIn(f"- {day} | 1 commit | ", self.activity())
+        self.commit(day, 2)  # after the session ended; the transcript does not change
+        stats = self.run_capture()
+        self.assertEqual(stats["changed"], 0)
+        self.assertIn(f"- {day} | 3 commits | ", self.activity())
+
+    def test_only_the_most_recent_seven_days_are_refreshed_in_in_one_call_per_project(self):
+        cwd = str(self.alpha)
+        for i in range(9):
+            self.transcript(f"{i:08d}-0001", [rec("user", "hi", cwd=cwd, ts=f"2026-12-{i + 1:02d}T15:00:00Z")])
+        subprocess.run(["git", "init", "-q"], cwd=self.alpha, check=True)
+        self.run_capture()
+        wanted = []
+        real = sc.commit_counts
+
+        def spy(folders, days, deadline=None):
+            wanted.append((len(folders), set(days)))
+            return real(folders, days, deadline)
+
+        with mock.patch.object(sc, "commit_counts", spy):
+            self.run_capture()
+        newest7 = {day_of(f"2026-12-{i:02d}T15:00:00Z") for i in range(3, 10)}
+        self.assertEqual(wanted, [(2, newest7)])  # one project (2 working folders), 7 days
+
+    def test_out_of_time_keeps_a_known_count_and_leaves_an_unknown_one_pending(self):
+        day = day_of(STAMP)
+        subprocess.run(["git", "init", "-q"], cwd=self.alpha, check=True)
+        self.commit(day, 2)
+        self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.alpha))])
+        self.run_capture()
+        project = sc.read_projects(self.vault, self.container)["alpha"]
+        sc.update_activity(project.vault_dir, self.container, "alpha", project.folders, set(),
+                           deadline=time.time() - 1)
+        self.assertIn(f"- {day} | 2 commits | ", self.activity())  # not blanked
 
 
 @unittest.skipUnless(HAVE_GIT, "git is not installed")
@@ -638,6 +865,8 @@ class CommitBudget(CommitCounts):
         subprocess.run(["git", "init", "-q"], cwd=self.alpha, check=True)
         self.assertEqual(sc.commit_count(self.alpha, "2026-12-10", deadline=time.time() - 1), sc.PENDING)
         self.assertEqual(sc.commit_count(self.alpha, "2026-12-10", deadline=time.time() + 60), 0)
+        self.assertEqual(sc.commit_counts([self.alpha], {"2026-12-10", "2026-12-11"}, time.time() + 60),
+                         {"2026-12-10": 0, "2026-12-11": 0})
         self.assertIsNone(sc.commit_count(self.container / "Code" / "other", "2026-12-10"))  # not a repo
 
 
@@ -659,6 +888,18 @@ class SilentHook(Fixture):
     def test_it_archives_and_prints_nothing(self):
         self.transcript("aaaaaaaa-0001", [rec("user", "hi", cwd=str(self.alpha))])
         r = self.hook(json.dumps({"hook_event_name": "SessionStart", "source": "startup"}))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        self.assertEqual(len(self.archives()), 1)
+
+    def test_pathological_turns_do_not_stall_the_hook(self):
+        """Three 12k-character records of `a-a-a-` once took 48 s in the hook."""
+        cwd = str(self.alpha)
+        self.transcript("aaaaaaaa-0001", [rec("user", "a-" * 6000, cwd=cwd),
+                                          rec("assistant", "key=" * 3000, cwd=cwd),
+                                          rec("user", "password " * 1300, cwd=cwd)])
+        t0 = time.perf_counter()
+        r = self.hook("{}")
+        self.assertLess(time.perf_counter() - t0, 8.0)
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
         self.assertEqual(len(self.archives()), 1)
 

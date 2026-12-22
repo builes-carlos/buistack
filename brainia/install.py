@@ -7,6 +7,10 @@ This is NOT the update verb. `brainia-update.sh` (and the `/update-brainia` skil
 fetches framework files from an upstream into an instance. This script never does
 that and never overwrites an instance: it puts brainia onto this machine.
 
+"~/.claude" below means Claude Code's config folder: CLAUDE_CONFIG_DIR when it is set, else
+~/.claude, the same rule scripts/session_capture.py uses. Hook commands name the interpreter
+running this installer by absolute path (a bare `python` does not exist on every machine).
+
 Two independent items, each safe to re-run (a third is opt-in, see below):
 
   1. Guard hook (Claude Code only): copies global-hooks/guard-bulk-extraction.py
@@ -186,6 +190,20 @@ class Step:
         return f"  [{self.status:<10}] {self.name}: {self.detail}"
 
 
+def claude_dir() -> Path:
+    """Where Claude Code reads its settings: CLAUDE_CONFIG_DIR when set, else ~/.claude (the
+    same rule as scripts/session_capture.py's default_config_dir). A hook written anywhere
+    else is never read."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    return Path(env).expanduser() if env else Path.home() / ".claude"
+
+
+def _interpreter() -> str:
+    """The interpreter running this installer, as a quoted absolute path. A hook command
+    that says `python` fails on machines that only have `python3`."""
+    return f'"{Path(sys.executable).as_posix()}"'
+
+
 def _same_bytes(a: Path, b: Path) -> bool:
     return a.read_bytes() == b.read_bytes()
 
@@ -274,17 +292,17 @@ def _register(pre: list, dst: Path) -> None:
         "matcher": HOOK_MATCHER,
         "hooks": [{
             "type": "command",
-            "command": f'python "{dst.as_posix()}"',
+            "command": f'{_interpreter()} "{dst.as_posix()}"',
             "statusMessage": HOOK_STATUS_MESSAGE,
         }],
     })
 
 
 def install_guard_hook(check: bool) -> list[Step]:
-    claude_dir = Path.home() / ".claude"
-    if not claude_dir.is_dir():
+    cdir = claude_dir()
+    if not cdir.is_dir():
         return [Step("guard hook", "skipped",
-                     f"no {claude_dir}: Claude Code is not installed here, so there is "
+                     f"no {cdir}: Claude Code is not installed here, so there is "
                      f"nothing to install into (the guard only exists for Claude Code)")]
 
     if not HOOK_SRC.is_file():
@@ -293,8 +311,8 @@ def install_guard_hook(check: bool) -> list[Step]:
                      f"verified; whatever is installed is left exactly as it is")]
 
     steps: list[Step] = []
-    dst = claude_dir / "hooks" / HOOK_NAME
-    settings_path = claude_dir / "settings.json"
+    dst = cdir / "hooks" / HOOK_NAME
+    settings_path = cdir / "settings.json"
 
     # The script copy.
     if dst.exists() and not dst.is_file():
@@ -355,11 +373,15 @@ def install_guard_hook(check: bool) -> list[Step]:
                               "written" if drift == ["not registered"] else "updated",
                               f"{'; '.join(drift)}; registered PreToolUse({HOOK_MATCHER}) in "
                               f"{settings_path}"))
-    if shutil.which("python") is None:
-        # A fact about the machine this installer cannot repair, so a note and not a
-        # state: it would otherwise keep every later run incomplete forever.
-        NOTES.append("`python` is not on PATH and the registered hook runs as `python`: "
-                     "the guard stays inert until it is")
+    bare = [h for b in pre for h in b.get("hooks", [])
+            if _is_guard(h) and str(h.get("command", "")).startswith("python")]
+    if bare and shutil.which("python") is None:
+        # A fact about the machine this installer cannot repair (an older registration runs
+        # `python`, and drift is judged by the script path only, so it is left as it is), so
+        # a note and not a state: it would otherwise keep every later run incomplete forever.
+        NOTES.append("`python` is not on PATH and the registered guard hook runs as `python`: "
+                     "the guard stays inert until it is, or until its entry is removed from "
+                     "settings.json and this installer is run again")
     return steps
 
 
@@ -492,7 +514,7 @@ def _is_capture(handler: dict) -> bool:
 
 
 def _capture_command(script: Path) -> str:
-    return f'python "{script.as_posix()}" --hook'
+    return f'{_interpreter()} "{script.as_posix()}" --hook'
 
 
 def _session_start(settings: dict, settings_path: Path) -> list:
@@ -549,10 +571,10 @@ def install_session_capture(raw_path: str | None, check: bool) -> list[Step]:
     name = "session capture hook"
     if raw_path is None:
         return [Step(name, "skipped", "not requested; pass --session-capture with --instance")]
-    claude_dir = Path.home() / ".claude"
-    if not claude_dir.is_dir():
+    cdir = claude_dir()
+    if not cdir.is_dir():
         return [Step(name, "skipped",
-                     f"no {claude_dir}: Claude Code is not installed here, so there is "
+                     f"no {cdir}: Claude Code is not installed here, so there is "
                      f"nothing to install into")]
     script = Path(raw_path).expanduser().resolve() / "scripts" / CAPTURE_SCRIPT
     if not script.is_file():
@@ -560,7 +582,7 @@ def install_session_capture(raw_path: str | None, check: bool) -> list[Step]:
                      f"{script} does not exist yet, so nothing is registered (a hook pointing "
                      f"at a missing script would fail every session). Create the instance, or "
                      f"bring it to this version with brainia-update.sh, then run this again")]
-    settings_path = claude_dir / "settings.json"
+    settings_path = cdir / "settings.json"
     try:
         settings = _read_settings(settings_path)
         lst = _session_start(settings, settings_path)
@@ -784,8 +806,8 @@ def _light_agents(dest: Path, block: str, check: bool, update_block: bool) -> St
 
 def _light_claude(dest: Path, asked: bool, check: bool) -> Step:
     name = "container CLAUDE.md"
-    if not asked and not (Path.home() / ".claude").is_dir():
-        return Step(name, "skipped", "Claude Code not detected (no ~/.claude); pass --claude-md "
+    if not asked and not claude_dir().is_dir():
+        return Step(name, "skipped", f"Claude Code not detected (no {claude_dir()}); pass --claude-md "
                     "to write the shell anyway")
     target = dest / "CLAUDE.md"
     link = _symlink_below(dest, target)
