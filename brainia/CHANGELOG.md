@@ -3,6 +3,16 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.2.1] - 2026-12-22
+
+### Session capture: what the first run on real data showed
+
+- **A `Vault path` written `projects/<slug>/`** (relative to the vault) is accepted, as is `vault/projects/<slug>/`, bare, in backticks or as a markdown link. Before, such a map got archives and no `activity.md`, silently. The plain (not `--hook`) summary now says how many registered rows have no usable vault path.
+- **Commit counts for a working folder that holds several repos**: the primary repos nested in it (three levels down, vendored, build and linked-worktree folders skipped) are counted, each commit once; before, the count was left out. The projects' `git log` calls run side by side, eight at most, so a normal run stays around a second.
+- A project with no vault folder no longer stays `dirty` in the state file.
+- The plain summary counts the sessions opened in a folder above a registered one, which are skipped because their project cannot be known.
+- **Update**: `brainia-update.sh` delivers the script and its test. The next run fills in the notes; your `vault/` and `map.md` need no change.
+
 ## [6.2.0] - 2026-12-18
 
 ### Session capture
