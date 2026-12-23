@@ -45,7 +45,7 @@ type: project-map
 | gone | none | archived | no vault |
 | Bad Slug! | Code/bad | own | no vault |
 | nov | Code/nov | own | no vault |
-| outv | Code/outv | own | vault/fronts/outv/ |
+| outv | Code/outv | own | vault/areas/outv/ |
 """
 
 STAMP = "2026-12-10T15:00:00Z"
@@ -586,7 +586,7 @@ class NoVault(Fixture):
         self.assertEqual(sorted(p.relative_to(self.vault).as_posix() for p in self.vault.rglob("*")), before)
         self.assertFalse((self.vault / "projects" / "nov").exists())
         self.assertFalse((self.vault / "projects" / "outv").exists())
-        self.assertFalse((self.vault / "fronts" / "outv").exists())
+        self.assertFalse((self.vault / "areas" / "outv").exists())
 
     def test_the_vault_path_decides_not_the_slug(self):
         projects = sc.read_projects(self.vault, self.container)
@@ -933,7 +933,7 @@ class VaultPathForms(Fixture):
             self.assertEqual(sc._vault_dir(cell, self.vault), want, cell)
 
     def test_anything_else_writes_nothing(self):
-        for cell in ("no vault", "sin vault", "", "vault/fronts/alpha/", "projects/", "projects/../x/",
+        for cell in ("no vault", "sin vault", "", "vault/areas/alpha/", "projects/", "projects/../x/",
                      "projects/A b/", "projects/alpha/sub/", "Code/projects/alpha/",
                      "[x](https://example.invalid/projects/alpha)"):
             self.assertIsNone(sc._vault_dir(cell, self.vault), cell)

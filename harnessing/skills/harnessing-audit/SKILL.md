@@ -28,7 +28,7 @@ not a summary count.
 ### C1: Layer placement
 
 For each `.md` file this audit can reach, determine what layer it is
-actually written at (personal root, front, workspace, or project, per
+actually written at (personal root, area, workspace, or project, per
 `structure/README.md`) and what its content claims to be. Flag a file whose
 content belongs at a different layer than the one it lives at, for example
 a workspace-wide gotcha sitting inside one project's `AGENTS.md`, or method
@@ -65,7 +65,7 @@ one of the four layers, so a sweep organized by layer walks right past them.
 ### C3: Stale derivation
 
 For any upper-layer doc that summarizes or depends on a fact owned by a
-feature-level doc (a `docs/features/<area>.md`, a project's `CONTEXT.md`),
+feature-level doc (a `docs/features/<feature>.md`, a project's `CONTEXT.md`),
 grep the upper doc for the old claim whenever the underlying fact has
 visibly changed (a different value now written at the feature layer, a
 section marked superseded). Flag the upper doc's stale copy.
@@ -74,7 +74,7 @@ section marked superseded). Flag the upper doc's stale copy.
 
 Beyond the parent-child check in C2, look for the same rule stated in two
 layers that are not in a direct parent-child relationship (two sibling
-projects, a front and an unrelated project). A rule stated more than once
+projects, an area and an unrelated project). A rule stated more than once
 anywhere in reach of the same agent is a duplication regardless of which
 two layers hold the copies.
 

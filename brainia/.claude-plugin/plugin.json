@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "6.2.2",
+  "version": "7.0.0",
   "description": "Self-evolving second brain with 9 core AI agent skills, a people-updater agent, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
     "name": "buistack",
@@ -79,9 +79,9 @@
       "description": "Check for and apply upstream brainia framework updates without touching personal content"
     },
     {
-      "name": "front-sync",
-      "path": ".claude/skills/front-sync/SKILL.md",
-      "description": "Report, read-only, which projects have the artifacts an active front declares in reads_back, and promote durable findings to vault/cross/"
+      "name": "area-sync",
+      "path": ".claude/skills/area-sync/SKILL.md",
+      "description": "Report, read-only, which projects have the artifacts an active area declares in reads_back, and promote durable findings to vault/cross/"
     },
     {
       "name": "scout",
@@ -119,7 +119,7 @@
     "directoryStructure": {
       ".claude/skills": "9 Claude Code skills (core, domain-agnostic)",
       ".claude/agents": "People-updater agent definition",
-      "fronts": "front packs for life-domain personalization, detected from sibling folders",
+      "areas": "area packs for life-domain personalization, detected from sibling folders",
       "AGENTS.md": "Always-loaded rules (770-word cap with CLAUDE.md); points at docs/commands.md, the universal command surface for Codex and other agents",
       "docs": "On-demand reading: commands, vault structure, configuration",
       "hooks": "Hooks the instance registers (guard-vault-writes.py keeps sessions inside vault/)",
@@ -127,13 +127,13 @@
       "vault/inbox": "Landing zone for what cannot be classified yet",
       "vault/projects": "One flat folder per project listed in map.md",
       "vault/cross": "What touches several projects: consolidated insights, patterns, stacks",
-      "vault/fronts": "Loose topics per life domain, people CRM in fronts/people",
+      "vault/areas": "Loose topics per life domain, people CRM in areas/people",
       "vault/map.md": "Projects: slug, working folders, relationship, vault path"
     },
     "skillArchitecture": {
       "type": "agent-skills",
       "skills": 9,
-      "frontPacks": 10,
+      "areaPacks": 10,
       "invocation": "model-invoked",
       "progressiveDisclosure": true,
       "nativeSurfaces": {

@@ -1,20 +1,20 @@
 # Contributing to brainia
 
 Brainia is the operating system of one person's life: capture, consolidate and recall, with
-fronts for life domains and projects for units of work. A change belongs here when it serves
-that. Execution machinery for any domain belongs to an external tool a front points at (code is
+areas for life domains and projects for units of work. A change belongs here when it serves
+that. Execution machinery for any domain belongs to an external tool an area points at (code is
 devaing's), not to brainia.
 
 ## What exists
 
 - Skills in `.claude/skills/<name>/SKILL.md`: onboarding, braindump, weekly-checkin,
-  knowledge-consolidation, url-dump, scout, meeting-transcript, front-sync, update-brainia.
+  knowledge-consolidation, url-dump, scout, meeting-transcript, area-sync, update-brainia.
 - One agent, `people-updater`, in `.claude/agents/`.
-- Front packs in `fronts/<id>.md`, from `fronts/_template.md`. A front may own staged skills in
-  `fronts/<id>/skills/` and local profiles in `fronts/<id>/profiles/`
-  (`fronts/_profile-template.md`); none ships today.
+- Area packs in `areas/<id>.md`, from `areas/_template.md`. An area may own staged skills in
+  `areas/<id>/skills/` and local profiles in `areas/<id>/profiles/`
+  (`areas/_profile-template.md`); none ships today.
 - Always-loaded rules in `AGENTS.md` and `CLAUDE.md`; on-demand reading in `docs/`.
-- Scripts in `scripts/` (`front.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
+- Scripts in `scripts/` (`area.py`, `migrate_areas.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
   `check_version_bump.py`), the installer `install.py`, the updater `brainia-update.sh`, and the
   hooks in `hooks/` (the vault-write guard) and `global-hooks/` (see its README).
 - Tests in `hooks/test_*.py`.
@@ -50,7 +50,7 @@ Run these from the repository root with an empty home, so nothing touches a real
 The gate runs the same checks, plus the manifest parse, the context footprint caps and the
 no-compiled-files and no-byte-order-mark checks.
 
-- `validate-agent-surface.sh` checks the manifests, shipped skills, docs and front packs against
+- `validate-agent-surface.sh` checks the manifests, shipped skills, docs and area packs against
   each other, including that every declared profile has its file and no profile file is orphaned.
 - `check_framework_files.py` fails when `FRAMEWORK_FILES` in `brainia-update.sh` and the tracked
   files disagree. A new file goes in `FRAMEWORK_FILES` or is classified as not delivered; a

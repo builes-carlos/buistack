@@ -18,7 +18,7 @@ Guiding question: where do you want your work to be in a few years, and how do y
 - {{A direction you could take.}}
 
 ## Inputs
-People who can inform this are in `vault/fronts/people/` (see its [README](../../fronts/people/README.md)).
+People who can inform this are in `vault/areas/people/` (see its [README](../../areas/people/README.md)).
 
 ## Open questions
 - {{A question you cannot answer yet.}}

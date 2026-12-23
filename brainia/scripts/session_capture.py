@@ -87,7 +87,7 @@ RECENT_DAYS = 7  # activity days whose commit count is refreshed on every run
 REPO_DEPTH = 3  # how far down a folder of several repos is searched
 GIT_WORKERS = 8  # concurrent `git log` in the whole process, so a folder of many repos stays quick
 _GIT_SLOTS = threading.BoundedSemaphore(GIT_WORKERS)  # the pools nest, this is what caps them
-# Vendored and build directories, never searched for repos (the list front-sync skips).
+# Vendored and build directories, never searched for repos (the list area-sync skips).
 SKIP_DIRS = {"node_modules", ".git", "dist", "build", ".next", "target", "venv", ".venv",
              "vendor", "__pycache__", ".brainia"}
 
@@ -860,7 +860,7 @@ def build_parser():
         prog="session_capture.py",
         description="Archive agent sessions of registered projects, with no model call.")
     p.add_argument("--container", help="The container root. Default: the parent of this "
-                   "instance, like scripts/front.py.")
+                   "instance, like scripts/area.py.")
     p.add_argument("--config-dir", help="Claude Code's config folder. Default: "
                    "CLAUDE_CONFIG_DIR, else ~/.claude.")
     p.add_argument("--hook", action="store_true",

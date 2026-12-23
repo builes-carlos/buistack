@@ -1,7 +1,7 @@
 ---
 name: scout
 description: 'Evaluate URLs or tools before saving: check vault coverage, judge relevance, recommend save or skip. Use for "scout this", "should I save this?".'
-front: all
+area: all
 integrations: [web-fetch, web-search]
 ---
 
@@ -11,7 +11,7 @@ Triage before saving. Decide quickly whether a URL or a named tool deserves a pl
 
 ## Input
 
-One or more URLs and/or tool names, mixed, batch allowed. Read `vault/me/MY-PROFILE.md` (projects, fronts) and `vault/me/MY-INTERESTS.md` when present; without them use general criteria. Relevance is to the person's fronts, projects and interests, never to a job title.
+One or more URLs and/or tool names, mixed, batch allowed. Read `vault/me/MY-PROFILE.md` (projects, areas) and `vault/me/MY-INTERESTS.md` when present; without them use general criteria. Relevance is to the person's areas, projects and interests, never to a job title.
 
 ## Check coverage
 
@@ -27,7 +27,7 @@ Read `vault/me/MY-INTEGRATIONS.md`: use web-fetch and web-search only when activ
 
 ## Judge
 
-Score fit with active projects and fronts and with declared interests, plus quality signals: repository health, pricing and maturity, author credibility, recency, and how much it adds beyond what the vault holds.
+Score fit with active projects and areas and with declared interests, plus quality signals: repository health, pricing and maturity, author credibility, recency, and how much it adds beyond what the vault holds.
 
 Give exactly one verdict per item, on purpose binary:
 - save: suggested category, relevance level and why, the projects it touches;

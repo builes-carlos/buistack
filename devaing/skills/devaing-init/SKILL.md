@@ -206,9 +206,9 @@ Continue to Step 0 and Step 0b as normal, then run **Step RE-scan** before conti
 ```
 Question 1 of 2 — How detailed should the tasks be?
 
-  1. Broad    — 2-4 tasks per area. Move fast. Great for MVPs.
-  2. Balanced — 3-6 tasks per area. One task = one concrete user action.
-  3. Detailed — 6-12 tasks per area. Every edge case covered.
+  1. Broad    — 2-4 tasks per feature area. Move fast. Great for MVPs.
+  2. Balanced — 3-6 tasks per feature area. One task = one concrete user action.
+  3. Detailed — 6-12 tasks per feature area. Every edge case covered.
 ```
 
 Wait for response. Store as `<granularity>`.
@@ -704,7 +704,7 @@ compound-engineering is not installed here. Review the diff yourself in a fresh 
 
 After each PR merges, human QA verifies product behavior. Findings become new GitHub issues.
 
-Claude Code: `/devaing-phase-revise` (adjust phase or add new area), `/devaing-bug "description"`
+Claude Code: `/devaing-phase-revise` (adjust phase or add new feature area), `/devaing-bug "description"`
 
 ### CONTEXT.md
 

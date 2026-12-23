@@ -324,7 +324,7 @@ human picks task (or uses /devaing-director to find it)
 
 ### Add feature area
 ```
-/devaing-phase-revise → "New area"
+/devaing-phase-revise → "New feature area"
   → reads ship tags (what's already in prod)
   → 4 scope questions (problem, user, out-of-scope, constraints)
   → evaluate milestone (existing or new)

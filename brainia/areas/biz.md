@@ -1,9 +1,9 @@
 ---
-front_id: biz
+area_id: biz
 display_name: Biz
 aliases: [Biz]
 sibling: Biz/
-writes_to: [vault/fronts/biz/]
+writes_to: [vault/areas/biz/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,11 +11,11 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Biz
+# Area Pack: Biz
 
 Loose business themes that belong to no project: ideas, market notes, non-code operational
 material. A venture is a project: it owns its business side (strategy, ownership, partners) in
-`vault/projects/<slug>/`, and its software is built from the `code` front. This front holds only
+`vault/projects/<slug>/`, and its software is built from the `code` area. This area holds only
 what has no project yet.
 
 ## Notes

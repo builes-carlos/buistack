@@ -4,7 +4,7 @@ PreToolUse guard: an instance session writes only inside its own vault/.
 
 A brainia instance holds the memory of every project under vault/projects/,
 and sessions opened in the instance are meant to touch nothing else: the code
-repos of those projects, the sibling front folders and the instance's own
+repos of those projects, the sibling area folders and the instance's own
 framework files are not theirs to write. Text instructions say so; this is the
 tooth that makes it true for Claude Code's file tools.
 
@@ -20,6 +20,9 @@ check, so a path that climbs out of vault/ is judged by where it lands.
 
 What it does NOT cover, and is therefore instruction only: Bash (`echo > x`),
 Codex and other agents. A hook on Edit/Write cannot see a shell redirect.
+
+While vault/fronts/ (the pre-7.0 name) exists it also denies writes under vault/areas/,
+and says how to migrate.
 
 It also blocks what a brain session would legitimately write outside vault/,
 such as the agent's own auto-memory or scratchpad. That is the boundary, not a bug.
@@ -70,7 +73,17 @@ def decide(payload: dict, root: str) -> Optional[str]:
     if not isinstance(target, str) or not target:
         return None
     vault = os.path.normcase(os.path.realpath(os.path.join(root, "vault")))
-    if inside(resolve(target, payload.get("cwd") or ""), vault):
+    resolved = resolve(target, payload.get("cwd") or "")
+    if inside(resolved, vault):
+        # A pre-7.0 instance still has vault/fronts/: a write under vault/areas/ would
+        # start a second tree beside it.
+        if os.path.lexists(os.path.join(root, "vault", "fronts")) and \
+                inside(resolved, os.path.join(vault, "areas")):
+            return (
+                f"Blocked: this instance still keeps its areas in vault/fronts/, so writing "
+                f"{target} would start a second tree. Run `python3 scripts/migrate_areas.py` "
+                "to preview, then `python3 scripts/migrate_areas.py --apply`, and write again."
+            )
         return None
     return (
         f"Blocked: a session in this instance writes only inside vault/ "

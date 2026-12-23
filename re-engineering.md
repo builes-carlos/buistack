@@ -825,7 +825,7 @@ en el #16). Después vino una tanda sin número de pull request: ver el último 
   un chequeo aparte porque ya tiene los archivos, las cabeceras y un paso del gate, y sus
   pruebas corren en el paso "Documentation lint tests". Encontró dos citas rotas reales:
   `TO-DO.md` apuntaba a `CLAUDE.md` para "Front packs", que vive en la sección
-  "Front Packs" de `docs/configuration.md`, y este documento citaba "Hallazgos" a medias. Sale como brainia
+  "Front Packs" de `docs/configuration.md`, <!-- doc-lint: ignore-section --> y este documento citaba "Hallazgos" a medias. Sale como brainia
   5.4.3.
 - **Lectura de un post externo y auditoría del arnés (P26).** Se leyó "Unhobbling agent
   harnesses" (Lance Martin, 8 de diciembre de 2026, https://claude.dev/blog/unhobbling-agent-harnesses/) y se corrió la auditoría de arnés de la

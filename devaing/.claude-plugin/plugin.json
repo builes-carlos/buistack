@@ -1,7 +1,7 @@
 {
   "name": "devaing",
   "description": "Building software with agents: phases, epics, vertical slices, tests, and the road to production.",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "author": {
     "name": "Carlos Builes",
     "url": "https://github.com/builes-carlos"

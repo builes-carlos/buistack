@@ -12,8 +12,8 @@ vault/.obsidian/community-plugins.json
 *.tmp
 tmp/
 
-# Generated state: which fronts are active on this machine.
-fronts/.activated.json
+# Generated state: which areas are active on this machine.
+areas/.activated.json
 
 # Operating system and editor leftovers.
 .DS_Store

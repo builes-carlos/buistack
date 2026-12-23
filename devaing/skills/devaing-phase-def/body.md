@@ -69,7 +69,7 @@ Available now:
   /devaing-work #N          Implement an open task.
   /devaing-phase-revise     Adjust scope, prototype, or business logic.
   /devaing-bug              Report something broken.
-  /devaing-phase-revise     Add something not in the current plan (New area).
+  /devaing-phase-revise     Add something not in the current plan (New feature area).
 ```
 
 Stop. Do not proceed.
@@ -101,9 +101,9 @@ Then check `.devaing.md` for a `granularity:` line. If found, use that value and
 ```
 How detailed should the tasks be for this phase?
 
-  1. Broad    — 2-4 tasks per area. Move fast.
-  2. Balanced — 3-6 tasks per area. One task = one user action.
-  3. Detailed — 6-12 tasks per area. Every edge case covered.
+  1. Broad    — 2-4 tasks per feature area. Move fast.
+  2. Balanced — 3-6 tasks per feature area. One task = one user action.
+  3. Detailed — 6-12 tasks per feature area. Every edge case covered.
 ```
 
 Store as `<granularity>`.
@@ -579,7 +579,7 @@ Other commands:
 
   /devaing-phase-revise     Adjust scope, prototype, or business logic
   /devaing-bug              Report something broken
-  /devaing-phase-revise     Add something not in the current plan (New area)
+  /devaing-phase-revise     Add something not in the current plan (New feature area)
 
 Not available yet:
 

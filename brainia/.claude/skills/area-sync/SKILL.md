@@ -1,22 +1,22 @@
 ---
-name: front-sync
-description: Report, read-only, which projects have the artifacts an active front declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into vault/cross/, so work done outside the brain feeds back into it. Use for "sync my fronts", "front sync", "which projects have a CONTEXT.md", after a phase ships or a checkpoint changes, or before trusting a project's CONTEXT.md
-front: all
+name: area-sync
+description: Report, read-only, which projects have the artifacts an active area declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into vault/cross/, so work done outside the brain feeds back into it. Use for "sync my areas", "area sync", "which projects have a CONTEXT.md", after a phase ships or a checkpoint changes, or before trusting a project's CONTEXT.md
+area: all
 integrations: []
 ---
 
-# Front Sync Skill
+# Area Sync Skill
 
 ## Purpose
 
-Close the loop between execution and the brain, without copying anything. Each front pack declares `reads_back`: the artifacts that the front's own methodology already maintains in its sibling folder. Technical state lives in that repo and is read live, where it lives. It is never distilled into a vault note: a copy is a second home that goes stale the day the source moves.
+Close the loop between execution and the brain, without copying anything. Each area pack declares `reads_back`: the artifacts that the area's own methodology already maintains in its sibling folder. Technical state lives in that repo and is read live, where it lives. It is never distilled into a vault note: a copy is a second home that goes stale the day the source moves.
 
 So this skill does two things, and only the second writes:
 
 - **Part A, state report.** Read-only. For each unit it says which `reads_back` artifacts exist, which are missing and which look old, and writes nothing.
-- **Part B, durable knowledge.** A front pack can also declare `mines_durable`: artifacts where gotchas, stack traps, and litigated decisions tend to land. This skill mines those and writes **only promotions**: a stack-level finding to `vault/cross/stacks/<slug>.md`, a universal one as a proposal in `vault/cross/consolidated/engineering-principles-framework.md`, marked pending approval. A project-level finding stays where it already lives, in the project's own `AGENTS.md` or `REFERENCE.md`.
+- **Part B, durable knowledge.** An area pack can also declare `mines_durable`: artifacts where gotchas, stack traps, and litigated decisions tend to land. This skill mines those and writes **only promotions**: a stack-level finding to `vault/cross/stacks/<slug>.md`, a universal one as a proposal in `vault/cross/consolidated/engineering-principles-framework.md`, marked pending approval. A project-level finding stays where it already lives, in the project's own `AGENTS.md` or `REFERENCE.md`.
 
-This is the mechanism that lets Brainia learn what happened downstream **without owning any of the work**. The software front is the first case: devaing maintains each project's `CONTEXT.md` and `CHECKPOINTS.md`. Nothing here is specific to devaing. Any front that declares `reads_back` is reported the same way, and any front that declares `mines_durable` is mined the same way.
+This is the mechanism that lets Brainia learn what happened downstream **without owning any of the work**. The software area is the first case: devaing maintains each project's `CONTEXT.md` and `CHECKPOINTS.md`. Nothing here is specific to devaing. Any area that declares `reads_back` is reported the same way, and any area that declares `mines_durable` is mined the same way.
 
 ## The rule this skill must never break
 
@@ -26,12 +26,12 @@ Never copy a source artifact into the vault. Never move working files in. Part A
 
 ## Delegation
 
-A wide sweep over many artifacts may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), one worker per front, each writing its extraction to the session scratchpad and returning only a status and the path; otherwise read and distill directly. The lead keeps the judgment: the admission filter, the scope proposal and the dedup check for the durable-knowledge pass are never delegated.
+A wide sweep over many artifacts may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), one worker per area, each writing its extraction to the session scratchpad and returning only a status and the path; otherwise read and distill directly. The lead keeps the judgment: the admission filter, the scope proposal and the dedup check for the durable-knowledge pass are never delegated.
 
 ## Pre-Flight Check
 
-1. **Resolve active fronts.** Read `active_fronts` from `vault/me/MY-PROFILE.md` frontmatter. If it is absent, tell the user to run `/onboarding` and stop.
-2. **Scope.** If the user named a front, sync only that one. Otherwise sync every active front that declares a non-empty `reads_back` or a non-empty `mines_durable`: a front can have either, both, or neither.
+1. **Resolve active areas.** Read `active_areas` from `vault/me/MY-PROFILE.md` frontmatter. If it is absent, tell the user to run `/onboarding` and stop.
+2. **Scope.** If the user named an area, sync only that one. Otherwise sync every active area that declares a non-empty `reads_back` or a non-empty `mines_durable`: an area can have either, both, or neither.
 3. **Get the real timestamp.** Run `date '+%Y-%m-%d %H:%M'` via Bash. Never guess or fabricate a date; it is the basis of every staleness judgment in the output.
 
 ## Part A: State Report (read-only)
@@ -40,19 +40,19 @@ Reports where each unit's declared artifacts stand. It writes no file and no vau
 
 ### 1. Read the contract, not the assumption
 
-For each front in scope, read `fronts/<front_id>.md` and take from its frontmatter:
+For each area in scope, read `areas/<area_id>.md` and take from its frontmatter:
 
 - `sibling` — the container folder to read from
 - `reads_back` — the artifact filenames to look for
-- `writes_to` — where the front's own project material lands in the vault. Part A and Part B do not write there
+- `writes_to` — where the area's own project material lands in the vault. Part A and Part B do not write there
 
-`mines_durable` is a separate list read the same way, for Part B below. A front may declare one, the other, both, or neither; each list is located and processed independently.
+`mines_durable` is a separate list read the same way, for Part B below. An area may declare one, the other, both, or neither; each list is located and processed independently.
 
 **Never hardcode a filename.** If a pack declares `reads_back: [STATUS.md]`, that is what gets read. The pack is the contract.
 
 ### 2. Locate the artifacts
 
-Most fronts hold several units of work (the software front holds one per project), so expect **one set of artifacts per unit**, not one per front.
+Most areas hold several units of work (the software area holds one per project), so expect **one set of artifacts per unit**, not one per area.
 
 **A unit is the directory that contains the declared artifacts, not the top-level folder.** This matters and getting it wrong loses whole projects: in a real container some artifacts sit at `Code/<project>/CONTEXT.md` while others sit one or two levels down, at `Code/<project>/<app>/CONTEXT.md` or `Code/<client>/<project>/CONTEXT.md`, because a repo is free to hold more than one deployable. A top-level-only scan silently misses every nested one.
 
@@ -66,7 +66,7 @@ If a unit's only copy of the artifacts lives in a worktree and the primary check
 
 **Flag unversioned units instead of trusting them.** Worktree detection catches live worktrees but not dead ones. In the same real container, one unit had no `.git` at all: an abandoned copy of another project's tree, left behind days earlier when a worktree was removed without its directory. By inspection it is indistinguishable from a real project, and including it duplicates the real one and reports a project that no longer exists.
 
-So record per unit whether it is a git repository, and for a front whose work is normally versioned, **list unversioned units separately and include them only if the user confirms**. Do not skip them automatically: a legitimate project may simply not use git. Do not delete anything either; a stray directory is the user's to resolve, and it may sit in a folder you have no authority over.
+So record per unit whether it is a git repository, and for an area whose work is normally versioned, **list unversioned units separately and include them only if the user confirms**. Do not skip them automatically: a legitimate project may simply not use git. Do not delete anything either; a stray directory is the user's to resolve, and it may sit in a folder you have no authority over.
 
 Derive the unit slug from the path relative to the sibling, collapsing to the top-level folder name when the artifacts sit directly in it (`myproject`) and keeping the distinguishing segment when nested (`myproject-webapp`). If two units would collapse to the same slug, keep the full relative path so nothing overwrites anything.
 
@@ -76,29 +76,29 @@ Record, for each unit found:
 - the modification date of each
 - its path relative to the sibling, for the citation in Part B
 
-A missing artifact is information, not an error. It usually means that unit has not been set up with the front's methodology yet. Report it and move on. Some units will have `CONTEXT.md` but not `CHECKPOINTS.md`, which simply means they were not initialized by the methodology that creates it.
+A missing artifact is information, not an error. It usually means that unit has not been set up with the area's methodology yet. Report it and move on. Some units will have `CONTEXT.md` but not `CHECKPOINTS.md`, which simply means they were not initialized by the methodology that creates it.
 
 ### 3. Report, write nothing
 
 For each unit, give one line: the declared artifacts that exist, the ones that are missing, and the modification date of each. Mark an artifact **old** when it is older than the last commit of the unit's repo (`git log -1 --format=%cs`), and say how old. A unit that is not a git repository is reported without the old-check.
 
-A missing artifact is information, not an error: that unit has not been set up with the front's methodology. If the user then asks about a unit's state, read the artifact there, in the repo, at that moment. Do not paraphrase it into the vault.
+A missing artifact is information, not an error: that unit has not been set up with the area's methodology. If the user then asks about a unit's state, read the artifact there, in the repo, at that moment. Do not paraphrase it into the vault.
 
 ### 4. Summarize for the human
 
-Report per front and per unit: present, old, missing. Lead with the old and the missing, because those are where a live read would mislead. If Part B also ran, fold its summary (step 8 below) into the same report rather than issuing two separate ones. The human asked for one sync, not two.
+Report per area and per unit: present, old, missing. Lead with the old and the missing, because those are where a live read would mislead. If Part B also ran, fold its summary (step 8 below) into the same report rather than issuing two separate ones. The human asked for one sync, not two.
 
 ## Part B: Durable Knowledge
 
 The state report returns what is happening. This pass returns what's true regardless of when you ask:
 gotchas, stack traps, litigated decisions, findings that would make someone waste a day
-rediscovering something already known. It runs for every front in scope that declares a
-non-empty `mines_durable`, independently of whether that front also has `reads_back`; a unit
+rediscovering something already known. It runs for every area in scope that declares a
+non-empty `mines_durable`, independently of whether that area also has `reads_back`; a unit
 can have state artifacts, durable findings, both, or neither.
 
 ### 1. Locate the mined artifacts
 
-Same mechanics as Part A step 2 (bounded depth 3, skip vendored dirs, skip linked worktrees, flag unversioned units) but against `mines_durable` instead of `reads_back`. This can surface units Part A never sees: for the Code front, `Code/AGENTS.md` and `Code/REFERENCE.md` sit at the sibling root itself, so the sibling root is a unit here even though it holds no `CONTEXT.md` and is invisible to the state report.
+Same mechanics as Part A step 2 (bounded depth 3, skip vendored dirs, skip linked worktrees, flag unversioned units) but against `mines_durable` instead of `reads_back`. This can surface units Part A never sees: for the Code area, `Code/AGENTS.md` and `Code/REFERENCE.md` sit at the sibling root itself, so the sibling root is a unit here even though it holds no `CONTEXT.md` and is invisible to the state report.
 
 ### 2. Extract candidates
 
@@ -139,7 +139,7 @@ A finding at Project level is not written anywhere by this skill. Once a finding
 
 Each note opens with light frontmatter (`type: durable-findings`, `scope: stack|universal`, `last_updated`) and one heading per finding. Every finding carries a provenance line:
 
-`[Source: <front_id>/<unit-slug> | YYYY-MM-DD | confidence: high|medium|low]`
+`[Source: <area_id>/<unit-slug> | YYYY-MM-DD | confidence: high|medium|low]`
 
 Confidence is `high` when quoted, `medium` when inferred, `low` when the source is ambiguous. A promoted finding keeps every origin's provenance line and gains the promotion date; it never loses where it came from.
 
@@ -152,11 +152,11 @@ Confidence is `high` when quoted, `medium` when inferred, `low` when the source 
 
 ### 8. Summarize for the human
 
-Report per front: candidates extracted, candidates dropped by the filter (and which leg), findings left at Project level, promotions written at each level, promotions updated in place, and every pending promotion awaiting confirmation. Lead with pending promotions: those are the ones that need the user's decision before this pass is actually done.
+Report per area: candidates extracted, candidates dropped by the filter (and which leg), findings left at Project level, promotions written at each level, promotions updated in place, and every pending promotion awaiting confirmation. Lead with pending promotions: those are the ones that need the user's decision before this pass is actually done.
 
 ## What this skill does NOT do
 
-- **It does not do the front's work.** It reads what the front's methodology already wrote. If the software front's artifacts are stale, the fix is to run devaing, not to have Brainia infer project state.
+- **It does not do the area's work.** It reads what the area's methodology already wrote. If the software area's artifacts are stale, the fix is to run devaing, not to have Brainia infer project state.
 - **It does not write outside `vault/cross/`.** Part A writes nothing, and Part B writes promotions there and nowhere else.
 - **It does not touch the sibling folder.** Read-only, always. This includes `mines_durable` artifacts, which are mined, never edited.
 - **It does not invent state.** If an artifact does not say it, the report does not claim it.
@@ -166,7 +166,7 @@ Report per front: candidates extracted, candidates dropped by the filter (and wh
 ## Success criteria
 
 Sync is successful when:
-1. Every active front with a non-empty `reads_back` or `mines_durable` was visited
+1. Every active area with a non-empty `reads_back` or `mines_durable` was visited
 2. Every promotion carries a source citation with a real date per factual claim
 3. No source artifact was copied or moved into the vault, and Part A wrote nothing
 4. Old and missing artifacts were reported rather than filled in with inference
@@ -178,10 +178,10 @@ Sync is successful when:
 
 ## Error Handling
 
-- **`active_fronts` missing** — send the user to `/onboarding`, do not guess the fronts.
-- **Front pack missing for an active front** — a front with no pack is valid and simply has nothing to sync. Skip it silently.
+- **`active_areas` missing** — send the user to `/onboarding`, do not guess the areas.
+- **Area pack missing for an active area** — an area with no pack is valid and simply has nothing to sync. Skip it silently.
 - **`vault/cross/stacks/` absent** — create it on the first confirmed Stack promotion. Part A needs no folder, since it writes nothing.
-- **Sibling folder absent** — report it. The front may have been renamed or moved, which is normal and is the user's call, not something to auto-correct.
+- **Sibling folder absent** — report it. The area may have been renamed or moved, which is normal and is the user's call, not something to auto-correct.
 - **Artifact unparseable** — record what could be read, flag the rest, never fabricate the gap.
-- **`mines_durable` absent**: that front simply has no durable-knowledge pass this run. The state report still runs if `reads_back` is set. Skip Part B silently, same as a missing front pack.
+- **`mines_durable` absent**: that area simply has no durable-knowledge pass this run. The state report still runs if `reads_back` is set. Skip Part B silently, same as a missing area pack.
 - **A pending promotion from a prior run is never confirmed**: leave it pending indefinitely. It is already safely stored at Project level, in the project's own file; there is no deadline that forces a decision.

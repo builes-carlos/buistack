@@ -1,9 +1,9 @@
 ---
-front_id: strategy
+area_id: strategy
 display_name: Strategy
 aliases: [Strategy]
 sibling: Strategy/
-writes_to: [vault/fronts/strategy/]
+writes_to: [vault/areas/strategy/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,7 +11,7 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Strategy
+# Area Pack: Strategy
 
 Cross-venture strategic thinking: market intel, competitive positioning, and long-range
 planning that isn't specific to any single build.

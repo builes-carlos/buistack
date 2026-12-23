@@ -1,9 +1,9 @@
 ---
-front_id: people
+area_id: people
 display_name: People
 aliases: [People]
 sibling: People/
-writes_to: [vault/fronts/people/]
+writes_to: [vault/areas/people/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,10 +11,10 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: People
+# Area Pack: People
 
-The user's personal CRM: relationships, contacts, and interactions across every other front.
-Progressive, evidence-based profiles land in `vault/fronts/people/`.
+The user's personal CRM: relationships, contacts, and interactions across every other area.
+Progressive, evidence-based profiles land in `vault/areas/people/`.
 
 ## Notes
 

@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-Manage Brainia front activation.
+Manage Brainia area activation.
 
-A front is one area of a person's life (fronts/<id>.md). A front may own
-skills, staged at fronts/<id>/skills/<name>/. Claude Code only discovers
-skills under .claude/skills/, so activating a front copies its staged
+An area is one domain of a person's life (areas/<id>.md). An area may own
+skills, staged at areas/<id>/skills/<name>/. Claude Code only discovers
+skills under .claude/skills/, so activating an area copies its staged
 skills there; deactivating removes exactly what activation installed.
 
 Pure standard library. No third-party imports. Works on Windows and POSIX.
 
 Commands:
-  list                    List every front pack and its basic facts.
-  status                  Show active fronts, installed skills, and drift.
-  activate <front_id>     Copy a front's staged skills into .claude/skills/.
-  deactivate <front_id>   Remove a front's installed skills.
+  list                    List every area pack and its basic facts.
+  status                  Show active areas, installed skills, and drift.
+  activate <area_id>     Copy an area's staged skills into .claude/skills/.
+  deactivate <area_id>   Remove an area's installed skills.
 
-Run `python scripts/front.py <command> --help` for command-specific options.
+Run `python scripts/area.py <command> --help` for command-specific options.
 """
 import argparse
 import json
@@ -24,11 +24,15 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import migrate_areas  # noqa: E402  (the one definition of a pending migration)
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-FRONTS_DIR = REPO_ROOT / "fronts"
+AREAS_DIR = REPO_ROOT / "areas"
 CLAUDE_SKILLS_DIR = REPO_ROOT / ".claude" / "skills"
-STATE_FILE = FRONTS_DIR / ".activated.json"
+STATE_FILE = AREAS_DIR / ".activated.json"
 # Default: "the container is the parent of this repo's own directory." This
 # is only correct when this checkout IS the container's Brain/ instance
 # (repo directory literally named "Brain", sitting directly under the
@@ -80,7 +84,7 @@ def parse_frontmatter(text):
 
 
 def load_pack(path):
-    """Load one front pack. Returns a dict always containing 'file' and
+    """Load one area pack. Returns a dict always containing 'file' and
     'id_hint' (filename stem). On success also contains parsed fields and
     'body' (raw text after the closing '---'). On failure contains 'error'."""
     result = {"file": path, "id_hint": path.stem}
@@ -96,8 +100,8 @@ def load_pack(path):
         result["error"] = str(exc)
         return result
 
-    if "front_id" not in fm or not fm["front_id"]:
-        result["error"] = "frontmatter missing required field: front_id"
+    if "area_id" not in fm or not fm["area_id"]:
+        result["error"] = "frontmatter missing required field: area_id"
         return result
 
     lines = text.splitlines()
@@ -112,8 +116,8 @@ def load_pack(path):
     body = "\n".join(lines[body_start:]) if body_start is not None else ""
 
     result.update(
-        front_id=fm["front_id"],
-        display_name=fm.get("display_name", fm["front_id"]),
+        area_id=fm["area_id"],
+        display_name=fm.get("display_name", fm["area_id"]),
         aliases=fm.get("aliases", []),
         sibling=fm.get("sibling", ""),
         writes_to=fm.get("writes_to", []),
@@ -128,16 +132,16 @@ def load_pack(path):
 
 
 def load_all_packs():
-    """Return {front_id_or_filename_stem: pack_dict} for every fronts/*.md
+    """Return {area_id_or_filename_stem: pack_dict} for every areas/*.md
     that does not start with '_'."""
     packs = {}
-    if not FRONTS_DIR.is_dir():
+    if not AREAS_DIR.is_dir():
         return packs
-    for path in sorted(FRONTS_DIR.glob("*.md")):
+    for path in sorted(AREAS_DIR.glob("*.md")):
         if path.name.startswith("_"):
             continue
         pack = load_pack(path)
-        key = pack.get("front_id", pack["id_hint"])
+        key = pack.get("area_id", pack["id_hint"])
         packs[key] = pack
     return packs
 
@@ -160,7 +164,7 @@ def load_state():
         print(f"error: {rel(STATE_FILE)} is not valid JSON ({exc}).", file=sys.stderr)
         print(
             "  to recover: fix the file by hand, or delete it and re-run "
-            "'activate' for each front that should be active.",
+            "'activate' for each area that should be active.",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -168,20 +172,20 @@ def load_state():
         print(f"error: {rel(STATE_FILE)} does not contain a JSON object.", file=sys.stderr)
         print(
             "  to recover: fix the file by hand, or delete it and re-run "
-            "'activate' for each front that should be active.",
+            "'activate' for each area that should be active.",
             file=sys.stderr,
         )
         sys.exit(1)
-    for front_id, names in data.items():
+    for area_id, names in data.items():
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
             print(
-                f"error: {rel(STATE_FILE)} has a malformed entry for '{front_id}' "
+                f"error: {rel(STATE_FILE)} has a malformed entry for '{area_id}' "
                 "(expected a list of skill-name strings).",
                 file=sys.stderr,
             )
             print(
                 "  to recover: fix the file by hand, or delete it and re-run "
-                "'activate' for each front that should be active.",
+                "'activate' for each area that should be active.",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -225,6 +229,18 @@ def resolve_container(explicit_container):
     return DEFAULT_CONTAINER_DIR, False
 
 
+def migration_note():
+    """The note for an instance that still has its pre-7.0 fronts, or None."""
+    old = migrate_areas.pending(REPO_ROOT)
+    if not old:
+        return None
+    return (
+        f"note: pending migration. Fronts are now called areas and {', '.join(old)} "
+        f"still there. Run `{migrate_areas.command()}` to preview, then "
+        f"`{migrate_areas.command(True)}`."
+    )
+
+
 def container_notes(packs, container, explicit):
     """Decide whether the default container resolution looks trustworthy.
     Returns (note_lines, sibling_known: bool). When sibling_known is False,
@@ -255,7 +271,7 @@ def container_notes(packs, container, explicit):
             "vault/00-inbox/MY-PROFILE.md; brainia 5.x expects it at "
             "vault/me/MY-PROFILE.md. This is an instance, so siblings are "
             "checked as usual. Move the vault to the new layout (me/, inbox/, "
-            "projects/, fronts/, cross/, map.md) to clear this note."
+            "projects/, areas/, cross/, map.md) to clear this note."
         )
         return [note], True
 
@@ -266,7 +282,7 @@ def container_notes(packs, container, explicit):
 
     note = (
         f"note: this checkout does not look like a container instance "
-        f"(resolved container: {container}). Front siblings cannot be "
+        f"(resolved container: {container}). Area siblings cannot be "
         f"verified. Use --container <path> to point at a real container."
     )
     return [note], False
@@ -330,7 +346,7 @@ def cmd_list(args):
     packs = load_all_packs()
     state = load_state()
     if not packs:
-        print("no front packs found in fronts/")
+        print("no area packs found in areas/")
         return 0
 
     container, explicit = resolve_container(args.container)
@@ -338,8 +354,8 @@ def cmd_list(args):
     for note in notes:
         print(note)
 
-    # A person who does not have a front never sees it. Default view shows
-    # only fronts whose sibling actually resolves, plus anything currently
+    # A person who does not have an area never sees it. Default view shows
+    # only areas whose sibling actually resolves, plus anything currently
     # active. --all is the deliberate "browse what's available" escape
     # hatch. When the container can't be resolved at all, filtering would
     # hide everything for the wrong reason, so fall back to showing all
@@ -357,7 +373,7 @@ def cmd_list(args):
             print(f"{key}: ERROR in {rel(pack['file'])}: {pack['error']}")
             continue
 
-        active = pack["front_id"] in state
+        active = pack["area_id"] in state
         if sibling_known:
             has_sibling = sibling_exists(pack, container)
             sib_str = "yes" if has_sibling else "no"
@@ -372,7 +388,7 @@ def cmd_list(args):
         marker = "" if yours else " [available, not yours]"
         shown_rows += 1
         print(
-            f"{pack['front_id']}: "
+            f"{pack['area_id']}: "
             f"sibling={sib_str} "
             f"skills={len(pack['skills'])} "
             f"methodology={pack['methodology']} "
@@ -382,8 +398,8 @@ def cmd_list(args):
 
     if shown_rows == 0 and not had_error and not effective_all:
         print(
-            "no fronts detected in this container. Use --all to browse "
-            "every available front, or see fronts/_template.md to add one."
+            "no areas detected in this container. Use --all to browse "
+            "every available area, or see areas/_template.md to add one."
         )
 
     return 1 if had_error else 0
@@ -394,29 +410,29 @@ def cmd_status(args):
     packs = load_all_packs()
 
     if not state:
-        print("no fronts are active")
+        print("no areas are active")
         return 0
 
     drift_found = False
-    for front_id in sorted(state):
-        skills = state[front_id]
-        print(f"{front_id}: active, {len(skills)} skill(s) installed")
-        pack = packs.get(front_id)
+    for area_id in sorted(state):
+        skills = state[area_id]
+        print(f"{area_id}: active, {len(skills)} skill(s) installed")
+        pack = packs.get(area_id)
         no_longer_ships = False
         for name in sorted(skills):
             installed_path = CLAUDE_SKILLS_DIR / name
-            if not (FRONTS_DIR / front_id / "skills" / name).is_dir():
+            if not (AREAS_DIR / area_id / "skills" / name).is_dir():
                 no_longer_ships = True
             if not installed_path.is_dir():
                 print(f"  DRIFT: {name} recorded as installed but missing from .claude/skills/")
                 drift_found = True
                 continue
             if pack is None:
-                print(f"  {name}: installed (pack fronts/{front_id}.md no longer resolvable, cannot compare)")
+                print(f"  {name}: installed (pack areas/{area_id}.md no longer resolvable, cannot compare)")
                 continue
-            staged_path = FRONTS_DIR / front_id / "skills" / name
+            staged_path = AREAS_DIR / area_id / "skills" / name
             if not staged_path.is_dir():
-                print(f"  DRIFT: {name} installed but staged source fronts/{front_id}/skills/{name}/ is missing")
+                print(f"  DRIFT: {name} installed but staged source areas/{area_id}/skills/{name}/ is missing")
                 drift_found = True
                 continue
             if dirs_equal(installed_path, staged_path):
@@ -425,31 +441,31 @@ def cmd_status(args):
                 print(f"  DRIFT: {name} installed but differs from staged source")
                 drift_found = True
         if no_longer_ships:
-            print(f"  {front_id} lists skills that no longer ship: run "
-                  f"`python3 scripts/front.py deactivate {front_id}` (and `activate {front_id}` "
-                  "again if you want the front)")
+            print(f"  {area_id} lists skills that no longer ship: run "
+                  f"`python3 scripts/area.py deactivate {area_id}` (and `activate {area_id}` "
+                  "again if you want the area)")
     return 1 if drift_found else 0
 
 
 def cmd_activate(args):
     packs = load_all_packs()
-    front_id = args.front_id
-    pack = packs.get(front_id)
+    area_id = args.area_id
+    pack = packs.get(area_id)
 
     if pack is None or "error" in pack:
         valid_ids = sorted(k for k, p in packs.items() if "error" not in p)
         if pack is not None:
-            print(f"error: front pack '{front_id}' has a parse error: {pack['error']}", file=sys.stderr)
+            print(f"error: area pack '{area_id}' has a parse error: {pack['error']}", file=sys.stderr)
         else:
-            print(f"error: unknown front id '{front_id}'", file=sys.stderr)
+            print(f"error: unknown area id '{area_id}'", file=sys.stderr)
         print(f"valid ids: {', '.join(valid_ids) if valid_ids else '(none)'}", file=sys.stderr)
         return 1
 
     skills = pack["skills"]
-    staged_root = FRONTS_DIR / front_id / "skills"
+    staged_root = AREAS_DIR / area_id / "skills"
     missing = [s for s in skills if not (staged_root / s / "SKILL.md").is_file()]
     if missing:
-        print(f"error: front '{front_id}' is missing staged skill(s), aborting without copying anything:", file=sys.stderr)
+        print(f"error: area '{area_id}' is missing staged skill(s), aborting without copying anything:", file=sys.stderr)
         for name in missing:
             print(f"  missing: {rel(staged_root / name / 'SKILL.md')}", file=sys.stderr)
         return 1
@@ -457,7 +473,7 @@ def cmd_activate(args):
     state = load_state()
     owner_of = {}
     for fid, names in state.items():
-        if fid == front_id:
+        if fid == area_id:
             continue
         for name in names:
             owner_of[name] = fid
@@ -467,16 +483,16 @@ def cmd_activate(args):
         target = CLAUDE_SKILLS_DIR / name
         if not target.exists():
             continue
-        if name in state.get(front_id, []):
+        if name in state.get(area_id, []):
             continue  # own previous install, safe to refresh
         owner = owner_of.get(name)
         if owner:
-            collisions.append((name, f"belongs to front '{owner}'"))
+            collisions.append((name, f"belongs to area '{owner}'"))
         else:
             collisions.append((name, "collides with a core skill or an untracked directory"))
 
     if collisions and not args.force:
-        print(f"error: activating '{front_id}' would overwrite skill(s) it does not own:", file=sys.stderr)
+        print(f"error: activating '{area_id}' would overwrite skill(s) it does not own:", file=sys.stderr)
         for name, reason in collisions:
             print(f"  {name}: {reason}", file=sys.stderr)
         print("re-run with --force to override deliberately", file=sys.stderr)
@@ -500,7 +516,7 @@ def cmd_activate(args):
             if dst.exists():
                 shutil.rmtree(dst)
             shutil.copytree(src, dst)
-        state[front_id] = sorted(skills)
+        state[area_id] = sorted(skills)
         save_state(state)
         print(f"recorded: {rel(STATE_FILE)}")
 
@@ -512,15 +528,15 @@ def cmd_activate(args):
 
 
 def cmd_deactivate(args):
-    front_id = args.front_id
+    area_id = args.area_id
     state = load_state()
 
-    if front_id not in state:
-        print(f"front '{front_id}' is not active, nothing to do")
+    if area_id not in state:
+        print(f"area '{area_id}' is not active, nothing to do")
         return 0
 
-    skills = state[front_id]
-    staged_root = FRONTS_DIR / front_id / "skills"
+    skills = state[area_id]
+    staged_root = AREAS_DIR / area_id / "skills"
     kept = []
     had_refusal = False
 
@@ -548,9 +564,9 @@ def cmd_deactivate(args):
 
     if not args.dry_run:
         if kept:
-            state[front_id] = sorted(kept)
+            state[area_id] = sorted(kept)
         else:
-            del state[front_id]
+            del state[area_id]
         save_state(state)
         print(f"recorded: {rel(STATE_FILE)}")
 
@@ -563,18 +579,18 @@ def cmd_deactivate(args):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="front.py",
-        description="Manage Brainia front activation (staged skills -> .claude/skills/).",
+        prog="area.py",
+        description="Manage Brainia area activation (staged skills -> .claude/skills/).",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     container_help = (
-        "Path to the container to check front sibling folders against. "
+        "Path to the container to check area sibling folders against. "
         "Defaults to the parent of this repo's own directory, which is only "
         "correct when this checkout IS the container's Brain/ instance."
     )
 
-    p_list = sub.add_parser("list", help="List fronts the container actually has: sibling, skills, methodology, active state")
+    p_list = sub.add_parser("list", help="List areas the container actually has: sibling, skills, methodology, active state")
     p_list.add_argument("--container", help=container_help)
     p_list.add_argument(
         "--all",
@@ -582,17 +598,17 @@ def build_parser():
         help="Show every pack on disk, including ones with no sibling here, marked as available-but-not-yours",
     )
 
-    p_status = sub.add_parser("status", help="Show active fronts, installed skills, and drift from staged source")
+    p_status = sub.add_parser("status", help="Show active areas, installed skills, and drift from staged source")
     p_status.add_argument("--container", help=container_help)
 
-    p_activate = sub.add_parser("activate", help="Activate a front: copy its staged skills into .claude/skills/")
-    p_activate.add_argument("front_id", help="Front id, e.g. 'work'")
+    p_activate = sub.add_parser("activate", help="Activate an area: copy its staged skills into .claude/skills/")
+    p_activate.add_argument("area_id", help="Area id, e.g. 'work'")
     p_activate.add_argument("--dry-run", action="store_true", help="Print the plan without touching disk")
     p_activate.add_argument("--force", action="store_true", help="Override a skill-directory collision deliberately")
     p_activate.add_argument("--container", help=container_help)
 
-    p_deactivate = sub.add_parser("deactivate", help="Deactivate a front: remove only the skills it installed")
-    p_deactivate.add_argument("front_id", help="Front id, e.g. 'work'")
+    p_deactivate = sub.add_parser("deactivate", help="Deactivate an area: remove only the skills it installed")
+    p_deactivate.add_argument("area_id", help="Area id, e.g. 'work'")
     p_deactivate.add_argument("--dry-run", action="store_true", help="Print the plan without touching disk")
     p_deactivate.add_argument("--force", action="store_true", help="Remove even if the installed copy has local edits")
     p_deactivate.add_argument("--container", help=container_help)
@@ -603,6 +619,10 @@ def build_parser():
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    note = migration_note()
+    if note:
+        print(note)
 
     if args.command == "list":
         return cmd_list(args)

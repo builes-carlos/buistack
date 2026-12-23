@@ -1,9 +1,9 @@
 ---
-front_id: finances
+area_id: finances
 display_name: Finances
 aliases: [Finances]
 sibling: Finances/
-writes_to: [vault/fronts/finances/]
+writes_to: [vault/areas/finances/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,7 +11,7 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Finances
+# Area Pack: Finances
 
 Personal money matters: budgeting, investments, taxes, and financial planning.
 

@@ -1,7 +1,7 @@
 ---
 name: onboarding
-description: First-run setup for Brainia. Builds the profile, resolves life fronts from the filesystem, records integrations, scaffolds projects and interviews a project into the vault.
-front: all
+description: First-run setup for Brainia. Builds the profile, resolves life areas from the filesystem, records integrations, scaffolds projects and interviews a project into the vault.
+area: all
 integrations: []
 ---
 
@@ -20,18 +20,18 @@ Run once at the start, and again to change the profile or add a project. Trigger
 ## Steps
 
 0. On Claude Code, first run `python install.py` from the instance. It installs the machine-global bulk-extraction guard, is idempotent, and reports each part as ok, written, updated, stale or obstructed. If obstructed (for example an invalid `settings.json`), say so and continue without the guard.
-1. Resolve fronts from the filesystem. List the sibling folders of the brain at the container root, skipping dotfiles. The brain is the sibling that holds `vault/` and `.claude/skills/`, identified by contents and never by name; it is not a front. Every other sibling is a front, odd names included: do not filter by judgment. Match each against `front_id` and `aliases` in `fronts/*.md`, case-insensitively; a folder with no pack is still a front, never "unconfigured". Show the detected set for correction, not approval, and store it as `active_fronts`.
-   - A pack's `skills`: offer them, never activate unasked and never for an inactive front (activating means copying into `.claude/skills/`).
+1. Resolve areas from the filesystem. List the sibling folders of the brain at the container root, skipping dotfiles. The brain is the sibling that holds `vault/` and `.claude/skills/`, identified by contents and never by name; it is not an area. Every other sibling is an area, odd names included: do not filter by judgment. Match each against `area_id` and `aliases` in `areas/*.md`, case-insensitively; a folder with no pack is still an area, never "unconfigured". Show the detected set for correction, not approval, and store it as `active_areas`.
+   - A pack's `skills`: offer them, never activate unasked and never for an inactive area (activating means copying into `.claude/skills/`).
    - A pack's `methodology`: check whether the external tool exists, report, never install; say where to get it if missing.
    - A pack's `profiles`: never surfaced or required.
-   - If an active front declares `reads_back`, say that `/front-sync` reports on it read-only and offer to run it once; never run it unasked.
+   - If an active area declares `reads_back`, say that `/area-sync` reports on it read-only and offer to run it once; never run it unasked.
 2. Integrations. If active packs declare `integrations`, ask which the person uses and whether there are others; otherwise ask one open, optional question. Write `vault/me/MY-INTEGRATIONS.md` (`type: integrations`, `created`, `tags`) with an Active section (service and how Brainia uses it) and a Disabled section (declined or unmentioned, and ElevenLabs unless requested). Moving a line between them changes behavior.
 3. Profile files in `vault/me/`:
-   - `MY-PROFILE.md`: frontmatter `type: profile`, `created`, `onboarding_completed: true`, `assistant_name`, `active_fronts`, `tags`. Body: name, occupation only if volunteered, active fronts, created date, assistant name, active projects as links to their hub notes (or a line saying none yet), related files, free notes.
+   - `MY-PROFILE.md`: frontmatter `type: profile`, `created`, `onboarding_completed: true`, `assistant_name`, `active_areas`, `tags`. Body: name, occupation only if volunteered, active areas, created date, assistant name, active projects as links to their hub notes (or a line saying none yet), related files, free notes.
    - `MY-INTERESTS.md` only if they named interests: `type: interests`, `created`, `tags`, the topics, and sources if given.
 4. Per project: `vault/projects/<slug>/<Project Name>.md` as the hub, named after the project (never README or index), from `06-templates/project-hub-template.md`; `todo.md` from `06-templates/todo-template.md` with plain `- [ ]`; flat typed notes as they come (`process-`, `context-`, `analysis-YYYY-MM-DD-`, `braindump-`, `url-`, `meeting-`); and one new row in `vault/map.md` with slug, working folders, relationship and vault location. `vault/map.md` and `vault/entities.md` already exist; never recreate them.
-5. Scaffold what is missing: `vault/me/` with `daily/checkins/` and `timeline/`; `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/fronts/people/`; `06-templates/`. `vault/me/mentorship/` and the charter already ship with a full instance; do not recreate them (a light vault has neither). Create no other folder. `vault/fronts/<front_id>/` appears only when its first topic does.
-6. Write `vault/inbox/WELCOME-TO-BRAINIA.md` (`type: guide`, `created`, `tags`), replacing the shipped starter. It greets the person by name and assistant name; links the profile files; lists the commands (`/braindump`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/front-sync`, `/update-brainia`); has one block per active front (pack skills and methodology status, and pack-less fronts listed like any other); summarizes integrations and projects; gives a quick start (a braindump, then a weekly review); says how the profile is used; and says how to update (`/update-brainia`, `bash brainia-update.sh --check`, `cat BRAINIA-VERSION`, personal content never touched). It may be archived once they are comfortable. Preferences are plain notes the person can edit.
+5. Scaffold what is missing: `vault/me/` with `daily/checkins/` and `timeline/`; `vault/inbox/`, `vault/projects/`, `vault/cross/`, `vault/areas/people/`; `06-templates/`. `vault/me/mentorship/` and the charter already ship with a full instance; do not recreate them (a light vault has neither). Create no other folder. `vault/areas/<area_id>/` appears only when its first topic does.
+6. Write `vault/inbox/WELCOME-TO-BRAINIA.md` (`type: guide`, `created`, `tags`), replacing the shipped starter. It greets the person by name and assistant name; links the profile files; lists the commands (`/braindump`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/area-sync`, `/update-brainia`); has one block per active area (pack skills and methodology status, and pack-less areas listed like any other); summarizes integrations and projects; gives a quick start (a braindump, then a weekly review); says how the profile is used; and says how to update (`/update-brainia`, `bash brainia-update.sh --check`, `cat BRAINIA-VERSION`, personal content never touched). It may be archived once they are comfortable. Preferences are plain notes the person can edit.
 7. Wrap up: say what you created and suggest what to do next, no menu.
 
 If a folder cannot be created, say which and give the manual steps, then continue. If the person leaves midway, save a partial profile marked incomplete and resume from the last finished step next time.
@@ -46,4 +46,4 @@ Write as you go: `process-<slug>.md`, `context-<slug>.md`, `analysis-YYYY-MM-DD-
 
 ## Done means
 
-A profile with `active_fronts` and `assistant_name`; the integrations file; fronts resolved from the filesystem and confirmed, pack-less ones included; project hubs created; the welcome note present; the person knows what to do next, was never asked their occupation, and lost no feature because of it.
+A profile with `active_areas` and `assistant_name`; the integrations file; areas resolved from the filesystem and confirmed, pack-less ones included; project hubs created; the welcome note present; the person knows what to do next, was never asked their occupation, and lost no feature because of it.

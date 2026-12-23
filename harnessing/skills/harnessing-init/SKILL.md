@@ -89,7 +89,7 @@ On Windows, walk up with the equivalent of `Split-Path` instead of
 `dirname`; the loop's job is the same regardless of shell.
 
 Also list sibling directories of the current one, since a personal-root or
-front layer usually shows up as a sibling, not a parent, of wherever this
+area layer usually shows up as a sibling, not a parent, of wherever this
 skill was invoked from.
 
 **Which `.md` files already exist at each candidate layer:**

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # validate-agent-surface.sh: check that the manifests, the shipped skills, the docs and the
-# front packs agree with each other. Read-only: it writes nothing.
+# area packs agree with each other. Read-only: it writes nothing.
 #
 #   bash scripts/validate-agent-surface.sh        (from anywhere; no arguments)
 #
@@ -75,6 +75,24 @@ def parse_frontmatter(lines):
     return data
 
 
+# 0. A pending 7.0.0 migration comes first and alone: every check below would report its
+# side effects and bury the one command that fixes it.
+sys.dont_write_bytecode = True
+sys.path.insert(0, "scripts")
+try:
+    import migrate_areas
+except ImportError:
+    fail("scripts/migrate_areas.py is missing")
+else:
+    old = migrate_areas.pending(ROOT.resolve())
+    if old:
+        fail(f"pending migration to areas, {', '.join(old)} still there: run "
+             f"`{migrate_areas.command()}` to preview, then `{migrate_areas.command(True)}`. "
+             "Until then, do not create or write vault/areas/")
+        print()
+        print("1 check(s) failed, 0 warning(s)")
+        sys.exit(1)
+
 # 1. Manifests parse.
 manifests = {}
 for name in (".claude-plugin/plugin.json", "marketplace-entry.json"):
@@ -86,17 +104,17 @@ for name in (".claude-plugin/plugin.json", "marketplace-entry.json"):
 plugin = manifests.get(".claude-plugin/plugin.json", {})
 market = manifests.get("marketplace-entry.json", {})
 
-# Fronts that are active: their skills are copies, not core skills.
+# Areas that are active: their skills are copies, not core skills.
 active = {}
-state_file = ROOT / "fronts" / ".activated.json"
+state_file = ROOT / "areas" / ".activated.json"
 if state_file.is_file():
     try:
         state = json.loads(read(state_file))
         if isinstance(state, dict):
             active = {k: list(v) for k, v in state.items() if isinstance(v, list)}
     except ValueError:
-        warn("fronts/.activated.json is not valid JSON; treating no front as active")
-front_owned = {name: fid for fid, names in active.items() for name in names}
+        warn("areas/.activated.json is not valid JSON; treating no area as active")
+area_owned = {name: fid for fid, names in active.items() for name in names}
 
 # Retired framework files: the list brainia-update.sh removes. One still on disk is either
 # waiting for the next update run or kept because the person edited it, and the validator
@@ -117,12 +135,13 @@ skills_dir = ROOT / ".claude" / "skills"
 
 
 def retired_skill(name):
-    return any(f"{base}/{name}/SKILL.md" in retired_present
-               for base in (".claude/skills", *(f"fronts/{p.name}/skills" for p in (ROOT / "fronts").glob("*") if p.is_dir())))
+    # RETIRED_FILES names staged copies by their pre-7.0 folder, fronts/.
+    return any(p == f".claude/skills/{name}/SKILL.md" or p.endswith(f"/skills/{name}/SKILL.md")
+               for p in retired_present)
 
 
 core = sorted(p.parent.name for p in skills_dir.glob("*/SKILL.md")
-              if p.parent.name not in front_owned and not retired_skill(p.parent.name))
+              if p.parent.name not in area_owned and not retired_skill(p.parent.name))
 
 # 2. Manifest and shipped skills agree in number.
 declared = plugin.get("skills", []) if isinstance(plugin.get("skills"), list) else []
@@ -178,21 +197,21 @@ if (ROOT / "docs" / "AGENT-SUPPORT.md").is_file():
 else:
     fail("docs/AGENT-SUPPORT.md is missing")
 
-# 7. Front templates exist; the job-title axis is gone.
-missing = [t for t in ("fronts/_template.md", "fronts/_profile-template.md") if not (ROOT / t).is_file()]
+# 7. Area templates exist; the job-title axis is gone.
+missing = [t for t in ("areas/_template.md", "areas/_profile-template.md") if not (ROOT / t).is_file()]
 if missing:
     fail("missing " + ", ".join(missing))
 elif (ROOT / ".claude" / "roles").exists():
     fail(".claude/roles/ exists; the job-title axis was removed")
 else:
-    ok("front templates exist and .claude/roles/ is absent")
+    ok("area templates exist and .claude/roles/ is absent")
 
-# 8. Front packs.
-REQUIRED = ("front_id", "display_name", "aliases", "sibling", "writes_to", "methodology",
+# 8. Area packs.
+REQUIRED = ("area_id", "display_name", "aliases", "sibling", "writes_to", "methodology",
             "skills", "profiles")
 packs = {}
 pack_problems = 0
-for pack in sorted((ROOT / "fronts").glob("*.md")):
+for pack in sorted((ROOT / "areas").glob("*.md")):
     if pack.name.startswith("_"):
         continue
     fm_lines, body = split_frontmatter(read(pack))
@@ -207,36 +226,36 @@ for pack in sorted((ROOT / "fronts").glob("*.md")):
     missing = [k for k in REQUIRED if k not in fm]
     if missing:
         problems.append("missing keys " + ", ".join(missing))
-    if fm.get("front_id") != stem:
-        problems.append(f"front_id {fm.get('front_id')!r} is not the file name {stem!r}")
+    if fm.get("area_id") != stem:
+        problems.append(f"area_id {fm.get('area_id')!r} is not the file name {stem!r}")
     skills = fm.get("skills", []) if isinstance(fm.get("skills"), list) else []
     profiles = fm.get("profiles", []) if isinstance(fm.get("profiles"), list) else []
     for s in skills:
-        if not (ROOT / "fronts" / stem / "skills" / s / "SKILL.md").is_file():
-            problems.append(f"declared skill {s} has no fronts/{stem}/skills/{s}/SKILL.md")
+        if not (ROOT / "areas" / stem / "skills" / s / "SKILL.md").is_file():
+            problems.append(f"declared skill {s} has no areas/{stem}/skills/{s}/SKILL.md")
     for p in profiles:
-        if not (ROOT / "fronts" / stem / "profiles" / f"{p}.md").is_file():
-            problems.append(f"declared profile {p} has no fronts/{stem}/profiles/{p}.md")
+        if not (ROOT / "areas" / stem / "profiles" / f"{p}.md").is_file():
+            problems.append(f"declared profile {p} has no areas/{stem}/profiles/{p}.md")
     meth = fm.get("methodology", "none")
     if isinstance(meth, str) and meth and meth != "none" and meth.lower() not in body.lower():
         problems.append(f"methodology {meth!r} is not described in the pack body")
-    staged = ROOT / "fronts" / stem / "skills"
+    staged = ROOT / "areas" / stem / "skills"
     if staged.is_dir():
         for d in sorted(x for x in staged.iterdir() if x.is_dir()):
-            if d.name not in skills and f"fronts/{stem}/skills/{d.name}/SKILL.md" not in retired_present:
-                problems.append(f"orphan staged skill fronts/{stem}/skills/{d.name}/")
-    prof = ROOT / "fronts" / stem / "profiles"
+            if d.name not in skills:
+                problems.append(f"orphan staged skill areas/{stem}/skills/{d.name}/")
+    prof = ROOT / "areas" / stem / "profiles"
     if prof.is_dir():
         for f in sorted(prof.glob("*.md")):
             if f.stem not in profiles:
-                problems.append(f"orphan profile fronts/{stem}/profiles/{f.name}")
+                problems.append(f"orphan profile areas/{stem}/profiles/{f.name}")
     for p in problems:
-        fail(f"front {stem}: {p}")
+        fail(f"area {stem}: {p}")
     pack_problems += len(problems)
 if not pack_problems:
-    ok(f"{len(packs)} front packs are consistent")
+    ok(f"{len(packs)} area packs are consistent")
 
-# 9. Core skills carry front: all and no roles; no stale copies of staged skills.
+# 9. Core skills carry area: all and no roles; no stale copies of staged skills.
 staged_names = {}
 for stem, fm in packs.items():
     for s in fm.get("skills", []) if isinstance(fm.get("skills"), list) else []:
@@ -246,24 +265,24 @@ for name in sorted(p.parent.name for p in skills_dir.glob("*/SKILL.md")
                    if f".claude/skills/{p.parent.name}/SKILL.md" not in retired_present):
     fm_lines, _ = split_frontmatter(read(skills_dir / name / "SKILL.md"))
     fm = parse_frontmatter(fm_lines or [])
-    owner = front_owned.get(name)
-    front = fm.get("front")
+    owner = area_owned.get(name)
+    area = fm.get("area")
     if "roles" in fm:
         fail(f"skill {name} carries a roles: key")
         bad += 1
-    if owner is None and front != "all":
-        fail(f"core skill {name} declares front: {front!r}, expected 'all'")
+    if owner is None and area != "all":
+        fail(f"core skill {name} declares area: {area!r}, expected 'all'")
         bad += 1
-    if owner is not None and front not in ("all", owner):
-        fail(f"skill {name} belongs to active front {owner} but declares front: {front!r}")
+    if owner is not None and area not in ("all", owner):
+        fail(f"skill {name} belongs to active area {owner} but declares area: {area!r}")
         bad += 1
     for stem in staged_names.get(name, []):
         if stem not in active:
-            fail(f"skill {name} sits in .claude/skills/ and is also staged by front {stem}, "
+            fail(f"skill {name} sits in .claude/skills/ and is also staged by area {stem}, "
                  "which is not active: a stale copy")
             bad += 1
 if not bad:
-    ok("core skills declare front: all, carry no roles:, and have no stale copies")
+    ok("core skills declare area: all, carry no roles:, and have no stale copies")
 
 # 10. The nurse test: retired job-title identifiers must not come back under .claude/skills/.
 TERMS = ["product-manager", "engineering-lead", "engineer", "designer", "marketer", "founder"]

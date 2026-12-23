@@ -53,7 +53,7 @@ NOT_FRAMEWORK = {
     "vault/me/mentorship/growth.md": _STARTER + " (docs: vault/me never touched)",
     "vault/cross/.gitkeep": "keeps an empty user folder (vault/cross never touched)",
     "vault/projects/.gitkeep": "keeps an empty user folder (vault/projects never touched)",
-    "vault/fronts/people/README.md": _STARTER + " (docs: vault/fronts never touched)",
+    "vault/areas/people/README.md": _STARTER + " (docs: vault/areas never touched)",
     "06-templates/.gitkeep": "keeps an empty user folder (06-templates is the user's)",
     "06-templates/people-profile-template.md": _STARTER + " (docs: 06-templates never touched)",
     "06-templates/process-template.md": _STARTER + " (docs: 06-templates never touched)",

@@ -80,8 +80,8 @@ Full text: `doctrine/universal.md`.
 - Business, new or running: `office-hours`.
 - Domain: `grill-me`, alone or inside `devaing`.
 - Research, capture, consolidate: `brainia`.
-- Execute: the front's declaration. Code is `devaing`.
-- Durable memory: `brainia` writes the vault; `front-sync` brings back what front tools wrote.
+- Execute: the area's declaration. Code is `devaing`.
+- Durable memory: `brainia` writes the vault; `area-sync` brings back what area tools wrote.
 - Dispatch: this doctrine.
 
 A stage with no module installed has no owner: information, not an error.

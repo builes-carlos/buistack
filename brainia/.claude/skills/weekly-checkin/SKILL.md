@@ -1,7 +1,7 @@
 ---
 name: weekly-checkin
-description: Guided weekly review across every front and project. Gathers the past seven days of notes, interviews the person, finds patterns and writes next week's plan.
-front: all
+description: Guided weekly review across every area and project. Gathers the past seven days of notes, interviews the person, finds patterns and writes next week's plan.
+area: all
 integrations: []
 ---
 
@@ -11,13 +11,13 @@ A conversation about the week, backed by what the vault already holds. Use it fo
 
 ## Gather first
 
-Read everything new in the last 7 days from all four places: every project folder listed in `vault/map.md` (`vault/projects/<slug>/`), `vault/fronts/*/`, `vault/cross/` and `vault/inbox/`. Reading only one of them and reporting "nothing new" is a defect. Also read earlier check-ins in `vault/me/daily/checkins/`, `vault/me/MY-PROFILE.md` (name, `active_fronts`, active projects) and, if present, the open threads in `vault/me/mentorship/`. Count the braindumps and the other notes you reviewed. A very wide week may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise read it inline.
+Read everything new in the last 7 days from all four places: every project folder listed in `vault/map.md` (`vault/projects/<slug>/`), `vault/areas/*/`, `vault/cross/` and `vault/inbox/`. Reading only one of them and reporting "nothing new" is a defect. Also read earlier check-ins in `vault/me/daily/checkins/`, `vault/me/MY-PROFILE.md` (name, `active_areas`, active projects) and, if present, the open threads in `vault/me/mentorship/`. Count the braindumps and the other notes you reviewed. A very wide week may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise read it inline.
 
-Without a profile, offer `/onboarding` once and carry on with the folders you find. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no profile: take the fronts from `vault/fronts/*/` and the projects from `vault/map.md`, and do not offer `/onboarding`.
+Without a profile, offer `/onboarding` once and carry on with the folders you find. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no profile: take the areas from `vault/areas/*/` and the projects from `vault/map.md`, and do not offer `/onboarding`.
 
 ## Interview
 
-Talk one theme at a time and follow up on what the person says. Cover: the week's rating from 1 to 5 and why, wins, challenges, one block for each life domain in use (take them from `active_fronts` and the active projects, not from job categories), recurring themes, energy highs and lows and what drove them, surprises, links between domains, priorities and experiments for next week, and how they will know it went well. Always ask about energy and mood.
+Talk one theme at a time and follow up on what the person says. Cover: the week's rating from 1 to 5 and why, wins, challenges, one block for each life domain in use (take them from `active_areas` and the active projects, not from job categories), recurring themes, energy highs and lows and what drove them, surprises, links between domains, priorities and experiments for next week, and how they will know it went well. Always ask about energy and mood.
 
 Be warm and honest: name specific wins, do not pad a hard week, do not judge a rating, do not push positivity. Reflect back what you heard and point out patterns they may not see: how often something recurs, what clusters in time, what moves together across domains, where action contradicts stated thinking. Keep their own words; do not over-structure free-form answers.
 
@@ -35,7 +35,7 @@ Body, in this order:
 - The week in numbers: notes reviewed and the sentiment trend against earlier check-ins.
 - Strategic observations, deeper questions and, if the person offers it, gratitude.
 
-Facts taken from other notes carry the citation form from `AGENTS.md`. Each next step is a task line with a due date computed from today (next Monday, next Friday, +1 week), and it is also appended to the relevant `todo.md` (the project's, or `vault/fronts/<front>/todo.md`).
+Facts taken from other notes carry the citation form from `AGENTS.md`. Each next step is a task line with a due date computed from today (next Monday, next Friday, +1 week), and it is also appended to the relevant `todo.md` (the project's, or `vault/areas/<area>/todo.md`).
 
 ## Close
 

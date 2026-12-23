@@ -6,11 +6,11 @@ Brainia is a person's second brain: a vault of `.md` knowledge plus skills that 
 
 Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name. If it is absent, you are **Brainia**.
 
-## Fronts and projects
+## Areas and projects
 
-- A **front** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Fronts are detected from the filesystem, change over time and are never a fixed list: a new front folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping the user's data, route by life domain, not by what looks like noise.
-- A **project** is a unit apart from the fronts. It owns everything of its own, a business included, and its memory is `vault/projects/<slug>/`, with one row in `vault/map.md`.
-- `Brain/` is a role, not a name: identify it by the sibling that holds `vault/me/MY-PROFILE.md`. It is the engine across every front, not a front.
+- An **area** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Areas are detected from the filesystem, change over time and are never a fixed list: a new area folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping the user's data, route by life domain, not by what looks like noise.
+- A **project** is a unit apart from the areas. It owns everything of its own, a business included, and its memory is `vault/projects/<slug>/`, with one row in `vault/map.md`.
+- `Brain/` is a role, not a name: identify it by the sibling that holds `vault/me/MY-PROFILE.md`. It is the engine across every area, not an area.
 
 ## Where things go
 
@@ -19,7 +19,7 @@ Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name.
 One routing rule picks every destination:
 
 1. Belongs to a project in `vault/map.md`: `vault/projects/<slug>/` (flat: type and date go in the file name: `process-`, `context-`, `analysis-`, `braindump-`...). Its pending work is `todo.md` there, plain `- [ ]`.
-2. Belongs to a life domain: `vault/fronts/<front>/`.
+2. Belongs to a life domain: `vault/areas/<area>/`.
 3. Touches several projects: `vault/cross/`.
 4. Cannot tell: `vault/inbox/`.
 
@@ -29,7 +29,7 @@ A session opened in a brainia instance writes only inside that instance's `vault
 
 ## Brain-first
 
-Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/fronts/` (people are in `vault/fronts/people/`), then `vault/projects/<slug>/` if it is project-specific. If a project's `activity.md` shows a `last` turn after (as instants) the hub's `Distilled through` stamp (no stamp: the three newest days, then ask), read only the later turns of the archives it cites, write the decisions and why into the hub, then set the stamp to the newest turn read. Then answer. When the user corrects a fact, write the correction into the note at once.
+Before answering about people, projects, strategy, decisions or history: read the relevant notes in `vault/cross/` and `vault/areas/` (people are in `vault/areas/people/`), then `vault/projects/<slug>/` if it is project-specific. If a project's `activity.md` shows a `last` turn after (as instants) the hub's `Distilled through` stamp (no stamp: the three newest days, then ask), read only the later turns of the archives it cites, write the decisions and why into the hub, then set the stamp to the newest turn read. Then answer. When the user corrects a fact, write the correction into the note at once.
 
 A fact written into a durable note carries its source inline (a folder or generic description, never a file name that identifies a person):
 
@@ -49,10 +49,10 @@ Before using an external tool, check `vault/me/MY-INTEGRATIONS.md`. Active: use 
 
 ## Commands
 
-Core: `/onboarding` (run first), `/braindump`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/front-sync`, `/update-brainia`. Code is devaing's, not Brainia's.
+Core: `/onboarding` (run first), `/braindump`, `/weekly-checkin`, `/knowledge-consolidation`, `/url-dump`, `/scout`, `/meeting-transcript`, `/area-sync`, `/update-brainia`. Code is devaing's, not Brainia's.
 
 ## Read when needed
 
 - `docs/commands.md`: which command, where its output lands, the path of its procedure.
 - `docs/vault-structure.md`: full layout, note types, entities, light mode, the people CRM.
-- `docs/configuration.md`: profile files, front packs, updates, task format.
+- `docs/configuration.md`: profile files, area packs, updates, task format.

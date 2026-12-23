@@ -1,7 +1,7 @@
 ---
 name: knowledge-consolidation
 description: Turn scattered notes into evidence-linked frameworks, patterns and thinking timelines, with one report per run. Use for periodic consolidation or before a big decision.
-front: all
+area: all
 integrations: []
 ---
 
@@ -12,7 +12,7 @@ The consolidate step of capture, consolidate, recall. Use it for "consolidate kn
 ## Scope
 
 Ask which period to cover (last week, month, quarter, everything or a custom range). The unprocessed material is whatever has `status: captured` or no consolidation metadata. Read:
-- braindumps wherever routing put them: `vault/projects/*/braindump-*.md`, `vault/fronts/*/braindump-*.md`, `vault/cross/braindump-*.md`, `vault/inbox/braindump-*.md`;
+- braindumps wherever routing put them: `vault/projects/*/braindump-*.md`, `vault/areas/*/braindump-*.md`, `vault/cross/braindump-*.md`, `vault/inbox/braindump-*.md`;
 - weekly check-ins in `vault/me/daily/checkins/`, and meeting and other project notes in the flat project folders;
 - existing frameworks in `vault/cross/consolidated/` and patterns in `vault/cross/patterns/`;
 - mentorship threads in `vault/me/mentorship/` when they exist; their decisions can be cited.

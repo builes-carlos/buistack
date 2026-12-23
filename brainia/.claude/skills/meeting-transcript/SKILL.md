@@ -1,7 +1,7 @@
 ---
 name: meeting-transcript
 description: Turn a meeting transcript or rough notes into a filtered note of decisions, action items and themes, then update the people involved.
-front: all
+area: all
 integrations: []
 ---
 
@@ -11,7 +11,7 @@ Turn a transcript or rough meeting notes into a structured note, then update the
 
 ## Intake
 
-Take the text or file the person gives you. First decide whether it is a meeting or really a braindump (if the latter, continue with `/braindump`). Route with the rule in `AGENTS.md` using `vault/map.md`: project to `vault/projects/<slug>/`, life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, unclear to `vault/inbox/`. Read recent notes of that project or front for context. Match participants against `vault/entities.md` by name or alias; link to the canonical note and propose new entity notes, waiting for a yes. Use integrations (code hosting, task tools) only if active in `vault/me/MY-INTEGRATIONS.md`; otherwise skip silently. Never fabricate attendees, durations or deadlines.
+Take the text or file the person gives you. First decide whether it is a meeting or really a braindump (if the latter, continue with `/braindump`). Route with the rule in `AGENTS.md` using `vault/map.md`: project to `vault/projects/<slug>/`, life domain to `vault/areas/<area>/`, several projects to `vault/cross/`, unclear to `vault/inbox/`. Read recent notes of that project or area for context. Match participants against `vault/entities.md` by name or alias; link to the canonical note and propose new entity notes, waiting for a yes. Use integrations (code hosting, task tools) only if active in `vault/me/MY-INTEGRATIONS.md`; otherwise skip silently. Never fabricate attendees, durations or deadlines.
 
 ## Filter
 
@@ -40,7 +40,7 @@ Never record a third party's health, family or other sensitive details, in the n
 
 ## People
 
-For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/fronts/people/`. In a light vault (no `BRAINIA-VERSION` file in the instance root) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
+For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/areas/people/`. In a light vault (no `BRAINIA-VERSION` file in the instance root) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
 
 ## Close
 

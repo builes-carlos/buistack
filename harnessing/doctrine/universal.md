@@ -179,7 +179,7 @@ no data, permissions or payments. Never review on `low`.
 ### An agent lives a slice, never a task
 
 This is the rule that saves the most money. A new agent reads the world before writing
-a line: the instruction chain, the context document, the area docs, and only then the
+a line: the instruction chain, the context document, the feature docs, and only then the
 code. That is tens of thousands of tokens before any work happens, paid once per agent.
 
 **Reuse holds while the zone holds.** The one that came off web research is not the one

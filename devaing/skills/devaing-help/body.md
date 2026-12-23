@@ -45,7 +45,7 @@ process (too slow for early-stage). Built for Claude Code.
 
   /devaing-phase-revise   Adjust scope, prototype, or business   During active
                           logic during implementation. Add a      implementation,
-                          new area not in the current plan.       when plans change.
+                          new feature area not in the current plan.       when plans change.
 
   /devaing-work           Implement the next GitHub issue via     After phase-def
                           sub-agent. Self-verifies AC, runs an    generates issues.
@@ -84,7 +84,7 @@ process (too slow for early-stage). Built for Claude Code.
 
   At any point:
     /devaing-director         see where you are + what's next
-    /devaing-phase-revise     change scope or add a new area
+    /devaing-phase-revise     change scope or add a new feature area
     /devaing-bug "..."        report something broken
 
 ## Where to learn more

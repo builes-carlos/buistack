@@ -1,9 +1,9 @@
 ---
-front_id: career
+area_id: career
 display_name: Career
 aliases: [Career]
 sibling: Career/
-writes_to: [vault/fronts/career/]
+writes_to: [vault/areas/career/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,7 +11,7 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Career
+# Area Pack: Career
 
 The user's employment trajectory: roles, reviews, compensation history, job search, and
 professional growth — distinct from the day-to-day execution tracked in `work`.

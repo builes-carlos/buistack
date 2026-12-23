@@ -31,7 +31,7 @@ FRAMEWORK_FILES=(
   ".claude-plugin/plugin.json"
   ".claude/agents/people-updater.md"
   ".claude/skills/braindump/SKILL.md"
-  ".claude/skills/front-sync/SKILL.md"
+  ".claude/skills/area-sync/SKILL.md"
   ".claude/skills/knowledge-consolidation/SKILL.md"
   ".claude/skills/meeting-transcript/SKILL.md"
   ".claude/skills/onboarding/SKILL.md"
@@ -43,32 +43,34 @@ FRAMEWORK_FILES=(
   "docs/commands.md"
   "docs/configuration.md"
   "docs/vault-structure.md"
-  "fronts/_profile-template.md"
-  "fronts/_template.md"
-  "fronts/biz.md"
-  "fronts/career.md"
-  "fronts/code.md"
-  "fronts/finances.md"
-  "fronts/health.md"
-  "fronts/learning.md"
-  "fronts/people.md"
-  "fronts/personal.md"
-  "fronts/strategy.md"
-  "fronts/work.md"
+  "areas/_profile-template.md"
+  "areas/_template.md"
+  "areas/biz.md"
+  "areas/career.md"
+  "areas/code.md"
+  "areas/finances.md"
+  "areas/health.md"
+  "areas/learning.md"
+  "areas/people.md"
+  "areas/personal.md"
+  "areas/strategy.md"
+  "areas/work.md"
   "global-hooks/README.md"
   "global-hooks/guard-bulk-extraction.py"
   "global-hooks/install.py"
   "hooks/guard-vault-writes.py"
-  "hooks/test_front.py"
+  "hooks/test_area.py"
   "hooks/test_guard_bulk_extraction.py"
   "hooks/test_guard_vault_writes.py"
   "hooks/test_install.py"
+  "hooks/test_migrate_areas.py"
   "hooks/test_session_capture.py"
   "hooks/test_surface_rules.py"
   "hooks/test_update.py"
   "scripts/check_framework_files.py"
   "scripts/check_version_bump.py"
-  "scripts/front.py"
+  "scripts/area.py"
+  "scripts/migrate_areas.py"
   "scripts/session_capture.py"
   "scripts/validate-agent-surface.sh"
 )
@@ -86,7 +88,7 @@ STARTER_FILES=(
 )
 
 # Retired: shipped once, dropped later. An entry may carry a second path, the place the
-# file was staged before a front copied it to the first one; both histories count.
+# file was staged before an area copied it to the first one; both histories count.
 # A retired file is removed only when it is byte for byte a version upstream once shipped.
 RETIRED_FILES=(
   ".claude/agents/brief-people-updater.md"
@@ -120,6 +122,21 @@ RETIRED_FILES=(
   "fronts/work/profiles/founder.md"
   "fronts/work/profiles/marketer.md"
   "fronts/work/profiles/product-manager.md"
+  "fronts/_profile-template.md"
+  "fronts/_template.md"
+  "fronts/biz.md"
+  "fronts/career.md"
+  "fronts/code.md"
+  "fronts/finances.md"
+  "fronts/health.md"
+  "fronts/learning.md"
+  "fronts/people.md"
+  "fronts/personal.md"
+  "fronts/strategy.md"
+  "fronts/work.md"
+  ".claude/skills/front-sync/SKILL.md"
+  "hooks/test_front.py"
+  "scripts/front.py"
 )
 
 MODE=interactive
@@ -301,6 +318,11 @@ show_lists() {
 layout_notice() {
   local preview=$1 major=${UP_VERSION%%.*}
   [[ $major =~ ^[0-9]+$ ]] || return 0
+  if [ "$major" -ge 7 ] && { [ -e vault/fronts ] || [ -L vault/fronts ] || [ -f fronts/.activated.json ]; }; then
+    local when="Run"
+    [ "$preview" = 1 ] && when="After updating, run"
+    warn "fronts are now called areas and this instance still has the old folders. $when python3 scripts/migrate_areas.py to preview, then python3 scripts/migrate_areas.py --apply. Until then, do not create or write vault/areas/."
+  fi
   [ "$major" -ge 5 ] || return 0
   if [ -f vault/00-inbox/MY-PROFILE.md ] && [ ! -f vault/me/MY-PROFILE.md ]; then
     if [ "$preview" = 1 ]; then

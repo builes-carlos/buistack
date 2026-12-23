@@ -245,7 +245,7 @@ Recommended:
 
 Also available:
 
-  /devaing-phase-revise      Adjust scope, prototype, or add a new area
+  /devaing-phase-revise      Adjust scope, prototype, or add a new feature area
   /devaing-bug "..."         Report something broken
 ```
 
@@ -332,7 +332,7 @@ Commands
   SETUP    /devaing-init            One-time project setup
   PHASE    /devaing-phase-def       Discovery → epics → prototype → issues
   BUILD    /devaing-work            Implement next task
-  ADJUST   /devaing-phase-revise    Fix scope, add new area, revise prototype
+  ADJUST   /devaing-phase-revise    Fix scope, add new feature area, revise prototype
   DEPLOY   /devaing-ship            Deploy to prod
   REPORT   /devaing-bug "..."       Report something broken
   STATUS   /devaing-director        This screen

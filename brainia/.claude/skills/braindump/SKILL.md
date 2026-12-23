@@ -1,7 +1,7 @@
 ---
 name: braindump
 description: Capture raw thoughts into a filed, lightly analyzed note. Use for "braindump", "get this out of my head", "write down ideas".
-front: all
+area: all
 integrations: []
 ---
 
@@ -15,7 +15,7 @@ Ask one open question and collect the text without judging or filtering it. The 
 
 ## Route
 
-Apply the routing rule from `AGENTS.md`: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/fronts/<front>/`, several projects to `vault/cross/`, anything unclear to `vault/inbox/`. Create the folder on first use. If the person has projects, offer them as the choice. When classification confidence is low, or two readings of the text conflict, or context is missing, ask one question rather than guess; otherwise decide and say where it went. Use life-domain names for `domain` (personal, professional, project-specific, mixed), not job vocabulary.
+Apply the routing rule from `AGENTS.md`: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/areas/<area>/`, several projects to `vault/cross/`, anything unclear to `vault/inbox/`. Create the folder on first use. If the person has projects, offer them as the choice. When classification confidence is low, or two readings of the text conflict, or context is missing, ask one question rather than guess; otherwise decide and say where it went. Use life-domain names for `domain` (personal, professional, project-specific, mixed), not job vocabulary.
 
 ## Analyze
 

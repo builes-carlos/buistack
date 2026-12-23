@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "buistack",
-  "description": "Three frameworks for working with AI agents: the doctrine, the software front, and the human front. Each installs on its own.",
+  "description": "Three frameworks for working with AI agents: the doctrine, software building, and the human side. Each installs on its own.",
   "owner": {
     "name": "Carlos Builes",
     "url": "https://github.com/builes-carlos"
@@ -25,7 +25,7 @@
     },
     {
       "name": "brainia",
-      "description": "A second brain for a whole life, not a job title: a vault, life and work fronts, and durable memory.",
+      "description": "A second brain for a whole life, not a job title: a vault, life and work areas, and durable memory.",
       "author": { "name": "Carlos Builes", "url": "https://github.com/builes-carlos" },
       "source": "./brainia",
       "category": "productivity",

@@ -24,7 +24,7 @@ cost of everything after it.
 ## Specification
 
 **A spec is a disposable contract.** It governs while the slice is being built, then it
-gets folded into the area document and deleted. Two living documents describing the
+gets folded into the feature area document and deleted. Two living documents describing the
 same thing will disagree, and nobody will know which one is current.
 
 **One document per product area, never one per story.**
@@ -159,7 +159,7 @@ which gate was the one that mattered.
 **Code and the document that governs it stay in sync in the same task**, in both
 directions.
 
-**`Faber` updates the area document in its own commit.** The lead owns the spec. Method
+**`Faber` updates the feature area document in its own commit.** The lead owns the spec. Method
 rules are written only by the lead and a change is approved by the person.
 
 **The top-level document drifts in silence.** When a cross-cutting fact changes, search

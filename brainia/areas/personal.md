@@ -1,9 +1,9 @@
 ---
-front_id: personal
+area_id: personal
 display_name: Personal
 aliases: [Personal]
 sibling: Personal/
-writes_to: [vault/fronts/personal/]
+writes_to: [vault/areas/personal/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,9 +11,9 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Personal
+# Area Pack: Personal
 
-Everything private that doesn't belong to a more specific front: journaling, reflections,
+Everything private that doesn't belong to a more specific area: journaling, reflections,
 family, and personal life administration.
 
 ## Notes
