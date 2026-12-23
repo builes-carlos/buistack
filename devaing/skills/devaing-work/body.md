@@ -2,7 +2,7 @@
 
 Steps that say "Spawn a sub-agent" or "invoke Agent":
 - **Claude Code**: use the `Agent` tool (no `isolation` parameter — work in current directory) and pass `model: sonnet` on every call. Without it the sub-agent can run on the lead's model, and harnessing's dispatch guard, where installed, refuses the call.
-- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model sonnet`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here.
+- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model sonnet`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. Put the text of an issue in a prompt or a command only through a quoted heredoc (`<<'EOF'`) or a file, never inside double quotes: anyone can write an issue, and the shell would run a `$(...)` or a backtick in it. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here. `claude -p` denies whatever would need approval, file edits and `git commit` included, so set the permission up before the first implementation: add `--permission-mode auto` to `subagent_cli` (a classifier reviews each action), or allow edits, `git add`, `git commit` and the project's test command in `permissions.allow` of `.claude/settings.json`. A quoted `--allowedTools` rule does not work inside `subagent_cli`: the value is split on spaces.
 
 For adversarial review and the data integrity check, Claude Code can additionally use `subagent_type=compound-engineering:ce-adversarial-reviewer` / `ce-data-integrity-guardian` — but only when that plugin is actually present. This is a suggestion with a fallback, never a requirement: check live before each use, do not assume it's there just because the session is Claude Code.
 
@@ -37,7 +37,13 @@ Wait for response.
 
 Skip this prompt entirely when the skill was invoked with an explicit `#N` or `<milestone>` argument — that is already a Backlog choice.
 
-**When there is no active phase:** if `CONTEXT.md ## Phases` has no row with Status `In Progress`, or the file has no `## Phases` section at all, Backlog has nothing to offer. Do not stall or error. Say so and go Direct:
+**The active phase.** Read the phases from the remote, because the local file may be old: run `git fetch origin --prune` (if it fails, say so and stop) and `git show origin/main:CONTEXT.md`. The live phase is the highest-numbered row of `## Phases` that is not archived and is not `Pre-devaing`. Store as `<phase-num>` its number. `main` keeps saying `In Progress` until devaing-ship merges the phase, so if `origin/phase-<phase-num>` exists, take the row from there: `git show origin/phase-<phase-num>:CONTEXT.md`. The epics listed in the row are the phase's whole scope. Then:
+
+- `In Progress`: it is the active phase.
+- `Complete`, its branch still has commits `main` lacks (`git rev-list --count origin/main..origin/phase-<phase-num>`), and something in it is unfinished: one of its epics has an open issue (a bug found in QA, a revision) or has no issues at all, or an epic branch has code the phase lacks (`git branch -r --no-merged origin/phase-<phase-num> --list 'origin/epic/*'`). It is active again. On `phase-<phase-num>`, set its Status back to `In Progress`, commit as `docs: reopen Phase <phase-num>` and push.
+- Anything else, a file with no `## Phases` section included: there is no active phase.
+
+**When there is no active phase,** Backlog has nothing to offer. Do not stall or error. Say so and go Direct. If the phase is `Complete` and its branch still has commits `main` lacks, add that it is built and waiting for `/devaing-ship`.
 
 ```
 No active phase in CONTEXT.md — the backlog has nothing to pick from.
@@ -46,20 +52,26 @@ Going Direct.
 
 This is the normal state for a project that works incrementally instead of in phases. Direct is a first-class lane, not a fallback.
 
+**An issue outside the phase.** `#N` goes Direct too, with the issue as the description, when there is no active phase or when its milestone is not one of the active phase's epics (a bug in something that already shipped, for example). Its fix belongs on `main`, not in the phase. One exception: if the phase's row on `origin/main` does list that milestone and the row on the phase's branch does not, a revision was written on the wrong branch or dropped that epic. Ask the person which, and if the epic belongs to the phase, add it to the row on `phase-<phase-num>` first.
+
 ## Opening — Issue selection
 
 Fetch open issues grouped by milestone:
 
 ```bash
-gh issue list --state open --json number,title,milestone,assignees --jq 'sort_by(.number)'
+gh issue list --state open --limit 1000 --json number,title,milestone,assignees --jq 'sort_by(.number)'
 ```
 
-Identify the active phase from `CONTEXT.md ## Phases` (the row with Status `In Progress`). All issues in milestones of that phase are READY. Extract the phase number from that row. Store as `<phase-num>`. The integration branch for this phase is `phase-<phase-num>`.
+Keep the ones whose milestone is one of the active phase's epics: all of them are ready to take. The integration branch for this phase is `phase-<phase-num>`.
+
+If none is left, look at the closed issues of those epics (`--state all`):
+- There are none either: the phase was never fully defined. Say so, point to `/devaing-phase-def`, and stop.
+- There are: every task is closed and the phase is still open, because something was left halfway (a revision took away an epic's last issue, or a session ended before the merge). There is nothing to pick. Go straight to "Closing — Phase complete check" and finish there.
 
 For each milestone in the active phase, compute its owner — the assignee of any open or recently-closed issue in that milestone:
 
 ```bash
-gh issue list --milestone "<milestone>" --state all --json assignees \
+gh issue list --milestone "<milestone>" --state all --limit 1000 --json assignees \
   --jq '[.[] | select(.assignees | length > 0) | .assignees[0].login] | unique'
 ```
 
@@ -109,7 +121,7 @@ Read the full issue: what to build, acceptance criteria. Verify the milestone (e
 **Epic ownership check:**
 
 ```bash
-gh issue list --milestone "<milestone>" --state all --json assignees \
+gh issue list --milestone "<milestone>" --state all --limit 1000 --json assignees \
   --jq '[.[] | select(.assignees | length > 0) | .assignees[0].login] | unique'
 ```
 
@@ -126,7 +138,7 @@ Take this one anyway? (y/n)
 
 If user says no: stop and let them re-run.
 
-**Assign the issue and move card:**
+**Assign the issue:**
 
 ```bash
 gh issue edit <N> --add-assignee @me
@@ -148,8 +160,19 @@ REMOTE=$(git ls-remote --heads origin epic/<slug>)
   git checkout -b epic/<slug>
   git push -u origin epic/<slug>
   ```
-- Local exists: `git checkout epic/<slug>` (no rebase — one person per epic).
+- Local exists: `git checkout epic/<slug>`, then `git pull --ff-only origin epic/<slug>` if the remote has it (no rebase — one person per epic). If it cannot fast-forward, stop and say so.
 - Only remote: `git checkout -t origin/epic/<slug>`.
+
+A branch that already existed may lack what the phase gained since (a revision, another epic). Bring it in before starting the issue, unless you are resuming one that already has commits:
+
+```bash
+git merge --no-edit origin/phase-<phase-num> || {
+  git diff --name-only --diff-filter=U   # the conflicting files, for the report
+  git merge --abort
+}
+```
+
+If it stops on conflicts, list the files, hand them to the person to resolve on `epic/<slug>`, and do not start the issue. Never pick a side silently.
 
 ## Step 2 — Implement via sub-agent
 
@@ -191,7 +214,8 @@ Spawn an Agent (`model: sonnet`, no `isolation` parameter — work in current di
 >   (a) the code has complex business logic with branching or combinatorics (pricing, state machines, validation rules, parsing),
 >   (b) the issue is fixing a bug — add one regression test that reproduces the bug,
 >   (c) the code is async or non-clickable (cron, webhook, background job),
->   (d) the issue's acceptance criteria explicitly requests a test.
+>   (d) the issue's acceptance criteria explicitly requests a test,
+>   (e) the code decides who can see or change something, or handles health or personal data: at least one test against a real database, not only mocked queries.
 >   Otherwise: don't.
 >   When you do write tests: test behavior, not implementation. 1 happy path + 1 critical edge case. Same commit as the feature.
 > - Run existing tests after implementing (`npm test`, `pytest`, etc.) to confirm nothing broke.
@@ -290,7 +314,8 @@ For each finding: one-line description + concrete failure scenario."
 
 **Other environments:**
 ```bash
-SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model sonnet")
+SUBAGENT_CLI=$(sed -n 's/^subagent_cli: *//p' .devaing.md 2>/dev/null | tr -d '\r')
+SUBAGENT_CLI=${SUBAGENT_CLI:-claude -p --model sonnet}
 INTEGRITY_REPORT=$(echo "$INTEGRITY_PROMPT" | $SUBAGENT_CLI)
 ```
 
@@ -301,7 +326,7 @@ Process findings the same way as adversarial review findings below (HIGH per-fin
 Check whether this is the last open issue in the milestone. The current issue is still open here (it is closed at the end of this step), so count the open issues other than this one:
 
 ```bash
-OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \
+OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open --limit 1000 \
   --json number --jq '[.[] | select(.number != <N>)] | length')
 ```
 
@@ -323,7 +348,7 @@ If running: get the full epic diff:
 # For epic close (OPEN_IN_MILESTONE = 0): review the entire epic
 git fetch origin
 REVIEW_DIFF=$(git diff origin/phase-<phase-num>...epic/<slug>)
-REVIEW_SCOPE="the full epic branch `epic/<slug>` (all commits, not just the last)"
+REVIEW_SCOPE="the full epic branch epic/<slug> (all commits, not just the last)"
 
 # For intermediate issues (OPEN_IN_MILESTONE > 0): review only this issue's commits
 REVIEW_DIFF=$(git diff $ISSUE_BASE..HEAD)
@@ -333,20 +358,19 @@ REVIEW_SCOPE="the commits for GitHub issue #<N>"
 Build the review prompt:
 
 ```
-ADVERSARIAL_PROMPT="You are an adversarial code reviewer. Your goal is to break the implementation —
+ADVERSARIAL_PROMPT=$(cat <<'EOF'
+You are an adversarial code reviewer. Your goal is to break the implementation —
 not check against known patterns, but actively construct failure scenarios.
 
 Reviewing: <REVIEW_SCOPE> ('<title>')
 Acceptance criteria: <criteria>
 
-Diff:
-$REVIEW_DIFF
-
-For each changed component:
+The diff is at the end. For each changed component:
 1. What is the intended behavior?
-2. Construct at least one concrete scenario where this implementation fails silently,
+2. Look for concrete scenarios where this implementation fails silently,
    fails incorrectly, or produces wrong output under real-world conditions
    (concurrent users, partial failures, edge case inputs, timing issues, missing data).
+   If none is credible, say so. Do not invent one: a false finding costs a fix round.
 3. Is there a race condition, state mutation, unhandled error path, or incorrect
    assumption baked in?
 
@@ -357,14 +381,21 @@ Report findings as HIGH / MEDIUM / LOW:
 - MEDIUM: incorrect behavior under non-trivial conditions
 - LOW: minor reliability concern or edge case
 
-For each finding: one-line description + the specific failure scenario."
+For each finding: one-line description + the specific failure scenario.
+EOF
+)
+ADVERSARIAL_PROMPT="$ADVERSARIAL_PROMPT
+
+Diff:
+$REVIEW_DIFF"
 ```
 
 **Claude Code:** check availability as described in "Sub-agent invocation" above. If present, spawn Agent with `subagent_type=compound-engineering:ce-adversarial-reviewer`, passing the prompt above. If absent, spawn a plain Agent with the same prompt above as its instructions, and say so.
 
 **Other environments:**
 ```bash
-SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model sonnet")
+SUBAGENT_CLI=$(sed -n 's/^subagent_cli: *//p' .devaing.md 2>/dev/null | tr -d '\r')
+SUBAGENT_CLI=${SUBAGENT_CLI:-claude -p --model sonnet}
 ADVERSARIAL_REPORT=$(echo "$ADVERSARIAL_PROMPT" | $SUBAGENT_CLI)
 ```
 
@@ -454,11 +485,11 @@ git rev-parse --short HEAD | xargs -I{} gh issue close <N> --comment "Implemente
 Check if the milestone has 0 open issues (the issue was closed at the end of Step 3, so here the plain count is right):
 
 ```bash
-OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open \
+OPEN_IN_MILESTONE=$(gh issue list --milestone "<milestone>" --state open --limit 1000 \
   --json number --jq 'length')
 ```
 
-If `OPEN_IN_MILESTONE` > 0: skip to "Per-issue close" below.
+If `OPEN_IN_MILESTONE` > 0: the epic goes on. Go to the Phase complete check below.
 
 If 0 (epic complete):
 
@@ -492,9 +523,11 @@ If 0 (epic complete):
 
 2. Create PR from `epic/<slug>` to the phase integration branch `phase-<phase-num>`:
    ```bash
-   CLOSED_ISSUES=$(gh issue list --milestone "<milestone>" --state closed \
+   CLOSED_ISSUES=$(gh issue list --milestone "<milestone>" --state closed --limit 1000 \
      --json number --jq '[.[] | "#\(.number)"] | join(", ")')
-   PR_URL=$(gh pr create --base phase-<phase-num> --head epic/<slug> \
+   # one may be open already, from a session that ended before merging it
+   PR_URL=$(gh pr list --base phase-<phase-num> --head epic/<slug> --state open --json url --jq '.[0].url // empty')
+   [ -n "$PR_URL" ] || PR_URL=$(gh pr create --base phase-<phase-num> --head epic/<slug> \
      --title "Epic: <milestone>" \
      --body "Closes milestone '<milestone>'. Issues: $CLOSED_ISSUES")
    ```
@@ -504,6 +537,7 @@ If 0 (epic complete):
    PR_NUMBER=$(echo "$PR_URL" | grep -o '[0-9]*$')
    gh pr merge $PR_NUMBER --merge --delete-branch
    ```
+   If it does not merge (conflicts, a required check), stop and say why. The phase stays `In Progress`, and the next `/devaing-work` comes back to this epic through the check below.
 
 4. Sync the local phase branch (main is untouched here):
    ```bash
@@ -512,14 +546,20 @@ If 0 (epic complete):
 
 ## Closing — Phase complete check
 
-After the epic close (or if epic still has open issues, after the per-issue close), check if ALL milestones in the active phase have 0 open issues:
+After the Epic complete check, whether the epic closed or not, check the whole phase:
 
 ```bash
-OPEN_IN_PHASE=$(gh issue list --state open --json number,milestone \
-  --jq '[.[] | select(.milestone != null)] | length')
+git fetch origin --prune
+# once per epic of the phase's row
+gh issue list --milestone "<epic>" --state all --limit 1000 --json state \
+  --jq '"\(length) issues, \([.[] | select(.state == "OPEN")] | length) open"'
+# epic branches with code that phase-<phase-num> does not have
+git branch -r --no-merged origin/phase-<phase-num> --list 'origin/epic/*'
 ```
 
-If `OPEN_IN_PHASE` > 0:
+A command that fails is not an empty answer: stop and say which one failed.
+
+**An epic has open issues:** the phase goes on.
 
 ```
 ✓ #<N> done.
@@ -527,11 +567,41 @@ If `OPEN_IN_PHASE` > 0:
   → Next: /devaing-work
 ```
 
-If 0 (phase complete): update `CONTEXT.md ## Phases` — change current phase Status to `Complete`. Commit + push:
+**An epic has no issues at all, open or closed:** its tasks were never generated, or its name in the row is not the name of its milestone. The phase is not complete. Say which epic it is and stop: `/devaing-phase-def` generates its tasks, `/devaing-phase-revise` takes it out of the phase.
+
+**No open issues, but the second command lists a branch:** its code is not in the phase, so the phase is not complete. Settle every branch it lists, one at a time, and never skip one because its name does not match an epic:
+
+1. **Another user has issues in its epic** (same check as in Step 1): ask before touching it.
+   ```
+   epic/<slug> is not in the phase yet, and @<user> has worked on it.
+
+     1. Leave it  — the phase stays open until @<user> runs /devaing-work
+     2. Close it  — they are done with it, or you agreed it with them
+   ```
+   On 1, stop with the phase still `In Progress`. On 2, go on with point 2 or 3.
+2. **Its epic is in the phase's row:** close it. Check the branch out and bring it up to date as in Step 1, with the remote's commits and with the phase's. Then run the tests and the adversarial review of Step 3 over `git diff origin/phase-<phase-num>...epic/<slug>`, push it, and run the Epic complete check for it. The criteria are those of the epic's issues that were built. Leave out the ones a revision removed: closed as not planned (`stateReason` in `gh issue list --json`), or with a comment that starts `Removed from phase during revision`. There is no current issue here: a fix is committed as `fix: address adversarial review finding (epic/<slug>)`, the cap of two fix rounds counts for the epic, and there is no Revert. A HIGH finding still open after the second round goes to the person, and the epic stays unmerged.
+3. **Its epic is not in the row** (dropped or renamed in a revision): ask.
+   ```
+   epic/<slug> has <count> commits that Phase <phase-num> does not have, and its epic is not in the phase.
+
+     1. Merge — review it and merge it like any other epic
+     2. Drop  — keep the code in dropped/<slug> and delete epic/<slug>
+   ```
+   On 1, do as in point 2. On 2:
+   ```bash
+   git push origin origin/epic/<slug>:refs/heads/dropped/<slug> && git push origin --delete epic/<slug>
+   git branch -m epic/<slug> dropped/<slug> 2>/dev/null || true   # the local one too, or a later epic with that name would pick it up
+   ```
+
+Then run this check again from the top.
+
+**Every epic has issues, none is open, and no branch is listed (phase complete):** on the phase branch, change the phase's Status to `Complete` in `CONTEXT.md ## Phases`. Commit + push:
 
 ```bash
+git checkout phase-<phase-num> && git pull || exit 1   # if this fails, write nothing
+# edit CONTEXT.md, then:
 git add CONTEXT.md
-git commit -m "docs: Phase <N> complete"
+git commit -m "docs: Phase <phase-num> complete"
 git push
 ```
 
@@ -563,44 +633,63 @@ QA on the local phase-<phase-num> branch before shipping. All the phase's code i
 
 ## Direct flow
 
+If the work comes from an issue (see "An issue outside the phase"), read it with `gh issue view <N> --comments` and use its title and body as `<direct-description>`. If someone else is assigned to it, say who and ask before going on; then assign it with `gh issue edit <N> --add-assignee @me`. If the work does not come from an issue, ask:
+
 ```
 What do you want to build or fix?
 ```
 
 Wait. Store as `<direct-description>`.
 
-Direct flow does not use epic branches. It works directly on a branch from main:
+Direct flow does not use epic branches. It works on a branch from main. Look first for work that an earlier run left halfway:
 
 ```bash
-git checkout main && git pull
-SLUG=$(echo "<direct-description>" | tr '[:upper:]' '[:lower:]' \
-  | sed 's/[^a-z0-9]/-/g' | sed 's/-\+/-/g' | sed 's/^-\|-$//g' | cut -c1-50)
-git checkout -b hotfix/$SLUG
+git fetch origin --prune || exit 1
+git branch --show-current && git status --short
+git branch -a --no-merged origin/main --list '*hotfix/*'   # Direct work that never reached main
 ```
 
-Spawn a new sub-agent (same structure as Step 2; Direct is its own zone, so no epic implementer is carried over; its fix rounds in Step 3 go to this same agent) but pass `<direct-description>` instead of an issue. Record `ISSUE_BASE` as in Step 2 (use `direct-$SLUG` in the file name instead of `<N>`). Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
+**One of those branches is this work** (with an issue, its name starts with the issue's number; without one, compare what it holds with `<direct-description>`, and ask if in doubt): resume it instead of starting over. Check it out if it is not already, and run `git pull --ff-only` if the remote has it. Uncommitted changes on that branch are part of the interrupted work: keep them. Store as `<slug>` what follows `hotfix/` in its name, read `git log -p origin/main..HEAD`, and go on from where it stopped.
 
-After sub-agent completes: run Step 3 (CONTEXT.md update + push). Push hotfix branch:
+**None is:** start one. Store as `<slug>` 3 to 6 words of the description that you write yourself, only a-z, 0-9 and hyphens, with the issue's number in front if there is one (`42-login-redirect`). Never paste an issue's title in a command.
 
 ```bash
-git push origin hotfix/$SLUG
+git checkout main && git pull && git checkout -b hotfix/<slug>
 ```
 
-Create and auto-merge a PR to main:
+If this fails, stop and say why. Uncommitted changes that get in the way belong to someone: never stash or discard them. If the name is taken by a branch that is already in `main`, use another name.
+
+Spawn a new sub-agent (same structure as Step 2; Direct is its own zone, so no epic implementer is carried over; its fix rounds in Step 3 go to this same agent) but pass `<direct-description>` instead of an issue. `ISSUE_BASE` is always `$(git merge-base origin/main HEAD)`, with no file to record it: on a resumed branch, Step 3 has to check what the earlier run committed too. Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
+
+After the sub-agent completes, run the whole of Step 3 on this branch, not only its documentation part. What changes in Direct:
+
+- **Acceptance criteria:** those of the issue, if there is one and it has them. Otherwise check the diff against `<direct-description>`.
+- **Adversarial review:** it always runs, whatever the size of the change: this branch becomes a pull request to main, and no PR opens without a review in fresh context (DOCTRINE). After `git fetch origin`, the diff is `git diff origin/main...HEAD` and the scope is "the Direct change on hotfix/<slug>".
+- **The issue:** if there is one, the pull request closes it when it merges, so do not close it by hand. If there is none, commit messages carry no `#<N>`.
+- **Push:** the hotfix branch, below, instead of an epic branch.
 
 ```bash
-PR_URL=$(gh pr create --base main --head hotfix/$SLUG \
-  --title "<direct-description>" \
-  --body "Implemented directly. No issue tracked.")
+git push -u origin hotfix/<slug>
+```
+
+Create and auto-merge a PR to main. Write the title yourself, in plain words. Store as `<body>` the text `Closes #<N>.` when the work comes from an issue, and `Implemented directly. No issue tracked.` when it does not:
+
+```bash
+PR_URL=$(gh pr list --base main --head hotfix/<slug> --state open --json url --jq '.[0].url // empty')
+[ -n "$PR_URL" ] || PR_URL=$(gh pr create --base main --head hotfix/<slug> \
+  --title "<title>" \
+  --body "<body>")
 PR_NUMBER=$(echo "$PR_URL" | grep -o '[0-9]*$')
-gh pr merge $PR_NUMBER --merge --delete-branch
-git checkout main && git pull
+gh pr merge $PR_NUMBER --merge --delete-branch && git checkout main && git pull
 ```
+
+If it does not merge (conflicts, a required check), stop and say why. Running this again for the same work resumes the branch and its PR.
 
 Output:
 
 ```
 ✓ Done.
 
+  → Look at it running: Direct work has no end-of-phase QA
   → When ready to deploy to prod: /devaing-ship
 ```

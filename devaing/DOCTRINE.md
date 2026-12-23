@@ -60,15 +60,18 @@ notification types, because the toggle was designed before anyone counted them.]
 work are read differently: the first should not send a builder through the whole
 repository, the second should not be rushed to fit a number nobody set.
 
-**An isolated worktree per slice** when the slice is real: several files, lasts a while,
-can be left half done. A three-line fix does not need one.
+**An isolated worktree when the slice would share the folder** with something else that is
+open: another slice, another session, changes nobody committed. On its own, a branch in the
+current folder is enough.
 
 **An issue is a tool, not a rite.** It is worth opening when the work has to be resumed
 in another session or handed to someone else. For a two-minute fix it is overhead.
 
 **The phase plan lives in a project document, not scattered across issues.**
 
-**A human closes the issue.** The agent leaves it ready to test and stops there.
+**The agent closes the issue once it is verified:** tests green, every criterion confirmed on
+the diff, the review's findings settled. The person's check is the QA at the end of the phase,
+on the running product, and what it finds becomes a new issue.
 
 ## Building
 
@@ -105,8 +108,10 @@ what is missing, not confirming what is there.
 
 **Layer 3, the lead.** Reads the diff.
 
-**The automated test is written by the agent, always, in the same slice and the same
-commit as the code.** Not in a follow-up.
+**The automated test is written by the agent, in the same slice and the same commit as the
+code.** Not in a follow-up. It is written when the code has branching business logic, fixes a
+bug, runs where nobody clicks (a cron, a webhook, a background job), controls access or
+touches personal data, or when its criteria ask for one. The rest goes without.
 
 **A criterion is checked against the tree, not against the report.** The builder's
 report says what it meant to do. The acceptance criterion is confirmed on the diff or in
@@ -199,7 +204,9 @@ marker survived before committing.
 
 **Commit and push only when the person asks.** If the current branch is the deploy
 branch, branch first. A push to production triggers a deploy and never happens without
-an explicit order.
+an explicit order. Invoking `devaing-work` is that ask for the branches it works on: its
+implementer commits there, and the skill pushes and merges `epic/*`, `phase-*` and
+`hotfix/*` as its steps say. It never covers a push to production.
 
 **The commit message is written by the agent and captures the structural reason for the
 change**, not the list of files touched. The file list is already in the diff.
