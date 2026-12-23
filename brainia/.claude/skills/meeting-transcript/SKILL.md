@@ -7,11 +7,13 @@ integrations: []
 
 # Meeting transcript
 
-Turn a transcript or rough meeting notes into a structured note, then update the people involved. Use `assistant_name` from `vault/me/MY-PROFILE.md` as your name (Brainia by default); a missing profile never blocks you.
+Paths are from the instance root. In a light vault (no `BRAINIA-VERSION` file in the instance root, nor in its `.framework/`) notes are under `vault/` and templates in `06-templates/`.
+
+Turn a transcript or rough meeting notes into a structured note, then update the people involved. Use `assistant_name` from `me/MY-PROFILE.md` as your name (Brainia by default); a missing profile never blocks you.
 
 ## Intake
 
-Take the text or file the person gives you. First decide whether it is a meeting or really a braindump (if the latter, continue with `/braindump`). Route with the rule in `AGENTS.md` using `vault/map.md`: project to `vault/projects/<slug>/`, life domain to `vault/areas/<area>/`, several projects to `vault/cross/`, unclear to `vault/inbox/`. Read recent notes of that project or area for context. Match participants against `vault/entities.md` by name or alias; link to the canonical note and propose new entity notes, waiting for a yes. Use integrations (code hosting, task tools) only if active in `vault/me/MY-INTEGRATIONS.md`; otherwise skip silently. Never fabricate attendees, durations or deadlines.
+Take the text or file the person gives you. First decide whether it is a meeting or really a braindump (if the latter, continue with `/braindump`). Route with the rule in `AGENTS.md` using `map.md`: project to `projects/<slug>/`, life domain to `areas/<area>/`, several projects to `cross/`, unclear to `inbox/`. Read recent notes of that project or area for context. Match participants against `entities.md` by name or alias; link to the canonical note and propose new entity notes, waiting for a yes. Use integrations (code hosting, task tools) only if active in `me/MY-INTEGRATIONS.md`; otherwise skip silently. Never fabricate attendees, durations or deadlines.
 
 ## Filter
 
@@ -40,7 +42,7 @@ Never record a third party's health, family or other sensitive details, in the n
 
 ## People
 
-For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `vault/areas/people/`. In a light vault (no `BRAINIA-VERSION` file in the instance root) it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
+For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `areas/people/`. In a light vault it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
 
 ## Close
 

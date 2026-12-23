@@ -139,7 +139,7 @@ require a decision about what it costs everyone, not just the person adding it.
 
 **Modules suggest each other. They never require each other.** devaing's
 `STRATEGY.md` lists harnessing as its governing doctrine, and brainia's
-`areas/code.md` points at devaing for the software area, and neither
+code area pack points at devaing for the software area, and neither
 import breaks if the pointed-at module is missing. An absent module is
 information your agent reports, never an error that halts a skill.
 
@@ -166,10 +166,10 @@ at the last stage it diagnoses the running business and recommends changes. At n
 does it write code, a plan or scaffolding. It lives here rather than inside brainia
 because it gates the whole stack, not just brainia's domain, and because someone who
 adopts harnessing plus devaing without brainia should still see it. Where its verdict
-lands is in `structure/README.md`: `vault/projects/<slug>/` for a project in the
+lands is in `structure/README.md`, which defines `<vault>`: `<vault>/projects/<slug>/` for a project in the
 vault's `map.md` (a running business is one, so the skill proposes the row first),
-`vault/inbox/` for an idea that is not a project yet, and `<harnessing instance>/reviews/`
-when brainia is absent or its vault has no `vault/projects/`.
+`<vault>/inbox/` for an idea that is not a project yet, and `<harnessing instance>/reviews/`
+when brainia is absent.
 
 | Stage | Owner | Provenance |
 |---|---|---|
@@ -210,7 +210,7 @@ stages, not after them.
 | Durable memory | the capture and consolidation skills above, which write straight into the vault by the placement rule; `area-sync` only brings back what an area's external tool wrote elsewhere, such as a code project | brainia |
 
 Each stage's output lands by the rule in `structure/README.md` ("Where a project's private
-knowledge lives"): `vault/projects/<slug>/` when a vault is installed, the project's
+knowledge lives"): `<vault>/projects/<slug>/` when a vault is installed, the project's
 own ignored notes when it is not. A stage whose owning module is absent reads as "no owner
 installed", which is information the agent reports, never an error that stops the work.
 

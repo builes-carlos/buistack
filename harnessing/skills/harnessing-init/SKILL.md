@@ -41,8 +41,10 @@ a question, it decides scope, not the user's preference.
 ```bash
 # devaing: look for its skills, installed globally
 ls ~/.claude/skills/devaing-* -d 2>/dev/null
-# brainia: look for a sibling folder whose contents mark it as a brain
-# (a vault/ dir alongside .claude/skills/), walking up from cwd
+# brainia: look for a sibling folder whose contents mark it as a brain, walking
+# up from cwd: .framework/BRAINIA-VERSION (an instance, the folder is the vault),
+# or vault/ beside BRAINIA-VERSION (an instance that has not migrated) or holding
+# map.md (a light vault)
 ```
 
 Report what is found. **Never install either.** An absent module is
@@ -80,6 +82,7 @@ while [ "$dir" != "/" ] && [ "$dir" != "$(dirname "$dir")" ]; do
   for f in AGENTS.md CLAUDE.md; do
     [ -f "$dir/$f" ] && echo "found: $dir/$f"
   done
+  [ -f "$dir/.framework/BRAINIA-VERSION" ] && echo "found vault: $dir"
   [ -d "$dir/vault" ] && echo "found vault: $dir/vault"
   dir="$(dirname "$dir")"
 done

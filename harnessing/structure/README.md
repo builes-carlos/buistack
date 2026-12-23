@@ -17,7 +17,7 @@ that work is code or not.
 | Layer | Exists when | Holds | Never holds |
 |---|---|---|---|
 | Personal root | More than one area is in play, or a vault is installed | A pointer to the areas, and to the vault when one is installed, nothing else | Method: that already lives in harnessing |
-| Area | A domain of life or work is managed apart from the others | Which module it delegates execution to, and how to detect that module. With brainia installed this is declared once, in its area pack `areas/<id>.md` (field `methodology`), and the area's own folder carries no copy of it (see "Frontier with the modules that scaffold") | Rules that belong to one specific project |
+| Area | A domain of life or work is managed apart from the others | Which module it delegates execution to, and how to detect that module. With brainia installed this is declared once, in its area pack `.framework/areas/<id>.md` (field `methodology`), and the area's own folder carries no copy of it (see "Frontier with the modules that scaffold") | Rules that belong to one specific project |
 | Workspace | Several projects share a machine | Machine and environment: caches, the automation browser, per-repo accounts, worktrees | Doctrine, and anything that would not travel to another machine |
 | Project | Always | `CONTEXT.md` (domain, architecture, technical decisions, live constraints, and a short "How to resume" overwritten as the work happens, never a log), `AGENTS.md` (commands, where things live, the few project gotchas most tasks need; the rest go to `docs/agents/conventions-and-gotchas.md`, read on demand), `CLAUDE.md` as a shell that points at `AGENTS.md`, `CLAUDE.local.md` for what the agent needs loaded and cannot be committed, `docs/features/<feature>.md` | Method, any gotcha that would bite in any project on the same stack, and the project's private knowledge when a vault is installed (see "Where a project's private knowledge lives") |
 
@@ -141,16 +141,19 @@ reads them, not by how polished they are:
   instruction file that loads on its own, this tier is a known gap.
 - **The project's private knowledge** (partners and ownership, the internal
   position toward a client, each person's role in it, the state of the
-  business, research, decisions and why) depends on whether a vault exists:
-  - **If a vault is installed** (brainia present) **and `vault/projects/`
-    exists on disk** (look, never assume): it goes to `vault/projects/<slug>/`,
+  business, research, decisions and why) depends on whether a vault exists. The
+  vault, `<vault>` below, is the brainia instance folder itself (the one holding
+  `.framework/`); in a light folder, or an instance that has not migrated, it is
+  `vault/`:
+  - **If a vault is installed** (brainia present) **and its `projects/`
+    exists on disk** (look, never assume): it goes to `<vault>/projects/<slug>/`,
     where the slug is the project's row in the vault's `map.md`. The vault is
     versioned, readable by no third party, and survives the project folder
     being renamed, cloned elsewhere or shared, which a gitignored file does
     not. A person's own profile, when the vault keeps one, lives where the
     vault keeps people, and the project's notes link to it instead of
     repeating it.
-  - **If no vault is installed, or the vault has no `vault/projects/`**: it
+  - **If no vault is installed, or the vault has no `projects/`**: it
     stays out of git, in the project. What the agent needs every session goes
     in `CLAUDE.local.md`; the rest goes in a `notes/` folder (added to
     `.gitignore` in a repo) that `CLAUDE.local.md` points to, so the
@@ -158,7 +161,7 @@ reads them, not by how polished they are:
 
 **How a session finds the vault.** The personal root layer, the one above every
 project, names the vault and says that each project's knowledge is in
-`vault/projects/<slug>/` with the slug in `map.md`. It is an `AGENTS.md` with a
+`<vault>/projects/<slug>/` with the slug in `<vault>/map.md`. It is an `AGENTS.md` with a
 `CLAUDE.md` shell next to it that imports it with `@AGENTS.md`, the same shell
 the project template ships: Claude Code loads `CLAUDE.md` from every parent
 directory, and the shell brings in `AGENTS.md` once the person has approved the
@@ -176,7 +179,7 @@ from a session opened at the container root. A project with no row in
 vault is written from.
 
 **`office-hours` verdicts are the exception**, because an idea is usually not a
-project yet: with a vault they follow this rule (or land in `vault/inbox/`
+project yet: with a vault they follow this rule (or land in `<vault>/inbox/`
 until the project exists), and without one they go to the harnessing instance,
 never into the project's folder. The next section has the detail.
 
@@ -188,16 +191,16 @@ diagnoses a business that is already running, and that business is a project. It
 lands in the vault or in `reviews/`, so a "not yet" verdict always has a home
 instead of evaporating with the conversation that produced it:
 
-- **If a vault is installed** (brainia present) **and `vault/projects/`
+- **If a vault is installed** (brainia present) **and `<vault>/projects/`
   exists on disk** (look, never assume): if the idea is of a project already
-  listed in the vault's `map.md`, the verdict goes to `vault/projects/<slug>/`.
+  listed in the vault's `map.md`, the verdict goes to `<vault>/projects/<slug>/`.
   A running business that has no row yet is a project: the skill proposes the row
   and the folder, and writes there once the person confirms. An idea that is not a
-  project yet goes to `vault/inbox/` and moves to
-  `projects/<slug>/` the day the project exists. A vault without
-  `vault/projects/` is on an older layout: use the next branch instead of
-  guessing a folder in it.
-- **If no vault is installed** (or the vault has no `vault/projects/`), the verdict goes to
+  project yet goes to `<vault>/inbox/` and moves to
+  `projects/<slug>/` the day the project exists. When the layout is unclear (no
+  `projects/`, notes both at the root and in `vault/`, more than one brain, an
+  instance updated and not migrated), the skill asks instead of guessing.
+- **If no vault is installed**, the verdict goes to
   `<harnessing instance>/reviews/office-hours-<date>-<slug>.md`, inside
   the `harnessing-<user>` instance the machine has. The verdict file is named
   `office-hours-<date>-<slug>.md` in every location. A business with third parties'
@@ -214,12 +217,13 @@ harnessing also wrote those files, two scaffolders would fight over the same
 path on every install.
 
 An area's delegation has one place too. **If brainia is installed, its area pack
-`areas/<id>.md` is the declaration** (field `methodology` names the module the area
+`.framework/areas/<id>.md` is the declaration** (field `methodology` names the module the area
 delegates execution to, `none` when it delegates to nobody), and the area layer file
 built from `templates/area.md` is not written, or is reduced to a line that points at
 the pack. **If brainia is not installed, `templates/area.md` is the declaration**, in the
-area's own folder. Detect brainia on disk, the way `harnessing-init` does (a folder with `vault/` next to
-`.claude/skills/`), and look for the pack at `areas/<id>.md` inside it; never assume it,
+area's own folder. Detect brainia on disk, the way `harnessing-init` does, and look for the pack inside the
+instance: `.framework/areas/<id>.md`, or `areas/<id>.md` in one that has not migrated (in
+a migrated one, `areas/` holds the person's notes, not packs). Never assume it,
 and never write the same delegation in both places. An area with neither a pack nor a
 `area.md` delegates to nobody.
 

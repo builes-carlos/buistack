@@ -169,20 +169,32 @@ because a "not yet" idea may never become a project. Decide where by looking at 
 disk, never by assuming. The file name is `office-hours-<date>-<slug>.md`, in every
 location below.
 
-- A brainia vault exists (a sibling folder of the business's working folder holds
-  `vault/me/MY-PROFILE.md`) and its `vault/projects/` exists. A running business is a
-  project, so propose adding a row to `vault/map.md` (slug, working folders or
-  `none`, relationship `own`, vault path `vault/projects/<slug>/`) and writing the
-  verdict under `vault/projects/<slug>/`. Do both only after the person confirms.
-  For an idea that is not a project, or if the person declines, write it to
-  `vault/inbox/`; it moves to `projects/<slug>/` once the project exists. If the
-  slug is already in `map.md`, write straight to its folder.
-- A vault without `vault/projects/` is an older layout. Treat it as no brainia and do
-  not guess a folder inside it.
-- No brainia, or the older layout: write to `reviews/` inside the harnessing instance,
-  the `harnessing-<user>` folder that harnessing-init created (the path is in the
-  harnessing block of the instruction files; see `harnessing/structure/README.md`).
-  Create `reviews/` if it is missing. With no harnessing instance either (only the
-  plugin is installed), write it to `reviews/` in the current working folder and say so.
+First find the vault, the folder that holds the person's notes. Walk up from the
+business's working folder, looking in each folder and its siblings:
+
+- A folder with `.framework/BRAINIA-VERSION` and no `vault/` is a brainia instance, and
+  the vault is that folder itself.
+- A folder with `vault/` and no `.framework/` is a brainia vault when `BRAINIA-VERSION`
+  sits beside `vault/` (an instance) or `vault/map.md` exists (a light folder). The vault
+  is `vault/`. An instance that also has `scripts/migrate_layout.py` has not migrated:
+  say so, and ask whether to migrate first (`/update-brainia` there) or write to
+  `reviews/`.
+
+Then place the verdict:
+
+- A vault with `projects/`: a running business is a project, so propose adding a row to
+  its `map.md` (slug, working folders or `none`, relationship `own`, vault path
+  `projects/<slug>/`) and writing the verdict under `<vault>/projects/<slug>/`. Do both
+  only after the person confirms. For an idea that is not a project, or if the person
+  declines, write it to `<vault>/inbox/`; it moves to `projects/<slug>/` once the project
+  exists. If the slug is already in `map.md`, write straight to its folder.
+- Something that looks like a brain and fits none of this (no `projects/`, both a root
+  and a `vault/` set of notes, `.framework/` beside `vault/`, more than one brain): ask the person where the verdict
+  goes. Never fall back to `reviews/` without saying so.
+- No brainia: write to `reviews/` inside the harnessing instance, the
+  `harnessing-<user>` folder that harnessing-init created (the path is in the harnessing
+  block of the instruction files; see `harnessing/structure/README.md`). Create
+  `reviews/` if it is missing. With no harnessing instance either (only the plugin is
+  installed), write it to `reviews/` in the current working folder and say so.
 
 Never fail or ask for brainia because it is absent. The verdict always has a home.

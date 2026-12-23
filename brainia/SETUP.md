@@ -13,9 +13,9 @@ cd AI-Coached-Life/brainia-<yourname>
 git init && git add -A && git commit -m "brainia instance"
 ```
 
-Use `python` where `python3` is not on your PATH (Windows). The installer is idempotent and local, and reports each item as ok, written, updated, absent, stale, obstructed or skipped; it exits 1 while anything is incomplete. The guard hook blocks raw reads of LLM-account exports (`LLM memories/` folders, `conversations.json`) in every Claude Code session; without `~/.claude` that item is skipped. The instance is a copy of this folder, created only at an absent or empty path, never overwriting an existing one. Name it as you like: the brain is recognised by its contents, not its name. Siblings next to it become your areas.
+Use `python` where `python3` is not on your PATH (Windows). The installer is idempotent and local, and reports each item as ok, written, updated, absent, stale, obstructed or skipped; it exits 1 while anything is incomplete. The guard hook blocks raw reads of LLM-account exports (`LLM memories/` folders, `conversations.json`) in every Claude Code session; without `~/.claude` that item is skipped. The instance holds this folder's files in its own layout, your notes at its root and the framework in `.framework/`, and is created only at an absent or empty path, never overwriting an existing one. Name it as you like: the brain is recognised by its contents, not its name. Siblings next to it become your areas.
 
-The instance needs `git init` once because `brainia-update.sh` runs only inside a git repository; the installer never runs git. For the write boundary on Claude Code, register `hooks/guard-vault-writes.py` in the instance's `.claude/settings.json`: the block is in [docs/vault-structure.md](docs/vault-structure.md).
+The instance needs `git init` once because `brainia-update.sh` runs only inside a git repository; the installer never runs git. For the write boundary on Claude Code, register `.framework/hooks/guard-vault-writes.py` in the instance's `.claude/settings.json`: the block is in [docs/vault-structure.md](docs/vault-structure.md).
 
 ## Light install
 
@@ -31,9 +31,9 @@ With no shell, an agent does the same by hand from [LIGHT.md](LIGHT.md). Either 
 
 ## Session capture (optional)
 
-What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `vault/map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, common secrets are redacted) and writes one line per active day to `vault/projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
+What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `.framework/scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, common secrets are redacted) and writes one line per active day to `projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
 
-Needs a full instance (the script runs from it) with `scripts/session_capture.py`, so an instance made before 6.2.0 runs `bash brainia-update.sh --force` first. Then, from the clone:
+Needs a full instance (the script runs from it) with `.framework/scripts/session_capture.py`, so an instance that lacks it is updated first (see Keeping brainia Updated). Then, from the clone:
 
 ```bash
 python3 buistack/brainia/install.py --check --instance <instance> --session-capture    # report only
@@ -46,9 +46,9 @@ The installer writes to Claude Code's config folder, `CLAUDE_CONFIG_DIR` when it
 
 ```bash
 # Windows (Task Scheduler), every day at 09:00
-schtasks /Create /TN "brainia session capture" /SC DAILY /ST 09:00 /TR "pythonw \"C:\path\to\instance\scripts\session_capture.py\""
+schtasks /Create /TN "brainia session capture" /SC DAILY /ST 09:00 /TR "pythonw \"C:\path\to\instance\.framework\scripts\session_capture.py\""
 # Linux or macOS (cron), every day at 09:17: add this line with `crontab -e`
-17 9 * * * python3 /path/to/instance/scripts/session_capture.py
+17 9 * * * python3 /path/to/instance/.framework/scripts/session_capture.py
 ```
 
 The container is the instance's parent folder; pass `--container <dir>` (and `--config-dir <dir>` for a Claude Code config that is not `CLAUDE_CONFIG_DIR` or `~/.claude`) in the same command when it is not. To remove it, delete the `SessionStart` entry that runs `session_capture.py` from `~/.claude/settings.json` and the scheduled task; archives under `.brainia/` stay until you delete them.
@@ -63,17 +63,31 @@ Run from the instance, with `/update-brainia` or by hand:
 
 | Command | Effect |
 |---|---|
-| `bash brainia-update.sh --check` | Lists changed and new framework files, writes nothing. |
-| `bash brainia-update.sh --dry-run` | The same list as would-update and would-create. |
-| `bash brainia-update.sh --force` | Applies everything; each replaced file first gets a `<file>.backup-<timestamp>`. |
-| `bash brainia-update.sh` | Interactive, in a terminal: per file Enter or `y` to replace, `n` to keep, `d` for the diff, `b` to back up then replace. |
-| `bash brainia-update.sh --validate` | Runs only the packaging validator. |
+| `bash .framework/brainia-update.sh --check` | Lists changed and new framework files, writes nothing. |
+| `bash .framework/brainia-update.sh --dry-run` | The same list as would-update and would-create. |
+| `bash .framework/brainia-update.sh --force` | Applies everything; each replaced file first gets a `<file>.backup-<timestamp>`. |
+| `bash .framework/brainia-update.sh` | Interactive, in a terminal: per file Enter or `y` to replace, `n` to keep, `d` for the diff, `b` to back up then replace. |
+| `bash .framework/brainia-update.sh --validate` | Runs only the packaging validator. |
 
-It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/areas/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat BRAINIA-VERSION`).
+It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: your `me/`, `inbox/`, `projects/`, `areas/`, `cross/`, `map.md`, `entities.md` and `templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.framework/.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat .framework/BRAINIA-VERSION`).
 
-An instance at 5.6.0 or earlier needs `--force` twice: the first run is made by its old script, which does not know the files a release retired, so those stay until the second run. The validator may list them between the two runs (as warnings, or as FAIL lines); the second run clears them. If `python3 scripts/area.py status` then reports an area whose skills no longer ship, run `python3 scripts/area.py deactivate <area>`.
+An instance at 5.6.0 or earlier needs `--force` twice: the first run is made by its old script, which does not know the files a release retired, so those stay until the second run. The validator may list them between the two runs (as warnings, or as FAIL lines); the second run clears them. If `python3 .framework/scripts/area.py status` then reports an area whose skills no longer ship, run `python3 .framework/scripts/area.py deactivate <area>`.
+
+### Updating to 8.0.0: the instance is the vault
+
+A breaking release: there is no `vault/` folder in an instance. Your notes (`me/`, `areas/`, `projects/`, `cross/`, `inbox/`, `map.md`, `entities.md`) sit at its root, `06-templates/` is `templates/`, and the framework is in `.framework/`. An instance with `vault/` beside a root `BRAINIA-VERSION` has not migrated. The update brings the framework files and leaves your notes where they are, so run these from the instance, in this order:
+
+1. `bash brainia-update.sh --force`, then commit.
+2. If `vault/fronts/` exists, the areas migration (next section), then commit.
+3. `python3 scripts/migrate_layout.py`, a dry run of what would move and change, then the same with `--apply`. It refuses to rewrite a file whose changes git does not hold (`--allow-dirty` overrides), stops on a name collision, and leaves in place what is neither brainia's nor known. If it stops half way, run it again: the script is by then `.framework/scripts/migrate_layout.py`.
+4. If you use session capture, run the installer command the migration prints: `~/.claude/settings.json` holds the script's old path. Repoint a scheduled task you made.
+5. In Obsidian, open the instance folder itself as the vault. Restart agent sessions open in the instance, then commit.
+
+The migration also lists the files outside the instance that name `vault/` (the `AGENTS.md` at your container root, a project's `CLAUDE.local.md`): edit those yourself. `/update-brainia` walks through all of it. A light folder keeps its `vault/` and needs none of this.
 
 ### Updating to 7.0.0: fronts are now areas
+
+Paths in this section are those of an instance that has not migrated to 8.0.0.
 
 A breaking release: `fronts/` is `areas/`, `vault/fronts/` is `vault/areas/`, `/front-sync` is `/area-sync`, `scripts/front.py` is `scripts/area.py`, and the frontmatter keys `front:`, `front_id:` and `active_fronts:` are `area:`, `area_id:` and `active_areas:`. The update brings the framework files and never touches your notes, so moving them is a second step you run:
 
@@ -108,12 +122,12 @@ The vault is plain files, so any sync works. With iCloud, keep the container (th
 
 ## Reset
 
-Delete the instance folder to remove brainia; it holds your notes, so copy `vault/` first. To remove session capture, see its section above. To remove the global guard, delete `~/.claude/hooks/guard-bulk-extraction.py` and its `PreToolUse` entry in `~/.claude/settings.json`. To redo your profile, run `/onboarding`; it archives the old one.
+Delete the instance folder to remove brainia; it holds your notes, so copy them out first. To remove session capture, see its section above. To remove the global guard, delete `~/.claude/hooks/guard-bulk-extraction.py` and its `PreToolUse` entry in `~/.claude/settings.json`. To redo your profile, run `/onboarding`; it archives the old one.
 
 ## Troubleshooting
 
 - **Not inside a git repository:** run `git init` and commit once in the instance.
-- **Permission denied on the script:** use `bash brainia-update.sh`, not `./`.
+- **Permission denied on the script:** use `bash .framework/brainia-update.sh`, not `./`.
 - **Installer reports obstructed:** something it does not own is in the way (an `AGENTS.md` without the block, an unreadable `settings.json`). It touched nothing; fix or move that file and re-run.
 - **Refusing to update, upstream older:** your remote points at a stale fork; point `.brainia-update.local` at buistack.
-- **Validator failed after an update:** a warning only; run `bash scripts/validate-agent-surface.sh` to see why.
+- **Validator failed after an update:** a warning only; run `bash .framework/scripts/validate-agent-surface.sh` to see why.

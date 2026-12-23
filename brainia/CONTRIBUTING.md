@@ -7,6 +7,11 @@ devaing's), not to brainia.
 
 ## What exists
 
+Paths in this file are those of the source folder, `brainia/`. An instance keeps `.claude/`,
+`AGENTS.md` and `CLAUDE.md` at its root; the installer and the updater put `vault/X` at `X`,
+`06-templates/X` at `templates/X` and everything else at `.framework/X`. Text in shipped files
+names the installed paths.
+
 - Skills in `.claude/skills/<name>/SKILL.md`: onboarding, braindump, weekly-checkin,
   knowledge-consolidation, url-dump, scout, meeting-transcript, area-sync, update-brainia.
 - One agent, `people-updater`, in `.claude/agents/`.
@@ -14,7 +19,7 @@ devaing's), not to brainia.
   `areas/<id>/skills/` and local profiles in `areas/<id>/profiles/`
   (`areas/_profile-template.md`); none ships today.
 - Always-loaded rules in `AGENTS.md` and `CLAUDE.md`; on-demand reading in `docs/`.
-- Scripts in `scripts/` (`area.py`, `migrate_areas.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
+- Scripts in `scripts/` (`area.py`, `migrate_areas.py`, `migrate_layout.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
   `check_version_bump.py`), the installer `install.py`, the updater `brainia-update.sh`, and the
   hooks in `hooks/` (the vault-write guard) and `global-hooks/` (see its README).
 - Tests in `hooks/test_*.py`.

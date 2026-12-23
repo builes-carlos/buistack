@@ -5,10 +5,10 @@ Brainia is one person's second brain. It does three things: it captures what you
 ## How it is organized
 
 - An **area** is a life domain: code, strategy, health, finances, learning. Each is a sibling folder next to the brain. Areas are read from your filesystem, change over time, and are never a fixed list. Brainia never asks what you do for a living and gives everyone the same core.
-- A **project** is a unit apart from the areas: a business, a product, a plan. It owns everything of its own, and its memory is `vault/projects/<slug>/`, listed in `vault/map.md`.
-- The brain is the folder that holds `vault/me/MY-PROFILE.md`. It is the engine across every area, not an area itself.
+- A **project** is a unit apart from the areas: a business, a product, a plan. It owns everything of its own, and its memory is `projects/<slug>/`, listed in `map.md`.
+- The brain is the folder that holds `me/MY-PROFILE.md`. It is the engine across every area, not an area itself.
 
-Knowledge is `.md` and lives only in `vault/`. Sources (PDFs, spreadsheets, exports, code) stay in their own folder and notes cite them by path. One routing rule picks where a note lands: a project in `map.md`, else a life domain under `vault/areas/`, else `vault/cross/` when it spans projects, else `vault/inbox/`. Every durable fact carries an inline source. Full layout: [docs/vault-structure.md](docs/vault-structure.md).
+Knowledge is `.md` and lives only in the vault, which in an instance is its root (`me/`, `areas/`, `projects/`, `cross/`, `inbox/`, `map.md`, `entities.md`). Sources (PDFs, spreadsheets, exports, code) stay in their own folder and notes cite them by path. One routing rule picks where a note lands: a project in `map.md`, else a life domain under `areas/`, else `cross/` when it spans projects, else `inbox/`. Every durable fact carries an inline source. Full layout: [docs/vault-structure.md](docs/vault-structure.md).
 
 ## Commands
 
@@ -28,9 +28,9 @@ Where each command writes and where its procedure lives: [docs/commands.md](docs
 
 ## Full and light mode
 
-**Full** copies the framework into an instance you own, with the skills, the area packs, the mentor charter and a write-boundary hook for Claude Code. **Light** is for a person with a folder and an assistant, with or without a shell: it creates only the vault skeleton, the templates and an `AGENTS.md` block in your folder, and copies no framework. The vault is the same in both. Setup for each: [SETUP.md](SETUP.md); the by-hand light route: [LIGHT.md](LIGHT.md).
+**Full** puts the framework, in `.framework/` and `.claude/`, into an instance you own, with the skills, the area packs, the mentor charter and a write-boundary hook for Claude Code. **Light** is for a person with a folder and an assistant, with or without a shell: it creates only the vault skeleton, the templates and an `AGENTS.md` block in your folder, and copies no framework. The vault is the same in both: a light folder keeps it in `vault/`, an instance at its root. Setup for each: [SETUP.md](SETUP.md); the by-hand light route: [LIGHT.md](LIGHT.md).
 
-Going from light to full adds machinery and moves no notes. Install the full instance, copy your light `vault/` over its `vault/` (and your `06-templates/`), keep your folder's `AGENTS.md` for the container if you want it, and run `/onboarding`, which writes the profile and detects areas without touching existing notes.
+Going from light to full adds machinery and moves no notes. Install the full instance, copy what is inside your light `vault/` to the instance root (and your `06-templates/` into `templates/`), keep your folder's `AGENTS.md` for the container if you want it, and run `/onboarding`, which writes the profile and detects areas without touching existing notes.
 
 ## Nothing said in a project is lost
 
@@ -46,15 +46,15 @@ Third parties' sensitive data (health, money or identity records of clients or p
 
 ## Keeping brainia Updated
 
-From the instance, run `/update-brainia`, or `bash brainia-update.sh --check` to see what changed, `--dry-run` to list the files, and `--force` to apply. Your `vault/`, `06-templates/` and `.gitignore` are never overwritten. An instance made before 5.4.1 needs the steps in [SETUP.md](SETUP.md#updating-from-a-version-before-541) first. Details are in [SETUP.md](SETUP.md).
+From the instance, run `/update-brainia`, or `bash .framework/brainia-update.sh --check` to see what changed, `--dry-run` to list the files, and `--force` to apply. Your notes, `templates/` and `.gitignore` are never overwritten. An instance made before 5.4.1 needs the steps in [SETUP.md](SETUP.md#updating-from-a-version-before-541) first. Details are in [SETUP.md](SETUP.md).
 
 ## With harnessing and devaing
 
-Brainia works alone. If harnessing is installed, its doctrine governs how work is dispatched, and a wide sweep can be delegated to its agents; otherwise the skills do the work inline. If devaing is installed, the Code area hands software building to it and brainia reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live. Each module suggests the others and none requires them. See the [buistack README](../README.md).
+Brainia works alone. If harnessing is installed, its doctrine governs how work is dispatched, and a wide sweep can be delegated to its agents; otherwise the skills do the work inline. If devaing is installed, the Code area hands software building to it and brainia reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live. Each module suggests the others and none requires them. See the [buistack README](https://github.com/builes-carlos/buistack#readme).
 
 ## Agents
 
-Claude Code loads the skills natively. Any other agent reads [AGENTS.md](AGENTS.md) and [docs/commands.md](docs/commands.md): see [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md).
+Claude Code loads the skills natively. Any other agent reads `AGENTS.md` and [docs/commands.md](docs/commands.md): see [docs/AGENT-SUPPORT.md](docs/AGENT-SUPPORT.md).
 
 ## Credits and license
 
