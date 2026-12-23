@@ -156,10 +156,15 @@ I'll also set up brainia, a folder where your notes are kept as plain files,
 at <instance parent>/brainia-<name>, list it in <that parent>/AGENTS.md, and
 register its guard hook in ~/.claude (it stops an agent from reading a raw chat
 export whole). Say "no brainia" to skip it: I'll write that down and not
-propose it again.
+propose it again. I looked only around this folder: if you already keep notes
+somewhere else, tell me where and I'll use those instead.
 
 Sound right, or should it go somewhere else?
 ```
+
+With no name from Step 1, write `brainia-<your name>` and say the next question
+asks for the name. If the person says where their notes already are, that is the
+vault found: record it and create nothing.
 
 Wait for a yes or a correction. If corrected, use the corrected path for
 everything below. "No brainia" declines brainia and accepts the rest. This is the

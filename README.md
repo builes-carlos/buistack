@@ -80,27 +80,39 @@ For "update my buistack". Change nothing until step 1 is done.
      a `brainia:start` block in its `AGENTS.md` and no version. Ask where their notes
      are if you do not find them.
    - *Projects using devaing:* folders with a `.devaing.md`.
-2. **Get the new version.** In the existing clone, `git status --porcelain` first,
-   then `git pull --ff-only`. If it has local changes or cannot fast-forward, show
-   them and stop: never reset, check out, stash, clean or overwrite anything there.
-   Without a clone, ask where to put one and clone this repository. Update the clone
-   they already use rather than making a second one: the installers point the
-   installed skills at whichever clone runs them.
-3. **Run the installers of the modules they have, and no others**, from the clone's
-   root, each with `--check` first to see what it would change:
+2. **Get the new version**, by one of two routes, according to how step 1 found each
+   module.
+   - *Installed as a plugin:* `claude plugin marketplace update buistack`, then
+     `claude plugin update <name>@buistack` for each one installed. This is instead
+     of cloning and running installers: do neither for that module. If devaing is
+     there without harnessing, tell them, then
+     `claude plugin install harnessing@buistack`. The harnessing plugin carries its
+     two hooks (the doctrine at session start and the dispatch guard), which stand
+     down when `install.py` already registered them in `settings.json`; the devaing
+     and brainia plugins carry none.
+   - *Installed from a clone* (linked or copied skills, or hooks that name it): in
+     the existing clone, `git status --porcelain` first, then `git pull --ff-only`.
+     If it has local changes or cannot fast-forward, show them and stop: never reset,
+     check out, stash, clean or overwrite anything there. Without a clone, ask where
+     to put one and clone this repository. Update the clone they already use rather
+     than making a second one: the installers point the installed skills at
+     whichever clone runs them.
+
+   A module installed both ways takes both routes. A light folder, or a brainia
+   instance with no installed hook, needs no clone: step 4 covers it.
+3. **Clone route only: run the installers of the modules they have**, from the
+   clone's root, each with `--check` first. **An update adds nothing they did not
+   have:** ask before anything `--check` shows as new on this machine.
    - harnessing: `python harnessing/install.py`. Add `--skip-hook` if they never had
      its hooks and do not want them.
    - devaing: `bash devaing/install.sh`. It installs harnessing too, which devaing
      requires: if they did not have it, tell them before running it.
-   - brainia: `python brainia/install.py` (the guard hook).
+   - brainia, full instance: `python brainia/install.py --check`; run it without
+     `--check` to refresh the guard hook they have. If the hook is `absent`, they
+     never had it: add it only on their yes. A light folder: run no machine
+     installer, since it would write the guard hook into `~/.claude`.
 
-   Plugins: `claude plugin marketplace update buistack`, then
-   `claude plugin update <name>@buistack` for each one installed. If devaing is there
-   without harnessing, `claude plugin install harnessing@buistack`. The harnessing
-   plugin carries its two hooks (the doctrine at session start and the dispatch
-   guard), which stand down when `install.py` already registered them in
-   `settings.json`; the devaing and brainia plugins carry none. Report what an
-   installer marks `obstructed` and leave it as it is.
+   Report what an installer marks `obstructed` and leave it as it is.
 4. **Update the brainia instance** by the steps in
    [brainia/SETUP.md](brainia/SETUP.md#keeping-brainia-updated). A light folder
    follows [brainia/LIGHT.md](brainia/LIGHT.md#updating) instead, in its order: an
@@ -115,8 +127,10 @@ For "update my buistack". Change nothing until step 1 is done.
    one at a time.
 6. **Finish** by saying which version each module ends on, what changed (brainia's
    [CHANGELOG](brainia/CHANGELOG.md); `git log` for the others) and what is left.
-   Restart the agent so the new skills load. Updating adds no module: brainia, if
-   they lack it, is offered by `/harnessing-init` when they want it.
+   Restart the agent so the new skills load. Updating adds one module only:
+   harnessing, to a devaing that lacks it, because devaing requires it. Tell them
+   before it happens. brainia is not added: `/harnessing-init` offers it when they
+   want it.
 
 ## Start here, if you are a person
 

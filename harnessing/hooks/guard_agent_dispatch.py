@@ -291,7 +291,8 @@ def build_deny_reason(role: str) -> str:
     return (
         f'{role} must run on the working model, and this call says so nowhere. Either '
         f'add an explicit model argument (e.g. model: "sonnet"), or dispatch through '
-        f'the role agent type (subagent_type: "{role.lower()}"), whose definition '
+        f'the role agent type (subagent_type: "{role.lower()}", or "harnessing:{role.lower()}" '
+        f'when harnessing is a plugin), whose definition '
         f'already carries it. No judgment is needed here: the doctrine reserves the top '
         f'of the range for Gaudi alone, and {role} never inherits the model of the lead '
         f'by omission.'

@@ -189,6 +189,9 @@ none of it: those are the person's earlier copies.
 
 ### C14: Walk test
 
+Run it on the project being audited. When the audit covers several, run it on the
+ones the person names, asking which if they named none, and report a line for each.
+
 Can an agent that has never seen the project find its way? Do not answer this
 yourself after reading the project: launch a new `MarcoPolo`, with no other context,
 and give it the path of the project's entry file (`AGENTS.md`) and this: "Open this
