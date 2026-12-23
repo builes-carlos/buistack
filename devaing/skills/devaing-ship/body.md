@@ -15,9 +15,9 @@ Ship what's ready in dev to production, safely and in order.
 Read `CONTEXT.md` and `.devaing.md`. Extract:
 - Stack (framework, ORM, deploy target) from `## Architecture`
 - Project name from `## Project`
-- Current phase from `## Phases`: the live row (not an archived comment) with the highest phase number, if there is one. Store as `<phase-num>` the phase number, and note its Status. A project with no `## Phases` section, or whose rows are all archived, has no current phase: that is normal (Direct work), not an error. Set `<phase-num>` = `none`.
+- Current phase. Read the phases from the remote, because the local file may be old: run `git fetch origin --prune --tags` (if it fails, say so and stop) and `git show origin/main:CONTEXT.md`. The current phase is the highest-numbered row of `## Phases` that is not archived and is not `Pre-devaing`, if there is one. Store as `<phase-num>` the phase number, and note its Status and its epics. `main` keeps saying `In Progress` until this skill merges the phase, so if `origin/phase-<phase-num>` exists, take the row from there: `git show origin/phase-<phase-num>:CONTEXT.md`. A project with no `## Phases` section, or with no row left after that, has no current phase: that is normal (Direct work), not an error. Set `<phase-num>` = `none`.
 - `prod_url:` line from `.devaing.md` if present → store as `<prod-url>`
-- `<prod-db-url>` is not kept anywhere: it carries the database password. The first step that needs it and does not have it asks the person to paste it. Store as `<prod-db-url>` for this run only. If `.devaing.md` still has a `prod_db_url:` line from an earlier version, tell the person to delete it, and to change the password if the file was ever pushed: it stays in the git history.
+- `<prod-db-url>` is not kept anywhere: it carries the database password. The first step that needs it and does not have it asks the person to paste it. Store as `<prod-db-url>` for this run only. If `.devaing.md` still has a `prod_db_url:` line from an earlier version, stop until it is gone: later steps commit that file. Ask the person to delete the line, or to let you delete it, and to change the password if the file was ever pushed with it, because it stays in the git history.
 
 Store stack as `<stack>`, deploy target as `<deploy-target>` (infer from `## Architecture` in CONTEXT.md if not explicit).
 
@@ -25,15 +25,20 @@ Store stack as `<stack>`, deploy target as `<deploy-target>` (infer from `## Arc
 
 Set `<ship-mode>`:
 
-- **No current phase** (no `## Phases`, or every row archived): `<ship-mode>` = `main-only`. Ship what is on main (Direct work, hotfixes). Run `git fetch origin && git checkout main && git pull` so every later step (`git log`, diffs, tag) works on main, not on whatever branch is checked out. Skip Step 0c.
-- **Current phase Status = `Complete`**: `<ship-mode>` = `phase`. Step 1 distinguishes "first ship" (no tag) from "incremental ship" (tag exists + new commits since tag).
-- **Current phase Status = `In Progress`**: the phase is unfinished and is never merged to main by ship. Count open issues for the phase:
+- **No current phase:** `<ship-mode>` = `main-only`. Ship what is on main (Direct work, hotfixes). Run `git fetch origin && git checkout main && git pull` so every later step (`git log`, diffs, tag) works on main, not on whatever branch is checked out. Skip Step 0c.
+- **Current phase Status = `Complete`**: the label is not enough to merge it. While `origin/phase-<phase-num>` exists, check that nothing of the phase is left out:
   ```bash
-  gh issue list --state open --json number,milestone | jq '[.[] | select(.milestone != null)] | length'
+  # once per epic of the phase's row
+  gh issue list --milestone "<epic>" --state all --limit 1000 --json state \
+    --jq '"\(length) issues, \([.[] | select(.state == "OPEN")] | length) open"'
+  # epic branches with code that phase-<phase-num> does not have
+  git branch -r --no-merged origin/phase-<phase-num> --list 'origin/epic/*'
   ```
-  Ask:
+  - Every epic has issues, none is open, and no branch is listed; or the phase branch no longer exists (an earlier ship already merged it): `<ship-mode>` = `phase`. Step 1 distinguishes "first ship" (no tag) from "incremental ship" (tag exists + new commits since tag).
+  - Anything else, a command that fails included: the phase is not finished, whatever its Status says. Name what is left and who settles it, and go on as in `In Progress` below. `/devaing-work` closes open issues and branches that are not merged (it asks what to do with a branch whose epic is not in the phase). An epic with no issues at all was never defined: `/devaing-phase-def` generates its tasks, `/devaing-phase-revise` takes it out of the phase.
+- **Current phase Status = `In Progress`**: the phase is unfinished and is never merged to main by ship. Run the two commands above to say what is left (the second one only if `origin/phase-<phase-num>` exists). Ask:
   ```
-  Phase "<name>" is still In Progress (<N> issues open), so its branch will not be merged.
+  Phase "<name>" is not finished (<N> issues open, <epic branches not merged>), so its branch will not be merged.
   Ship what is already on main only (a hotfix or Direct work), without the unfinished phase? Afterwards main is merged into phase-<n> to keep it current. (y/n)
   ```
   If n: stop. Tell the person to finish with `/devaing-work` or cut scope with `/devaing-phase-revise`. Do not proceed to Step 1.
@@ -41,28 +46,37 @@ Set `<ship-mode>`:
 
 ## Step 0c — Merge phase branch to main (phase mode only)
 
-Only when `<ship-mode>` = `phase`. Merge the phase integration branch into main so the deploy reflects the full phase, but only if the branch still exists and holds commits main does not have (a later ship, such as after a hotfix, may find it already merged and deleted):
+Only when `<ship-mode>` = `phase`.
+
+**Production already running and never shipped with devaing: set the baseline before merging.** If `git tag --list "ship/*"` prints nothing, ask the question of Step 2a now and keep the answer. If it is 2 (adopt existing prod), run `git checkout main && git pull` and do Step 4 here: the baseline tag and the list of seeds already executed have to describe what production runs today, and once the phase is merged `main` no longer does. If an earlier run already merged the phase and stopped before deploying, do Step 4 here too: it says which commit to use.
+
+Merge the phase integration branch into main so the deploy reflects the full phase, but only if the branch still exists and holds commits main does not have (a later ship, such as after a hotfix, may find it already merged and deleted):
 
 ```bash
 git fetch origin
-git checkout main && git pull
+git checkout main && git pull || exit 1
 if git ls-remote --exit-code --heads origin phase-<phase-num> >/dev/null 2>&1 \
-   && [ "$(git rev-list --count main..origin/phase-<phase-num>)" -gt 0 ]; then
-  git merge origin/phase-<phase-num> --no-ff -m "chore: merge phase-<phase-num> to main for ship"
-  git push origin main
-  git push origin --delete phase-<phase-num>
+   && [ "$(git rev-list --count origin/main..origin/phase-<phase-num>)" -gt 0 ]; then
+  git merge origin/phase-<phase-num> --no-ff -m "chore: merge phase-<phase-num> to main for ship" || {
+    git diff --name-only --diff-filter=U   # the conflicting files, for the report
+    git merge --abort
+    exit 1                                  # the phase branch stays: main does not have its code yet
+  }
+  # the phase branch is deleted only once main is on the remote with its code
+  git push origin main && git push origin --delete phase-<phase-num> || exit 1
   git branch -d phase-<phase-num> 2>/dev/null || true
 else
   echo "phase-<phase-num> is gone or already in main: nothing to merge."
 fi
 ```
 
-If the merge fails due to conflicts: stop and report the conflicting files. Do not proceed until conflicts are resolved.
+If the block stops, do not go on to Step 1. On conflicts it has aborted the merge and pushed nothing: list the conflicting files and hand them to the person to resolve. Never resolve a conflict yourself or pick a side silently. If a push was refused (a protected branch, no permission), say which one. Once that is settled, `/devaing-ship` starts again from here.
 
 ## Step 1 — Determine last ship
 
 ```bash
-git tag --list "ship/*" | sort -V | tail -1
+git fetch origin --tags
+git tag --list "ship/*" --sort=-creatordate | head -1   # by date: a hotfix tag can be newer than a phase tag
 ```
 
 If no tag found: **first deploy flow** — go to Step 2a.
@@ -72,11 +86,13 @@ If tag found: store as `<last-ship-tag>`. Then verify there's something new to s
 git log <last-ship-tag>..HEAD --oneline | wc -l
 ```
 
-If 0 commits since tag: stop with `Nothing to ship. Main is already shipped (<last-ship-tag>) and has no new commits.`
+If 0 commits since tag: nothing to deploy. If `## Phases` still has a row marked `Complete` that Step 7 would archive, an earlier run stopped after its deploy and before archiving: archive it now as in Step 7, with `<last-ship-tag>` as its tag. Then stop with `Nothing to ship. Main is already shipped (<last-ship-tag>) and has no new commits.`
 
 Otherwise go to Step 2b.
 
 ## Step 2a — First deploy
+
+If Step 0c already asked this, use that answer instead of asking again.
 
 Ask:
 
@@ -175,6 +191,7 @@ Wait. Store as `<prod-url>`. Save to `.devaing.md`:
 
 ```bash
 echo "prod_url: <prod-url>" >> .devaing.md
+git commit -m "chore: record the production URL" -- .devaing.md && git push
 ```
 
 **Env vars:**
@@ -213,6 +230,13 @@ Wait for confirmation. Then go to Step 5 — Deploy checklist.
 
 This is a prod that exists but was never managed by devaing-ship. We establish a baseline without touching anything.
 
+Store as `<baseline>` the commit production runs today. That is `HEAD`, `main` as it is, with one exception: an earlier run merged the phase into `main` and stopped before deploying it. Then it is the commit before that merge. Show it to the person and confirm that production runs it. If they say it runs another commit, use that one:
+
+```bash
+MERGE=$(git log main --merges --grep "merge phase-<phase-num> to main for ship" -1 --format=%H)
+[ -n "$MERGE" ] && git log -1 --format='%H  %cd  %s' "$MERGE^1"   # prints nothing if that merge never happened
+```
+
 ```
 Adopting existing prod. I'll establish a baseline without running any migrations.
 
@@ -232,10 +256,10 @@ CREATE TABLE IF NOT EXISTS "_seed_migrations" (
 );
 ```
 
-**Mark all current seed files as already executed:**
+**Mark the seed files of the baseline as already executed:**
 
 ```bash
-ls prisma/seeds/*.ts 2>/dev/null || ls db/seeds/*.py 2>/dev/null || ls db/seeds/*.sql 2>/dev/null
+git ls-tree -r --name-only <baseline> prisma/seeds/ db/seeds/ | grep -E '\.(ts|py|sql)$'
 ```
 
 For each seed file found, insert a record into `_seed_migrations` in prod (without running the seed):
@@ -257,12 +281,13 @@ Wait. Store as `<prod-url>`. Save to `.devaing.md`:
 
 ```bash
 echo "prod_url: <prod-url>" >> .devaing.md
+git commit -m "chore: record the production URL" -- .devaing.md && git push
 ```
 
 **Tag the baseline:**
 
 ```bash
-git tag ship/baseline
+git tag ship/baseline <baseline>
 git push origin ship/baseline
 ```
 
@@ -272,11 +297,11 @@ Store `<last-ship-tag>` = `ship/baseline`.
 ✓ Baseline established. Prod is now tracked.
 
 From here, only new seeds (added after today) will run on the next ship.
-
-Continue to deploy any pending code changes? (y/n)
 ```
 
-If yes: go to Step 2b (detect changes from baseline). If no: go to Step 8 (it ends at Closing) — the ship/baseline tag was already created above.
+**In phase mode** you came from Step 0c and the phase is not deployed yet. Ask `Ship Phase <phase-num> now? (y/n)`. If yes: return to Step 0c and merge. If no: stop. The phase stays `Complete`, and the next `/devaing-ship` ships it.
+
+**In main-only mode** ask `Continue to deploy any pending code changes? (y/n)`. If yes: go to Step 2b (detect changes from baseline). If no: go to Step 8 (it ends at Closing) — the ship/baseline tag was already created above.
 
 ## Step 5 — Deploy checklist
 
@@ -387,18 +412,16 @@ Determine tag name based on context:
 - Hotfix or Direct work (`<ship-mode>` = `main-only`): `ship/hotfix-<YYYYMMDD>`
 - Baseline adoption: already tagged in Step 4
 
-`<ship-mode>` decides it; do not ask.
+`<ship-mode>` decides it; do not ask. If the name is already taken, use `ship/hotfix-<YYYYMMDD>`, and add `-2`, `-3` to that one if it is taken too.
 
 ```bash
 git tag <tag-name>
 git push origin <tag-name>
 ```
 
-If `<ship-mode>` = `phase` (a phase-complete deploy):
+Then, in both modes, archive every row of `CONTEXT.md ## Phases` that says `Complete` on `main`: the phase just shipped, and any older one whose ship was interrupted before this point. Leave out `Pre-devaing`, and any row whose `origin/phase-<n>` still has commits `main` lacks: that one is not in production, so say so. If there is none to archive, go on to Step 8.
 
-1. Update `CONTEXT.md ## Phases` — change the shipped phase's Status to `Complete`.
-
-2. Archive the phase to `CONTEXT_ARCHIVE.md`:
+1. For each one, archive it to `CONTEXT_ARCHIVE.md`:
    - If `CONTEXT_ARCHIVE.md` does not exist, create it with this header:
      ```markdown
      # CONTEXT_ARCHIVE
@@ -416,16 +439,16 @@ If `<ship-mode>` = `phase` (a phase-complete deploy):
      `<!-- Phase <N> archived in CONTEXT_ARCHIVE.md -->`
    - Do NOT move `## Architecture`, `## Domain glossary`, `## Key constraints`, or `## Known limitations` — they accumulate across phases and always stay in `CONTEXT.md`.
 
-3. Commit + push:
+2. Commit + push:
    ```bash
    git add CONTEXT.md CONTEXT_ARCHIVE.md
    git commit -m "docs: archive Phase <N> to CONTEXT_ARCHIVE.md after ship"
    git push
    ```
 
-## Step 8 — Keep the open phase branch current (main-only ship, phase In Progress)
+## Step 8 — Keep the open phase branch current (main-only ship, unfinished phase)
 
-Only when `<ship-mode>` = `main-only` AND Step 0b found the current phase `In Progress`. The ship put commits on main that `phase-<phase-num>` lacks; merge main into it now so the phase does not diverge. Skip this step in every other case.
+Only when `<ship-mode>` = `main-only` AND Step 0b found the current phase unfinished. The ship put commits on main that `phase-<phase-num>` lacks; merge main into it now so the phase does not diverge. Skip this step in every other case.
 
 ```bash
 git fetch origin

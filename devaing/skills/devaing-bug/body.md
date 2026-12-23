@@ -36,12 +36,14 @@ If the root cause is not obvious after reading the code (ambiguous stack trace, 
 
 **Availability check:** a `diagnose` skill is listed among this session's available skills, or `$HOME/.claude/skills/diagnose/SKILL.md` exists on disk.
 
-- **present:** invoke `diagnose` before proceeding. Let it run its full loop: reproduce → minimise → hypothesise → instrument → fix. Use its findings to populate the issue. Cap it: after two failed fix attempts on the same bug, stop and bring the fork to the person (fix differently, known limitation, or revert) instead of looping again.
-- **absent:** run the same loop yourself instead of guessing at a fix. Build a fast, deterministic reproduction first (failing test, curl script, or CLI invocation against a fixture) — do not skip straight from "read the code" to "propose a fix". Generate 3-5 falsifiable hypotheses and rank them. Instrument only the boundary that distinguishes the top hypotheses, one variable at a time. Confirm the fix by re-running the reproduction. Tell the user once: "diagnose not installed — running the loop inline." Same cap: after two failed fix attempts on the same bug, stop and bring the fork to the person. Use the findings to populate the issue.
+- **present:** invoke `diagnose` and tell it to stop at the confirmed cause: reproduce → minimise → hypothesise → instrument, without its fix and regression-test steps.
+- **absent:** run the same loop yourself instead of guessing. Build a fast, deterministic reproduction first (failing test, curl script, or CLI invocation against a fixture): do not skip straight from "read the code" to "propose a fix". Generate 3-5 falsifiable hypotheses and rank them. Instrument only the boundary that distinguishes the top ones, one variable at a time. Tell the user once: "diagnose not installed — running the loop inline."
+
+Either way, this skill registers the problem and does not fix it: `/devaing-work` does, with its tests and its review. Stop when the evidence confirms one hypothesis. If none of the ranked ones holds, stop too, and register the issue with what was ruled out. Then take out of the code whatever you added to diagnose, and put in the issue the reproduction and what you instrumented, so whoever fixes it can use both.
 
 ## Step 3 — Assign milestone
 
-Determine which epic/milestone this bug belongs to by comparing the affected area against the milestones:
+Determine which epic/milestone this bug belongs to by comparing the affected area against the milestones. If a phase is live and has not shipped, look first at the epics in its row: run `git fetch origin --prune`, take the highest-numbered row of `git show origin/main:CONTEXT.md` that is not archived, and read it from `git show origin/phase-<N>:CONTEXT.md`. A bug in what that phase built goes to one of those epics, because `/devaing-work` fixes a bug from any other milestone on `main`, where the phase's code is not:
 
 ```bash
 gh api repos/{owner}/{repo}/milestones --jq '[.[] | {number, title}]'
@@ -125,5 +127,4 @@ What's next?
 
   → To have an agent fix it now:
     /devaing-work #<N>
-  → Or if urgent, ask me to implement the fix in this session.
 ```
