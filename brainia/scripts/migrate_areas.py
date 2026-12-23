@@ -220,11 +220,14 @@ def _not_migrated(root, vault):
 
 def by_hand(root, plan=None):
     """The pending signs a run will not clear, as (description, edit): the plan does not rewrite
-    that file, or the sentence survives the rewrite."""
+    that file, or the sentence survives the rewrite. Without a plan it makes one, and only when
+    nothing but such signs is pending: otherwise the run is what says."""
     root = Path(root)
     vault = vault_of(root)
     signs = _not_migrated(root, vault) if vault is not None else []
-    if signs and plan is None:
+    if plan is None:
+        if not signs or pending(root) != [what for _, what, _ in signs]:
+            return []
         plan = Plan(root)
     return [(what, edit) for path, what, edit in signs
             if _signed(path, plan.writes[path][0] if path in plan.writes else path.read_bytes())]

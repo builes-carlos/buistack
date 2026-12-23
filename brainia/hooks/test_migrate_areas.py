@@ -775,6 +775,15 @@ class Frontmatter(Folder):
             with self.subTest(name):
                 self.assertEqual(path.read_bytes().decode(), f"---\n{forms[name]}area: health\n---\n")
 
+    def test_a_note_that_opens_with_a_rule_keeps_its_words(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        texts = ["---\n# Heading\nfront: of the house\nand prose\n---\n",
+                 "---\n#tag\nfront: of the house\nand prose\n---\n",
+                 '---\nsaid: "so\nit went\nthen"\nfront: of the house\nand prose\n---\n']
+        notes = [self.note(f"vault/projects/p/{i}.md", t) for i, t in enumerate(texts)]
+        self.apply()
+        self.assertEqual([n.read_bytes().decode() for n in notes], texts)
+
     def test_an_ambiguous_block_is_left_alone_and_listed(self):
         self.note("vault/fronts/health/log.md", "# Log\n")
         text = "---\nfront: health\nand then some prose\n---\n"

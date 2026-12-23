@@ -88,7 +88,7 @@ else:
     if old:
         try:
             hand = migrate_areas.by_hand(ROOT.resolve())
-        except (migrate_areas.Stop, OSError):
+        except Exception:
             hand = []  # the run itself will say what stops it
         edits = "; ".join(edit for _, edit in hand)
         if hand and set(old) <= {what for what, _ in hand}:
