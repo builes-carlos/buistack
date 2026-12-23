@@ -1,6 +1,6 @@
 ---
 name: front-sync
-description: Report, read-only, which projects have the artifacts an active front declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into vault/cross/, so work done outside the brain feeds back into it
+description: Report, read-only, which projects have the artifacts an active front declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into vault/cross/, so work done outside the brain feeds back into it. Use for "sync my fronts", "front sync", "which projects have a CONTEXT.md", after a phase ships or a checkpoint changes, or before trusting a project's CONTEXT.md
 front: all
 integrations: []
 ---
@@ -17,12 +17,6 @@ So this skill does two things, and only the second writes:
 - **Part B, durable knowledge.** A front pack can also declare `mines_durable`: artifacts where gotchas, stack traps, and litigated decisions tend to land. This skill mines those and writes **only promotions**: a stack-level finding to `vault/cross/stacks/<slug>.md`, a universal one as a proposal in `vault/cross/consolidated/engineering-principles-framework.md`, marked pending approval. A project-level finding stays where it already lives, in the project's own `AGENTS.md` or `REFERENCE.md`.
 
 This is the mechanism that lets Brainia learn what happened downstream **without owning any of the work**. The software front is the first case: devaing maintains each project's `CONTEXT.md` and `CHECKPOINTS.md`. Nothing here is specific to devaing. Any front that declares `reads_back` is reported the same way, and any front that declares `mines_durable` is mined the same way.
-
-## When to Invoke
-
-- User says "sync my fronts", "front sync", "which projects have a CONTEXT.md", "what durable findings came out of my projects"
-- After a work session in a front whose methodology wrote artifacts (a phase shipped, a checkpoint changed)
-- Before a question that depends on a project's state, to see whether its `CONTEXT.md` can be trusted. The state itself is then read from the repo, not from this skill
 
 ## The rule this skill must never break
 
@@ -42,7 +36,7 @@ A wide sweep over many artifacts may be delegated per harnessing doctrine (Marco
 
 ## Part A: State Report (read-only)
 
-Reports where each unit's declared artifacts stand. It writes no file and no vault note, because technical state is read live from the repo whenever it is needed. It replaces the old state-sync pass, which copied `CONTEXT.md` into a vault note.
+Reports where each unit's declared artifacts stand. It writes no file and no vault note, because technical state is read live from the repo whenever it is needed.
 
 ### 1. Read the contract, not the assumption
 

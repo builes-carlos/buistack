@@ -64,7 +64,7 @@ Full text: `doctrine/universal.md`.
 
 ## Writing things down
 - A finding gets written when it appears.
-- Agent memory is not a knowledge store: keyed to a literal path, it does not
+- Agent memory is not a knowledge store: keyed to one repo, it does not
   cascade.
 - No layer repeats the one above it. The layer is chosen by reach, not convenience.
 - Documents say what is, never how it was arrived at.

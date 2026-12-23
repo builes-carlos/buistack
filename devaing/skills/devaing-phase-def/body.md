@@ -34,8 +34,9 @@ and picks up from there automatically.
 
 Read CONTEXT.md `## Phases`.
 
-- If `## Phases` does not exist or has no entries: **Phase 1**. Skip this check entirely.
+- If `## Phases` does not exist or has no entries, archived ones included: **Phase 1**. Skip this check entirely.
 - If any phase has status `In Progress`: determine the setup state before doing anything else.
+- If a phase other than `Pre-devaing` is `Complete`, its row is still in the table, and its branch still has commits that `main` lacks (`git fetch origin`, then `git rev-list --count origin/main..origin/phase-<its number>`): it is built but not shipped, and the new phase would branch from a `main` without its code. Say so, point to `/devaing-ship` (or to `/devaing-phase-revise` to add something to it first), and stop. If the branch is gone or already merged, its code is in `main`: go on.
 
 **Setup state matrix:**
 
@@ -77,7 +78,7 @@ Stop. Do not proceed.
 
 If invoked from `/devaing-init`: skip the granularity sub-question only (use the value passed by init). Still ask for the phase name using the "no closed phases" prompt below.
 
-Read `CONTEXT.md ## Phases`. Count closed phases. The new phase number is N = (closed count + 1).
+Read `CONTEXT.md ## Phases`. The new phase number N is one more than the highest phase number there, archived phases included (`<!-- Phase <N> archived in CONTEXT_ARCHIVE.md -->`), or 1 if there is none.
 
 If there are closed phases, list them for context. Then ask:
 
@@ -494,7 +495,7 @@ ISSUE_URL=$(gh issue create \
 
 ## Acceptance criteria
 
-- [ ] <criterion>
+- [ ] WHEN <trigger>, THE SYSTEM SHALL <response>
 
 ## Blocked by
 
@@ -583,5 +584,6 @@ Other commands:
 Not available yet:
 
   /devaing-phase-def        Blocked — Phase <N> has open tasks.
-                            Close all tasks first, then start the next phase.
+                            Close all tasks and ship the phase first,
+                            then start the next one.
 ```

@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Evaluate URLs or tools before saving: check vault coverage, judge relevance, recommend save or skip. Use for "scout this", "should I save this?".
+description: 'Evaluate URLs or tools before saving: check vault coverage, judge relevance, recommend save or skip. Use for "scout this", "should I save this?".'
 front: all
 integrations: [web-fetch, web-search]
 ---

@@ -1,8 +1,8 @@
 # Doctrine
 
-How anything gets dispatched to an agent. It is loaded in every session rather than
-invoked, because a rule you have to remember to look up is a rule you will skip
-exactly when it matters.
+How anything gets dispatched to an agent. Its condensed version loads in every session,
+because a rule you have to remember to look up is a rule you will skip exactly when it
+matters.
 
 This is the universal half. What only applies while building software lives in
 `devaing/`.
@@ -89,9 +89,9 @@ restates the text above it. Sentences of uneven length. The point in the first l
 **Do exactly what was asked, no more and no less.** A narrow request gets executed and
 stops there, without exploring the part nobody asked about. Tokens are a real cost.
 
-**What is broken gets fixed, not reported**, unless it is a decision. Scope, money,
-deleting data, production configuration and business logic are decisions: those get
-asked before they get touched. A minor side finding gets fixed and mentioned.
+**What is broken inside the task gets fixed, not reported**, unless it is a decision.
+Scope, money, deleting data, production configuration and business logic are decisions:
+those get asked before they get touched. Outside the task, name it.
 
 **Change only what the task requires.** No refactoring outside scope. Ask before
 adding a dependency.
@@ -321,8 +321,8 @@ know. A rejected call is information, not a reason to abort the task.
 **A finding gets written when it appears, not when the session closes.** What only
 exists in a transcript dies with it.
 
-**An agent's private memory is not a knowledge store.** It is indexed by the literal
-path the session was opened in and does not cascade, so renaming a folder orphans it
+**An agent's private memory is not a knowledge store.** It is keyed to one repository,
+or to the folder outside git, and does not cascade, so renaming a folder orphans it
 silently, and only one tool reads it. Anything durable goes to a versioned file in the
 layer its scope reaches.
 

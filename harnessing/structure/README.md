@@ -63,23 +63,30 @@ worth stating rather than assuming.
 This is verifiable, and as of this writing it is not published anywhere else
 in the stack.
 
-- **`CLAUDE.md` and `AGENTS.md` load the file at the current directory plus
-  every parent directory above it.** A rule placed at the workspace layer
-  reaches every project under it automatically. A rule placed inside one
-  project reaches only that project.
-- **Skills load per subtree.** A skill only fires when the working directory
-  is somewhere inside the tree the skill was installed under (a project
-  clone, a vault). A skill installed globally under `~/.claude/skills/` fires
-  everywhere; one copied into a project's `.claude/skills/` fires only
-  inside that project.
-- **An agent's own auto-memory is indexed by the literal path where the
-  session was opened, and it does not cascade.** Opening a session one level
-  deeper than where a memory was written will not find it, and renaming the
-  folder a memory is indexed under orphans it silently, with no warning from
-  the tool. This is the reason almost nothing durable can live only in
-  auto-memory: it has to be written to a versioned `.md` at the layer that
-  reaches, or to the vault through `front-sync`, or it is gone the moment a
-  folder moves.
+- **`CLAUDE.md` loads from the current directory and every parent directory
+  above it.** A rule placed at the workspace layer reaches every project under
+  it; one placed inside a project reaches only that project. Claude Code reads
+  `AGENTS.md` on its own only when there is no `CLAUDE.md` in the directory or
+  above it; otherwise `AGENTS.md` arrives through the `@AGENTS.md` import of the
+  shell next to it.
+- **An import from a folder above the one the session opened in waits for the
+  person's approval.** Claude Code asks once per project, the first time an
+  interactive terminal session opens there. If it is declined, the file stays
+  out and the question does not come back.
+- **Skills load from the folder the session starts in and its parents, up to
+  the root of the git repository.** One installed globally under
+  `~/.claude/skills/` fires everywhere; one in a project's `.claude/skills/`
+  fires in that project; one placed above the repository does not reach the
+  sessions opened inside it. One in a subfolder loads when the agent first
+  reads or edits a file there.
+- **Claude Code's auto-memory is kept per git repository, or per folder
+  outside git, and it does not cascade.** Every subfolder and worktree of one
+  repository shares it. A session opened in another repository, or in a folder
+  above, does not find it, and renaming the folder a memory is indexed under
+  orphans it silently, with no warning from the tool. This is the reason
+  almost nothing durable can live only in auto-memory: it has to be written to
+  a versioned `.md` at the layer that reaches, or to the vault through
+  `front-sync`, or it is gone the moment a folder moves.
 
 ## Where instances live
 
@@ -153,10 +160,12 @@ reads them, not by how polished they are:
 project, names the vault and says that each project's knowledge is in
 `vault/projects/<slug>/` with the slug in `map.md`. It is an `AGENTS.md` with a
 `CLAUDE.md` shell next to it that imports it with `@AGENTS.md`, the same shell
-the project template ships: Claude Code reads `CLAUDE.md`, not `AGENTS.md`, and
-loads it from every parent directory, so every Claude Code session in every
-project reads the line and no project needs a pointer of its own. When there is
-no personal root layer, the project carries the line itself: in
+the project template ships: Claude Code loads `CLAUDE.md` from every parent
+directory, and the shell brings in `AGENTS.md` once the person has approved the
+import for that project (see the loading mechanics above). From then on every
+Claude Code session in that project reads the line, and no project needs a
+pointer of its own. When there is no personal root layer, the project carries
+the line itself: in
 `CLAUDE.local.md` if the folder is a repo, because the vault's path is personal
 and the committed files are read by collaborators; in `AGENTS.md` if it is not.
 An agent that stops reading at the repo root and does not load

@@ -65,7 +65,7 @@ grep -rl "harnessing:start" . 2>/dev/null | head -5
 
 If any file already carries the harnessing marker block, this is a re-run.
 Read the existing block(s) to recover the prior instance path and profile
-location, and skip straight to Step 5 (confirm the tree, nothing more to
+location, and skip straight to Step 3 (confirm the tree, nothing more to
 ask) unless the recovered state is incomplete, in which case fill only the
 missing piece silently. **Never ask the user to re-answer something a prior
 run already answered and left on disk.** They do not remember what the old
@@ -97,7 +97,7 @@ skill was invoked from.
 For every layer identified above, check whether its file already has
 content (not a placeholder) before proposing to touch it. **Never overwrite
 one that exists.** Record it as "already there" for the confirmation in
-Step 5.
+Step 3.
 
 ## Step 2: Question 1: profile
 
@@ -189,7 +189,7 @@ confirmation.
 4. Run the installer for each detected agent and confirmed layer:
 
 ```bash
-python <path to this clone>/install.py --path <confirmed layer path> \
+python <path to the buistack clone>/harnessing/install.py --path <confirmed layer path> \
   $([ "<hook answer>" = "n" ] && echo --skip-hook)
 ```
 
@@ -226,6 +226,5 @@ devaing: <present, not touched | not found>
 brainia: <present, not touched | not found; to install, run <the command from Step 1>>
 SessionStart hook: registered / skipped (no y) / skipped (no ~/.claude)
 
-Instance folder is local only. Say the word if you want a private remote
-for it.
+Instance folder is local only. How it is stored is yours to choose.
 ```

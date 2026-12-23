@@ -19,7 +19,7 @@ Extract title, description, author, published date, word count, read time, main 
 
 ## Categorize and route
 
-Default categories: articles, tools, reference, research, inspiration, videos-media, news-updates (an ordinary category, nothing more), project-specific, to-review. Custom categories are allowed; reuse the ones already under `vault/fronts/*/booklets/`. Suggest the likely one and let the person confirm or change it. Below 50% confidence, send the note to the inbox instead of guessing a front.
+Default categories: articles, tools, reference, research, inspiration, videos-media, news-updates, project-specific, to-review. Custom categories are allowed; reuse the ones already under `vault/fronts/*/booklets/`. Suggest the likely one and let the person confirm or change it. Below 50% confidence, send the note to the inbox instead of guessing a front.
 
 Destinations follow the routing rule in `AGENTS.md`:
 - life domain: `vault/fronts/<front>/booklets/<category-slug>/<title-slug>-YYYY-MM-DD.md` (the front follows the category; `learning` by default);
@@ -45,4 +45,4 @@ A light vault (no `BRAINIA-VERSION` file in the instance root) has the same `vau
 
 ## Batch and close
 
-A batch may be extracted by a delegate per harnessing doctrine (MarcoPolo if installed), otherwise inline; the lead writes every note. End a batch with one result line per URL and a count per category. Confirm the paths written, give a two-line summary, and offer at most one or two next steps: `/braindump` for thoughts about the URL, or `/knowledge-consolidation`.
+A batch may be extracted by a delegate per harnessing doctrine (MarcoPolo if installed), otherwise inline; the lead writes every note. End a batch with one result line per URL and a count per category. Confirm the paths written, say briefly why the pages matter, and offer a next step when one is useful: `/braindump` for thoughts about the URL, or `/knowledge-consolidation`.

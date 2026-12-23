@@ -47,4 +47,4 @@ Processed braindumps get `status: consolidated`, `consolidated_in` (the report p
 
 ## Close
 
-Give the report path, a two-line summary and one or two next steps, such as which framework deserves the next look.
+Give the report path, say briefly what changed, and suggest a next step when one is useful, such as which framework deserves the next look.

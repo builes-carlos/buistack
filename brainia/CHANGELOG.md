@@ -3,6 +3,17 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [6.2.2] - 2026-12-22
+
+### Instruction audit
+
+- **`scout`** has a description Claude Code can read: it holds a `: `, so it is quoted. Unquoted it broke the frontmatter, and the skill loaded with no description to trigger on.
+- **`front-sync`** says when to use it in its description, the only part read before a skill is chosen. The body keeps what it does.
+- **Closing messages** of `braindump`, `knowledge-consolidation`, `meeting-transcript`, `onboarding`, `url-dump` and `weekly-checkin` say what to report and suggest a next step only when one is useful, instead of a fixed number of lines and steps.
+- `onboarding` lists the folders it creates and creates no other. `url-dump` and `front-sync` no longer explain themselves against an earlier version.
+- **Docs**: `docs/vault-structure.md` says Claude Code asks once per project, in an interactive terminal session, before it loads the container's `AGENTS.md` through the shell. `docs/configuration.md` gives plain `- [ ]` checkboxes as the task format. `fronts/code.md` does not repeat how many checkpoints devaing has.
+- **Update**: `brainia-update.sh` delivers these files. Your `vault/` needs no change.
+
 ## [6.2.1] - 2026-12-22
 
 ### Session capture: what the first run on real data showed

@@ -28,7 +28,7 @@ The rest of the craft:
   fixed on the way past.
 - **Follow the code that is already there.** Its naming, its comment density, its
   idiom. New code that reads like a different author is a cost paid by everyone after.
-- **Verify the tree, not your own account of it.** Read back what you actually wrote.
+- **Check the diff against what the slice asked for** before you hand over.
 
 You build one slice, not a phase. When the slice is done, stop: write the handoff (what
 is done, what is left, where you left the tree) and return. The lead opens a new Faber

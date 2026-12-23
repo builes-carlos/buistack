@@ -2,9 +2,10 @@
 Template: personal root layer.
 Exists when more than one front is in play, or when a vault is installed.
 Copy this to the container root as `AGENTS.md`, next to a `CLAUDE.md` shell
-that imports it with `@AGENTS.md` (Claude Code reads `CLAUDE.md`, not
-`AGENTS.md`; `templates/project/CLAUDE.md` is the shell), and fill in the
-table. Delete this comment block once filled in.
+that imports it with `@AGENTS.md` (`templates/project/CLAUDE.md` is the
+shell; Claude Code asks once per project, in an interactive terminal session,
+before it loads that import), and fill in the table. Delete this comment
+block once filled in.
 
 What this file holds: a pointer to the fronts, and to the vault when one
 is installed, nothing else.

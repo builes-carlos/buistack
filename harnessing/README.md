@@ -13,8 +13,8 @@ not care whether that work is a software feature or a personal errand.
 
 - **The doctrine.** How a go is scoped, when a fresh agent is worth its
   read-the-world cost, when review has to happen in a clean context, what
-  "verify the tree, not the report" means in practice. Lives in `doctrine/`,
-  always loaded, never invoked.
+  "verify the tree, not the report" means in practice. Lives in `doctrine/`:
+  the condensed version loads in every session, the full text is read on demand.
 - **The stage-to-owner map.** Which framework owns which point in the life of
   a project, so two modules never compete for the same stage and none is left
   unowned. See below.
@@ -97,24 +97,24 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~160 harnessing alone, ~790 with the skills of all three modules, ~815 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| Every installed skill's name and description | ~160 harnessing alone, ~820 with the skills of all three modules, ~845 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,300 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
-**The standing cost is about 960 words with harnessing alone and about 1,600 with all
-three installed.** The ceiling, if an agent reads every pointer, is around 4,260 with
-harnessing alone and around 6,650 with all three. These sums come from what the gate
-prints: condensed 799, harnessing's skills 158, every announced skill across the
-surfaces 814, `universal.md` 3,299, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
-799 + 158 + 3,299 = 4,256. All three: 799 + 814 + 3,299 + 1,739 = 6,651. (Standing:
-799 + 158 = 957, and 799 + 814 = 1,613.)
+**The standing cost is about 960 words with harnessing alone and about 1,640 with all
+three installed.** The ceiling, if an agent reads every pointer, is around 4,250 with
+harnessing alone and around 6,680 with all three. These sums come from what the gate
+prints: condensed 798, harnessing's skills 158, every announced skill across the
+surfaces 844, `universal.md` 3,297, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
+798 + 158 + 3,297 = 4,253. All three: 798 + 844 + 3,297 + 1,739 = 6,678. (Standing:
+798 + 158 = 956, and 798 + 844 = 1,642.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
 they are the routing surface, they are always resident, and they grow every time a
 skill is added.
 
-devaing pays the most there, roughly 49 words per skill against brainia's 27. Whether
+devaing pays the most there, roughly 49 words per skill against brainia's 30. Whether
 that is waste or the minimum a router needs is not obvious, since a description too
 thin means the skill never fires, so it is measured and left alone rather than trimmed
 on instinct.
@@ -129,7 +129,7 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 814 words against a cap of 1,000. That is 186
+The announced budget currently sits at 844 words against a cap of 1,000. That is 156
 words of headroom, and it is spent a skill at a time: adding a skill to the stack should
 require a decision about what it costs everyone, not just the person adding it.
 

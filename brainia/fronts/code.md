@@ -44,7 +44,7 @@ self-contained units of work.
 
 ### Entry points, in order
 
-1. `/devaing-director` — start here. Project state, health audit (CHECKPOINTS C1-C5), and a
+1. `/devaing-director` — start here. Project state, health audit (CHECKPOINTS), and a
    next-step recommendation.
 2. `/devaing-init` — bootstrap a new devaing project.
 3. `/devaing-phase-def` — define a phase: discovery, epics, prototype, issue generation.

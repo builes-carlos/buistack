@@ -46,7 +46,6 @@ DEVAING_MD_CONTRACT = {
     "prototyper":  "devaing-init",
     "project":     "devaing-init",
     "prod_url":    "devaing-ship",
-    "prod_db_url": "devaing-ship",
     "subagent_cli": "devaing-init",
 }
 

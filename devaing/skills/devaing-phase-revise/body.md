@@ -22,8 +22,8 @@ Here's what's going to happen:
   3. Make the changes
   4. Confirm what changed
 
-After revising, run /devaing-phase-def to generate the task backlog
-(if tasks don't exist yet) or continue with /devaing-work.
+After revising, continue with /devaing-work, or with /devaing-ship
+if the phase was already complete and got no new tasks.
 ```
 
 ## Step 0b — Read ship state
@@ -126,7 +126,7 @@ gh issue create --title "<title>" --milestone "<epic>" --label "ready-for-agent"
 <behavior>
 
 ## Acceptance criteria
-- [ ] <criterion>
+- [ ] WHEN <trigger>, THE SYSTEM SHALL <response>
 
 ## Part of epic
 <epic>
@@ -145,7 +145,7 @@ gh issue edit <N> --title "<new title>"
 gh issue comment <N> --body "Scope updated: <what changed and why>"
 ```
 
-Update `CONTEXT.md ## Epics` if an epic was added or removed from this phase.
+Update the Epics column of this phase's row in `CONTEXT.md ## Phases` if an epic was added or removed.
 
 **Prototype changes:**
 
@@ -236,16 +236,7 @@ git push
 
 ## Closing
 
-Check whether the task backlog exists:
-Check whether there are any open issues in the current phase milestones.
-
-**If no tasks exist yet** — this state should not be reached (Step 0 blocks it). If somehow reached, redirect:
-
-```
-  → /devaing-phase-def to finish defining the phase.
-```
-
-**If tasks already exist (implementation is underway):**
+Output the message below. If the phase's Status is still `Complete` (this revision added no issues), put `/devaing-ship` (Deploy the phase to prod) first and leave out the `/devaing-work` line and the "When the new issues" part.
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
@@ -263,5 +254,5 @@ When the new issues are implemented and tested in dev:
 
 Not available yet:
 
-  /devaing-phase-def        Blocked — current phase has open issues.
+  /devaing-phase-def        Blocked until this phase is finished and shipped.
 ```

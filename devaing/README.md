@@ -41,7 +41,7 @@ Three things prevent context rot:
 | Skill | When to run | What it does |
 |-------|-------------|--------------|
 | `/devaing-director` | Every session | Project state + health audit + next step recommendation. Type `y` to execute the recommended skill. Full workflow navigable from a single command. |
-| `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, seeds infrastructure. Kicks off Phase 1 via discovery interview. |
+| `/devaing-init` | Once per project | Creates repo, CI, GitHub Project, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, and seeds infrastructure on an existing codebase. Kicks off Phase 1 via discovery interview. |
 | `/devaing-phase-def` | Start of each phase | Discovery, epics, prototype, review loop, issue generation. Does not close until issues are created. |
 | `/devaing-work` | Every build session | Claim an epic branch, implement via sub-agent (one per epic), self-verify AC + tests, automatic adversarial review on the last issue of the epic. Auto-merges the epic into its phase branch (`phase-<n>`) on the last issue; `/devaing-ship` merges the phase branch to main. |
 | `/devaing-phase-revise` | During implementation, or after the phase completes and before it ships | Adjust scope, prototype, or business logic. Add a net-new feature area. Reopens a Complete phase that has not shipped. After a ship, additions go Direct (`/devaing-work`) or into a new phase. |
@@ -59,9 +59,9 @@ Three things prevent context rot:
 /devaing-init cta-autos
 ```
 
-Asks two questions: granularity (Broad / Balanced / Detailed) and prototyper (Claude / Stitch / MCP). Then runs a product discovery session — optional brainstorm followed by a structured interview. Writes CONTEXT.md from the answers.
+Asks two questions: granularity (Broad / Balanced / Detailed) and prototyper (Claude / Stitch / MCP). Then runs a product discovery session — a seed question followed by a structured interview. Writes CONTEXT.md from the answers.
 
-Creates: GitHub repo, GitHub Project, triage labels, CI workflow, AGENTS.md, CHECKPOINTS.md, seeds infrastructure (`_seed_migrations` table + runner), and the portable `.devaing/skills/` layer.
+Creates: GitHub repo, GitHub Project, triage labels, CI workflow, AGENTS.md, CHECKPOINTS.md, seeds infrastructure (`_seed_migrations` table + runner, existing codebases only), and the portable `.devaing/skills/` layer.
 
 Ends by calling `/devaing-phase-def` for Phase 1.
 
@@ -83,7 +83,7 @@ Does not close until issues are created.
 
 Per issue:
 
-1. Checks for an orphaned branch from a prior session (offers to resume instead of starting over)
+1. Checks for an orphaned branch from a prior session (resumes on it instead of starting over)
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
 3. Hands the issue to the epic's **implementer sub-agent** (spawned on the epic's first issue, reused for the rest of the epic within the session and for its fix rounds in Claude Code; fresh when the epic changes, in a new session or after a Revert) with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
@@ -110,7 +110,7 @@ Tags the release (`ship/phase-1`, or `ship/hotfix-<date>` for a hotfix or Direct
 /devaing-director
 ```
 
-Shows: project state, health audit (C1-C5 CHECKPOINTS), next unblocked task, recommended command. Type `y` to execute immediately. Someone who has never used devaing can navigate an entire phase from this one command.
+Shows: project state, health audit (CHECKPOINTS), next unblocked task, recommended command. Type `y` to execute immediately. Someone who has never used devaing can navigate an entire phase from this one command.
 
 ---
 
@@ -150,13 +150,14 @@ For diffs touching migration or seed files: `ce-data-integrity-guardian` runs be
 
 ### Health audit via CHECKPOINTS
 
-`CHECKPOINTS.md` is committed to the project root by `devaing-init`. Five categories evaluated mechanically by `/devaing-director` on every run:
+`CHECKPOINTS.md` is committed to the project root by `devaing-init`. Six categories evaluated mechanically by `/devaing-director` on every run:
 
 - **C1 — Setup integrity:** CONTEXT.md, .devaing.md, AGENTS.md, .devaing/skills/ all present
 - **C2 — Phase coherence:** at most one phase In Progress; no closed milestone with open issues
 - **C3 — Epic coherence:** no orphan issues (open issues without a milestone)
 - **C4 — Branch coherence:** prod branch exists; no rogue work commits on main
 - **C5 — Documentation coherence:** active phase has at least one open milestone
+- **C6 — Context size:** CONTEXT.md is under 200 lines
 
 All clear = one line. Violations = `⚠` warnings before the status report.
 
@@ -186,7 +187,7 @@ devaing-init copies all skill execution bodies to `.devaing/skills/` in your pro
 ...
 ```
 
-Codex, Aider, Cursor, or any agent that can read files can drive the full devaing workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model claude-sonnet-4-6`) controls the sub-agent invocation command.
+Codex, Aider, Cursor, or any agent that can read files can drive the full devaing workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model sonnet`) controls the sub-agent invocation command.
 
 ---
 
@@ -201,7 +202,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 | `DESIGN.md` | Design system from Stitch: colors, typography, spacing, components (if using Stitch) |
 | `.devaing/skills/` | Portable skill bodies for Codex/Aider/Cursor and other LLM runtimes |
 | `.devaing/AGENTS.md` | Routing table for non-Claude Code runtimes |
-| `docs/adr/` | Architecture Decision Records, created by devaing-work for non-obvious decisions |
+| `docs/adr/` | Architecture Decision Records for non-obvious decisions, if the project keeps them |
 | `docs/agents/` | Supporting agent docs: issue-tracker.md, triage-labels.md, domain.md, conventions-and-gotchas.md (traps found while working, read on demand) |
 | `prisma/seeds/` (or `db/seeds/`) | Seed migration runner + `_seed_migrations` tracking table |
 | `.github/workflows/ci.yml` | CI pipeline created by init based on detected stack |
@@ -216,7 +217,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 
 **1. Claude Code**
 
-Download from [claude.ai/code](https://claude.ai/code). Requires a Pro or Team subscription.
+Download from [claude.ai/code](https://claude.ai/code). Requires a Pro, Max, Ultra, Team or Enterprise plan, or a Console account.
 
 **2. GitHub CLI**
 
@@ -263,7 +264,7 @@ bash install.sh
 
 Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
-**What the script does:** copies each `skills/devaing-*/` folder (SKILL.md + body.md) into `~/.claude/skills/`. SKILL.md is the thin adapter Claude Code reads at session start. body.md is the portable execution body — used as fallback when a project's `.devaing/skills/` does not have a local override.
+**What the script does:** copies each `skills/devaing-*/` folder (SKILL.md + body.md) into `~/.claude/skills/`. SKILL.md is the thin adapter Claude Code loads; it runs the body.md installed next to it. A project's `.devaing/skills/` copies are for the other runtimes.
 
 ---
 
@@ -279,7 +280,7 @@ Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
 **Adversarial review, not pattern-matching.** The code reviewer constructs failure scenarios — what would break this, what edge case was missed — rather than checking against a known list of anti-patterns. It reviews the full epic diff at close, not just the last commit.
 
-**Known limitations are first-class.** CONTEXT.md has a `## Known limitations` section — distinct from ADRs and constraints. Problems we know about and are not fixing yet: what the problem is, why it is deferred, what would trigger the fix. devaing-work prompts for this at every issue close.
+**Known limitations are first-class.** CONTEXT.md has a `## Known limitations` section — distinct from ADRs and constraints. Problems we know about and are not fixing yet: what the problem is, why it is deferred, what would trigger the fix. devaing-work records these at issue close, from the implementer's report and the review findings.
 
 ---
 

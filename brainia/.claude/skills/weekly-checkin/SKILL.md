@@ -39,4 +39,4 @@ Facts taken from other notes carry the citation form from `AGENTS.md`. Each next
 
 ## Close
 
-Give the path, a two-line summary and at most one or two next steps. Offer a `/braindump` for loose thoughts that came up afterwards, and note that patterns across several weeks are material for `/knowledge-consolidation`.
+Give the path, say briefly how the week went, and suggest a next step when one is useful. Offer a `/braindump` for loose thoughts that came up afterwards, and note that patterns across several weeks are material for `/knowledge-consolidation`.
