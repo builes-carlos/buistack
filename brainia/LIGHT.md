@@ -39,7 +39,7 @@ Re-read this file and `brainia/06-templates/`. If the folder has `vault/fronts/`
 
 Before 7.0.0 areas were called fronts and lived in `vault/fronts/`. With a shell, run these from a clone of buistack: `python brainia/scripts/migrate_areas.py --root <folder>` shows what would change and `--apply` does it, then `python brainia/install.py --instance <folder> --light --update-block` refreshes the block.
 
-Without a shell, tell the person first, then on their yes: rename `vault/fronts/` to `vault/areas/`; in their notes and in `06-templates/` change links and paths that point at `fronts/`, those in comments too, and the frontmatter key `front:` to `area:`; replace the block in `AGENTS.md` with the one below. If you cannot rename a folder, give the person these steps and write nothing under `vault/areas/` until it is done.
+Without a shell, tell the person first, then on their yes: rename `vault/fronts/` to `vault/areas/`; in their notes and in `06-templates/` change links and paths that point at `fronts/`, those in comments too, and the frontmatter keys `front:` to `area:`, `front_id:` to `area_id:` and `active_fronts:` to `active_areas:`; replace the block in `AGENTS.md` with the one below. If you cannot rename a folder, give the person these steps and write nothing under `vault/areas/` until it is done.
 
 ## The block
 

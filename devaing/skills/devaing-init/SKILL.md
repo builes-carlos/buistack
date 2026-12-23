@@ -666,7 +666,7 @@ After each issue closes, evaluate whether domain knowledge, architecture, constr
 
 When appending to an existing file, add only the sections from `### Execution` onward, and leave out `## Critical Patterns` if `AGENTS.md` or `CLAUDE.md` already has it.
 
-In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).`
+In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing unfamiliar code).`
 
 ## Step 3b — CLAUDE.md
 
@@ -740,7 +740,7 @@ Run `gh issue view <number> --comments`.
 Before exploring the codebase, read:
 
 - `CONTEXT.md` at the repo root
-- `docs/adr/` — ADRs that touch the area you're working in
+- `docs/adr/` — ADRs that touch the code area you're working in
 
 Use the vocabulary from `CONTEXT.md`. Flag any contradiction with existing ADRs instead of silently overriding.
 ```

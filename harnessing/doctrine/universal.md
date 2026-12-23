@@ -274,7 +274,7 @@ that covers it.
 **A dispatched agent never re-delegates.** If it receives a task, it does that task.
 
 **Sensitive work does not change hands, it changes rigor.** A history of incidents in
-an area does not change who types. It makes the lead's specification tighter and its
+a code area does not change who types. It makes the lead's specification tighter and its
 verification line by line against what was produced.
 
 **Whoever built something is not a good judge of whether it is right.** Confirmation

@@ -11,10 +11,13 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import types
 import unittest
 from unittest import mock
 from urllib.parse import unquote
@@ -33,7 +36,7 @@ ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
 
 def git(cwd, *args):
     return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
-                           "-c", "core.autocrlf=false", *args], cwd=cwd,
+                           "-c", "core.autocrlf=false", "-c", "core.eol=lf", *args], cwd=cwd,
                           check=True, capture_output=True).stdout
 
 
@@ -272,6 +275,28 @@ class FromSixTwoOne(unittest.TestCase):
         self.assertIn("nothing to migrate", out)
         self.assertEqual(snapshot(self.copy), after)
 
+    def test_between_the_update_passes_no_unedited_pack_is_kept_as_yours(self):
+        # An older updater copies the new files in one pass and removes the retired ones in
+        # the next: the old packs are still there when the validator's command is followed.
+        names = git(REPO, "ls-tree", "--name-only", self.release, "brainia/fronts/").decode().split()
+        for name in names:
+            if name.endswith(".md") and not name.endswith("/health.md"):
+                data = git(REPO, "show", f"{self.release}:{name}")
+                if name.endswith("/code.md"):
+                    data = data.replace(b"\n", b"\r\n")
+                put(self.copy, name[len("brainia/"):], data)
+        # The updater knows the CRLF copy as unedited too, so it is up for removal.
+        check = subprocess.run(["bash", "brainia-update.sh", "--check"], cwd=self.copy,
+                               env=dict(ENV, HOME=str(self.base / "home")), capture_output=True)
+        self.assertIn("- fronts/code.md", check.stdout.decode("utf-8", "replace"))
+        code, out = run(self.copy, "--apply", "--allow-dirty")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sorted(p.name for p in (self.copy / "areas").glob("*.yours.md")), ["_health.yours.md"])
+        self.assertFalse((self.copy / "fronts").exists(), out)
+        self.assertNotRegex(out, r"(?m)^  (docs|hooks|scripts|global-hooks)/\S+:\d+:")
+        code, out = self.validate()
+        self.assertEqual(code, 0, out)
+
     def test_an_interrupted_run_keeps_failing_and_the_next_one_finishes(self):
         whole = self.copy.parent / "whole"
         shutil.copytree(self.copy, whole)
@@ -345,18 +370,20 @@ class PlainText(unittest.TestCase):
     def test_a_vault_path_in_plain_text_is_rewritten_and_nothing_else(self):
         rewritten = ["<!-- File name: <name>.md, in vault/fronts/people/ (people). -->",
                      "vault/fronts/health/log.md", "Notes (vault/fronts/x/) and \"vault/fronts/\".",
-                     "- **vault/fronts/people/**", "> see vault/fronts/health/, not `vault/fronts/a`"]
+                     "- **vault/fronts/people/**", "> see vault/fronts/health/, not `vault/fronts/a`",
+                     "Everything sits in vault/fronts. Or `vault/fronts` backticked, or (vault/fronts)."]
         kept = ["../x/vault/fronts/a", "D:/x/vault/fronts/a", "~/x/vault/fronts/a", "app/vault/fronts/a",
                 "old-vault/fronts/a", "https://example.com/vault/fronts/a",
                 "https://example.com/?dir=vault/fronts/a", "`ls vault/fronts/`", "``cd vault/fronts/``",
-                "the fronts of vault and fronts/", "```\nls vault/fronts/\n```", "~~~\nvault/fronts/\n~~~"]
+                "the fronts of vault and fronts/", "vault/fronts-old and vault/fronts.bak", "```\nls vault/fronts/\n```", "~~~\nvault/fronts/\n~~~"]
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp).resolve() / "instance"
             note = "\n\n".join(rewritten + kept) + "\n"
             put(root, "vault/projects/p/n.md", note)
+            put(root, "vault/fronts/health/log.md", "# Log\n")
             code, out = run(root, "--apply")
             self.assertEqual(code, 0, out)
-            expected = [line.replace("vault/fronts/", "vault/areas/") for line in rewritten]
+            expected = [line.replace("vault/fronts", "vault/areas") for line in rewritten]
             self.assertEqual((root / "vault/projects/p/n.md").read_bytes().decode(),
                              "\n\n".join(expected + kept) + "\n")
             code, out = run(root, "--apply")
@@ -378,9 +405,18 @@ class LightAndGuards(unittest.TestCase):
         (self.base / "home").mkdir()
         self.env = dict(ENV, HOME=str(self.base / "home"), USERPROFILE=str(self.base / "home"),
                         CLAUDE_CONFIG_DIR=str(self.base / "home" / ".claude"))
+        # This file ships to instances in use, whose map, entities and templates are the
+        # person's. The installer under test takes those from stubs.
+        self.source = self.base / "source"
+        for name in ("install.py", "LIGHT.md", "BRAINIA-VERSION"):
+            put(self.source, name, (BRAINIA / name).read_bytes())
+        put(self.source, "scripts/migrate_areas.py", (BRAINIA / "scripts/migrate_areas.py").read_bytes())
+        put(self.source, "vault/map.md", "| project | vault |\n|---|---|\n")
+        put(self.source, "vault/entities.md", "| name | note |\n|---|---|\n| x | areas/people/x.md |\n")
+        put(self.source, "06-templates/todo-template.md", "# Todo\n")
 
     def install_light(self, dest, *extra):
-        r = subprocess.run([sys.executable, str(BRAINIA / "install.py"), "--instance", str(dest),
+        r = subprocess.run([sys.executable, str(self.source / "install.py"), "--instance", str(dest),
                             "--light", *extra], env=self.env, capture_output=True)
         return r.stdout.decode("utf-8", "replace")
 
@@ -396,6 +432,7 @@ class LightAndGuards(unittest.TestCase):
         put(dest, "vault/fronts/people/.gitkeep", "")
         put(dest, "vault/fronts/health/log.md", "# Log\n")
         put(dest, "vault/projects/p/n.md", "[[fronts/health/log]] `vault/fronts/health/log.md`\n")
+        put(dest, "vault/fronts/people/x.md", "# x\n")
         return dest
 
     def test_a_light_folder_is_migrated_and_the_installer_waits_for_it(self):
@@ -446,8 +483,18 @@ class LightAndGuards(unittest.TestCase):
         self.assertIn("scripts/migrate_areas.py", ask("vault/areas/health/x.md"))
         self.assertEqual(ask("vault/projects/p/x.md"), "")
         self.assertEqual(ask("vault/fronts/health/x.md"), "")
-        (inst / "vault" / "fronts").rmdir()
+        # A second tree: the old one is closed and the new one stays open, never both shut.
+        (inst / "vault" / "areas").mkdir()
+        self.assertIn("areas", ask("vault/fronts/health/x.md"))
         self.assertEqual(ask("vault/areas/health/x.md"), "")
+        # Migrated: nothing may bring the old folder back.
+        (inst / "vault" / "fronts").rmdir()
+        for rel in ("vault/fronts/health/x.md", "vault/fronts"):
+            self.assertIn("deny", ask(rel))
+        self.assertEqual(ask("vault/areas/health/x.md"), "")
+        (inst / "vault" / "areas").rmdir()
+        self.assertIn("deny", ask("vault/fronts/x.md"))
+        self.assertEqual(ask("vault/areas/x.md"), "")
 
     def test_area_py_says_the_migration_is_pending(self):
         inst = self.base / "inst"
@@ -458,6 +505,276 @@ class LightAndGuards(unittest.TestCase):
         r = subprocess.run([sys.executable, "scripts/area.py", "status"], cwd=inst, env=self.env,
                            capture_output=True, text=True)
         self.assertIn("python3 scripts/migrate_areas.py --apply", r.stdout)
+
+
+def link_folder(at, target):
+    """A junction on Windows (no privilege needed), a symlink elsewhere."""
+    at.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(at), str(target)], check=True, capture_output=True)
+    else:
+        os.symlink(target, at, target_is_directory=True)
+
+
+def can_symlink():
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            os.symlink("x", os.path.join(tmp, "y"))
+        except OSError:
+            return False
+    return True
+
+
+class Small(unittest.TestCase):
+    """A few files in a temporary folder, one broken state each."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = pathlib.Path(tmp.name).resolve()
+        self.root = self.base / "instance"
+        (self.root / "vault").mkdir(parents=True)
+
+    def note(self, rel="vault/projects/p/n.md", text="[[fronts/health/log]]\n"):
+        put(self.root, rel, text)
+        return self.root / rel
+
+    def apply(self, *extra, code=0):
+        got, out = run(self.root, "--apply", *extra)
+        self.assertEqual(got, code, out)
+        return out
+
+    def test_one_place_under_two_names_stops_before_anything_is_deleted(self):
+        for tree in ("vault/", ""):
+            for real, alias in (("fronts", "areas"), ("areas", "fronts")):
+                with self.subTest(tree=tree, real=real):
+                    self.root = self.base / f"{len(tree)}{real}"
+                    (self.root / "vault").mkdir(parents=True)
+                    put(self.root, f"{tree}{real}/health/log.md", "only copy\n")
+                    link_folder(self.root / (tree + alias), self.root / (tree + real))
+                    out = self.apply(code=1)
+                    self.assertIn("same place", out)
+                    self.assertEqual((self.root / tree / real / "health/log.md").read_text(), "only copy\n")
+
+    def test_a_file_is_never_dropped_as_its_own_twin(self):
+        self.note("vault/fronts/health/log.md", "only copy\n")
+        (self.root / "vault/areas/health").mkdir(parents=True)
+        os.link(self.root / "vault/fronts/health/log.md", self.root / "vault/areas/health/log.md")
+        self.assertIn("one file or a link", self.apply(code=1))
+        self.assertTrue((self.root / "vault/fronts/health/log.md").is_file())
+
+    def test_two_files_never_move_to_one_name(self):
+        put(self.root, "fronts/health.md", "edited\n")
+        put(self.root, "fronts/_health.yours.md", "another\n")
+        put(self.root, "areas/health.md", "shipped\n")
+        before = snapshot(self.root)
+        self.assertIn("differ", self.apply(code=1))
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_a_linked_folder_is_moved_as_a_link_and_never_entered(self):
+        outside = self.base / "outside"
+        put(outside, "n.md", "---\nfront: health\n---\n[[fronts/health/log]]\n")
+        put(outside, "Thumbs.db", "junk")
+        before = snapshot(outside)
+        link_folder(self.root / "vault/fronts/health/shared", outside)
+        link_folder(self.root / "vault/projects/p/ext", outside)
+        link_folder(self.root / ".claude/skills/mine", outside)
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        self.apply()
+        self.assertEqual(snapshot(outside), before)
+        self.assertTrue(migrate.is_link(self.root / "vault/areas/health/shared"))
+        self.assertEqual((self.root / "vault/areas/health/shared/n.md").read_bytes(), before["n.md"])
+        self.assertFalse((self.root / "vault/fronts").exists())
+
+    def test_a_tree_that_is_a_link_moves_as_a_link(self):
+        outside = self.base / "synced"
+        put(outside, "health/log.md", "[[fronts/health/log]]\n")
+        before = snapshot(outside)
+        link_folder(self.root / "vault/fronts", outside)
+        self.apply()
+        self.assertEqual(snapshot(outside), before)
+        self.assertTrue(migrate.is_link(self.root / "vault/areas"))
+
+    def test_a_link_into_the_moved_tree_stops_the_run(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        link_folder(self.root / "vault/fronts/latest", self.root / "vault/fronts/health")
+        before = snapshot(self.root / "vault/fronts/health")
+        out = self.apply(code=1)
+        self.assertIn("vault/fronts/latest is a link and cannot be moved", out)
+        self.assertEqual(snapshot(self.root / "vault/fronts/health"), before)
+        self.assertFalse((self.root / "vault/areas").exists())
+
+    @unittest.skipUnless(can_symlink(), "symlinks need a privilege here")
+    def test_a_linked_note_is_not_rewritten_through_its_link(self):
+        put(self.base, "out.md", "[[fronts/health/log]]\n")
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        (self.root / "vault/projects/p").mkdir(parents=True)
+        os.symlink(self.base / "out.md", self.root / "vault/projects/p/n.md")
+        self.apply()
+        self.assertTrue((self.root / "vault/projects/p/n.md").is_symlink())
+        self.assertEqual((self.base / "out.md").read_bytes(), b"[[fronts/health/log]]\n")
+
+    def test_a_cloud_placeholder_is_a_file_and_a_junction_is_a_link(self):
+        for tag, link in ((0x9000001A, False), (0x9000601A, False), (0xA0000003, True), (0xA000000C, True)):
+            info = types.SimpleNamespace(st_mode=stat.S_IFREG, st_reparse_tag=tag)
+            with mock.patch.object(migrate.os, "lstat", return_value=info):
+                self.assertEqual(migrate.is_link("x"), link, hex(tag))
+
+    def test_a_read_only_note_is_rewritten_and_stays_read_only(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        note = self.note()
+        leftover = self.note("vault/projects/p/n.md" + migrate.TEMP, "half")
+        for path in (note, leftover):
+            os.chmod(path, stat.S_IREAD)
+        self.addCleanup(lambda: note.exists() and os.chmod(note, stat.S_IREAD | stat.S_IWRITE))
+        self.apply()
+        self.assertEqual(note.read_bytes(), b"[[areas/health/log]]\n")
+        self.assertFalse(os.stat(note).st_mode & stat.S_IWRITE)
+        self.assertEqual(sorted(p.name for p in note.parent.iterdir()), ["n.md"])
+
+    def test_a_write_that_fails_names_the_file_and_the_next_run_finishes(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        self.note()
+        with mock.patch.object(migrate.os, "replace", side_effect=PermissionError(13, "denied", "n.md")):
+            out = self.apply(code=1)
+        self.assertIn("denied", out)
+        self.assertEqual(list(self.root.rglob("*.tmp")), [])
+        self.assertTrue(migrate.pending(self.root))
+        stuck = PermissionError(13, "denied", str(self.root / "vault/projects/p/n.md"))
+        with mock.patch.object(migrate.os, "replace", side_effect=stuck), \
+                mock.patch.object(migrate.os, "access", return_value=False):
+            self.assertIn("is read-only for you", self.apply("--allow-dirty", code=1))
+        self.apply()
+
+    def test_long_lines_take_seconds_not_minutes(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        size = 5_000_000
+        lines = ["<img src=\"data:image/png;base64," + "A" * size + "\"> vault/fronts/health/log.md",
+                 "|" + " " * size + "vault/fronts/health/log.md" + " |",
+                 "](" * (size // 2) + " vault/fronts/x/", "[[" * (size // 2) + " fronts/",
+                 "`" * 20000 + " vault/fronts/x/", "](<" * (size // 3) + " fronts/",
+                 " " * size + "``` fronts/", "a" * size + " vault/fronts/x/"]
+        self.note(text="\n".join(lines) + "\n")
+        self.note("vault/projects/p/m.md", "---\nk: " + "a" * size + " vault/fronts/x/\n---\n")
+        start = time.monotonic()
+        self.apply()
+        self.assertLess(time.monotonic() - start, 40)
+        self.assertIn(b"vault/areas/health/log.md", (self.root / "vault/projects/p/n.md").read_bytes()[:size + 100])
+
+    def test_a_rule_is_not_frontmatter_and_a_quoted_fence_is_a_fence(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        kept = ("---\n\nfront: of the house\n\n```\nls vault/fronts/\n```\n\n---\n"
+                "> ```sh\n> cat vault/fronts/x\n> ```\n- item\n\n      ~~~\n      vault/fronts/x\n      ~~~\n")
+        note = self.note(text=kept + "> after vault/fronts/x\n> ```\n> vault/fronts/y\nout vault/fronts/z\n")
+        self.apply()
+        self.assertEqual(note.read_bytes().decode(), kept +
+                         "> after vault/areas/x\n> ```\n> vault/fronts/y\nout vault/areas/z\n")
+
+    def test_a_migrated_folder_is_never_written_again(self):
+        self.note("vault/areas/health/log.md", "# Log\n")
+        self.note(text="---\nfront: page\n---\n[[fronts/health/log]] vault/fronts/x\n")
+        self.note("06-templates/mine.md", "`vault/fronts/people/`\n")
+        before = snapshot(self.root)
+        out = self.apply()
+        self.assertIn("nothing to migrate", out)
+        self.assertIn("left alone: vault/projects/p/n.md", out)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_old_names_without_an_old_folder_stay_pending_until_the_run_finishes(self):
+        put(self.root, "06-templates/entity-template.md", "<!-- in vault/fronts/people/ -->\n")
+        self.note("vault/me/MY-PROFILE.md", "---\nactive_fronts: [health]\n---\n")
+        self.note()
+        self.assertTrue(migrate.pending(self.root))
+        real, calls = os.replace, []
+
+        def once(*args):
+            if calls:
+                raise PermissionError("held")
+            calls.append(1)
+            real(*args)
+
+        for name in ("first", "last"):
+            with self.subTest(name), mock.patch.object(migrate.os, "replace", once):
+                calls[:] = [] if name == "first" else calls
+                self.apply(code=1)
+                self.assertTrue(migrate.pending(self.root))
+        self.apply()
+        self.assertEqual(migrate.pending(self.root), [])
+        self.assertFalse((self.root / migrate.MARKER).exists())
+        self.assertIn(b"areas/health/log", (self.root / "vault/projects/p/n.md").read_bytes())
+
+    def test_a_capitalised_wikilink_is_rewritten_when_it_names_a_file(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        self.note("vault/projects/p/Fronts/own.md", "# theirs\n")
+        note = self.note(text="[[Fronts/health/log]] [[Vault/Fronts/Health/Log|l]] [[Fronts/own]] [[Fronts/nothing]]\n")
+        out = self.apply()
+        self.assertEqual(note.read_bytes(), b"[[areas/health/log]] [[Vault/areas/Health/Log|l]] "
+                                            b"[[Fronts/own]] [[Fronts/nothing]]\n")
+        self.assertIn("vault/projects/p/n.md:1:", out)
+
+    def test_allow_dirty_does_not_need_git(self):
+        (self.root / ".git").mkdir()
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        self.note()
+        with mock.patch.object(migrate.subprocess, "run", side_effect=FileNotFoundError("git")):
+            self.assertIn("--allow-dirty", self.apply(code=1))
+            self.apply("--allow-dirty")
+
+    def test_other_files_naming_the_old_paths_are_listed_and_not_changed(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        others = {"lint.js": "ok\nglob('fronts/people/*.md')\n", ".cursorrules": "Write to vault/fronts/.\n",
+                  ".gemini/x.md": "vault/fronts\n", ".kiro/steering/y.md": "fronts/health\n",
+                  ".obsidian/app.json": '{"newFileFolderPath": "vault/fronts"}\n',
+                  "tools/p.py": "os.path.join('vault', 'fronts')\n",
+                  "areas/garden/skills/water/run.py": "open('vault/fronts/garden/x')\n"}
+        skipped = {".brainia/sessions/s.md": "fronts/a\n", "lint.js.backup-20260101-000000": "fronts/a\n",
+                   "blob.bin": "\0fronts/a\n", "app/.git/HEAD": "x\n", "app/x.js": "fronts/a\n"}
+        for rel, text in {**others, **skipped}.items():
+            put(self.root, rel, text)
+        out = self.apply()
+        for rel in others:
+            self.assertIn(f"  {rel}:{2 if rel == 'lint.js' else 1}:", out)
+            self.assertEqual((self.root / rel).read_bytes().decode(), others[rel])
+        for rel in skipped:
+            self.assertNotIn(f"  {rel}:", out)
+
+    def test_the_frameworks_own_files_are_not_rewritten(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        put(self.root, "brainia-update.sh", 'FRAMEWORK_FILES=(\n  "AGENTS.md"\n)\n')
+        note = self.note("AGENTS.md", "If `vault/fronts/` exists, migrate first.\n")
+        out = self.apply()
+        self.assertEqual(note.read_bytes(), b"If `vault/fronts/` exists, migrate first.\n")
+        self.assertNotIn("AGENTS.md", out)
+
+    def test_every_version_of_a_shipped_pack_counts_as_unedited(self):
+        if not released(V622):
+            self.skipTest("git history needed")
+        put(self.base, "x", "x")
+        for commit in git(REPO, "log", "--format=%H", V622, "--", "brainia/fronts").decode().split():
+            for name in migrate.SHIPPED_PACKS:
+                got = subprocess.run(["git", "show", f"{commit}:brainia/fronts/{name}"], cwd=REPO, capture_output=True)
+                if got.returncode == 0:
+                    for data in (got.stdout, got.stdout.replace(b"\n", b"\r\n")):
+                        put(self.base, name, data)
+                        self.assertTrue(migrate.unedited(self.base / name), f"{commit[:7]} {name}")
+        put(self.base, "health.md", "mine\n")
+        self.assertFalse(migrate.unedited(self.base / "health.md"))
+
+
+class Instructions(unittest.TestCase):
+    """The writers no hook stops are told in words."""
+
+    def read(self, rel):
+        return (BRAINIA / rel).read_text(encoding="utf-8")
+
+    def test_agents_are_told_to_migrate_before_writing(self):
+        for rel in ("AGENTS.md", ".claude/agents/people-updater.md"):
+            self.assertRegex(self.read(rel), r"If `vault/fronts/` exists.*migrate_areas\.py", rel)
+
+    def test_the_by_hand_steps_name_every_key(self):
+        steps = self.read("LIGHT.md")
+        for old, new in migrate.KEYS.items():
+            self.assertIn(f"`{old}:` to `{new}:`", steps)
 
 
 if __name__ == "__main__":

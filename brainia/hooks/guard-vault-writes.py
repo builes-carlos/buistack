@@ -75,10 +75,18 @@ def decide(payload: dict, root: str) -> Optional[str]:
     vault = os.path.normcase(os.path.realpath(os.path.join(root, "vault")))
     resolved = resolve(target, payload.get("cwd") or "")
     if inside(resolved, vault):
-        # A pre-7.0 instance still has vault/fronts/: a write under vault/areas/ would
-        # start a second tree beside it.
-        if os.path.lexists(os.path.join(root, "vault", "fronts")) and \
-                inside(resolved, os.path.join(vault, "areas")):
+        # One of vault/fronts/ (before 7.0) and vault/areas/ takes writes, never neither:
+        # writing to the other would start a second tree.
+        fronts = os.path.lexists(os.path.join(root, "vault", "fronts"))
+        areas = os.path.lexists(os.path.join(root, "vault", "areas"))
+        old = os.path.normcase(os.path.join(vault, "fronts"))
+        if (areas or not fronts) and (resolved == old or inside(resolved, old)):
+            new = os.path.normcase(os.path.join(vault, "areas")) + resolved[len(old):]
+            return (
+                f"Blocked: fronts are now called areas, so writing {target} would start a "
+                f"second tree. Write {new} instead."
+            )
+        if fronts and not areas and inside(resolved, os.path.join(vault, "areas")):
             return (
                 f"Blocked: this instance still keeps its areas in vault/fronts/, so writing "
                 f"{target} would start a second tree. Run `python3 scripts/migrate_areas.py` "

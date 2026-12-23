@@ -217,13 +217,14 @@ load_upstream_lists() {
 # True when the local file equals some version upstream ever shipped at that path (or at
 # the staging path given as the second argument).
 shipped_before() {
-  local want c b p
+  local want lf c b p
   want=$(local_blob "$1")
   [ -n "$want" ] || return 1
+  lf=$(tr -d '\r' <"$1" | git hash-object --stdin)   # a CRLF checkout of a shipped file is unedited
   for p in "$1" ${2:-}; do
     for c in $(git log --format=%H "$UPSTREAM_REF" -- "$(up_path "$p")" 2>/dev/null); do
       b=$(git rev-parse -q --verify "$c:$(up_path "$p")" 2>/dev/null) || continue
-      [ "$b" = "$want" ] && return 0
+      [ "$b" = "$want" ] || [ "$b" = "$lf" ] && return 0
     done
   done
   return 1

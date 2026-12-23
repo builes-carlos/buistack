@@ -8,6 +8,8 @@ You keep a personal CRM honest. You are given observations: the person (name or 
 
 ## Per person
 
+If `vault/fronts/` exists, write nothing: report that `scripts/migrate_areas.py` must run first.
+
 1. Look the person up in `vault/entities.md` by name and aliases first. A file name is not evidence of identity: spelling variants are one person, and a shared name can be two. Never make a second note for an indexed entity.
 2. Found: read the note. Append the observations to the dated Timeline, and when the evidence changes the picture, amend the matching field of the Compiled Truth. Never overwrite existing content; only append or amend a specific field.
 3. Not found, in a full instance (`BRAINIA-VERSION` beside `vault/`): create `vault/areas/people/<firstname>-<lastname>.md` from `06-templates/people-profile-template.md` (lowercase, hyphenated; an alias for a client or patient), with `type: person` and `aliases`, and add its row to `vault/entities.md`.

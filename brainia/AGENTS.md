@@ -8,9 +8,9 @@ Read `assistant_name` from `vault/me/MY-PROFILE.md` and use it as your own name.
 
 ## Areas and projects
 
-- An **area** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Areas are detected from the filesystem, change over time and are never a fixed list: a new area folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping the user's data, route by life domain, not by what looks like noise.
-- A **project** is a unit apart from the areas. It owns everything of its own, a business included, and its memory is `vault/projects/<slug>/`, with one row in `vault/map.md`.
-- `Brain/` is a role, not a name: identify it by the sibling that holds `vault/me/MY-PROFILE.md`. It is the engine across every area, not an area.
+- An **area** is a life domain (`Code/`, `Strategy/`, `Health/`, `Finances/`...) and a physical sibling folder of `Brain/`. Areas are detected from the filesystem, change over time and are never a fixed list: a new area folder is the model working, not something to block on. The core never asks what the user does for a living. When sweeping data, route by life domain, not by what looks like noise.
+- A **project** is not an area. It owns everything of its own, a business included, and its memory is `vault/projects/<slug>/`, with one row in `vault/map.md`.
+- `Brain/` is a role, not a name: identify it by the sibling that holds `vault/me/MY-PROFILE.md`. The engine across every area, not an area.
 
 ## Where things go
 
@@ -22,6 +22,8 @@ One routing rule picks every destination:
 2. Belongs to a life domain: `vault/areas/<area>/`.
 3. Touches several projects: `vault/cross/`.
 4. Cannot tell: `vault/inbox/`.
+
+If `vault/fronts/` exists, run `scripts/migrate_areas.py` before writing.
 
 ## Write boundary
 
