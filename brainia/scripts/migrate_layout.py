@@ -508,20 +508,63 @@ def _rules(data):
     return [l for l in lines if l and not l.startswith("#")]
 
 
-def ignore_additions(raw, more=()):
-    """The lines .gitignore is missing for the new layout. more: rules of the folders above."""
-    have = {l.rstrip("\r ") for l in raw.decode("utf-8-sig", "replace").split("\n")}
-    wanted = [_translated(l) for l in _rules(raw) + list(more)]
-    wanted += [f"/{FRAMEWORK}/areas/.activated.json", f"/{MARKER}"]
-    return [w for i, w in enumerate(wanted) if w and w not in have and w not in wanted[:i]]
-
-
-def _appended(raw, lines):
-    if not lines:
-        return raw
+def ignore_additions(raw, more=(), literal=()):
+    """.gitignore as it has to read for the new layout. Order is part of what a rule means,
+    so each rule's translation goes right after it, never at the end. more: rules of the
+    folders above, which the file's own rules override, so theirs go first. literal: names to
+    ignore one by one. Doing it twice changes nothing."""
     eol = b"\r\n" if b"\r\n" in raw else b"\n"
-    end = b"" if not raw or raw.endswith(b"\n") else eol
-    return raw + end + eol.join(l.encode("utf-8") for l in lines) + eol
+    bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+    lines = raw[len(bom):].split(b"\n")
+    ended = lines[-1] == b""
+    lines = [l.rstrip(b"\r") for l in (lines[:-1] if ended else lines)]
+    have = {l.rstrip(b" ") for l in lines}
+
+    def encoded(line):
+        return line.encode("utf-8", "surrogateescape")
+
+    out = [t for t in map(encoded, filter(None, map(_translated, more))) if t not in have]
+    for i, line in enumerate(lines):
+        out.append(line)
+        rule = line.rstrip(b" ").decode("utf-8", "surrogateescape")
+        wanted = _translated(rule) if rule and not rule.startswith("#") else None
+        if wanted and encoded(wanted) not in lines[i + 1:i + 2]:
+            out.append(encoded(wanted))
+    tail = [f"/{FRAMEWORK}/areas/.activated.json", f"/{MARKER}", *literal]
+    out += [t for t in map(encoded, tail) if t not in out]
+    if out == lines:
+        return raw
+    return bom + eol.join(out) + eol
+
+
+def _private_additions(raw, more=()):
+    """.git/info/exclude the same way. more: translations of the rules of the whole machine,
+    which this file's own override."""
+    eol = b"\r\n" if b"\r\n" in raw else b"\n"
+    ended = raw.endswith(b"\n")
+    lines = [l.rstrip(b"\r") for l in (raw[:-1] if ended else raw).split(b"\n")] if raw else []
+    out = [t.encode("utf-8", "surrogateescape") for t in more[0]] if more else []
+    out = [t for t in out if t not in lines]
+    prefix = more[1] if more else ""
+    for i, line in enumerate(lines):
+        out.append(line)
+        rule = line.rstrip(b" ").decode("utf-8", "surrogateescape")
+        local = _localized(rule, prefix) if rule and not rule.startswith("#") else None
+        wanted = _translated(local) if local else None
+        if wanted:
+            wanted = _from_top(wanted, prefix).encode("utf-8", "surrogateescape")
+            if wanted not in lines[i + 1:i + 2]:
+                out.append(wanted)
+    return raw if out == lines else eol.join(out) + eol
+
+
+def _from_top(rule, segments):
+    """A rule written for the instance, as the repository's own lists have to spell it."""
+    negated = "!" if rule.startswith("!") else ""
+    body = rule[len(negated):]
+    if not segments or "/" not in body.rstrip("/"):
+        return rule
+    return f"{negated}/{'/'.join(segments)}/{body.lstrip('/')}"
 
 
 def _in_git(root):
@@ -559,12 +602,12 @@ def _mirror_ignores(files, exclude, everyone, ignorecase, names):
 
 
 def _ignore_plan(root, places):
-    """(lines for .gitignore, lines for .git/info/exclude) that keep every rule meaning what it
+    """What to do to .gitignore and .git/info/exclude so that every rule keeps meaning what it
     means, for the files that are there and for later ones. Git is asked, in two bare copies
     of the rules: as they are, and as they will be. Stop when they disagree."""
     raw = _read(root / ".gitignore")
     if not _in_git(root):
-        return ignore_additions(raw), []
+        return {"ignore": [], "literal": [], "exclude": []}
 
     def ask(*args):
         r = subprocess.run(["git", *args], cwd=root, capture_output=True)
@@ -587,21 +630,13 @@ def _ignore_plan(root, places):
         if data:
             parents[f"{folder}/.gitignore" if folder else ".gitignore"] = data
             above += filter(None, (_localized(l, segments[depth:]) for l in _rules(data)))
-    private = list(filter(None, (_localized(l, segments) for l in _rules(exclude) + _rules(everyone))))
-    patterns += above + private
-
-    lines = ignore_additions(raw, above)
-    hidden = [t for t in map(_translated, private) if t]
-    anchored = [f"{'!' if t[0] == '!' else ''}/{prefix}{t.lstrip('!/')}" for t in hidden]
-    anchored = [t for t in anchored if t not in _rules(exclude)]
+    mine = list(filter(None, (_localized(l, segments) for l in _rules(exclude))))
+    machine = list(filter(None, (_localized(l, segments) for l in _rules(everyone))))
+    patterns += above + mine + machine
+    hidden = [_from_top(t, segments) for t in map(_translated, machine) if t]
 
     present = _all_files(root)
-    # A note nobody has written yet, in each folder there is: a rule may cover them all.
-    folders = [""] + [f"{p.name}/" for p in (root / "vault").iterdir() if p.is_dir()]
-    probes = {f"vault/{f}zz-new-note.md": "a new note" for f in folders}
-    for pattern in patterns:
-        for probe in _probes(pattern):
-            probes.setdefault(probe, pattern)
+    probes = _new_files(root, patterns)
     names = sorted(set(present) | set(probes))
     moved = {n: "/".join(places.new(n.split("/"))) for n in names}
 
@@ -612,12 +647,12 @@ def _ignore_plan(root, places):
     before[prefix + ".gitignore"] = raw
     old = _mirror_ignores(before, exclude, everyone, ignorecase, [prefix + n for n in names])
 
-    def now(extra):
+    def now(literal):
         after = dict(parents)
         after.update({prefix + "/".join(places.new(f.split("/"))): d for f, d in nested.items()})
-        after[prefix + ".gitignore"] = _appended(raw, lines + extra)
-        return _mirror_ignores(after, _appended(exclude, anchored), everyone, ignorecase,
-                               [prefix + moved[n] for n in names])
+        after[prefix + ".gitignore"] = ignore_additions(raw, above, literal)
+        return _mirror_ignores(after, _private_additions(exclude, (hidden, segments)), everyone,
+                               ignorecase, [prefix + moved[n] for n in names])
 
     new = now([])
     literal = [_literal_line(moved[n]) for n in present
@@ -627,18 +662,46 @@ def _ignore_plan(root, places):
     wrong = []
     for name in names:
         was, will = prefix + name in old, prefix + moved[name] in new
-        probe = name in probes and name not in present
-        kept = probe and probes[name].startswith("!")
-        mine = name not in places.gone
+        probe = name not in present
+        # A new note must get the same answer; of other new files, none may come into view.
+        both = not probe or name.endswith(".md") or probes[name].startswith("!")
         if was and not will:
             wrong.append(f"{probes.get(name, name)}: {name} is ignored today and {moved[name]} would not be")
-        elif will and not was and mine and (kept or not probe):
-            wrong.append(f"{name} is not ignored today and {moved[name]} would be")
+        elif will and not was and name not in places.gone and both:
+            wrong.append(f"{probes.get(name, name)}: {name} is not ignored today and {moved[name]} would be")
     if wrong:
         raise Stop("some .gitignore rules cannot keep their meaning after the move: "
                    + "; ".join(wrong[:10]) + ". Change those rules so they say it for both "
                    "places, then run this again. Nothing was written")
-    return lines + literal, anchored
+    return {"ignore": above, "literal": literal, "exclude": hidden}
+
+
+def _new_files(root, patterns):
+    """{file under vault/ or 06-templates/ that is not there: the rule it stands for}: a name
+    for each rule, in each folder there is or a rule names, since a later rule may take back
+    what an earlier one said about a folder."""
+    folders = {"vault/", "vault/zz/", "06-templates/"}
+    for tree in ("vault", "06-templates"):
+        for base, dirs, _ in os.walk(root / tree):
+            dirs[:] = [d for d in dirs if d not in (".git", "node_modules")
+                       and not is_link(Path(base) / d)]
+            folders |= {f"{_rel(root, Path(base) / d)}/" for d in dirs}
+    tails = {"zz-new-note.md": "a new note"}
+    probes = {}
+    for pattern in patterns:
+        _, segments, anchored = _parts(pattern)
+        parts = [p for p in segments if p]
+        for probe in _probes(pattern):
+            probes.setdefault(probe, pattern)
+            folders.add(probe.rpartition("/")[0] + "/")
+        if not parts:
+            continue
+        tail = _sample(parts[-1:]) + ("/zz-new-note.md" if pattern.endswith("/") else "")
+        tails.setdefault(tail, pattern)
+    for folder in sorted(folders):
+        for tail, pattern in tails.items():
+            probes.setdefault(folder + tail, pattern)
+    return probes
 
 
 def _literal_line(name):
@@ -831,6 +894,52 @@ def _other_mentions(root, places, rewriter, notes):
     return found
 
 
+def _tracked(root, places):
+    """The files git tracks that are about to move, as pairs of old and new path."""
+    if not _in_git(root):
+        return []
+    r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+    if r.returncode:
+        raise Stop(f"cannot ask git what it tracks: {r.stderr.decode('utf-8', 'replace').strip()}")
+    pairs = []
+    for old in r.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        new = "/".join(places.new(old.split("/")))
+        if old and new != old:
+            pairs.append([old, new])
+    return pairs
+
+
+def _hidden_from_git(root, pairs):
+    """Those pairs whose new path an ignore rule matches: git add would pass them by."""
+    names = [new for _, new in pairs]
+    if not names:
+        return []
+    r = subprocess.run(["git", "check-ignore", "--no-index", "-z", "--stdin"], cwd=root,
+                       capture_output=True,
+                       input="\0".join(names).encode("utf-8", "surrogateescape"))
+    if r.returncode not in (0, 1):
+        raise Stop(f"git check-ignore failed: {r.stderr.decode('utf-8', 'replace').strip()}")
+    ignored = set(r.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    return [p for p in pairs if p[1] in ignored]
+
+
+def _keep_tracked(root, journal, report):
+    """What git tracked stays tracked: the files a rule ignores are staged at their new place,
+    or the commit that follows would only delete them."""
+    pairs = [p for p in _hidden_from_git(root, journal["tracked"]) if os.path.lexists(root / p[1])]
+    for option, side in (("--add", 1), ("--remove", 0)):
+        if not pairs:
+            return
+        data = "".join(p[side] + "\0" for p in pairs).encode("utf-8", "surrogateescape")
+        r = subprocess.run(["git", "update-index", option, "-z", "--stdin"], cwd=root,
+                           input=data, capture_output=True)
+        if r.returncode:
+            raise Stop("git could not stage the files an ignore rule matches "
+                       f"({r.stderr.decode('utf-8', 'replace').strip()})")
+    report += [f"{new}: tracked though an ignore rule matches it, so it is staged here; "
+               "commit what is staged" for _, new in pairs]
+
+
 def plan(root):
     """What a run will do, as the journal it writes before doing it."""
     for tree in ("vault", "06-templates", FRAMEWORK, "docs", "global-hooks", "tmp",
@@ -930,7 +1039,7 @@ def plan(root):
 
     if is_link(root / ".gitignore"):
         raise Stop(".gitignore is a link; replace it with the real file, then run this again")
-    ignore, exclude = _ignore_plan(root, places)  # may Stop
+    ignores = _ignore_plan(root, places)  # may Stop
     settings = [f".claude/{n}" for n in ("settings.json", "settings.local.json")
                 if (root / ".claude" / n).is_file() and repointed(root, root / ".claude" / n)]
     if settings and is_link(root / ".claude"):
@@ -975,7 +1084,7 @@ def plan(root):
                 + [root / f for f in rewrites])
     return {"version": 2, "phase": "framework", "copies": copied, "keep": keep,
             "settings": settings, "rewrites": rewrites, "framework": framework_moves,
-            "lift": lifted, "files": files, "ignore": ignore, "exclude": exclude,
+            "lift": lifted, "files": files, **ignores, "tracked": _tracked(root, places),
             "notes": notes, "mentions": mentions}
 
 
@@ -1071,21 +1180,22 @@ def _sweep(root):
                 discard(Path(base) / name)
 
 
-def _write_ignore(root, lines, private):
-    """Append what the plan worked out, each line once."""
+def _write_ignore(root, journal):
+    """Write the two lists as the plan worked them out."""
     path = root / ".gitignore"
-    targets = [(path, lines)]
-    if private:
+    targets = [(path, ignore_additions(_read(path), journal["ignore"], journal["literal"]))]
+    if _in_git(root):
         r = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root,
                            capture_output=True, text=True)
-        targets.append((root / r.stdout.strip(), private))
-    for path, wanted in targets:
-        raw = _read(path)
-        have = {l.rstrip("\r ") for l in raw.decode("utf-8-sig", "replace").split("\n")}
-        new = _appended(raw, [l for l in wanted if l not in have])
-        if new != raw:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes(path, new)
+        prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=root,
+                                capture_output=True, text=True).stdout.strip()
+        private = root / r.stdout.strip()
+        segments = [s for s in prefix.split("/") if s]
+        targets.append((private, _private_additions(_read(private), (journal["exclude"], segments))))
+    for target, new in targets:
+        if new != _read(target):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes(target, new)
 
 
 def apply(root, journal, report):
@@ -1107,7 +1217,7 @@ def _move_framework(root, journal, report):
             _copy(root / rel, root / FRAMEWORK / rel)
         elif not (root / FRAMEWORK / rel).is_file():
             report.append(f"{rel}: gone before it could be moved")
-    _write_ignore(root, journal["ignore"], journal["exclude"])
+    _write_ignore(root, journal)
     for rel in journal["settings"]:
         path = root / rel
         data = repointed(root, path) if path.is_file() else None
@@ -1166,6 +1276,7 @@ def _lift_all(root, journal, report):
         target = root / FRAMEWORK / VERSION
         target.parent.mkdir(parents=True, exist_ok=True)
         os.replace(root / VERSION, target)
+    _keep_tracked(root, journal, report)
     discard(root / MARKER)
 
 
@@ -1247,10 +1358,10 @@ def _journal(data):
     require(journal.get("phase") in ("framework", "lift"), "phase")
     for key in ("copies", "keep", "settings", "files"):
         require(isinstance(journal.get(key), list) and all(map(relative, journal[key])), key)
-    for key in ("ignore", "exclude", "notes", "mentions"):
+    for key in ("ignore", "literal", "exclude", "notes", "mentions"):
         require(isinstance(journal.get(key), list)
                 and all(isinstance(v, str) for v in journal[key]), key)
-    for key in ("framework", "lift"):
+    for key in ("framework", "lift", "tracked"):
         require(isinstance(journal.get(key), list) and all(
             isinstance(p, list) and len(p) == 2 and all(map(relative, p)) for p in journal[key]), key)
     rewrites = journal.get("rewrites")
@@ -1279,6 +1390,20 @@ def _describe(root, journal, applied):
             print(f"  re-point the write guard in {rel}")
     _listing("left alone, for you to check", journal["notes"], root, "left-alone")
     _listing("still naming the old places", journal["mentions"], root, "still-naming")
+
+
+def _holds(root):
+    """True when git tracks something of the instance, in its own repository or one above."""
+    if not _in_git(root):
+        return False
+    r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+    return bool(r.stdout)
+
+
+def _ignored_untracked(root, names):
+    r = subprocess.run(["git", "check-ignore", "-z", "--stdin"], cwd=root, capture_output=True,
+                       input="\0".join(names).encode("utf-8", "surrogateescape"))
+    return set(r.stdout.decode("utf-8", "surrogateescape").split("\0"))
 
 
 def _next_steps(root):
@@ -1334,16 +1459,25 @@ def run(root, do_apply=False, allow_dirty=False):
             _describe(root, journal, applied=False)
         dirty = [] if allow_dirty else dirty_files([root / r for r in journal["rewrites"]])
         if dirty:
+            unheld = _ignored_untracked(root, [_rel(root, p) for p in dirty])
             for path in dirty:
-                print(f"  uncommitted: {_rel(root, path)}")
+                rel = _rel(root, path)
+                print(f"  {'ignored by git' if rel in unheld else 'uncommitted'}: {rel}")
             message = ("these notes would be rewritten and have changes git does not hold. "
                        "Commit them, or pass --allow-dirty")
+            if unheld:
+                message += (". git ignores the ones marked so and a plain commit will not take "
+                            "them: copy them elsewhere if you want a way back, then pass "
+                            "--allow-dirty")
             if do_apply:
                 raise Stop(message + ". Nothing was written")
             print("note: --apply will refuse: " + message)
-        if not (root / ".git").exists():
-            print("note: no git here, so there is no way back from this; copy the folder first "
-                  "if you want one")
+        if not _holds(root):
+            print("note: git holds nothing of this folder, so there is no way back from this; "
+                  "copy the folder first if you want one")
+        kept = [o for o, _ in _hidden_from_git(root, [[o, o] for o, _ in journal["tracked"]])]
+        _listing("tracked though an ignore rule matches them; they stay tracked, staged at the "
+                 "new place", kept, root, "tracked-ignored")
         _listing("outside this folder, yours to update", _outside_mentions(root), root, "outside")
         if not do_apply:
             print("dry run: nothing was written. Run again with --apply to do it.")

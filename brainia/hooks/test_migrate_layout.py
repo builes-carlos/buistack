@@ -448,19 +448,20 @@ class Reviewed(Instance):
 
     def test_ignore_rules_hold_for_files_that_do_not_exist_yet(self):
         rules = (self.inst / ".gitignore").read_bytes()
-        put(self.inst, ".gitignore", rules + b"**/vault/private/\nvault/**/*.key\n*/drafts/\n"
+        put(self.inst, ".gitignore", rules + b"**/vault/private/\nvault/**/*.key\n"
                                              b"vault/me/*.secret\n!vault/me/open.secret\n")
         put(self.inst, "vault/private/old.md", "old\n")
         git(self.inst, "add", "-A")
         git(self.inst, "commit", "-qm", "rules")
         self.apply()
         for rel in ("private/old.md", "private/new.md", "me/a.key", "brand-new/b.key",
-                    "drafts/d.md", "me/a.secret"):
+                    "me/a.secret"):
             self.assertTrue(self.ignored(rel), rel)
         self.assertFalse(self.ignored("me/open.secret"))
 
     def test_a_rule_that_cannot_keep_its_meaning_stops_it(self):
-        for rule in (b"vault/**\n", b"v*/\n"):
+        # "*/drafts/" reaches one folder deeper once the notes are at the root.
+        for rule in (b"vault/**\n", b"v*/\n", b"*/drafts/\n"):
             put(self.inst, ".gitignore", (self.template / "Brain" / ".gitignore").read_bytes() + rule)
             self.assertIn(".gitignore", self.refused("--allow-dirty"), rule)
 
@@ -473,6 +474,107 @@ class Reviewed(Instance):
         git(self.base, "commit", "-qm", "all")
         self.apply()
         self.assertTrue(self.ignored("private/later.md"))
+
+    def test_a_later_rule_above_or_machine_wide_still_overrides_a_negation(self):
+        rules = "!{0}vault/projects/**\n*.secret.md\n"
+        everyone = put(self.base, "everyone", rules.format(""))
+        git(self.inst, "config", "core.excludesFile", everyone.as_posix())
+        self.exposes_nothing("projects/x.secret.md")
+        git(self.inst, "config", "--unset", "core.excludesFile")
+        remove_tree(self.inst)
+        shutil.copytree(self.template / "Brain", self.inst)
+        remove_tree(self.inst / ".git")
+        put(self.base, ".gitignore", rules.format("Brain/"))
+        git(self.base, "init", "-q")
+        git(self.base, "config", "core.autocrlf", "false")
+        git(self.base, "add", "-A")
+        git(self.base, "commit", "-qm", "all")
+        self.exposes_nothing("projects/x.secret.md")
+
+    def exposes_nothing(self, rel):
+        """A new file at rel is ignored after the move, or the run stops at planning."""
+        code, out = run(self.inst, "--apply", "--allow-dirty")
+        if code:
+            self.assertIn("cannot keep their meaning", out)
+            self.assertTrue((self.inst / "vault").is_dir())
+        else:
+            put(self.inst, rel, "new\n")
+            r = subprocess.run(["git", "check-ignore", "-q", rel], cwd=self.inst, env=ENV)
+            self.assertEqual(r.returncode, 0, f"{rel} came into view\n{out}")
+
+    def test_a_staging_that_git_refuses_stops_it_and_a_rerun_stages(self):
+        put(self.inst, "vault/inbox/force.md", "TOKEN-force\n")
+        git(self.inst, "add", "-f", "vault/inbox/force.md")
+        self.commit_and_clone(b"vault/inbox/force.md\n")
+        lock = put(self.inst, ".git/index.lock", "")
+        code, out = run(self.inst, "--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("could not stage", out)
+        self.assertTrue((self.inst / layout.MARKER).is_file())
+        lock.unlink()
+        self.apply()
+        tracked = git(self.inst, "ls-files").decode().splitlines()
+        self.assertIn("inbox/force.md", tracked)
+        self.assertNotIn("vault/inbox/force.md", tracked)
+
+    def commit_and_clone(self, rules):
+        """A second clone of the instance as committed, with these rules added."""
+        put(self.inst, ".gitignore", (self.inst / ".gitignore").read_bytes() + rules)
+        git(self.inst, "add", "-A")
+        git(self.inst, "commit", "-qm", "rules")
+        other = self.base / "other"
+        git(self.base, "-c", "core.autocrlf=false", "clone", "-q", str(self.inst), str(other))
+        git(other, "config", "core.autocrlf", "false")
+        return other
+
+    def test_a_tracked_file_that_a_rule_ignores_stays_tracked(self):
+        put(self.inst, "vault/inbox/trip.log", "TOKEN-trip\n")
+        put(self.inst, "vault/inbox/force.md", "TOKEN-force\n")
+        git(self.inst, "add", "-f", "vault/inbox/trip.log", "vault/inbox/force.md")
+        other = self.commit_and_clone(b"*.log\nvault/inbox/force.md\n")
+        code, out = run(self.inst)
+        self.assertIn("tracked though an ignore rule matches them", out)
+        self.assertIn("vault/inbox/force.md", out)
+        self.apply()
+        git(self.inst, "add", "-A", ".")  # the printed next step
+        git(self.inst, "commit", "-qm", "move")
+        git(other, "pull", "-q")
+        for rel in ("inbox/trip.log", "inbox/force.md"):
+            self.assertTrue((other / rel).is_file(), rel)
+
+    def test_a_later_rule_still_overrides_an_earlier_negation(self):
+        self.commit_and_clone(b"!vault/projects/**\n*.secret.md\n!vault/me/*\n*secret*\n")
+        self.apply()
+        for rel in ("projects/demo/a.secret.md", "projects/new/b.secret.md", "me/secret.txt"):
+            self.assertTrue(self.ignored(rel), rel)
+        self.assertFalse(self.ignored("me/plain.md"))
+
+    def test_an_inbox_that_keeps_only_its_marker_moves(self):
+        self.commit_and_clone(b"vault/inbox/*\n!.gitkeep\n")
+        self.apply("--allow-dirty")
+        self.assertTrue(self.ignored("inbox/later.md"))
+        self.assertFalse(self.ignored("inbox/.gitkeep"))
+
+    def test_an_ignored_note_to_rewrite_is_not_answered_with_commit(self):
+        put(self.inst, ".gitignore", (self.inst / ".gitignore").read_bytes() + b"vault/cross/own.md\n")
+        git(self.inst, "commit", "-qam", "rule")
+        put(self.inst, "vault/cross/own.md", "see vault/me/MY-PROFILE.md\n")
+        out = self.refused()
+        self.assertIn("ignored by git: vault/cross/own.md", out)
+        self.assertIn("a plain commit will not take them", out)
+
+    def test_inside_a_parent_repository_there_is_a_way_back(self):
+        shutil.rmtree(self.inst / ".git", onerror=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p)))
+        put(self.inst, "vault/inbox/trip.log", "TOKEN-trip\n")
+        put(self.base, ".gitignore", "*.log\n")
+        git(self.base, "init", "-q")
+        git(self.base, "config", "core.autocrlf", "false")
+        git(self.base, "add", "-A")
+        git(self.base, "add", "-f", "Brain/vault/inbox/trip.log")
+        git(self.base, "commit", "-qm", "all")
+        self.assertNotIn("no way back", self.apply())
+        git(self.inst, "add", "-A", ".")
+        self.assertIn("Brain/inbox/trip.log", git(self.base, "ls-files").decode())
 
     def stops_before_anything(self, *args):
         before = files(self.inst)
