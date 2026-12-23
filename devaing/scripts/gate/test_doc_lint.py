@@ -121,6 +121,23 @@ class LinkTests(unittest.TestCase):
                 texts[f] = fh.read()
         return doc_lint.check_broken_links(files, texts)[0]
 
+    def test_a_folder_installed_elsewhere_reads_its_links_as_installed(self):
+        os.makedirs("mod/vault")
+        os.makedirs("mod/docs")
+        with open("map.py", "w", encoding="utf-8") as fh:
+            fh.write("def installed_path(s):\n    if s == 'AGENTS.md':\n        return s\n"
+                     "    return s[6:] if s.startswith('vault/') else '.framework/' + s\n")
+        for name, body in (("mod/vault/map.md", "x\n"), ("mod/docs/a.md", "x\n"),
+                           ("mod/AGENTS.md", "[ok](.framework/docs/a.md) [notes](map.md) "
+                                             "[d](.framework/docs/) [bad](docs/a.md)\n")):
+            with open(name, "w", encoding="utf-8") as fh:
+                fh.write(body)
+        maps = doc_lint.load_installed_maps([{"root": "mod", "map": "map.py"}])
+        with open("mod/AGENTS.md", encoding="utf-8") as fh:
+            texts = {"mod/AGENTS.md": fh.read()}
+        found = doc_lint.check_broken_links(["mod/AGENTS.md"], texts, maps)[0]
+        self.assertEqual(found, ["BROKEN LINK   mod/AGENTS.md -> docs/a.md"])
+
     def test_valid(self):
         for src in ("[a](target.md#setext-title)", "[a](target.md#sub-setext)",
                     "[a](target.md#same-name-1)", "[a](target.md#explicit-id)",

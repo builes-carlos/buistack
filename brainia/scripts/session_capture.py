@@ -37,7 +37,7 @@ CLAUDE_CONFIG_DIR or ~/.claude. Codex is not supported: where it was checked, it
 (<codex home>/sessions/YYYY/MM/DD/) were .jsonl.zst files, which the standard library cannot
 decompress before Python 3.14, and no plain .jsonl existed to verify a reader against.
 
-Incremental: a state file (tmp/session-capture.json in the instance, which every instance
+Incremental: a state file (.framework/tmp/session-capture.json in the instance, which every instance
 already ignores) remembers each transcript's size, mtime and archive, so a run only parses
 what changed. It is not trusted blindly: a deleted archive or activity.md is rebuilt, a
 pending commit count is filled, and the fingerprint of map.md includes whether each working
@@ -74,8 +74,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 SCRIPT_DIR = Path(__file__).resolve().parent
-INSTANCE = SCRIPT_DIR.parent
+sys.path.insert(0, str(SCRIPT_DIR))
+import layout  # noqa: E402
+
+INSTANCE = layout.locate(__file__).root
 STATE_REL = Path("tmp") / "session-capture.json"
 WINDOW_DAYS = 30
 HOOK_BUDGET_SECONDS = 10.0
@@ -428,7 +432,7 @@ def render_archive(session_id, start, cwd, turns, deadline=None):
 # Files
 # --------------------------------------------------------------------------
 
-def atomic_write(path, data, only_if_changed=True):
+def atomic_write(path, data, only_if_changed=True, parents=True):
     """Write whole through a temp file and an atomic replace. Returns True if it wrote."""
     path = Path(path)
     if only_if_changed:
@@ -437,7 +441,7 @@ def atomic_write(path, data, only_if_changed=True):
                 return False
         except OSError:
             pass
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=parents, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{uuid.uuid4().hex[:8]}.tmp")
     try:
         tmp.write_bytes(data)
@@ -698,7 +702,8 @@ def update_activity(vault_dir, container, slug, folders, touched_days, deadline=
         "words. A count of `?` is filled by a later run. No summary. Rewritten on every "
         "run; do not edit. -->", "",
         *lines, ""])
-    return atomic_write(note, body.encode("utf-8"))
+    note.parent.mkdir(exist_ok=True)  # the project's folder, never the ones above it
+    return atomic_write(note, body.encode("utf-8"), parents=False)
 
 
 # --------------------------------------------------------------------------
@@ -744,15 +749,23 @@ def run(instance, container, config_dir, deadline=None, now=None):
     keeps its progress. `dirty` in the state holds the days whose archives are written but
     whose activity line is not yet, so that a kill between the two loses nothing."""
     instance = Path(instance)
-    vault = instance / "vault"
+    where = layout.of(instance)
+    vault = where.vault
+
+    def writable():
+        """False while a migration is moving the brain, or once it has moved since this run
+        looked: nothing may be written at a place that would bring an old folder back."""
+        return not (os.path.lexists(instance / layout.MARKER)
+                    or os.path.lexists(instance / ".brainia-migrating")) \
+            and layout.of(instance).vault == vault and (vault / "map.md").is_file()
     stats = {"seen": 0, "changed": 0, "archived": 0, "skipped": 0, "above": 0, "failed": 0,
              "rows": 0, "no_vault": 0, "stopped": False}
     projects = read_projects(vault, container)
-    if not projects:
+    if not projects or not writable():
         return stats
     stats["rows"] = len(projects)
     stats["no_vault"] = sum(1 for p in projects.values() if p.vault_dir is None)
-    state_path = instance / STATE_REL
+    state_path = where.framework / STATE_REL
     state = load_state(state_path)
     fingerprint = registry_fingerprint(projects)
     files = dict(state.get("files", {})) if state.get("registry") == fingerprint else {}
@@ -768,7 +781,8 @@ def run(instance, container, config_dir, deadline=None, now=None):
                 "files": files if keep is None else {k: v for k, v in files.items() if k in keep},
                 "dirty": {k: sorted(v) for k, v in touched.items() if v}}
         try:
-            atomic_write(state_path, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+            if writable():
+                atomic_write(state_path, (json.dumps(data, indent=1, sort_keys=True) + "\n").encode("utf-8"))
         except OSError:
             pass
 
@@ -827,6 +841,9 @@ def run(instance, container, config_dir, deadline=None, now=None):
     out_of_time = deadline is not None and time.time() > deadline
     def write_note(slug):
         project = projects[slug]
+        # A project's folder may be new; the vault's own folders are never created here.
+        if not (writable() and (vault / "projects").is_dir()):
+            return None
         try:
             update_activity(project.vault_dir, container, slug, project.folders,
                             touched.get(slug, set()), deadline)

@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "description": "Self-evolving second brain with 9 core AI agent skills, a people-updater agent, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
     "name": "buistack",
@@ -81,7 +81,7 @@
     {
       "name": "area-sync",
       "path": ".claude/skills/area-sync/SKILL.md",
-      "description": "Report, read-only, which projects have the artifacts an active area declares in reads_back, and promote durable findings to vault/cross/"
+      "description": "Report, read-only, which projects have the artifacts an active area declares in reads_back, and promote durable findings to cross/"
     },
     {
       "name": "scout",
@@ -114,21 +114,21 @@
       "quickStart": "Clone https://github.com/builes-carlos/buistack, then run `python buistack/brainia/install.py --instance AI-Coached-Life/brainia-<yourname>`, then run onboarding in your agent of choice",
       "setupTime": "2-5 minutes",
       "onboardingTime": "2 minutes",
-      "validation": "Run bash scripts/validate-agent-surface.sh before publishing or after framework updates"
+      "validation": "Run bash .framework/scripts/validate-agent-surface.sh before publishing or after framework updates"
     },
     "directoryStructure": {
       ".claude/skills": "9 Claude Code skills (core, domain-agnostic)",
       ".claude/agents": "People-updater agent definition",
-      "areas": "area packs for life-domain personalization, detected from sibling folders",
+      ".framework/areas": "area packs for life-domain personalization, detected from sibling folders",
       "AGENTS.md": "Always-loaded rules (770-word cap with CLAUDE.md); points at docs/commands.md, the universal command surface for Codex and other agents",
-      "docs": "On-demand reading: commands, vault structure, configuration",
-      "hooks": "Hooks the instance registers (guard-vault-writes.py keeps sessions inside vault/)",
-      "vault/me": "Profile, interests, integrations, check-ins, mentorship",
-      "vault/inbox": "Landing zone for what cannot be classified yet",
-      "vault/projects": "One flat folder per project listed in map.md",
-      "vault/cross": "What touches several projects: consolidated insights, patterns, stacks",
-      "vault/areas": "Loose topics per life domain, people CRM in areas/people",
-      "vault/map.md": "Projects: slug, working folders, relationship, vault path"
+      ".framework/docs": "On-demand reading: commands, vault structure, configuration",
+      ".framework/hooks": "Hooks the instance registers (guard-vault-writes.py keeps sessions inside the instance and out of its framework)",
+      "me": "Profile, interests, integrations, check-ins, mentorship",
+      "inbox": "Landing zone for what cannot be classified yet",
+      "projects": "One flat folder per project listed in map.md",
+      "cross": "What touches several projects: consolidated insights, patterns, stacks",
+      "areas": "Loose topics per life domain, people CRM in areas/people",
+      "map.md": "Projects: slug, working folders, relationship, vault path"
     },
     "skillArchitecture": {
       "type": "agent-skills",

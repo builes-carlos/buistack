@@ -39,7 +39,7 @@ A fact written into a durable note carries its source inline (a folder or generi
 
 One canonical note per person, organization or client, with `type` and `aliases`: look the name or alias up in `entities.md` before creating another; project notes link to it. A client's or patient's real name never enters the vault: use an alias. Never store third parties' sensitive data.
 
-Only a folder? `.framework/LIGHT.md`, or `.framework/install.py --instance <dir> --light`.
+Only a folder? `.framework/LIGHT.md`.
 
 ## Delegation
 

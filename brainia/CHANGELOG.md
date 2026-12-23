@@ -3,6 +3,17 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [8.0.0] - 2026-12-23
+
+### No vault/ folder: the instance is the vault (breaking)
+
+In an instance your notes now sit at its root (`me/`, `areas/`, `projects/`, `cross/`, `inbox/`, `templates/`, `map.md`, `entities.md`) and the framework is in `.framework/` (scripts, hooks, docs, area packs, installer, updater). `.claude/`, `AGENTS.md`, `CLAUDE.md` and `.gitignore` stay at the root. A light folder does not change: its `vault/` stays. The repository's `brainia/` folder keeps its shape; the installer and the updater place each file (`scripts/layout.py`).
+
+- **`scripts/migrate_layout.py`** moves an existing instance: a dry run unless `--apply`. It moves the framework to `.framework/`, lifts `vault/` to the root and `06-templates/` to `templates/` by renaming, rewrites `vault/...` paths and the relative links that the move would break in your notes and templates, re-points the write guard in `.claude/settings.json` and `settings.local.json`, adds to `.gitignore` what it takes to keep ignored files ignored, and lists the files outside the instance that name its `vault/`. It refuses, writing nothing, while the fronts-to-areas migration is pending, when a name is used both in `vault/` and at the root (whatever the case), when a link would change what it leads to, when `vault/` is its own git repository, or when a note to rewrite has uncommitted changes (`--allow-dirty`). An interrupted run is finished by running it again. `--root` names another instance.
+- **Until it has run**: the validator fails with the command, the write guard allows only `vault/`, `brainia-update.sh` and `area.py` say so, and `install.py --instance` reports it. While a run is unfinished the guard allows each top-level name only where it is at that moment, session capture does nothing and the updater refuses.
+- **Write guard** in the new layout: a session writes anywhere in the instance except the hidden entries at its root and the instruction files there.
+- **Update**: run `brainia-update.sh`, then `python3 scripts/migrate_areas.py` if it asks, then `python3 scripts/migrate_layout.py`, each first without and then with `--apply`. Afterwards reopen the folder in Obsidian, restart open agent sessions, and re-register session capture with the command the run prints. In the new layout the updater is `.framework/brainia-update.sh`.
+
 ## [7.0.0] - 2026-12-22
 
 ### Fronts are now areas (breaking)
