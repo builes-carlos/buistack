@@ -13,8 +13,9 @@ delivers on its own. What each one is, and how to install it, is in
 |------|------------|
 | Module | One of the three frameworks: `harnessing`, `devaing`, `brainia`. Each is a folder, a plugin and a version line of its own. |
 | Doctrine | The method for dispatching work to an agent. Universal half in [harnessing/doctrine/universal.md](harnessing/doctrine/universal.md), software half in [devaing/DOCTRINE.md](devaing/DOCTRINE.md). |
-| Layer | A level of the `.md` hierarchy (personal root, front, workspace, project), each with a fixed job. Contract in [harnessing/structure/README.md](harnessing/structure/README.md). |
-| Front | A domain of life or work managed apart from the others. A layer for harnessing, the top-level unit of the vault for brainia. |
+| Layer | A level of the `.md` hierarchy (personal root, area, workspace, project), each with a fixed job. Contract in [harnessing/structure/README.md](harnessing/structure/README.md). |
+| Area | A domain of life or work managed apart from the others. A layer for harnessing, the top-level unit of the vault for brainia. |
+| Feature area | A part of one project's product, documented in `docs/features/<feature>.md`. Project-level docs call it a feature area; "Area" alone is the life domain above. |
 | Instance | A user's own configuration of a module, named `<framework>-<user>` and kept outside this repo. |
 | Surface | One agent runtime a module ships to. The modules ship Claude Code skills and agents, and the common `AGENTS.md`; harnessing's installer also writes its doctrine pointer into the instruction files of Codex and Gemini when it detects them. A non-Claude surface is a pointer, not a port. |
 | Gate | The CI workflow every push runs, [.github/workflows/gate.yml](.github/workflows/gate.yml). |
@@ -26,7 +27,7 @@ delivers on its own. What each one is, and how to install it, is in
   [install contract](harnessing/install-contract.md) every module's installer follows.
 - **devaing** owns building software, from discovery to production.
 - **brainia** owns the human's vault. Durable knowledge from any session gets back to it
-  through its `front-sync` skill.
+  through its `area-sync` skill.
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
 - The root holds only what spans modules: the gate, `scripts/` for checks that run

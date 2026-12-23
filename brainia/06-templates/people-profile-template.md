@@ -5,7 +5,7 @@ updated: "YYYY-MM-DD"
 tags: ["people", "crm"]
 ---
 
-<!-- One note per person in vault/fronts/people/, file name <firstname>-<lastname>.md. Look the name and its aliases up in vault/entities.md before creating this, and add the row after. In a light vault, propose the note and wait for a yes. For a client or patient the title and file name are an alias. Record no sensitive data about a third party. Every bullet ends with its citation (written without the backticks shown here). A stub may leave sections empty. -->
+<!-- One note per person in vault/areas/people/, file name <firstname>-<lastname>.md. Look the name and its aliases up in vault/entities.md before creating this, and add the row after. In a light vault, propose the note and wait for a yes. For a client or patient the title and file name are an alias. Record no sensitive data about a third party. Every bullet ends with its citation (written without the backticks shown here). A stub may leave sections empty. -->
 
 # {{Full name or alias}}
 

@@ -19,7 +19,7 @@ This vault is your second brain: you capture into it, it consolidates what you c
 
 ## Day to day
 
-- `/braindump`: capture a thought. It is filed in a project folder, a front folder, `vault/cross/`, or `vault/inbox/` when unclear.
+- `/braindump`: capture a thought. It is filed in a project folder, an area folder, `vault/cross/`, or `vault/inbox/` when unclear.
 - `/weekly-checkin`: a guided review of your week.
 - `/knowledge-consolidation`: turn many notes into frameworks and patterns.
 

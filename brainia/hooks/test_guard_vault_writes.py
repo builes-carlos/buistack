@@ -3,6 +3,7 @@
 Each test builds a throwaway instance (<tmp>/inst/hooks + <tmp>/inst/vault) and a
 sibling project folder, so nothing here touches a real instance.
 """
+import contextlib
 import importlib.util
 import json
 import os
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HOOK_SRC = pathlib.Path(__file__).resolve().parent / "guard-vault-writes.py"
 
@@ -96,6 +98,38 @@ class GuardVaultWrites(unittest.TestCase):
         proc = subprocess.run([sys.executable, str(self.hook)], input=json.dumps(payload),
                               capture_output=True, text=True)
         self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, "", ""))
+
+    def load(self):
+        spec = importlib.util.spec_from_file_location("guard_vault_writes", self.hook)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_a_note_waiting_to_be_moved_is_not_sent_to_the_new_path(self):
+        old = self.root / "vault" / "fronts" / "health"
+        new = self.root / "vault" / "areas" / "health"
+        old.mkdir(parents=True)
+        new.mkdir(parents=True)
+        (old / "log.md").write_text("x")
+        for marker in (False, True):
+            if marker:
+                (self.root / ".brainia-migrating").write_text("")
+            reason = self.run_hook("Edit", old / "log.md")
+            self.assertIn("python3 scripts/migrate_areas.py --apply", reason)
+            self.assertNotIn(str(new / "log.md"), reason)
+            # Not waiting: nothing by that name is left to move.
+            self.assertIn(str(new / "new.md"), self.run_hook("Write", old / "new.md"))
+
+    def test_the_suggested_path_keeps_its_case(self):
+        (self.root / "vault" / "areas").mkdir()
+        mod = self.load()
+        payload = {"tool_name": "Write", "tool_input":
+                   {"file_path": str(self.root / "vault" / "fronts" / "Health" / "My Note.md")}}
+        # Where the OS keeps case, stand in for one that folds it.
+        fold = mock.patch.object(os.path, "normcase", str.lower) if os.name != "nt" else contextlib.nullcontext()
+        with fold:
+            reason = mod.decide(payload, str(self.root))
+        self.assertIn(str(self.root / "vault" / "areas" / "Health" / "My Note.md"), reason)
 
     def test_decide_is_importable_and_agrees(self):
         spec = importlib.util.spec_from_file_location("guard_vault_writes", self.hook)

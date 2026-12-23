@@ -4,7 +4,7 @@ For an assistant that has a folder (a Drive, a synced folder) and no shell. It b
 
 ## What you create
 
-Inside the folder the person gave you, only what is absent. Never overwrite, move or delete anything that exists.
+Inside the folder the person gave you, only what is absent. Never overwrite, move or delete anything that exists. If the folder has `vault/fronts/`, stop: it was made before brainia 7.0.0, so follow "Moving an older vault" below first and never create `vault/areas/` beside it.
 
 ```
 <folder>/
@@ -14,12 +14,12 @@ Inside the folder the person gave you, only what is absent. Never overwrite, mov
 └── vault/
     ├── map.md             # copy of https://raw.githubusercontent.com/builes-carlos/buistack/main/brainia/vault/map.md
     ├── entities.md        # copy of https://raw.githubusercontent.com/builes-carlos/buistack/main/brainia/vault/entities.md
-    ├── inbox/  projects/  cross/  fronts/    # always all four, each with an empty .gitkeep file
+    ├── inbox/  projects/  cross/  areas/    # always all four, each with an empty .gitkeep file
 ```
 
 The seven templates, each copied as it is from `https://raw.githubusercontent.com/builes-carlos/buistack/main/brainia/06-templates/<file>`: `people-profile-template.md`, `process-template.md`, `context-template.md`, `analysis-template.md`, `project-hub-template.md`, `todo-template.md`, `entity-template.md`.
 
-No mentor charter, no surfaces, no front packs, and no `vault/me/` files at setup. Only two skills write there, and only when run: `/weekly-checkin` creates `vault/me/daily/checkins/` and `/knowledge-consolidation` creates `vault/me/timeline/`.
+No mentor charter, no surfaces, no area packs, and no `vault/me/` files at setup. Only two skills write there, and only when run: `/weekly-checkin` creates `vault/me/daily/checkins/` and `/knowledge-consolidation` creates `vault/me/timeline/`.
 
 ## Steps
 
@@ -33,7 +33,13 @@ No mentor charter, no surfaces, no front packs, and no `vault/me/` files at setu
 
 ## Updating
 
-Re-read this file and `brainia/06-templates/`. If the block between the markers in the folder's `AGENTS.md` differs from the one below, show the person the new text and replace only that block on their yes (the installer does it only with `--update-block`). Add templates that are missing; leave the ones present. Notes, `map.md` and `entities.md` are never touched.
+Re-read this file and `brainia/06-templates/`. If the folder has `vault/fronts/`, follow "Moving an older vault" below before anything here. If the block between the markers in the folder's `AGENTS.md` differs from the one below, show the person the new text and replace only that block on their yes (the installer does it only with `--update-block`). Add templates that are missing; leave the ones present. Notes, `map.md` and `entities.md` are never touched.
+
+## Moving an older vault
+
+Before 7.0.0 areas were called fronts and lived in `vault/fronts/`. With a shell, run these from a clone of buistack: `python brainia/scripts/migrate_areas.py --root <folder>` shows what would change and `--apply` does it, then `python brainia/install.py --instance <folder> --light --update-block` refreshes the block.
+
+Without a shell, tell the person first, then on their yes: rename `vault/fronts/` to `vault/areas/`; in their notes and in `06-templates/` change links and paths that point at `fronts/`, those in comments too, and the frontmatter keys `front:` to `area:`, `front_id:` to `area_id:` and `active_fronts:` to `active_areas:`; replace the block in `AGENTS.md` with the one below. If you cannot rename a folder, give the person these steps and write nothing under `vault/areas/` until it is done.
 
 ## The block
 
@@ -50,9 +56,9 @@ Read order: this file, `vault/map.md`, then the project's hub in `vault/projects
 
 **Never store third parties' sensitive data** (health, money or identity records of clients or patients) in a note or here. A client's or patient's real name never enters `vault/`: not in a note, a file name, a path or the index. Use an alias (`client-a`); the key from alias to person stays outside the vault, with the person.
 
-**Where a note goes.** A project in `vault/map.md`: `vault/projects/<slug>/`, flat, type in the name: `process-` (how it is done), `context-` (constraints, stable facts), `analysis-YYYY-MM-DD-` (a dated diagnosis). A life domain: `vault/fronts/<front>/`. Several projects: `vault/cross/`. Unsure: `vault/inbox/`. Copy the shape from `06-templates/`. Pending work is `todo.md` per project, plain `- [ ]`.
+**Where a note goes.** A project in `vault/map.md`: `vault/projects/<slug>/`, flat, type in the name: `process-` (how it is done), `context-` (constraints, stable facts), `analysis-YYYY-MM-DD-` (a dated diagnosis). A life domain: `vault/areas/<area>/`. Several projects: `vault/cross/`. Unsure: `vault/inbox/`. Copy the shape from `06-templates/`. Pending work is `todo.md` per project, plain `- [ ]`.
 
-**Entities.** One note per person, organization or client, with `type` and `aliases` (other spellings of its name or alias). It goes in `vault/fronts/people/` (people) or `vault/cross/entities/` (organizations, clients), even when only one project uses it: this rule wins over the project folder. Look in `vault/entities.md` by name or alias before creating one. Propose every new entity note and wait for a yes. For a client or patient the name and the file name are the alias only.
+**Entities.** One note per person, organization or client, with `type` and `aliases` (other spellings of its name or alias). It goes in `vault/areas/people/` (people) or `vault/cross/entities/` (organizations, clients), even when only one project uses it: this rule wins over the project folder. Look in `vault/entities.md` by name or alias before creating one. Propose every new entity note and wait for a yes. For a client or patient the name and the file name are the alias only.
 
 To set up a project, interview the person: one question at a time, stop when they say enough. Spec: https://github.com/builes-carlos/buistack/blob/main/brainia/LIGHT.md
 <!-- brainia:end -->

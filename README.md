@@ -8,7 +8,7 @@ was learned is written down".
 |---|---|---|
 | [harnessing](harnessing/) | How anything gets dispatched to an agent: the doctrine, the stage-to-owner map, the `.md` hierarchy | Your agent keeps doing things you did not ask for, forgetting what it already learned, or burning a fortune on work you could have done inline |
 | [devaing](devaing/) | Building software: phases, epics, vertical slices, tests, the road to production | You are building something real and the second session always costs more than the first |
-| [brainia](brainia/) | The human's own operating system: a vault, life and work fronts, durable memory | You want what you learn to survive the session it happened in |
+| [brainia](brainia/) | The human's own operating system: a vault, life and work areas, durable memory | You want what you learn to survive the session it happened in |
 
 ## If you are an agent given this link
 
@@ -110,7 +110,7 @@ every push rather than asking anyone to remember. Its steps, in the order
 - that harnessing's installer runs, and that every module's installer conforms to the
   install contract;
 - that every manifest parses and every plugin source resolves;
-- that brainia's manifest, docs and front packs agree with the skills it ships;
+- that brainia's manifest, docs and area packs agree with the skills it ships;
 - the tests of brainia's hooks and installer, of harnessing's dispatch guard, doctrine
   injection and installer, and of the doctrine eval harness;
 - that every file brainia's updater ships is listed;

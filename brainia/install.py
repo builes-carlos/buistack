@@ -34,7 +34,7 @@ Two independent items, each safe to re-run (a third is opt-in, see below):
      framework does not ship (VAULT_SKELETON below, the same as `git ls-files vault` in
      brainia/), the instance item is `obstructed` and copies nothing. The copy itself leaves
      out local and private state: .git, .env*, .claude/settings.local.json, CLAUDE.local.md,
-     .brainia-update.local, fronts/.activated.json, __pycache__, *.pyc, *.pyo, .trash/, tmp/,
+     .brainia-update.local, areas/.activated.json, __pycache__, *.pyc, *.pyo, .trash/, tmp/,
      *.tmp, *.bak, *.backup-*, .DS_Store, Thumbs.db, and Obsidian's gitignored
      vault/.obsidian/workspace*, cache/, plugins/ and community-plugins.json. That is the
      whole guarantee: nothing wider is claimed about what else an instance may hold.
@@ -131,7 +131,7 @@ VAULT_SKELETON = frozenset({
     "vault/.obsidian/graph.json",
     "vault/cross/.gitkeep",
     "vault/entities.md",
-    "vault/fronts/people/README.md",
+    "vault/areas/people/README.md",
     "vault/inbox/WELCOME-TO-BRAINIA.md",
     "vault/map.md",
     "vault/me/BRAINIA-MENTOR-CHARTER.md",
@@ -161,7 +161,9 @@ def _excluded(rel: tuple[str, ...], is_dir: bool) -> bool:
         return True
     if any(fnmatch.fnmatch(name, g) for g in _EXCLUDED_GLOBS):
         return True
-    if rel in ((".claude", "settings.local.json"), ("fronts", ".activated.json")):
+    # fronts/.activated.json: state a pre-7.0 clone may still hold, never to be copied.
+    if rel in ((".claude", "settings.local.json"), ("areas", ".activated.json"),
+               ("fronts", ".activated.json")):
         return True
     if len(rel) > 2 and rel[:2] == ("vault", ".obsidian"):
         return (rel[2].startswith("workspace")
@@ -616,7 +618,7 @@ LIGHT_VAULT_COPIES = ("vault/map.md", "vault/entities.md")
 # The routing rule's four folders, kept alive by an empty file (a connector or a viewer may
 # drop an empty folder). Written empty, never copied from the clone.
 LIGHT_VAULT_KEEP = ("vault/inbox/.gitkeep", "vault/projects/.gitkeep",
-                    "vault/cross/.gitkeep", "vault/fronts/.gitkeep")
+                    "vault/cross/.gitkeep", "vault/areas/.gitkeep")
 CLAUDE_SHELL = "# CLAUDE.md\n\n@AGENTS.md\n"
 
 def light_block() -> str | None:
@@ -695,6 +697,16 @@ def _symlink_below(dest: Path, target: Path) -> Path | None:
             return p
         p = p.parent
     return None
+
+
+def _old_layout(dest: Path) -> str | None:
+    """Why nothing naming vault/areas/ may be written yet: the vault still has fronts/."""
+    if not os.path.lexists(dest / "vault" / "fronts"):
+        return None
+    script = HERE / "scripts" / "migrate_areas.py"
+    return (f"{dest / 'vault' / 'fronts'} exists and fronts are now called areas; creating "
+            f"areas/ would start a second tree. Preview with python \"{script}\" --root "
+            f"\"{dest}\", then add --apply, and run this again")
 
 
 def _light_group(name: str, dest: Path, wanted: dict[str, bytes], check: bool,
@@ -850,7 +862,7 @@ def install_light(raw_path: str, check: bool, claude_md: bool, update_block: boo
                    f"({own[0]}...), so it is an instance in use and not a source for starters; "
                    f"run install.py from the framework clone")
         return
-    why = _light_refusal(dest)
+    why = _light_refusal(dest) or _old_layout(dest)
     if why:
         yield Step("light vault", "obstructed", why)
         return

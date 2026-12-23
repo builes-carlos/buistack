@@ -1,8 +1,8 @@
 <!--
-Template: project layer, docs/features/<area>.md.
-One file per feature area, created the first time that area gets built out
+Template: project layer, docs/features/<feature>.md.
+One file per feature area, created the first time it gets built out
 past a trivial size. Delete this comment block once filled in, and name
-the file after the area it documents (docs/features/billing.md, not
+the file after the feature area it documents (docs/features/billing.md, not
 docs/features/feature.md).
 
 What this file holds: the detail that would otherwise bloat CONTEXT.md past
@@ -16,7 +16,7 @@ feature area.
 
 ## What this covers
 
-<!-- one or two sentences: the boundary of this area -->
+<!-- one or two sentences: the boundary of this feature area -->
 
 ## How it works
 
@@ -25,6 +25,6 @@ feature area.
 
 ## Updated by
 
-Whoever builds or changes this area updates this file in the same commit.
+Whoever builds or changes this feature area updates this file in the same commit.
 It is not a log, it describes current behavior only, so an out-of-date
 paragraph gets corrected in place, not appended to.

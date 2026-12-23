@@ -4,7 +4,7 @@ PreToolUse guard: an instance session writes only inside its own vault/.
 
 A brainia instance holds the memory of every project under vault/projects/,
 and sessions opened in the instance are meant to touch nothing else: the code
-repos of those projects, the sibling front folders and the instance's own
+repos of those projects, the sibling area folders and the instance's own
 framework files are not theirs to write. Text instructions say so; this is the
 tooth that makes it true for Claude Code's file tools.
 
@@ -20,6 +20,11 @@ check, so a path that climbs out of vault/ is judged by where it lands.
 
 What it does NOT cover, and is therefore instruction only: Bash (`echo > x`),
 Codex and other agents. A hook on Edit/Write cannot see a shell redirect.
+
+While vault/fronts/ (the pre-7.0 name) exists it also denies writes under vault/areas/,
+and says how to migrate. Once vault/areas/ exists it denies writes under vault/fronts/: a
+note still there is waiting to be moved, so the reason says to finish the migration;
+any other write is pointed at vault/areas/.
 
 It also blocks what a brain session would legitimately write outside vault/,
 such as the agent's own auto-memory or scratchpad. That is the boundary, not a bug.
@@ -44,10 +49,10 @@ def installed_root() -> str:
 
 
 def resolve(path: str, cwd: str) -> str:
-    """Absolute, normalised, symlink-resolved, and case-folded where the OS is."""
+    """Absolute, normalised and symlink-resolved. Compare it through os.path.normcase."""
     if not os.path.isabs(path):
         path = os.path.join(cwd or os.getcwd(), path)
-    return os.path.normcase(os.path.realpath(path))
+    return os.path.realpath(path)
 
 
 def inside(path: str, folder: str) -> bool:
@@ -70,7 +75,35 @@ def decide(payload: dict, root: str) -> Optional[str]:
     if not isinstance(target, str) or not target:
         return None
     vault = os.path.normcase(os.path.realpath(os.path.join(root, "vault")))
-    if inside(resolve(target, payload.get("cwd") or ""), vault):
+    real = resolve(target, payload.get("cwd") or "")
+    resolved = os.path.normcase(real)
+    if inside(resolved, vault):
+        # One of vault/fronts/ (before 7.0) and vault/areas/ takes writes, never neither:
+        # writing to the other would start a second tree.
+        fronts = os.path.lexists(os.path.join(root, "vault", "fronts"))
+        areas = os.path.lexists(os.path.join(root, "vault", "areas"))
+        old = os.path.normcase(os.path.join(vault, "fronts"))
+        if (areas or not fronts) and (resolved == old or inside(resolved, old)):
+            base = os.path.realpath(os.path.join(root, "vault"))
+            rest = os.path.relpath(real, base).split(os.sep)[1:]  # below fronts, as typed
+            if os.path.lexists(os.path.join(base, "fronts", *rest)):
+                return (
+                    f"Blocked: {target} has not been moved yet: fronts are now called areas and "
+                    "the migration has not finished, so writing it anywhere else would split "
+                    "the note. Finish it first: run `python3 scripts/migrate_areas.py` to "
+                    "preview, then `python3 scripts/migrate_areas.py --apply`, and write again."
+                )
+            new = os.path.join(base, "areas", *rest)
+            return (
+                f"Blocked: fronts are now called areas, so writing {target} would start a "
+                f"second tree. Write {new} instead."
+            )
+        if fronts and not areas and inside(resolved, os.path.join(vault, "areas")):
+            return (
+                f"Blocked: this instance still keeps its areas in vault/fronts/, so writing "
+                f"{target} would start a second tree. Run `python3 scripts/migrate_areas.py` "
+                "to preview, then `python3 scripts/migrate_areas.py --apply`, and write again."
+            )
         return None
     return (
         f"Blocked: a session in this instance writes only inside vault/ "

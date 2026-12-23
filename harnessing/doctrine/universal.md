@@ -179,7 +179,7 @@ no data, permissions or payments. Never review on `low`.
 ### An agent lives a slice, never a task
 
 This is the rule that saves the most money. A new agent reads the world before writing
-a line: the instruction chain, the context document, the area docs, and only then the
+a line: the instruction chain, the context document, the feature docs, and only then the
 code. That is tens of thousands of tokens before any work happens, paid once per agent.
 
 **Reuse holds while the zone holds.** The one that came off web research is not the one
@@ -274,7 +274,7 @@ that covers it.
 **A dispatched agent never re-delegates.** If it receives a task, it does that task.
 
 **Sensitive work does not change hands, it changes rigor.** A history of incidents in
-an area does not change who types. It makes the lead's specification tighter and its
+a code area does not change who types. It makes the lead's specification tighter and its
 verification line by line against what was produced.
 
 **Whoever built something is not a good judge of whether it is right.** Confirmation

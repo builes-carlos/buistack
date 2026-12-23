@@ -399,7 +399,7 @@ class RunFromAnInstance(FrameworkFolder):
         "note beside the shipped charter": "vault/me/my-own-note.md",
         "pre-5.0 layout": "vault/00-inbox/MY-PROFILE.md",
         "a project": "vault/projects/someproject/hub.md",
-        "front note": "vault/fronts/health/log.md",
+        "area note": "vault/areas/health/log.md",
         "new obsidian setting": "vault/.obsidian/hotkeys.json",
     }
 
@@ -445,10 +445,10 @@ class RunFromAnInstance(FrameworkFolder):
     def test_local_and_private_state_is_left_out_of_the_copy(self):
         folder = self.make_folder()
         local = [".git/config", ".env", ".env.local", ".claude/settings.local.json",
-                 "CLAUDE.local.md", ".brainia-update.local", "fronts/.activated.json",
+                 "CLAUDE.local.md", ".brainia-update.local", "areas/.activated.json",
                  "scripts/__pycache__/x.pyc", ".trash/old.md", "tmp/scratch", "notes.tmp",
                  ".DS_Store", "Thumbs.db", "vault/.trash/gone.md"]
-        kept = [".claude/settings.json", "fronts/code.md", ".gitignore", "AGENTS.md"]
+        kept = [".claude/settings.json", "areas/code.md", ".gitignore", "AGENTS.md"]
         for rel in local + kept:
             self.put(folder, rel)
         dest = self.work / "copy"
@@ -520,7 +520,7 @@ class LightMode(InstallerTest):
         for banned in ("BRAINIA-VERSION", "brainia-update.sh", "install.py"):
             self.assertNotIn(banned, files)
         self.assertFalse([f for f in files if "mentor" in f.lower() or f.startswith(
-            (".claude", ".gemini", ".kiro", ".cursor", "fronts", "docs", "hooks"))], files)
+            (".claude", ".gemini", ".kiro", ".cursor", "areas", "docs", "hooks"))], files)
         self.assertFalse(self.hook.exists(), "light mode must not touch ~/.claude")
         self.assertFalse(self.settings.exists())
         self.assertEqual(listing(BRAINIA), before_clone)

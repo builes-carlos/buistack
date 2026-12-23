@@ -102,13 +102,13 @@ jobs:
           print(f"manifests OK: {len(m['plugins'])} plugins, every source resolves")
           EOF
 
-      - name: brainia manifests, docs and front packs validate
+      - name: brainia manifests, docs and area packs validate
         # brainia ships one native surface (Claude Code) and AGENTS.md as the common one.
         # The partial Gemini, Kiro and Cursor adaptations are retired, and with them the
         # name-parity and provenance checks that kept them in step. What stays is what
         # still has a second copy to drift from: the plugin manifest against the shipped
         # skills and docs/commands.md, the three version lines against each other, and
-        # the front packs against the skills and profiles on disk.
+        # the area packs against the skills and profiles on disk.
         run: bash brainia/scripts/validate-agent-surface.sh
 
       - name: brainia hook and installer tests
@@ -223,14 +223,14 @@ jobs:
                       words += len(m.group(1).strip().strip('"').split())
               return words
 
-          # Front pack skills were missed by the first version of this list, which is
-          # the same omission one level in: activating a front adds seven more entries
+          # Area pack skills were missed by the first version of this list, which is
+          # the same omission one level in: activating an area adds seven more entries
           # to the system prompt and nothing was watching them.
           surfaces = {"harnessing": "harnessing/skills/*/SKILL.md",
                       "devaing": "devaing/skills/*/SKILL.md",
                       "brainia": "brainia/.claude/skills/*/SKILL.md",
                       "brainia agents": "brainia/.claude/agents/*.md",
-                      "brainia front packs": "brainia/fronts/*/skills/*/SKILL.md"}
+                      "brainia area packs": "brainia/areas/*/skills/*/SKILL.md"}
           total = 0
           for label, pattern in surfaces.items():
               files = glob.glob(pattern)

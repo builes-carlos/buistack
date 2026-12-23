@@ -16,7 +16,7 @@ Here's what's going to happen:
   1. Investigate the code to understand what's failing
   2. Propose the likely cause and how to verify the fix
   3. Log the problem formally
-  4. Assign it to the right area of the project
+  4. Assign it to the right part of the project
 ```
 
 ## Step 1 — Read context
@@ -43,13 +43,13 @@ Either way, this skill registers the problem and does not fix it: `/devaing-work
 
 ## Step 3 — Assign milestone
 
-Determine which epic/milestone this bug belongs to by comparing the affected area against the milestones. If a phase is live and has not shipped, look first at the epics in its row: run `git fetch origin --prune`, take the highest-numbered row of `git show origin/main:CONTEXT.md` that is not archived, and read it from `git show origin/phase-<N>:CONTEXT.md`. A bug in what that phase built goes to one of those epics, because `/devaing-work` fixes a bug from any other milestone on `main`, where the phase's code is not:
+Determine which epic/milestone this bug belongs to by comparing the affected part of the product against the milestones. If a phase is live and has not shipped, look first at the epics in its row: run `git fetch origin --prune`, take the highest-numbered row of `git show origin/main:CONTEXT.md` that is not archived, and read it from `git show origin/phase-<N>:CONTEXT.md`. A bug in what that phase built goes to one of those epics, because `/devaing-work` fixes a bug from any other milestone on `main`, where the phase's code is not:
 
 ```bash
 gh api repos/{owner}/{repo}/milestones --jq '[.[] | {number, title}]'
 ```
 
-If ambiguous, ask the user one question: "Is this in the '<option A>' or '<option B>' area?"
+If ambiguous, ask the user one question: "Is this in the '<option A>' or '<option B>' part of the product?"
 
 ## Step 4 — Create issue
 
@@ -109,7 +109,7 @@ If the bug itself is a gotcha — the wrong implementation looked plausible from
 - **<name>**: <what the wrong pattern looks like> → <correct pattern>. [Why: <one-line reason>]
 ```
 
-If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing unfamiliar code).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
 
 ```bash
 git add docs/agents/conventions-and-gotchas.md 2>/dev/null
@@ -121,7 +121,7 @@ git push
 ## Closing
 
 ```
-✓ Problem #<N> logged in area "<name>".
+✓ Problem #<N> logged under "<name>".
 
 What's next?
 

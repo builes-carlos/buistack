@@ -71,7 +71,7 @@ three files drift against each other and nobody notices which one is stale.
 design side.
 
 **Dropped:** `ce-work` and `ce-frontend-design`, no longer in use. A `docs/solutions/`
-directory as a knowledge store, which contradicts both one document per area and the
+directory as a knowledge store, which contradicts both one document per feature area and the
 admission filter: a store that accepts everything is a store nobody reads. Panels of N
 reviewers, and scored rubrics.
 
@@ -95,7 +95,7 @@ implementation, and the lead reads the diff.
 
 **Its decomposition into two-to-five-minute tasks with a fresh subagent per task** is
 the most expensive topology available. Every task pays to read the world again: the
-instruction chain, the context document, the area docs, and only then the code. That
+instruction chain, the context document, the feature docs, and only then the code. That
 is tens of thousands of tokens before any work happens. Here the unit is the slice,
 and an agent lives a whole slice.
 
@@ -155,7 +155,7 @@ guide, the profile template and some hook and ignore-file comments) were
 rewritten or retired in brainia 6.1.0 (D35). Literal overlap with the earlier text was checked by
 a session script (D32), not by a gate step.
 
-**Dropped:** the job-title axis, replaced by life fronts found from the filesystem. The
+**Dropped:** the job-title axis, replaced by life areas found from the filesystem. The
 six role packs are retired (D35). The product-management toolchain (PRDs, user stories, release notes,
 Confluence publishing), which duplicates devaing and was tied to outside services.
 `daily-brief`, `comprehensive-analysis` and `auto-research`. The six worker agents,

@@ -3,6 +3,17 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [7.0.0] - 2026-12-22
+
+### Fronts are now areas (breaking)
+
+"Area" is how people already talk about a domain of life, and "front" was not.
+
+- **Renamed**: `fronts/` to `areas/`, `vault/fronts/` to `vault/areas/`, `/front-sync` to `/area-sync`, `scripts/front.py` to `scripts/area.py`, `hooks/test_front.py` to `hooks/test_area.py`, the frontmatter keys `front:`, `front_id:` and `active_fronts:` to `area:`, `area_id:` and `active_areas:`, and "front pack" to "area pack".
+- **`scripts/migrate_areas.py`** moves an existing instance: a dry run unless `--apply`. It moves `vault/fronts/`, custom and edited packs (an edited shipped pack is kept as `areas/_<id>.yours.md`) and the activation state, and rewrites wikilinks, markdown links, backticked paths, table cells, frontmatter values and keys in your notes and templates, plus a `vault/fronts/` path written in plain text or in a comment (as the shipped templates do). Other prose, URLs, fenced code and other folders called fronts are left alone and listed, as are your scripts and tool settings that name the old paths. It refuses, writing nothing, when the old and new place hold different files under one path, or when a file to rewrite has uncommitted changes (`--allow-dirty`), or when the old and new folders are one through a link. It never looks inside a link or junction; one it cannot move safely stops the run. With nothing left to migrate it writes nothing. A shipped pack you never edited is not kept aside, whatever its line endings, and `brainia-update.sh` now recognises it on a CRLF checkout. `vault/fronts/` moves last, so an interrupted run is finished by running it again. `--root` names a light folder.
+- **Until it has run**: the validator fails with the command, `brainia-update.sh` and `area.py` say so, the write guard denies writes under `vault/areas/` (once `vault/areas/` exists it denies `vault/fronts/` instead), and `install.py --light` creates nothing in a folder that has `vault/fronts/`.
+- **Update**: run `brainia-update.sh`, then `python3 scripts/migrate_areas.py` and again with `--apply`; `/update-brainia` does both. See `SETUP.md`. Light folders: run it from a clone with `--root`, or by hand as `LIGHT.md` says. The updater still never touches `vault/`.
+
 ## [6.2.2] - 2026-12-22
 
 ### Instruction audit
@@ -134,7 +145,7 @@ Breaking: commands are retired, so this is a major release.
   so a file outside the scan is read and a missing `.md` file is reported.
   `<!-- doc-lint: ignore-section -->` in the sentence allows a deliberate mention of an old
   title. It caught a stale citation: `TO-DO.md` pointed at `CLAUDE.md` for "Front packs",
-  which is now the "Front Packs" section of `docs/configuration.md`. Cases, including the
+  which is now the "Front Packs" section of `docs/configuration.md` <!-- doc-lint: ignore-section -->. Cases, including the
   prose that must not be flagged, are in `test_doc_lint.py`, run by the existing gate step.
 
 ## [5.4.2] - 2026-12-11

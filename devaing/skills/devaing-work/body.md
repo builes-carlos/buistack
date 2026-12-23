@@ -429,7 +429,7 @@ Process findings:
 **Known limitations:** if the report mentions anything intentionally left incomplete or broken, decide where it belongs before writing:
 
 - **Scoped to one product area** → append it to that area's `docs/features/<slug>.md`, not to CONTEXT.md.
-- **Cross-cutting** (hits several areas or the app as a whole) → add it to CONTEXT.md's known-limitations section, matching the heading the project actually uses. It may carry a qualifier (e.g. `## Known limitations (transversales)`); use the existing heading, do not create a second one.
+- **Cross-cutting** (hits several product areas or the app as a whole) → add it to CONTEXT.md's known-limitations section, matching the heading the project actually uses. It may carry a qualifier (e.g. `## Known limitations (transversales)`); use the existing heading, do not create a second one.
 
 Use this shape either way:
 
@@ -449,7 +449,7 @@ If one qualifies, append to `docs/agents/conventions-and-gotchas.md` (read on de
 - **<name>**: <what the wrong pattern looks like> → <correct pattern>. [Why: <one-line reason>]
 ```
 
-If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+If `AGENTS.md` exists and does not mention `conventions-and-gotchas.md`, append one line: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing unfamiliar code).` Never duplicate it. If there is no `AGENTS.md`, tell the user that nothing points to the file yet. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
 
 Tell the user in one line what was added:
 ```
@@ -616,7 +616,7 @@ If no: skip silently, continue to Output.
 If yes, check availability: an `improve-codebase-architecture` skill listed among this session's available skills, or `$HOME/.claude/skills/improve-codebase-architecture/SKILL.md` on disk.
 
 - **present:** invoke `improve-codebase-architecture`.
-- **absent:** run the review yourself. Read `CONTEXT.md`'s domain glossary and any ADRs in the areas this phase touched, then look across the phase's epics for shallow modules (interface nearly as complex as the implementation) and tightly-coupled pieces. Apply the deletion test to anything suspect: would removing it concentrate complexity elsewhere, or just move it? Present any real candidate (files, problem, proposed change, benefit) and let the user pick before touching code. Tell the user once: "improve-codebase-architecture not installed — running the review inline."
+- **absent:** run the review yourself. Read `CONTEXT.md`'s domain glossary and any ADRs in the parts of the code this phase touched, then look across the phase's epics for shallow modules (interface nearly as complex as the implementation) and tightly-coupled pieces. Apply the deletion test to anything suspect: would removing it concentrate complexity elsewhere, or just move it? Present any real candidate (files, problem, proposed change, benefit) and let the user pick before touching code. Tell the user once: "improve-codebase-architecture not installed — running the review inline."
 
 Output:
 

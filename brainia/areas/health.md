@@ -1,9 +1,9 @@
 ---
-front_id: health
+area_id: health
 display_name: Health
 aliases: [Health]
 sibling: Health/
-writes_to: [vault/fronts/health/]
+writes_to: [vault/areas/health/]
 methodology: none
 reads_back: []
 skills: []
@@ -11,7 +11,7 @@ profiles: []
 integrations: []
 ---
 
-# Front Pack: Health
+# Area Pack: Health
 
 Physical and mental health: records, routines, appointments, and tracking.
 

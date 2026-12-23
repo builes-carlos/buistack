@@ -107,7 +107,7 @@ What needs adjusting?
   1. Scope     — epics or issues that are wrong, missing, or should be cut
   2. Prototype — screens that don't make sense or need redesign
   3. Business  — something that changed the plan since discovery
-  4. New area  — add functionality that wasn't in the original plan
+  4. New feature area  — add functionality that wasn't in the original plan
   5. Multiple  — describe everything
 ```
 
@@ -168,7 +168,7 @@ Either way, after validation update `CONTEXT.md ## UX conventions` if interactio
 
 Update the relevant sections of `CONTEXT.md` (glossary, architecture, constraints). If the change affects existing open issues, update those issues with a comment explaining what changed.
 
-**New area:**
+**New feature area:**
 
 Ask these four questions and wait for all answers:
 
@@ -189,7 +189,7 @@ Determine if the feature fits one of the epics in the phase's row or requires a 
 gh api "repos/{owner}/{repo}/milestones?state=all&per_page=100" --paginate --jq '.[] | {number, title, state}'
 ```
 
-If unclear, ask: "Is this an extension of `<existing milestone>` or a new area?"
+If unclear, ask: "Is this an extension of `<existing milestone>` or a new feature area?"
 
 Create a milestone if needed, with a title none of those has, open or closed:
 
@@ -205,7 +205,7 @@ Generate vertical slices in natural implementation order (foundations first, fea
 
 If `<last-ship-tag>` is set and is not 'none' (i.e., at least one actual ship tag exists), add a note at the top of each issue body: `> Not in prod as of <last-ship-tag>.`
 
-Update `CONTEXT.md` if the new area introduces domain terms, architectural components, or constraints not already documented.
+Update `CONTEXT.md` if the new feature area introduces domain terms, architectural components, or constraints not already documented.
 
 ## Step 4 — Confirm changes
 
@@ -245,7 +245,7 @@ Do not change the phase's Status: `/devaing-work` owns it, and reopens a `Comple
   /devaing-phase-revise     Revise again if needed
   /devaing-work #N          Implement a task
   /devaing-bug              Report something broken
-  /devaing-phase-revise     Add something not in the current plan (New area)
+  /devaing-phase-revise     Add something not in the current plan (New feature area)
 
 When the new issues are implemented and tested in dev:
 

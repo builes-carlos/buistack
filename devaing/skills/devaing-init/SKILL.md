@@ -199,9 +199,9 @@ Skip if `.devaing.md` is valid (Step B3): take both values from it.
 ```
 Question 1 of 2 — How detailed should the tasks be?
 
-  1. Broad    — 2-4 tasks per area. Move fast. Great for MVPs.
-  2. Balanced — 3-6 tasks per area. One task = one concrete user action.
-  3. Detailed — 6-12 tasks per area. Every edge case covered.
+  1. Broad    — 2-4 tasks per feature area. Move fast. Great for MVPs.
+  2. Balanced — 3-6 tasks per feature area. One task = one concrete user action.
+  3. Detailed — 6-12 tasks per feature area. Every edge case covered.
 ```
 
 Wait for response. Store as `<granularity>`.
@@ -653,7 +653,7 @@ compound-engineering is not installed here. Review the diff yourself in a fresh 
 
 Human QA happens when a phase is complete, on its `phase-<n>` branch, before `/devaing-ship`. Direct work is checked right after its PR merges. Findings become new GitHub issues.
 
-Claude Code: `/devaing-phase-revise` (adjust phase or add new area), `/devaing-bug "description"`
+Claude Code: `/devaing-phase-revise` (adjust phase or add new feature area), `/devaing-bug "description"`
 
 ### CONTEXT.md
 
@@ -666,7 +666,7 @@ After each issue closes, evaluate whether domain knowledge, architecture, constr
 
 When appending to an existing file, add only the sections from `### Execution` onward, and leave out `## Critical Patterns` if `AGENTS.md` or `CLAUDE.md` already has it.
 
-In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).`
+In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing unfamiliar code).`
 
 ## Step 3b — CLAUDE.md
 
@@ -740,7 +740,7 @@ Run `gh issue view <number> --comments`.
 Before exploring the codebase, read:
 
 - `CONTEXT.md` at the repo root
-- `docs/adr/` — ADRs that touch the area you're working in
+- `docs/adr/` — ADRs that touch the code area you're working in
 
 Use the vocabulary from `CONTEXT.md`. Flag any contradiction with existing ADRs instead of silently overriding.
 ```

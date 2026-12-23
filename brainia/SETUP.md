@@ -13,7 +13,7 @@ cd AI-Coached-Life/brainia-<yourname>
 git init && git add -A && git commit -m "brainia instance"
 ```
 
-Use `python` where `python3` is not on your PATH (Windows). The installer is idempotent and local, and reports each item as ok, written, updated, absent, stale, obstructed or skipped; it exits 1 while anything is incomplete. The guard hook blocks raw reads of LLM-account exports (`LLM memories/` folders, `conversations.json`) in every Claude Code session; without `~/.claude` that item is skipped. The instance is a copy of this folder, created only at an absent or empty path, never overwriting an existing one. Name it as you like: the brain is recognised by its contents, not its name. Siblings next to it become your fronts.
+Use `python` where `python3` is not on your PATH (Windows). The installer is idempotent and local, and reports each item as ok, written, updated, absent, stale, obstructed or skipped; it exits 1 while anything is incomplete. The guard hook blocks raw reads of LLM-account exports (`LLM memories/` folders, `conversations.json`) in every Claude Code session; without `~/.claude` that item is skipped. The instance is a copy of this folder, created only at an absent or empty path, never overwriting an existing one. Name it as you like: the brain is recognised by its contents, not its name. Siblings next to it become your areas.
 
 The instance needs `git init` once because `brainia-update.sh` runs only inside a git repository; the installer never runs git. For the write boundary on Claude Code, register `hooks/guard-vault-writes.py` in the instance's `.claude/settings.json`: the block is in [docs/vault-structure.md](docs/vault-structure.md).
 
@@ -55,7 +55,7 @@ The container is the instance's parent folder; pass `--container <dir>` (and `--
 
 ## First run
 
-Open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your fronts from the sibling folders, records your integrations and interviews a first project, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
+Open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your areas from the sibling folders, records your integrations and interviews a first project, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
 
 ## Keeping brainia Updated
 
@@ -69,9 +69,23 @@ Run from the instance, with `/update-brainia` or by hand:
 | `bash brainia-update.sh` | Interactive, in a terminal: per file Enter or `y` to replace, `n` to keep, `d` for the diff, `b` to back up then replace. |
 | `bash brainia-update.sh --validate` | Runs only the packaging validator. |
 
-It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/fronts/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat BRAINIA-VERSION`).
+It fetches from `upstream` (buistack, `brainia/` folder), compares every framework file and refuses, in every mode, to apply a version lower than yours. Never touched: `vault/me/`, `vault/inbox/`, `vault/projects/`, `vault/areas/`, `vault/cross/`, `vault/map.md`, `vault/entities.md`, `06-templates/`. A starter a release adds is created only if absent. To follow a fork, create a gitignored `.brainia-update.local` with `BRAINIA_REMOTE_URL`, `BRAINIA_REMOTE_PATH_PREFIX` and optionally `BRAINIA_REMOTE_NAME` and `BRAINIA_BRANCH`. Commit afterwards with a message naming the new version (`cat BRAINIA-VERSION`).
 
-An instance at 5.6.0 or earlier needs `--force` twice: the first run is made by its old script, which does not know the files a release retired, so those stay until the second run. The validator may list them between the two runs (as warnings, or as FAIL lines); the second run clears them. If `python3 scripts/front.py status` then reports a front whose skills no longer ship, run `python3 scripts/front.py deactivate <front>`.
+An instance at 5.6.0 or earlier needs `--force` twice: the first run is made by its old script, which does not know the files a release retired, so those stay until the second run. The validator may list them between the two runs (as warnings, or as FAIL lines); the second run clears them. If `python3 scripts/area.py status` then reports an area whose skills no longer ship, run `python3 scripts/area.py deactivate <area>`.
+
+### Updating to 7.0.0: fronts are now areas
+
+A breaking release: `fronts/` is `areas/`, `vault/fronts/` is `vault/areas/`, `/front-sync` is `/area-sync`, `scripts/front.py` is `scripts/area.py`, and the frontmatter keys `front:`, `front_id:` and `active_fronts:` are `area:`, `area_id:` and `active_areas:`. The update brings the framework files and never touches your notes, so moving them is a second step you run:
+
+```bash
+bash brainia-update.sh --force
+python3 scripts/migrate_areas.py            # dry run: what would move and change
+python3 scripts/migrate_areas.py --apply
+```
+
+Commit your work first: the migration refuses to rewrite a file whose changes git does not hold (`--allow-dirty` overrides). It moves `vault/fronts/` and your own or edited packs, and rewrites links, path references and the keys above in your notes and templates, `vault/fronts/` in plain text included. Other prose stays as you wrote it, and what it left alone is listed. An edited shipped pack is kept as `areas/_<id>.yours.md` beside the new one. If it stops half way, run it again. Until it has run, the validator fails, `area.py` says so and the write guard refuses writes under `vault/areas/`.
+
+A light folder, made by the installer or by hand, has no scripts: run it from a clone of buistack, `python brainia/scripts/migrate_areas.py --root <folder>` (then with `--apply`), and then `python brainia/install.py --instance <folder> --light --update-block`. Without a shell, follow "Moving an older vault" in [LIGHT.md](LIGHT.md). Instruction files outside the folder that name `fronts/` (the `AGENTS.md` at your container root, a project's `CLAUDE.local.md`) are yours to update.
 
 ### Updating from a version before 5.4.1
 
@@ -90,7 +104,7 @@ Use `git remote add upstream <url>` if there is no `upstream`. The script is rep
 
 ## Syncing the folder across devices
 
-The vault is plain files, so any sync works. With iCloud, keep the container (the instance and your fronts) inside iCloud Drive and let it finish syncing before opening an agent. Work on one device at a time so a sync does not collide with git.
+The vault is plain files, so any sync works. With iCloud, keep the container (the instance and your areas) inside iCloud Drive and let it finish syncing before opening an agent. Work on one device at a time so a sync does not collide with git.
 
 ## Reset
 

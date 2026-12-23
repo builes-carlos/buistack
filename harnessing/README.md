@@ -99,7 +99,7 @@ measured rather than estimated.
 | What | Words | When it loads |
 |---|---|---|
 | `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~160 harnessing alone, ~820 with the skills of all three modules, ~845 counting brainia's agents and front packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| Every installed skill's name and description | ~160 harnessing alone, ~820 with the skills of all three modules, ~845 counting brainia's agents and area packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,300 | Only when an agent follows the pointer, which is the point of the condensed version |
 | `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
 
@@ -126,7 +126,7 @@ figure that only grows, which is the wrong number: most of it is documentation, 
 skill bodies, and a body only enters a window when its skill fires.
 
 Every row above has a cap enforced in CI: one per doctrine file, and one on the total
-words announced by every installed skill across all five surfaces, front packs
+words announced by every installed skill across all five surfaces, area packs
 included. If any of them grows past its cap the build fails, because a rule about not
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
@@ -139,7 +139,7 @@ require a decision about what it costs everyone, not just the person adding it.
 
 **Modules suggest each other. They never require each other.** devaing's
 `STRATEGY.md` lists harnessing as its governing doctrine, and brainia's
-`fronts/code.md` points at devaing for the software front, and neither
+`areas/code.md` points at devaing for the software area, and neither
 import breaks if the pointed-at module is missing. An absent module is
 information your agent reports, never an error that halts a skill.
 
@@ -185,7 +185,7 @@ when brainia is absent or its vault has no `vault/projects/`.
 | Architecture audit at phase close | `improve-codebase-architecture`, invoked by `devaing-work` | Pocock |
 | Path to production | `devaing-ship` | own |
 | State and next step | `devaing-director` | own |
-| Durable memory | `front-sync` toward the vault | brainia |
+| Durable memory | `area-sync` toward the vault | brainia |
 | How anything gets dispatched to an agent | harnessing doctrine, always loaded | own |
 
 Utilities without a stage, and that is fine because they never compete for
@@ -206,8 +206,8 @@ stages, not after them.
 | Research a market or an expansion | `MarcoPolo`, one per question | harnessing's crew |
 | Capture and process | `braindump`, `meeting-transcript`, `url-dump` | brainia |
 | Consolidate what was learned | `knowledge-consolidation`, `weekly-checkin` | brainia |
-| Execute | whatever the front declares: `devaing` for code, nobody for a business with no software | the front's declaration (see `structure/README.md`) |
-| Durable memory | the capture and consolidation skills above, which write straight into the vault by the placement rule; `front-sync` only brings back what a front's external tool wrote elsewhere, such as a code project | brainia |
+| Execute | whatever the area declares: `devaing` for code, nobody for a business with no software | the area's declaration (see `structure/README.md`) |
+| Durable memory | the capture and consolidation skills above, which write straight into the vault by the placement rule; `area-sync` only brings back what an area's external tool wrote elsewhere, such as a code project | brainia |
 
 Each stage's output lands by the rule in `structure/README.md` ("Where a project's private
 knowledge lives"): `vault/projects/<slug>/` when a vault is installed, the project's

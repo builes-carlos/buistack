@@ -29,37 +29,37 @@ class SurfaceRules(unittest.TestCase):
             self.assertRegex(head, r"(?m)^model:\s*\S+", str(path))
 
 
-class FrontLocalProfiles(unittest.TestCase):
-    """The profiles field is kept as a front-local mechanism; no shipped front uses it."""
+class AreaLocalProfiles(unittest.TestCase):
+    """The profiles field is kept as an area-local mechanism; no shipped area uses it."""
 
-    def test_no_shipped_front_declares_or_carries_profiles(self):
-        for pack in sorted((BRAINIA / "fronts").glob("*.md")):
+    def test_no_shipped_area_declares_or_carries_profiles(self):
+        for pack in sorted((BRAINIA / "areas").glob("*.md")):
             if pack.name.startswith("_"):
                 continue
             self.assertRegex(pack.read_text(encoding="utf-8"), r"(?m)^profiles: \[\]$", str(pack))
-        self.assertEqual([p.name for p in (BRAINIA / "fronts").glob("*/profiles")], [])
+        self.assertEqual([p.name for p in (BRAINIA / "areas").glob("*/profiles")], [])
 
-    def test_the_validator_accepts_a_front_that_declares_a_profile_file_that_exists(self):
+    def test_the_validator_accepts_an_area_that_declares_a_profile_file_that_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
             inst = pathlib.Path(tmp) / "inst"
-            for rel in ("scripts", "fronts", ".claude", "docs", ".claude-plugin"):
+            for rel in ("scripts", "areas", ".claude", "docs", ".claude-plugin"):
                 shutil.copytree(BRAINIA / rel, inst / rel)
             for rel in ("marketplace-entry.json", "AGENTS.md"):
                 if (BRAINIA / rel).is_file():
                     shutil.copy(BRAINIA / rel, inst / rel)
-            pack = inst / "fronts" / "health.md"
+            pack = inst / "areas" / "health.md"
             pack.write_text(pack.read_text(encoding="utf-8").replace("profiles: []", "profiles: [sleep]"),
                             encoding="utf-8")
 
-            def front_line():
+            def area_line():
                 r = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=inst,
                                    capture_output=True, text=True)
-                return "\n".join(l for l in r.stdout.splitlines() if "front" in l.lower())
+                return "\n".join(l for l in r.stdout.splitlines() if "area" in l.lower())
 
-            self.assertIn("declared profile sleep has no fronts/health/profiles/sleep.md", front_line())
-            (inst / "fronts" / "health" / "profiles").mkdir(parents=True)
-            (inst / "fronts" / "health" / "profiles" / "sleep.md").write_text("# Sleep\n", encoding="utf-8")
-            self.assertNotIn("FAIL: front health", front_line())
+            self.assertIn("declared profile sleep has no areas/health/profiles/sleep.md", area_line())
+            (inst / "areas" / "health" / "profiles").mkdir(parents=True)
+            (inst / "areas" / "health" / "profiles" / "sleep.md").write_text("# Sleep\n", encoding="utf-8")
+            self.assertNotIn("FAIL: area health", area_line())
 
 
 if __name__ == "__main__":

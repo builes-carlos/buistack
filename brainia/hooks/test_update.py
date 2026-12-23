@@ -8,6 +8,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -22,7 +23,7 @@ def git(cwd, *args):
 
 
 def copy_tree(dst):
-    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "fronts/.activated.json")
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "areas/.activated.json")
     shutil.copytree(BRAINIA, dst, ignore=ignore)
 
 
@@ -221,6 +222,11 @@ class FromFiveSixZero(unittest.TestCase):
         return subprocess.run(["bash", "brainia-update.sh", "--force"], cwd=self.inst, env=self.env,
                               capture_output=True, text=True)
 
+    def migrate(self):
+        r = subprocess.run([sys.executable, "scripts/migrate_areas.py", "--apply"], cwd=self.inst,
+                           env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_second_run_ends_clean(self):
         for rel in self.retired:
             self.assertTrue((self.inst / rel).is_file(), rel + " missing from the 5.6.0 fixture")
@@ -228,7 +234,11 @@ class FromFiveSixZero(unittest.TestCase):
         self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
         second = self.update()
         self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
-        self.assertNotIn("FAIL", second.stdout)
+        # The 5.6.0 vault has vault/fronts/: the updater leaves it and the migration moves it.
+        for line in second.stdout.splitlines():
+            if line.startswith("FAIL"):
+                self.assertIn("pending migration to areas", line)
+        self.migrate()
         self.assertNotIn("Packaging validation reported issues", second.stdout)
         for rel in self.retired:
             self.assertFalse((self.inst / rel).exists(), rel + " still present after the second run")
@@ -244,10 +254,11 @@ class FromFiveSixZero(unittest.TestCase):
         self.assertEqual(self.update().returncode, 0)
         kept = self.inst / ".claude/skills/team-brief/SKILL.md"
         kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text("---\nname: team-brief\ndescription: mine\nfront: work\n---\nmy edit\n")
+        kept.write_text("---\nname: team-brief\ndescription: mine\narea: work\n---\nmy edit\n")
         r = self.update()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(kept.is_file())
+        self.migrate()
         check = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.inst,
                                capture_output=True, text=True)
         self.assertEqual(check.returncode, 0, check.stdout)

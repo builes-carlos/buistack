@@ -14,7 +14,7 @@ replace what devaing wrote.
 # AGENTS.md (<project name>)
 
 Tool-agnostic. Any agent working in this project reads this file plus
-everything above it in the directory tree (workspace, front, personal
+everything above it in the directory tree (workspace, area, personal
 root, wherever those layers exist on this machine).
 
 ## Commands
@@ -32,7 +32,7 @@ root, wherever those layers exist on this machine).
 
 <!--
 Only what is specific to this project, and only the few a task in almost
-any area would hit. Everything else goes to
+any feature area would hit. Everything else goes to
 docs/agents/conventions-and-gotchas.md, read on demand: this file loads
 in every session, so each line here is paid for every time. A gotcha that
 would bite in any project on the same stack belongs at the workspace

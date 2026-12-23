@@ -1,7 +1,7 @@
 ---
 name: url-dump
 description: Save one or many URLs as categorized notes with summary and insights, checked against what the vault already holds. Use for "save this link", "bookmark this".
-front: all
+area: all
 integrations: [web-fetch]
 ---
 
@@ -19,10 +19,10 @@ Extract title, description, author, published date, word count, read time, main 
 
 ## Categorize and route
 
-Default categories: articles, tools, reference, research, inspiration, videos-media, news-updates, project-specific, to-review. Custom categories are allowed; reuse the ones already under `vault/fronts/*/booklets/`. Suggest the likely one and let the person confirm or change it. Below 50% confidence, send the note to the inbox instead of guessing a front.
+Default categories: articles, tools, reference, research, inspiration, videos-media, news-updates, project-specific, to-review. Custom categories are allowed; reuse the ones already under `vault/areas/*/booklets/`. Suggest the likely one and let the person confirm or change it. Below 50% confidence, send the note to the inbox instead of guessing an area.
 
 Destinations follow the routing rule in `AGENTS.md`:
-- life domain: `vault/fronts/<front>/booklets/<category-slug>/<title-slug>-YYYY-MM-DD.md` (the front follows the category; `learning` by default);
+- life domain: `vault/areas/<area>/booklets/<category-slug>/<title-slug>-YYYY-MM-DD.md` (the area follows the category; `learning` by default);
 - a project in `vault/map.md`: `vault/projects/<slug>/url-<title-slug>-YYYY-MM-DD.md`;
 - several projects: `vault/cross/url-<title-slug>-YYYY-MM-DD.md`;
 - unclear: `vault/inbox/url-<title-slug>-YYYY-MM-DD.md`.
@@ -37,7 +37,7 @@ Body: quick summary (2 to 3 sentences), 3 key insights, why it matters to the pe
 
 Tools and software use `type: url-tool` instead, add `pricing` (free|freemium|paid|enterprise) and `status: to-evaluate`, and the body adds what it does, features, use cases, pricing, relevance, and an evaluation checklist with due dates at +3 days, +1 week, +1 week and +2 weeks, ending in a use, pass or revisit decision.
 
-In the front-based layout, each category has `vault/fronts/<front>/booklets/<category>/_index.md` (`type: booklet-index`, `category`, `created`, `last_updated`, `entry_count`) listing a description, recent additions, tags and related categories; create it with the first note and update it on every save. Never overwrite existing user content.
+In the area-based layout, each category has `vault/areas/<area>/booklets/<category>/_index.md` (`type: booklet-index`, `category`, `created`, `last_updated`, `entry_count`) listing a description, recent additions, tags and related categories; create it with the first note and update it on every save. Never overwrite existing user content.
 
 ## Light vault
 
