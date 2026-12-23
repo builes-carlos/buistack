@@ -26,7 +26,7 @@ Store the orphaned list as `<orphaned-pendings>` (empty if none, or if none of t
 **Items found in `CLAUDE.local.md` never go into `CONTEXT.md` on their own.** That file holds what the project's collaborators must not read (and, when no vault is installed, the project's private knowledge), while `CONTEXT.md` is committed. Keep those items out of `<orphaned-pendings>`: store them as `<local-pendings>` and show them to the user at the end of the run, one line each, saying they stay where they are unless the user moves one. Never copy their text into a committed file yourself.
 
 **What happens to `<orphaned-pendings>` depends on the path taken below:**
-- Paths that write CONTEXT.md fresh (Step 1b, RE-scan-3, Step 7): fold `<orphaned-pendings>` directly into that write's `## Known limitations` / `## Next phase backlog` sections. Do not lose them.
+- Paths that write CONTEXT.md fresh (Step 1b, RE-scan-3): fold `<orphaned-pendings>` directly into that write's `## Known limitations` / `## Next phase backlog` sections. Do not lose them.
 - Path where CONTEXT.md is already populated and devaing is already initialized (Step C): do not silently proceed if `<orphaned-pendings>` is non-empty — see the added sub-step inside Step C below.
 
 **Step B — Content evaluation.** Determine the quality of CONTEXT.md:
@@ -46,7 +46,17 @@ git ls-files | grep -vE "^(CONTEXT|AGENTS|\.devaing|docs/|README|\.github|\.giti
 
 Code is **present** when the count is > 5 OR any of `package.json`, `pyproject.toml`, `requirements.txt`, `Cargo.toml`, `go.mod` exist at the project root.
 
-**Step B3 — .devaing.md validity check.** Run:
+**Step B3 — .devaing.md validity check.** Two things first, on a project that already has the file:
+
+- An earlier version kept `prod_db_url:` in it, the production database URL with its password, and this skill commits the file. If `grep -s '^prod_db_url:' .devaing.md` finds the line, stop here until it is gone: ask the person to delete it, or to let you, and to change the password if the file was ever pushed with it.
+- Note which of these files already have uncommitted changes, before you write anything. Those changes are the person's:
+
+```bash
+git status --porcelain -- CLAUDE.md AGENTS.md CHECKPOINTS.md .devaing.md 2>/dev/null | cut -c4- \
+  | tee "$(git rev-parse --git-dir)/devaing-before"
+```
+
+Then run:
 
 ```bash
 grep -q "^granularity:" .devaing.md 2>/dev/null && \
@@ -56,28 +66,51 @@ grep -q "^prototyper:" .devaing.md 2>/dev/null && echo "valid" || echo "invalid"
 
 `.devaing.md` is **valid** when all three fields are present. **Invalid or absent** otherwise.
 
+If it is invalid because a field is missing, and `CONTEXT.md` exists, the project is already set up: complete the file instead of setting the project up again, which would rewrite `CONTEXT.md` and its phases. Ask for `granularity` or `prototyper` with its question from Step 0, and get `project` as in Step 4b (`<owner>` and `<name>` as in Step 2). Add only the missing lines. It is valid from then on.
+
 **State detection matrix:**
 
-| `.devaing.md` valid | Phases table has rows | Code present | Action |
-|---|---|---|---|
-| Yes | Yes | — | **Step C** — already initialized |
-| Yes | No | — | **Step C2** — init complete, no live phase |
-| Invalid/absent | — | Yes | **Step D-RE** — existing project (vibe-coded or first run) |
-| Invalid/absent | — | No | **Step D** — greenfield |
+| `.devaing.md` valid and CONTEXT.md exists | Code present | Action |
+|---|---|---|
+| Yes | — | **Step C** — already initialized |
+| No | Yes | **Step D-RE** — existing project (vibe-coded or first run) |
+| No | No | **Step D** — greenfield |
 
 CONTEXT.md quality is irrelevant when `.devaing.md` is absent — a vibe-coded project may have a populated CONTEXT.md that was created manually or by a prior AI session. The canonical devaing marker is `.devaing.md` with its three machine-readable fields.
 
 **Step C — Already initialized.** Do the following, then stop:
 
-1. Silently upgrade `.devaing/skills/` for any skill body that is missing (forward-compatible with projects initialized before a skill was added):
+1. **Refresh what devaing wrote, on every run.** The copies in `.devaing/skills/` are what Codex, Aider or Cursor execute, so an old copy keeps doing what an old version did. Run Step 7b-portable, Step 3 (`AGENTS.md`: it only adds the devaing section when it is missing) and Step 3b below. Then update the sentences earlier versions wrote, only where they still appear word for word. If the project rewrote one, leave it and name it in the output:
+
+   - `AGENTS.md`: `Each issue is implemented in an isolated worktree. Never implement multiple issues in the same working tree simultaneously.` becomes the branch paragraph under `### Execution` in Step 3.
+   - `AGENTS.md`: the paragraph that starts ``**Guardrail:** If the user asks to implement a feature or fix without invoking `/devaing-work`, do not implement it directly.`` becomes the `**Guardrail:**` paragraph in Step 3.
+   - `AGENTS.md`: `After each PR merges, human QA verifies product behavior. Findings become new GitHub issues.` becomes the first paragraph under `### QA` in Step 3.
+   - `CHECKPOINTS.md`: `No direct work commits on main outside merges from epic/* or hotfix/*` becomes `No direct work commits on main outside merges from phase-* or hotfix/*`.
+   - `.devaing.md`: in the `subagent_cli:` line, `claude-sonnet-4-6` becomes `sonnet`.
+
+   Commit only these files, on the branch that is checked out:
 
 ```bash
-SKILL_DIR="$HOME/.claude/skills"
-for skill in work phase-def phase-revise ship bug help director; do
-  [ -f ".devaing/skills/$skill.md" ] || \
-    cp "$SKILL_DIR/devaing-$skill/body.md" ".devaing/skills/$skill.md" 2>/dev/null || true
-done
+BEFORE="$(git rev-parse --git-dir)/devaing-before"   # written in Step B3
+CHANGED=$(git status --porcelain -uall -- .devaing/skills .devaing/AGENTS.md CLAUDE.md AGENTS.md CHECKPOINTS.md .devaing.md \
+  | cut -c4- | grep -vxF -f "$BEFORE")
+# the password check of Step B3, once more, because this is what commits
+grep -qs '^prod_db_url:' .devaing.md && CHANGED=$(echo "$CHANGED" | grep -vxF '.devaing.md')
+echo "$CHANGED"
+if [ -n "$CHANGED" ]; then
+  git add -- $CHANGED
+  git commit -m "chore: refresh devaing's files in the project" -- $CHANGED
+  if [ "$(git rev-list --count '@{upstream}..HEAD' 2>/dev/null)" = 1 ]; then git push
+  else echo "Committed, not pushed: this branch has other commits of yours that are not on the remote."; fi
+fi
 ```
+
+   Say which files stayed out of the commit because they already had changes, and leave those to the person. If something changed, output one line: `Refreshed on <branch>: <files>.` Other open branches keep their old copies until they merge this one or this skill runs on them. If this machine's devaing is older than the copies, the refresh takes them back: when the list is a surprise, update devaing and run this again.
+
+   Two more things an earlier version may have left:
+
+   - **The phase's scope.** Revisions used to be committed on whatever branch was checked out. If a phase is live, compare its row in `git show origin/main:CONTEXT.md` and in `git show origin/phase-<N>:CONTEXT.md`. If `main` lists an epic that the phase's branch does not, and that epic has open issues, show both and ask which list is right. Without open issues it is an epic that a revision dropped: `main` keeps the old row until the phase ships. The skills read the phase's branch, so write the answer there (`git checkout phase-<N> && git pull`), commit, push, and return to the branch you were on.
+   - **The `prod` branch.** If `git ls-remote --heads origin prod` prints nothing, ask before creating it: a deploy target that watches `prod` deploys on that push. It starts from what production runs, the last ship if there is one: `git push origin "$(git tag --list 'ship/*' --sort=-creatordate | head -1 | grep . || echo origin/main)^{commit}:refs/heads/prod"`.
 
 1b. **Orphaned pendings gate.** If `<orphaned-pendings>` from Step A2 is non-empty, do not proceed silently:
 
@@ -94,7 +127,7 @@ Estos no están reflejados en CONTEXT.md ## Known limitations / ## Next phase ba
   2. Ignorar (ya se manejan en otro lado — issues, memoria, etc.)
 ```
 
-Wait for response. If `1`: edit CONTEXT.md surgically to add each item to the appropriate section (Known limitations for bugs/deferred problems, Next phase backlog for deferred features), then commit: `git add CONTEXT.md && git commit -m "docs: migrate orphaned pendings into CONTEXT.md"`. If `2`: continue without modifying CONTEXT.md, but include "N pendientes legacy detectados, no migrados por decisión del usuario" in the output below.
+Wait for response. If `1`: edit CONTEXT.md surgically to add each item to the appropriate section (Known limitations for bugs/deferred problems, Next phase backlog for deferred features), then commit: `git add CONTEXT.md && git commit -m "docs: migrate orphaned pendings into CONTEXT.md"`. If `2`: continue without modifying CONTEXT.md, but say "N pendientes legacy detectados, no migrados por decisión del usuario".
 
 If `<orphaned-pendings>` is empty, skip this sub-step entirely — do not mention it.
 
@@ -103,59 +136,17 @@ If `<orphaned-pendings>` is empty, skip this sub-step entirely — do not mentio
 Otherwise this project predates the gate feature. Resolve the same placeholders Step 2 resolves (`<owner>` via `gh api user --jq '.login'`, `<branch>` via `git branch --show-current`, `<name>` via `gh repo view --json name --jq '.name'` or the current directory), then run **Step 6b — devaing gate (optional)** below exactly as written (same questions, same file writes). Once it completes, append the resulting `enforcement: gate` or `enforcement: off` line to the existing `.devaing.md`, immediately after its `subagent_cli:` line — a surgical edit, not a rewrite of the file:
 
 ```bash
-git add .devaing.md .github/workflows/devaing-gate.yml .devaing/gate/ 2>/dev/null
-git commit -m "feat: add devaing enforcement gate"
-git push
+FILES=".devaing.md"
+[ -e .github/workflows/devaing-gate.yml ] && FILES="$FILES .devaing/gate .github/workflows/devaing-gate.yml"
+grep -qs '^prod_db_url:' .devaing.md && echo "STOP: Step B3, the password is still in .devaing.md" || {
+  git add -- $FILES
+  git commit -m "feat: add devaing enforcement gate" -- $FILES
+  if [ "$(git rev-list --count '@{upstream}..HEAD' 2>/dev/null)" = 1 ]; then git push
+  else echo "Committed, not pushed: this branch has other commits that are not on the remote."; fi
+}
 ```
 
-(Omit the workflow/gate files from `git add` if the answer to Step 6b was `n` — only `.devaing.md` changed in that case.)
-
-2. Run `gh issue list --state open --json number,title,milestone --jq '.[] | "#\(.number) [\(.milestone.title)] \(.title)"'` to get open issues grouped by milestone.
-3. If a phase is `In Progress`, output the message below. If none is, output the message of Step C2 instead. Do not continue past this point.
-
-```
-╔══════════════════════════════════════════════════════════════╗
-║  <name> — Phase "<phase-name>" in progress                  ║
-╚══════════════════════════════════════════════════════════════╝
-
-Open tasks:
-
-  #N  [<milestone>] <title>
-  #N  [<milestone>] <title>
-  ...
-
-To implement the next task:
-
-  /devaing-work #N
-
-To see dependencies between tasks:
-
-  gh issue list --state open --json number,title,body,milestone
-
-Other commands:
-
-  /devaing-director         Project state, health audit, and next step
-  /devaing-phase-revise     Adjust scope, prototype, or business logic
-  /devaing-bug "..."        Report something broken
-  /devaing-help             Framework overview and command reference
-```
-
-**Step C2 — Init complete, no live phase.** CONTEXT.md is populated and `.devaing.md` is valid, but `## Phases` has no live row: no phase has been defined yet, or every phase shipped and was archived. Do not assume interruption.
-
-Resolve the project name. If Step C sent you here and a phase other than `Pre-devaing` is `Complete`, it is built and may still have to ship: list `/devaing-ship` first. Output, then stop:
-
-```
-╔══════════════════════════════════════════════════════════════╗
-║  <name> — ready, no phase in progress                       ║
-╚══════════════════════════════════════════════════════════════╝
-
-Project is initialized. What do you want to do next?
-
-  /devaing-phase-def      Define the next phase (epics, prototype, tasks)
-  /devaing-ship           Set up and deploy to prod
-  /devaing-director       Project state and health audit
-```
-
+2. **Show the state.** Invoke `devaing-director` with the `Skill` tool (without that tool, read `.devaing/skills/director.md` and execute it), and stop here. It works out where the phase stands and what comes next, whether there is a phase or not.
 
 **Step D — Greenfield project.** Resolve the project name (argument or `basename "$PWD"`). Output the welcome message below, then continue to Step 0:
 
@@ -203,6 +194,8 @@ Continue to Step 0 and Step 0b as normal, then run **Step RE-scan** before conti
 
 ## Step 0 — Working style
 
+Skip if `.devaing.md` is valid (Step B3): take both values from it.
+
 ```
 Question 1 of 2 — How detailed should the tasks be?
 
@@ -243,27 +236,11 @@ Wait. Store as `<prototyper_instructions>`.
 
 Skip if `<prototyper>` is not `Stitch`.
 
-The real availability test is whether any `mcp__stitch__*` tool is accessible in the current session. Do not check env vars or run `claude mcp list` — the env var may exist in the OS registry but not in this process if Claude Code was not restarted after `setx`.
+The real availability test is whether any `mcp__stitch__*` tool is accessible in the current session. Do not go by `claude mcp list`: a server registered after this session started is listed and still not usable here.
 
 If any `mcp__stitch__*` tool is accessible: skip to the next step.
 
-Otherwise:
-
-**Write `.mcp.json` if needed.** Read `~/.claude/.mcp.json`. If the file does not exist or has no `stitch` entry, write or merge:
-
-```json
-{
-  "stitch": {
-    "type": "http",
-    "url": "https://stitch.googleapis.com/mcp",
-    "headers": {
-      "x-goog-api-key": "${STITCH_API_KEY}"
-    }
-  }
-}
-```
-
-Then output and wait:
+Otherwise, output and wait:
 
 ```
 Stitch MCP is not connected. How would you like to proceed?
@@ -280,22 +257,13 @@ Steps to connect Stitch:
 
   1. Create a free account: stitch.withgoogle.com
   2. Generate an API key: Settings → API Keys → New key
-  3. Save the key so Claude Code can read it:
+  3. In a terminal (the key stays in your own Claude Code configuration,
+     do not paste it in this chat):
 
-     If you use the Claude Code desktop app (Windows):
-       Add an "env" block to ~/.claude/settings.json:
-         "env": { "STITCH_API_KEY": "<your-key>" }
-       Then restart the app.
+     claude mcp add --transport http --scope user stitch \
+       https://stitch.googleapis.com/mcp --header "X-Goog-Api-Key: <your-key>"
 
-     If you launch Claude Code from a terminal (claude CLI):
-       Windows:  setx STITCH_API_KEY "<your-key>"
-       Mac/Linux: echo 'export STITCH_API_KEY="<your-key>"' >> ~/.zshrc
-       Then close the terminal, open a new one, and relaunch.
-
-     Note: setx does NOT work for the desktop app — the app does not
-     inherit terminal environment variables.
-
-~/.claude/.mcp.json is already configured for Stitch.
+  4. Restart Claude Code.
 
 Re-run /devaing-init when you're back.
 ```
@@ -347,7 +315,7 @@ Wait for response. Store as `<seed>`. If the answer is vague (one word, or no me
 
 Append any follow-up answers to `<seed>`.
 
-Now show the model upgrade prompt before the interview:
+If this session already runs on the most capable model the person can pick in `/model`, there is nothing to switch to: set `<model_upgraded> = false` and go on. Otherwise show the model upgrade prompt before the interview:
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
@@ -420,8 +388,6 @@ Write CONTEXT.md immediately from discovery (do not leave it blank):
 <if `<orphaned-pendings>` includes deferred features/epics rather than bugs/limitations, list them here instead, in this format>
 ```
 
-Store flag `<context_written> = true` so Step 7 skips rewriting CONTEXT.md.
-
 If `<model_upgraded>` is true, show the downgrade prompt before continuing:
 
 ```
@@ -440,7 +406,7 @@ Type 'continue' when ready.
 
 Skip this entire section if `<re_flow>` is not set.
 
-Before starting, show the model upgrade prompt — the RE scan and grill-me that follow both benefit from a more capable model:
+If this session already runs on the most capable model the person can pick in `/model`, there is nothing to switch to: set `<model_upgraded> = false` and go on. Otherwise, before starting, show the model upgrade prompt (the RE scan and the grill-me that follow both benefit from a more capable model):
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
@@ -585,24 +551,7 @@ Write `CONTEXT.md` at the project root, combining RE findings, corrections, and 
 <if `<orphaned-pendings>` includes deferred features/epics rather than bugs/limitations, list them here instead, in this format>
 ```
 
-After writing CONTEXT.md, also update `CLAUDE.md` if it exists:
-
-```bash
-test -f CLAUDE.md && echo "exists" || echo "missing"
-```
-
-**If it exists:**
-
-- If `## Critical Patterns` section is absent: append it:
-  ```markdown
-  ## Critical Patterns
-
-  > Not prose — for each pattern easy to misuse, show the wrong snippet and the correct one.
-  ```
-
-**If CLAUDE.md doesn't exist:** note in the final report that `## Critical Patterns` should be added when the developer creates it.
-
-**`<re-antipatterns>`, whether or not CLAUDE.md exists:** if non-empty, keep only the entries that pass the admission filter (not discoverable by reading the code, generalizes past one component, the obvious approach is wrong) and tell the user which ones you left out. Append those not already there to `docs/agents/conventions-and-gotchas.md`, creating it as in Step 3 (docs/agents/ files) if absent. Never write them to CLAUDE.md or AGENTS.md, which load every session. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
+**`<re-antipatterns>`:** if non-empty, keep only the entries that pass the admission filter (not discoverable by reading the code, generalizes past one component, the obvious approach is wrong) and tell the user which ones you left out. Append those not already there to `docs/agents/conventions-and-gotchas.md`, creating it as in Step 3 (docs/agents/ files) if absent. Never write them to CLAUDE.md or AGENTS.md, which load every session. Leave any existing `## Tactical anti-patterns` or `## Conventions & gotchas` section where it is; moving it needs the user's agreement.
 
 ```markdown
 - **<name>**: <wrong pattern> → <correct pattern>. [Why: <reason>]
@@ -658,7 +607,7 @@ Store as `<branch>`. Default to `main` if empty.
 If `AGENTS.md` exists, check whether the devaing execution section is present:
 
 ```bash
-grep -q "devaing-work\|\.devaing\.md" AGENTS.md && echo "devaing_present" || echo "devaing_missing"
+grep -q "devaing-work" AGENTS.md && echo "devaing_present" || echo "devaing_missing"
 ```
 
 If `devaing_missing`: append the devaing sections below. If absent entirely: create from scratch with the full content below.
@@ -682,11 +631,11 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 Full workflow: `.devaing/skills/` (readable by any agent or runtime; `.devaing/AGENTS.md` maps each command to its file). Project config: `.devaing.md`.
 
-Each issue is implemented in an isolated worktree. Never implement multiple issues in the same working tree simultaneously.
+Issues are implemented one at a time, on their epic's branch (`epic/<slug>`), in the current folder. To work on two epics at once, give each one its own git worktree.
 
 Claude Code: `/devaing-work #N`
 
-**Guardrail:** If the user asks to implement a feature or fix without invoking `/devaing-work`, do not implement it directly. Instead, ask: "¿Querés crear un issue primero y trabajarlo con `/devaing-work`?" Only proceed without the workflow if the user explicitly confirms they want to skip it.
+**Guardrail:** If the user asks to implement a feature or fix without invoking `/devaing-work`, do it through `/devaing-work`, in its Direct lane. Create an issue first only when another session or another person will continue the work.
 
 <if `.devaing.md` has `enforcement: gate`, include:>
 **Gate:** `.github/workflows/devaing-gate.yml` checks CONTEXT.md sync, migration numbering, and documentation lint on every push/PR — this is a backstop for changes that don't go through `/devaing-work`, not a replacement for it. It doesn't change what you do here.
@@ -702,18 +651,43 @@ compound-engineering is not installed here. Review the diff yourself in a fresh 
 
 ### QA
 
-After each PR merges, human QA verifies product behavior. Findings become new GitHub issues.
+Human QA happens when a phase is complete, on its `phase-<n>` branch, before `/devaing-ship`. Direct work is checked right after its PR merges. Findings become new GitHub issues.
 
 Claude Code: `/devaing-phase-revise` (adjust phase or add new area), `/devaing-bug "description"`
 
 ### CONTEXT.md
 
 After each issue closes, evaluate whether domain knowledge, architecture, constraints, or glossary changed. Update `CONTEXT.md` accordingly and commit. It is the single source of truth — keep it alive.
+
+## Critical Patterns
+
+> Not prose — for each pattern easy to misuse, show the wrong snippet and the correct one.
 ```
 
-When appending to an existing file, add only the sections from `### Execution` onward.
+When appending to an existing file, add only the sections from `### Execution` onward, and leave out `## Critical Patterns` if `AGENTS.md` or `CLAUDE.md` already has it.
 
 In every case (new, appended, or devaing already present): if `AGENTS.md` does not mention `conventions-and-gotchas.md`, append one line, never a duplicate: `Traps found while working: docs/agents/conventions-and-gotchas.md (read on demand, before changing an unfamiliar area).`
+
+## Step 3b — CLAUDE.md
+
+Claude Code reads `AGENTS.md` on its own only when there is no `CLAUDE.md` or `CLAUDE.local.md` in the project folder or in any folder above it. So the project carries a `CLAUDE.md` that imports it and holds nothing else: a rule written there is one the other runtimes never see.
+
+```bash
+grep -qs "@AGENTS.md" CLAUDE.md && echo "ok" || { test -f CLAUDE.md && echo "import_missing" || echo "missing"; }
+```
+
+- `ok`: nothing to do.
+- `missing`: create `CLAUDE.md`:
+
+```markdown
+# CLAUDE.md (<name>)
+
+Only a shell: the project's instructions are in the file below, readable by any agent.
+
+@AGENTS.md
+```
+
+- `import_missing`: add a line with `@AGENTS.md` after its title, change nothing else, and say so in the final report. If git does not track that file (`git ls-files CLAUDE.md` prints nothing), it is private: leave it out of the commits of this skill and say so.
 
 ## Step 3 — docs/agents/ files
 
@@ -730,7 +704,7 @@ Issues for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
 - **Create an issue**: `gh issue create --title "..." --body "..." --milestone "..."`
 - **Read an issue**: `gh issue view <number> --comments`
-- **List issues**: `gh issue list --state open --json number,title,body,labels,milestone`
+- **List issues**: `gh issue list --state open --limit 1000 --json number,title,body,labels,milestone`
 - **Comment**: `gh issue comment <number> --body "..."`
 - **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
@@ -999,56 +973,6 @@ gh api repos/<owner>/<name>/branches/<branch>/protection \
 
 If this fails (e.g. branch protection needs a paid plan on a private repo): note "gate instalado, required check pendiente (manual)" in the final report and continue — do not stop the flow over it.
 
-## Step 7 — CONTEXT.md
-
-Skip if any of the following:
-- CONTEXT.md is already **populated** (as defined in Step B)
-- `<re_flow>` is set (CONTEXT.md was already written in RE-scan-3)
-- `<context_written>` is true (CONTEXT.md was written in Step 1b from discovery)
-
-Otherwise write the blank template:
-
-```markdown
-# Context
-
-## Project
-
-> One sentence describing what this project does and for whom.
-
-## Domain glossary
-
-| Term | Definition |
-|------|------------|
-|      |            |
-
-## Architecture
-
-> High-level description of the system: main components and how they interact.
-
-## Key constraints
-
-> Technical, legal, or business constraints that shape decisions here.
-
-## Known limitations
-
-> Problems we are aware of and consciously not fixing yet.
-> Format: what the problem is | why it's deferred | what would trigger the fix | operational guidance for the current state.
-
-<if `<orphaned-pendings>` from Step A2 is non-empty, add one row per item here, same format as elsewhere>
-
-## Phases
-
-| Phase | Name | Status | Epics |
-|-------|------|--------|-------|
-
-## Next phase backlog
-
-> Epics identified but deferred to future phases.
-> Format: Phase N — Epic name — one-line description
-
-<if `<orphaned-pendings>` includes deferred features/epics, list them here instead>
-```
-
 ## Step 7b — .devaing.md
 
 Skip if `.devaing.md` already exists AND was valid (passed the B3 check). If it exists but was invalid, overwrite it.
@@ -1067,14 +991,14 @@ enforcement: <gate|off>
 
 Runtime-agnostic config. For Claude Code, use the `/devaing-*` skills directly. Any other runtime follows `.devaing/skills/<name>.md`; `.devaing/AGENTS.md` maps each command to its file.
 
+`subagent_cli` is how a runtime other than Claude Code starts a sub-agent. `claude -p` denies whatever would need approval, file edits and commits included, until you allow it: add `--permission-mode auto` to the line above, or allow edits, `git add`, `git commit` and the test command in `permissions.allow` of `.claude/settings.json`.
+
 `enforcement: gate` means `.github/workflows/devaing-gate.yml` is installed and checks CONTEXT.md sync, migration numbering, and documentation lint on every push/PR — see `.devaing/gate/*.py`. `enforcement: off` means those stay instruction only (the skill steps still write CONTEXT.md, but nothing outside a skill session catches a change that skips them).
 ```
 
 ## Step 7b-portable — Portable skills layer
 
-Create the `.devaing/skills/` directory and populate it with the skill bodies. This enables other LLMs (Codex, Aider, Cursor) to follow the same workflow by reading these files.
-
-Skip if `.devaing/skills/` already exists with files (already set up in a prior run).
+Write the skill bodies to `.devaing/skills/`. This enables other LLMs (Codex, Aider, Cursor) to follow the same workflow by reading these files. They are copies, so every run overwrites them: a project's own rules go in `AGENTS.md`, never in them.
 
 ```bash
 mkdir -p .devaing/skills
@@ -1083,16 +1007,16 @@ mkdir -p .devaing/skills
 Copy body.md files from the installed skill location to the project:
 
 ```bash
+# installed with install.sh, or as a Claude Code plugin
 SKILL_DIR="$HOME/.claude/skills"
+[ -f "$SKILL_DIR/devaing-work/body.md" ] || \
+  SKILL_DIR=$(ls -dt "$HOME"/.claude/plugins/cache/*/devaing/*/skills 2>/dev/null | head -1)
 for skill in work phase-def phase-revise ship bug help director; do
-  src="$SKILL_DIR/devaing-$skill/body.md"
-  if [ -f "$src" ]; then
-    cp "$src" ".devaing/skills/$skill.md"
-  fi
+  cp "$SKILL_DIR/devaing-$skill/body.md" ".devaing/skills/$skill.md" || echo "NOT COPIED: $skill"
 done
 ```
 
-Create `.devaing/AGENTS.md` for non-Claude Code agents:
+Write `.devaing/AGENTS.md` for non-Claude Code agents:
 
 ```bash
 cat > .devaing/AGENTS.md << 'EOF'
@@ -1118,7 +1042,7 @@ For Codex: `codex exec`, for Aider: `aider --message`.
 EOF
 ```
 
-If any `cp` above fails (skill not installed): note in the final report which skill files were missing. Do not stop.
+If a skill was not copied, name it in the output: its copy in the project is missing or old. Do not stop.
 
 ## Step 7c — CHECKPOINTS.md
 
@@ -1135,8 +1059,8 @@ Otherwise write it:
 ## C1 — Setup integrity
 - [ ] CONTEXT.md exists at project root with populated ## Project section
 - [ ] .devaing.md exists with fields: granularity, project, prototyper
-- [ ] AGENTS.md contains devaing execution section (references devaing-work)
-- [ ] .devaing/skills/ contains all skill body files
+- [ ] AGENTS.md contains devaing execution section (references devaing-work), and CLAUDE.md imports it
+- [ ] .devaing/skills/ contains all skill body files, the same as the installed ones
 
 ## C2 — Phase coherence
 - [ ] At most one phase has status "In Progress" in CONTEXT.md ## Phases
@@ -1147,7 +1071,7 @@ Otherwise write it:
 
 ## C4 — Branch coherence
 - [ ] prod branch exists (created by devaing-init, only updated by devaing-ship)
-- [ ] No direct work commits on main outside merges from epic/* or hotfix/*
+- [ ] No direct work commits on main outside merges from phase-* or hotfix/*
 
 ## C5 — Documentation coherence
 - [ ] If a phase is In Progress, at least one GitHub milestone is open
@@ -1288,7 +1212,7 @@ Which project-specific operations will you repeat most? (select any, or skip)
   f) other: ___
 ```
 
-For each selected: create `.claude/skills/<name>/SKILL.md` pre-filled with the project's stack and conventions from CONTEXT.md and CLAUDE.md. Use 3–5 steps maximum. Bake in project-specific details: branch names, DB connection pattern, deploy URL, traps from `docs/agents/conventions-and-gotchas.md`.
+For each selected: create `.claude/skills/<name>/SKILL.md` pre-filled with the project's stack and conventions from CONTEXT.md and AGENTS.md. Use 3–5 steps maximum. Bake in project-specific details: branch names, DB connection pattern, deploy URL, traps from `docs/agents/conventions-and-gotchas.md`.
 
 ```yaml
 ---
@@ -1315,18 +1239,21 @@ If empty: skip, note "no changes".
 Stage only devaing setup files — never use `git add .` as it would include the user's uncommitted work-in-progress code:
 
 ```bash
-git add CONTEXT.md CHECKPOINTS.md .devaing.md .devaing/ AGENTS.md \
+# One by one: git add stages nothing at all when one path of the list does not exist.
+# Take CLAUDE.md out if it was already there and git did not track it (Step 3b).
+for f in CONTEXT.md CHECKPOINTS.md .devaing.md .devaing/ AGENTS.md CLAUDE.md \
   docs/agents/issue-tracker.md docs/agents/triage-labels.md docs/agents/domain.md \
-  docs/agents/conventions-and-gotchas.md \
-  .github/workflows/ci.yml 2>/dev/null || true
+  docs/agents/conventions-and-gotchas.md .github/workflows/ci.yml .github/workflows/devaing-gate.yml; do
+  [ -e "$f" ] && git add -- "$f"
+done
 # Add seeds files if they were created in Step 7e
-git add prisma/seeds/ db/seeds/ scripts/seeds/ 2>/dev/null || true
+for d in prisma/seeds/ db/seeds/ scripts/seeds/; do [ -d "$d" ] && git add -- "$d"; done
 # Add operational skills if they were created in Step 7f
 git add .claude/skills/ 2>/dev/null || true
 git diff --cached --quiet && echo "nothing to commit" || \
 git commit -m "chore: devaing project setup
 
-- AGENTS.md: devaing workflow, execution and review conventions
+- AGENTS.md: devaing workflow, execution and review conventions; CLAUDE.md imports it
 - .devaing.md: project config, read by every runtime
 - docs/agents/: issue-tracker, triage-labels, domain, conventions-and-gotchas
 - .github/workflows/ci.yml: CI pipeline
@@ -1355,12 +1282,12 @@ This branch is only ever updated by `devaing-ship`. `devaing-work` merges epics 
 | Labels | applied / already existed |
 | compound-engineering plugin | present / absent — built-in fallbacks active |
 | ci.yml | created / already existed |
-| CONTEXT.md | created from RE scan / created blank / already existed |
+| CONTEXT.md | created from the discovery / created from RE scan |
 | Legacy pendings (Step A2) | N found and migrated / N found, ignored by choice / none found |
 | CHECKPOINTS.md | created / already existed |
 | .devaing.md | created / already existed |
 | Operational skills | N created / skipped |
-| CLAUDE.md | Critical Patterns added / not found |
+| CLAUDE.md | created / import added / already imported AGENTS.md |
 | Gotchas | N entries added to docs/agents/conventions-and-gotchas.md / none |
 | Contradictions | N issues created / none |
 | Commit | N files / no changes |
@@ -1369,22 +1296,7 @@ Then output one line: `✓ <name> ready.`
 
 ## Step 8b — Phase state detection
 
-Check if this is a re-run on a project that already has a phase started:
-
-```bash
-grep -q "In Progress" CONTEXT.md && echo "phase_open" || echo "no_open_phase"
-```
-
-| State | `<re_flow>` | Action |
-|-------|------------|--------|
-| `## Phases` absent or empty | false | Fresh project — call `/devaing-phase-def` for Phase 1 (Step 8c) |
-| Phase 1 "Pre-devaing / Complete" only | true | Existing project setup complete — Step 8c (show options, stop) |
-| Phase `In Progress`, 0 issues | — | Phase kicked off but nothing built — show available skills |
-| Phase `In Progress`, N issues open | — | Active phase — show available skills, skip `/devaing-phase-def` call |
-| A phase `Complete`, row still in the table (not "Pre-devaing") | — | Built, not shipped — show `/devaing-ship`, or `/devaing-phase-revise` to add something first |
-| Every phase archived | — | Show that `/devaing-phase-def` is available for a new phase |
-
-If a phase is already `In Progress`, output one line noting state and skip to Closing.
+If `CONTEXT.md ## Phases` has a row other than `Pre-devaing`, archived ones included, this project already had phases: show its state as in item 2 of Step C, and stop. Otherwise continue to Step 8c.
 
 ## Step 8c — Kick off Phase 1
 
@@ -1411,7 +1323,3 @@ For future phases, you will run this yourself:
 ```
 
 Pass `<granularity>` from Step 0 so devaing-phase-def skips the granularity sub-question in Step 1. The phase name question still runs in phase-def. The closing message comes from devaing-phase-def.
-
-## Closing (re-run with incomplete setup)
-
-Only reached from Step 8b when `.devaing.md` is missing but CONTEXT.md already has a phase in progress (setup was interrupted mid-run). Output the same message as Step C, then stop.

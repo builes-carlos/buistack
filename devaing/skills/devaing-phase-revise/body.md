@@ -31,7 +31,7 @@ if the phase was already complete and got no new tasks.
 Before checking phase state, determine what's already in prod:
 
 ```bash
-git tag --list "ship/*" | sort -V
+git tag --list "ship/*" --sort=-creatordate | head -1   # the most recent
 ```
 
 If ship tags exist: store the most recent as `<last-ship-tag>`. This marks what's already in prod.
@@ -45,7 +45,9 @@ Last shipped: <last-ship-tag> / not yet shipped to prod
 
 ## Step 0 — Verify phase is open and definition is closed
 
-Read CONTEXT.md `## Phases`. Find the live phase row with status `In Progress`, or `Complete` and not yet shipped (no `ship/phase-<N>` tag; a shipped phase is archived out of `## Phases`, so it has no row).
+Read the phases from the remote, because the local file may be old: run `git fetch origin --prune` (if it fails, say so and stop) and `git show origin/main:CONTEXT.md`. The live phase is the highest-numbered row of `## Phases` that is not archived and is not `Pre-devaing`. `main` keeps saying `In Progress` until devaing-ship merges the phase, so if `origin/phase-<N>` exists, take the row from there: `git show origin/phase-<N>:CONTEXT.md`.
+
+It is open to revision when its Status is `In Progress`, or when it is `Complete` and its branch still has commits `main` lacks (`git rev-list --count origin/main..origin/phase-<N>`).
 
 If none:
 
@@ -56,13 +58,16 @@ No open phase to revise.
   → To add something small to a phase that already shipped: /devaing-work (Direct)
 ```
 
+If the row is `Complete` and its branch is gone or already in `main`, a ship is under way or stopped halfway: add that `/devaing-ship` finishes it.
+
 Stop.
 
-Check whether any issues exist for this phase (open or closed):
+Count the issues of the phase's epics, the ones listed in its row, and no others:
 
 ```bash
-gh issue list --state all --json number,milestone \
-  --jq '[.[] | select(.milestone != null)] | length'
+# once per epic
+gh issue list --milestone "<epic-name>" --state all --limit 1000 --json state \
+  --jq '"\(length) issues, \([.[] | select(.state == "CLOSED")] | length) closed"'
 ```
 
 If 0 issues exist (definition not yet closed):
@@ -78,14 +83,6 @@ while the phase is being defined.
 
 Stop.
 
-Read the epic names from the `In Progress` row in `CONTEXT.md ## Phases`. For each epic milestone in the current phase, count closed issues:
-
-```bash
-gh issue list --milestone "<epic-name>" --state closed --json number --jq 'length'
-```
-
-Sum the counts across all current-phase epics. Use this total as the "already closed" count. Do not include issues from other phases.
-
 If any issues are already closed (implementation started), warn:
 
 ```
@@ -93,6 +90,8 @@ If any issues are already closed (implementation started), warn:
   Revising scope may conflict with work already done.
   Continue? (y/n)
 ```
+
+From here on, work on the phase's branch, which is where every skill reads the phase from: `git checkout phase-<N> && git pull`. If the working tree has uncommitted changes, stop and say so.
 
 ## Step 1 — Read current state
 
@@ -136,7 +135,7 @@ EOF
 
 - Remove issue (not yet started):
 ```bash
-gh issue close <N> --comment "Removed from phase during revision: <reason>"
+gh issue close <N> --reason "not planned" --comment "Removed from phase during revision: <reason>"
 ```
 
 - Modify issue:
@@ -145,7 +144,15 @@ gh issue edit <N> --title "<new title>"
 gh issue comment <N> --body "Scope updated: <what changed and why>"
 ```
 
-Update the Epics column of this phase's row in `CONTEXT.md ## Phases` if an epic was added or removed.
+Update the Epics column of this phase's row in `CONTEXT.md ## Phases` if an epic was added or removed. That column is the phase's scope: `/devaing-work` and `/devaing-ship` count only the issues of the epics listed there. When you add an epic, put it in the row, commit and push before publishing any of its issues:
+
+```bash
+git add CONTEXT.md && git commit -m "docs: add <epic> to Phase <N>" && git push
+```
+
+If the session ends halfway, the epic is already in the phase and `/devaing-phase-def` generates what is missing. In the other order, its issues would look like work from outside the phase and would go straight to `main`. When you drop an epic, close its open issues first, as in Remove issue. If it already has an `epic/<slug>` branch, leave the branch: `/devaing-work` asks what to do with it before closing the phase.
+
+An epic keeps its name: the row, the milestone, the issues and the branch find each other by it. If what it covers changed, change the milestone's description.
 
 **Prototype changes:**
 
@@ -176,15 +183,15 @@ Before generating issues:
 
 If any answer contradicts something in `CONTEXT.md`, flag it before continuing.
 
-Determine if the feature fits an existing milestone or requires a new one:
+Determine if the feature fits one of the epics in the phase's row or requires a new one. A milestone that is not in the row belongs to other work: issues filed there stay out of this phase.
 
 ```bash
-gh api repos/{owner}/{repo}/milestones --jq '[.[] | {number, title}]'
+gh api "repos/{owner}/{repo}/milestones?state=all&per_page=100" --paginate --jq '.[] | {number, title, state}'
 ```
 
 If unclear, ask: "Is this an extension of `<existing milestone>` or a new area?"
 
-Create a milestone if needed:
+Create a milestone if needed, with a title none of those has, open or closed:
 
 ```bash
 gh api repos/{owner}/{repo}/milestones --method POST \
@@ -192,25 +199,13 @@ gh api repos/{owner}/{repo}/milestones --method POST \
   --field description="<description>"
 ```
 
-Generate vertical slices in natural implementation order (foundations first, features on top — the issue number captures the order). Publish each as a GitHub issue with `ready-for-agent` label, using the same `## What to build / ## Acceptance criteria / ## Part of epic` body format as other issues. No `## Blocked by`, no REST API dependency registration.
+Add a new milestone to the Epics column of the phase's row, as in Scope changes: the row is committed and pushed before the first issue exists.
+
+Generate vertical slices in natural implementation order (foundations first, features on top — the issue number captures the order). Publish each as a GitHub issue with `ready-for-agent` label, using the same `## What to build / ## Acceptance criteria / ## Part of epic` body format as other issues. The number is the only record of the order: no dependency section in the body, no REST API dependency registration.
 
 If `<last-ship-tag>` is set and is not 'none' (i.e., at least one actual ship tag exists), add a note at the top of each issue body: `> Not in prod as of <last-ship-tag>.`
 
 Update `CONTEXT.md` if the new area introduces domain terms, architectural components, or constraints not already documented.
-
-## Step 3b — Status revert (pre-ship only)
-
-Before committing, check whether this revision needs to revert the phase Status:
-
-1. Read `CONTEXT.md ## Phases`. Find the current phase row.
-2. If its Status is **not** `Complete`: skip this step (already In Progress, no revert needed).
-3. If Status is `Complete`: check if a ship tag exists for this phase:
-   ```bash
-   PHASE_NUM=$(grep -E "^\| [0-9]+ \| .* \| Complete \|" CONTEXT.md | awk -F'|' '{print $2}' | tr -d ' ' | head -1)
-   git tag --list "ship/phase-${PHASE_NUM}"
-   ```
-4. If the tag exists (phase is **Shipped**, its row was left behind): do NOT reopen it. Additions to a shipped phase go Direct (`/devaing-work`) or into a new phase (`/devaing-phase-def`), not through phase-revise.
-5. If no tag (phase is **Complete pre-ship**) AND this revision added new issues: revert Status to `In Progress` in `CONTEXT.md ## Phases`. The phase reopens for the new work.
 
 ## Step 4 — Confirm changes
 
@@ -236,7 +231,11 @@ git push
 
 ## Closing
 
-Output the message below. If the phase's Status is still `Complete` (this revision added no issues), put `/devaing-ship` (Deploy the phase to prod) first and leave out the `/devaing-work` line and the "When the new issues" part.
+Do not change the phase's Status: `/devaing-work` owns it, and reopens a `Complete` phase when one of its epics has an open issue again. Output the message below, according to what the phase has now:
+
+- **Open tasks:** as written.
+- **No open tasks, and Status `In Progress` or an epic branch outside the phase** (`git branch -r --no-merged origin/phase-<N> --list 'origin/epic/*'`): first line `/devaing-work <epic>`, "Merge what the epics already have and close the phase". Leave out `/devaing-work #N` and the "When the new issues" part. The phase cannot ship yet.
+- **No open tasks, Status `Complete`, every epic branch merged:** first line `/devaing-ship`, "Deploy the phase to prod". Leave out `/devaing-work #N` and the "When the new issues" part.
 
 ```
 ╔══════════════════════════════════════════════════════════════╗

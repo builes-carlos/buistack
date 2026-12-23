@@ -4,8 +4,8 @@ Define a phase completely: context validation → epics → prototype → review
 
 This command does not stop until the phase is fully defined (issues generated). Prototype revisions are handled inline — no need to jump to another command. Once issues are created, /devaing-phase-def blocks and /devaing-phase-revise becomes available.
 
-**Invariant — grill-me runs on every phase-def, always with model upgrade:**
-Every phase (including Phase 1 right after init) runs a grill-me focused on the scope of that phase. Before the grill-me, always show the model upgrade prompt and wait for response. After issues are generated, always show the model downgrade prompt. Never skip either prompt.
+**Invariant — grill-me runs on every phase-def:**
+Every phase (including Phase 1 right after init) runs a grill-me focused on the scope of that phase. Before the grill-me, show the model upgrade prompt and wait for response; after issues are generated, show the model downgrade prompt. The two prompts, never the grill-me, are skipped when the session already runs on the most capable model (Step 4b).
 
 ## Opening — Welcome message
 
@@ -32,19 +32,32 @@ and picks up from there automatically.
 
 ## Step 0 — Phase state check
 
-Read CONTEXT.md `## Phases`.
+Read the phases from the remote, because the local file may be old: run `git fetch origin --prune` (if it fails, say so and stop) and `git show origin/main:CONTEXT.md`. The live phase is the highest-numbered row of `## Phases` that is not archived and is not `Pre-devaing`. `main` keeps saying `In Progress` until devaing-ship merges the phase, so if `origin/phase-<N>` exists, take that row and `## UX conventions` from there: `git show origin/phase-<N>:CONTEXT.md`.
 
-- If `## Phases` does not exist or has no entries, archived ones included: **Phase 1**. Skip this check entirely.
-- If any phase has status `In Progress`: determine the setup state before doing anything else.
-- If a phase other than `Pre-devaing` is `Complete`, its row is still in the table, and its branch still has commits that `main` lacks (`git fetch origin`, then `git rev-list --count origin/main..origin/phase-<its number>`): it is built but not shipped, and the new phase would branch from a `main` without its code. Say so, point to `/devaing-ship` (or to `/devaing-phase-revise` to add something to it first), and stop. If the branch is gone or already merged, its code is in `main`: go on.
+- **The local `CONTEXT.md` has a row whose number is higher than every number on `origin/main`, archived ones included:** an earlier run stopped in Step 5 before pushing it. It is that phase, not a new one. Show it, and finish Step 5 for it: commit and push the row, create the milestones that are missing, create the branch. Then go to Step 6.
+- **No live phase:** define a new one. Go to Step 1.
+- **Live phase `Complete`, and its branch is gone or has no commits `main` lacks** (`git rev-list --count origin/main..origin/phase-<N>`): its code is in `main`. Define a new one. Go to Step 1.
+- **Any other live phase:** count the issues of its epics, open and closed, and use the matrix below.
+
+Whenever you go to Step 1 from here, do it on `main`: `git checkout main && git pull`. The new phase's row is committed there, and its branch is cut from there.
+
+```bash
+# once per epic of the phase's row
+gh issue list --milestone "<epic>" --state all --limit 1000 --json state \
+  --jq '"\(length) issues, \([.[] | select(.state == "OPEN")] | length) open"'
+```
 
 **Setup state matrix:**
 
-| `## UX conventions` in CONTEXT.md | Open issues exist | State | Action |
+| `## UX conventions` in CONTEXT.md | Issues in the phase's epics, open or closed | State | Action |
 |---|---|---|---|
-| No | No | Interrupted before prototype | Resume at Step 6 |
-| Yes | No | Prototype built, in review | Resume review loop (Step 6b) |
-| — | Yes | Definition closed — active phase | Block |
+| No | None | Interrupted before prototype | Resume at Step 6 |
+| Yes | None | Prototype built, in review | Resume review loop (Step 6b) |
+| — | Some, but an epic has none | Interrupted while publishing the tasks | Resume at Step 7, for what is missing |
+| — | Every epic has some, but `git log origin/phase-<N> --grep "^docs: generate Phase <N> issues"` prints nothing | Perhaps interrupted in the last epic | Ask, below |
+| — | Every epic has some | Definition closed | Block |
+
+To resume, work on the phase's branch: `git checkout phase-<N> && git pull`. If the remote does not have it, create it first (Step 5, item 5).
 
 **Interrupted (no UX conventions, no issues):** Output, then skip to Step 6 (Prototype):
 
@@ -58,15 +71,28 @@ Resuming from prototype step. No re-discovery needed.
 
 **Prototype built, review not finished (UX conventions exist, no issues):** Skip directly to Step 6b (review loop). Do not re-generate the prototype.
 
-**Active phase (issues exist):** Output, then stop:
+**Interrupted while publishing (some epics have issues, others have none):** say which epics have none. For the last epic that does have issues, show their titles and ask whether the list is complete, because the interruption may have come halfway through it. Then run Step 7 only for what is missing: never publish an issue twice. If the person says an epic without issues is no longer wanted, point to `/devaing-phase-revise`, which takes it out of the phase.
+
+**Perhaps interrupted in the last epic:** Step 7 ends with that commit, so the list may be cut short. Earlier versions could finish without it, so ask: show the titles of the last epic's issues and whether anything is missing. Publish what is missing, make the commit of Step 7 in any case, and go on as Definition closed.
+
+**Definition closed (every epic has issues, even if all are closed):** Output, then stop:
 
 ```
-⛔ Phase "<name>" is already defined — <N> open tasks.
+⛔ Phase "<name>" is already defined.
 
-/devaing-phase-def is blocked while tasks are open.
+<one of:>
+  <N> open tasks. Close them and ship the phase before defining the next one.
+  All its tasks are closed, but the phase is not. /devaing-work closes it.
+  It is built and not shipped. A new phase would start from a main without its code.
 
 Available now:
+  <if it has open tasks:>
   /devaing-work #N          Implement an open task.
+  <if it has none, and its Status is In Progress or an epic branch is not merged (git branch -r --no-merged origin/phase-<N> --list 'origin/epic/*'):>
+  /devaing-work             Merge what is left and close the phase.
+  <if it has none, is Complete and every epic branch is merged:>
+  /devaing-ship             Ship it.
+  <always:>
   /devaing-phase-revise     Adjust scope, prototype, or business logic.
   /devaing-bug              Report something broken.
   /devaing-phase-revise     Add something not in the current plan (New area).
@@ -145,7 +171,7 @@ git push
 
 ## Step 4b — Model upgrade
 
-Show this before any discovery work:
+If this session already runs on the most capable model the person can pick in `/model`, there is nothing to switch to: set `<model_upgraded> = false` and go on. Otherwise show this before any discovery work:
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
@@ -270,7 +296,7 @@ After approval:
 - Phase <N+1> — <epic name> — <one-line description>
 ```
 
-3. Create one milestone per epic:
+3. Create one milestone per epic. Its title is exactly the epic's name in the row, and no other milestone has it, open or closed: every skill counts a phase's work by that title, so a name from an earlier phase would bring its closed issues along. Look first with `gh api "repos/<owner>/<name>/milestones?state=all&per_page=100" --paginate --jq '.[].title'`. If the name is taken, agree on another one with the person ("Auth" → "Auth: SSO") and use it in the row too. A milestone with that name and no issues, left by an interrupted run, is reused.
 
 ```bash
 gh api repos/<owner>/<name>/milestones --method POST \
@@ -345,23 +371,13 @@ Steps to connect Stitch:
 
   1. Create a free account: stitch.withgoogle.com
   2. Generate an API key: Settings → API Keys → New key
-  3. Save the key so Claude Code can read it:
+  3. In a terminal (the key stays in your own Claude Code configuration,
+     do not paste it in this chat):
 
-     If you use the Claude Code desktop app (Windows):
-       Add an "env" block to ~/.claude/settings.json:
-         "env": { "STITCH_API_KEY": "<your-key>" }
-       Then restart the app.
+     claude mcp add --transport http --scope user stitch \
+       https://stitch.googleapis.com/mcp --header "X-Goog-Api-Key: <your-key>"
 
-     If you launch Claude Code from a terminal (claude CLI):
-       Windows:  setx STITCH_API_KEY "<your-key>"
-       Mac/Linux: echo 'export STITCH_API_KEY="<your-key>"' >> ~/.zshrc
-       Then close the terminal, open a new one, and relaunch.
-
-     Note: setx does NOT work for the desktop app — the app does not
-     inherit terminal environment variables.
-
-~/.claude/.mcp.json must have the Stitch entry. Run /devaing-init
-if you haven't already — it writes it automatically.
+  4. Restart Claude Code.
 
 Re-run /devaing-phase-def when you're back.
 ```
@@ -445,7 +461,7 @@ Show the review loop output again.
 
 **If 2 (epic change):** Ask what to add, remove, or modify. Apply changes:
 - Update `CONTEXT.md ## Phases` epic list.
-- Add or delete the GitHub milestone accordingly.
+- Add, rename or delete the GitHub milestone accordingly, with the title rule of Step 5: the row and the milestone always carry the same name.
 - If an epic was removed, note which prototype screens (if any) are now orphaned.
 - Commit.
 
@@ -481,7 +497,7 @@ For each epic in order, generate all vertical slices calibrated to `<granularity
 
 Read `project:` from `.devaing.md`. Store as `<project-number>`.
 
-Publish issues in dependency order. For each issue:
+Publish issues in dependency order: the issue number is the order they get done in, and nothing else records it. For each issue:
 
 ```bash
 ISSUE_URL=$(gh issue create \
@@ -496,17 +512,13 @@ ISSUE_URL=$(gh issue create \
 ## Acceptance criteria
 
 - [ ] WHEN <trigger>, THE SYSTEM SHALL <response>
-
-## Blocked by
-
-<#N or "None - can start immediately">
 EOF
 )")
 
 gh project item-add <project-number> --owner <owner> --url "$ISSUE_URL"
 ```
 
-**Seed migration issues:** after generating all issues for an epic, check whether the epic introduces reference data (predefined messages, catalogs, templates, system configuration, or any content that must exist in the DB before the app functions). If yes, add one additional issue to that epic:
+**Seed migration issues:** after generating all issues for an epic, check whether the epic introduces reference data (predefined messages, catalogs, templates, system configuration, or any content that must exist in the DB before the app functions). If yes, add one additional issue to that epic, published last because seeds depend on the schema being ready:
 
 ```bash
 gh issue create \
@@ -526,21 +538,17 @@ Register each executed seed in the `_seed_migrations` table via the seed runner.
 - [ ] Each seed uses upsert — running twice produces no errors and no duplicates
 - [ ] Seeds tracked in `_seed_migrations` table after first run
 - [ ] Seed runner executes them on deploy (npm run seed or equivalent)
-
-## Blocked by
-
-<number of the last issue in this epic — seeds depend on schema being ready>
 EOF
 )"
 ```
 
 Skip this issue if the epic has no reference data (pure UI, pure API endpoints with no predefined content).
 
-Commit + push after all issues are created:
+Commit + push after all issues are created, even if `CONTEXT.md` did not change: this commit records that the list is complete, and Step 0 looks for it.
 
 ```bash
 git add CONTEXT.md
-git commit -m "docs: generate Phase <N> issues (<granularity>)"
+git commit --allow-empty -m "docs: generate Phase <N> issues (<granularity>)"
 git push
 ```
 
@@ -571,7 +579,7 @@ Wait for response before showing the closing message.
 ╚══════════════════════════════════════════════════════════════╝
 
 <N> tasks generated across <epic-count> epics. Nothing is built yet.
-Start with the first unblocked task:
+Start with the first task:
 
   /devaing-work #N          Implement a task end-to-end
 

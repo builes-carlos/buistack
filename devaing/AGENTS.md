@@ -39,7 +39,7 @@ Phases are the scoping unit. Each phase runs a full discovery cycle before gener
 
 ### Discovery convention
 
-Every `grill-me` call in any skill must be preceded by the model upgrade prompt and followed by the model downgrade prompt. This is non-negotiable — grill-me is expensive cognitive work and benefits materially from a more capable model. Skills that add grill-me in the future must follow the same pattern: upgrade → grill-me → downgrade.
+Every `grill-me` call in any skill is preceded by the model upgrade prompt and followed by the model downgrade prompt: grill-me is expensive cognitive work and benefits materially from a more capable model. Both prompts are skipped when the session already runs on the most capable model the person can pick. Skills that add grill-me in the future follow the same pattern: upgrade → grill-me → downgrade.
 
 Both grill-me calls receive `<granularity>` and calibrate question depth accordingly: Broad = 3-5 questions, Balanced = 6-10, Detailed = go deep on every edge case.
 
@@ -50,6 +50,6 @@ Both grill-me calls receive `<granularity>` and calibrate question depth accordi
 
 - `STRATEGY.md` — framework design, decision rationale, flows. Authoritative source. `STRATEGY.html` is a periodic human-facing snapshot, never auto-generated.
 - `skills/<name>/SKILL.md` — thin adapter (5-10 lines). Claude Code runs the `body.md` installed next to it; a project's `.devaing/skills/` copies are for the other runtimes.
-- `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project so other LLMs (Codex, Aider, Cursor) can follow the same flow. Diverges from SKILL.md only in sub-agent invocation style.
+- `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project, overwriting them on every run, so other LLMs (Codex, Aider, Cursor) can follow the same flow. Diverges from SKILL.md only in sub-agent invocation style.
 - `scripts/` — validation checks, runnable as `python -m scripts.<name>` from the devaing folder.
 - `scripts/__init__.py` — empty, makes `scripts/` a package.
