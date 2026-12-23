@@ -91,20 +91,19 @@ instance).
 
 ### C6: Hook registration and injection
 
-Claude Code only. Check `~/.claude/settings.json` for a `SessionStart` hook
-entry pointing at `harnessing_inject_doctrine.py`, confirm the script exists
-at the path the entry names, and confirm `doctrine/condensed.md` exists at
-the path the script would read. A registered hook pointing at a missing
-script or a missing doctrine file is worse than no hook: it looks installed
-and silently injects nothing.
+Claude Code only. Run the installer's own check and report every line it marks
+`missing`. It covers both hooks, the five role agents, the skill links and, in
+the directory that holds it, the doctrine pointer:
 
 ```bash
 python <path to the buistack clone>/harnessing/install.py --check
 ```
 
-Cross-check its output against what this step found by hand; a mismatch
-between the two means the check above or `install.py` itself has drifted
-from the other.
+It recognizes a registered hook by the name of its script and never opens the
+paths written in the command. So read the `SessionStart` command in
+`~/.claude/settings.json` and confirm that both of its paths exist, the script
+and `condensed.md`: with a dead path to `condensed.md` the session starts with
+no doctrine and no error, and the check above still reports a complete install.
 
 ### C7: Durable facts stuck in ephemeral storage
 

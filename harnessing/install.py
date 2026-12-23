@@ -85,6 +85,9 @@ HOOKS_SRC_DIR = HERE / "hooks"
 MARKER_START = "<!-- harnessing:start -->"
 MARKER_END = "<!-- harnessing:end -->"
 DOCTRINE_HEADING = "## harnessing doctrine"
+# condensed.md's own heading. The pointer names it so an agent can tell whether that text is
+# already in its context; a test keeps the two equal.
+CONDENSED_TITLE = "Doctrine, condensed"
 
 # agent key -> (home marker dir, file this agent reads natively)
 AGENT_FILES = {
@@ -159,13 +162,15 @@ def doctrine_pointer_block(target_dir: Path) -> str:
     return (
         f"{MARKER_START}\n"
         "## harnessing doctrine\n\n"
-        f"Read `{rel}/universal.md` before doing anything in this session. "
-        "It governs how work gets dispatched to an agent: agent roles, when a "
-        "fresh one is worth its read-the-world cost, when review needs a clean "
-        "context, how much rigor a change needs.\n\n"
-        "Claude Code also gets the condensed version injected automatically at "
-        "session start (see harnessing/hooks/), so this pointer matters most "
-        "for agents without a SessionStart hook.\n"
+        f"Read `{rel}/universal.md` before doing anything in this session, "
+        f'unless the text headed "{CONDENSED_TITLE}" is already in your '
+        "context: its rules are then in force, and you open the full text for "
+        "the detail behind one of them or for a case they do not cover. The "
+        "doctrine governs how work gets dispatched to an agent: agent roles, "
+        "when a fresh one is worth its read-the-world cost, when review needs "
+        "a clean context, how much rigor a change needs.\n\n"
+        "Where harnessing's hook is installed, Claude Code's main session "
+        "starts with the condensed version (see harnessing/hooks/).\n"
         f"{MARKER_END}\n"
     )
 

@@ -806,6 +806,41 @@ class TestRoleAgentsInstall(unittest.TestCase):
         self.assertTrue(self._dest("faber").is_dir())
 
 
+class TestDoctrinePointer(unittest.TestCase):
+    """The installed block orders the full read unless the condensed text is already in
+    context. The condition is a phrase the agent looks for, so it has to be the heading
+    condensed.md really has, and the order has to survive for agents without the hook.
+    """
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp(prefix="pointer_proj_"))
+        self.block = harnessing_install.doctrine_pointer_block(self.project)
+
+    def tearDown(self):
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def test_the_condition_names_the_condensed_text_by_its_real_heading(self):
+        heading = CONDENSED.read_text(encoding="utf-8").splitlines()[0]
+        self.assertTrue(heading.startswith("# "), heading)
+        self.assertIn(f'unless the text headed "{heading[2:]}" is already in your context', self.block)
+
+    def test_the_full_read_is_the_default_order(self):
+        self.assertRegex(self.block, r"\nRead `[^`]*/universal\.md` before doing anything in this session, unless ")
+
+    def test_an_older_installed_block_is_replaced_not_duplicated(self):
+        start, end = harnessing_install.MARKER_START, harnessing_install.MARKER_END
+        older = (f"{start}\n## harnessing doctrine\n\nRead `old/universal.md` before doing anything "
+                 f"in this session. It governs how work gets dispatched to an agent.\n{end}")
+        claude_md = self.project / "CLAUDE.md"
+        claude_md.write_text(f"# mine\n\n{older}\n\nafter\n", encoding="utf-8")
+
+        steps = harnessing_install.install_doctrine_pointer(self.project, {"claude": True}, check=False)
+
+        self.assertEqual([s.status for s in steps], ["updated"])
+        self.assertEqual(claude_md.read_text(encoding="utf-8"),
+                          "# mine\n\n" + self.block.rstrip("\n") + "\n\nafter\n")
+
+
 class TestDriftCheck(unittest.TestCase):
     """inject_doctrine.py's drift check: repairs hooks+links silently, reports
     (never fixes) doctrine-pointer drift, fails open. All against fake homes.
