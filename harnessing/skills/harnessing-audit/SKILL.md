@@ -99,11 +99,11 @@ the directory that holds it, the doctrine pointer:
 python <path to the buistack clone>/harnessing/install.py --check
 ```
 
-It recognizes a registered hook by the name of its script and never opens the
-paths written in the command. So read the `SessionStart` command in
-`~/.claude/settings.json` and confirm that both of its paths exist, the script
-and `condensed.md`: with a dead path to `condensed.md` the session starts with
-no doctrine and no error, and the check above still reports a complete install.
+For each hook it opens the absolute paths in the registered command, which is
+how the installer writes them. In a command edited by hand, with a relative
+path, a variable or a Git Bash path, it cannot judge them and says `ok`: there,
+confirm that the script and `condensed.md` exist. With a dead path to
+`condensed.md` the session starts with no doctrine and no error.
 
 ### C7: Durable facts stuck in ephemeral storage
 

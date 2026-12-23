@@ -840,6 +840,147 @@ class TestDoctrinePointer(unittest.TestCase):
         self.assertEqual(claude_md.read_text(encoding="utf-8"),
                           "# mine\n\n" + self.block.rstrip("\n") + "\n\nafter\n")
 
+    def test_the_line_endings_of_the_file_are_kept(self):
+        start, end = harnessing_install.MARKER_START, harnessing_install.MARKER_END
+        claude_md = self.project / "CLAUDE.md"
+        installed = f"{start}\nolder\n{end}"
+        cases = {
+            "LF": ("# mine\n\n", "\n\nafter\n", "\n"),
+            "CRLF": ("# mine\r\n\r\n", "\r\n\r\nafter\r\n", "\r\n"),
+            "mostly LF": ("# mine\n\none\r\n", "\n\nafter\n", "\n"),
+            "no final newline": ("# mine\r\n", "\r\nafter", "\r\n"),
+        }
+        for name, (before, after, nl) in cases.items():
+            with self.subTest(name, case="replaced"):
+                claude_md.write_bytes((before + installed.replace("\n", nl) + after).encode("utf-8"))
+                harnessing_install.install_doctrine_pointer(self.project, {"claude": True}, check=False)
+                wanted = before + self.block.rstrip("\n").replace("\n", nl) + after
+                self.assertEqual(claude_md.read_bytes(), wanted.encode("utf-8"))
+            with self.subTest(name, case="second run changes nothing"):
+                steps = harnessing_install.install_doctrine_pointer(self.project, {"claude": True}, check=False)
+                self.assertEqual([s.status for s in steps], ["ok"])
+                self.assertEqual(claude_md.read_bytes(), wanted.encode("utf-8"))
+            with self.subTest(name, case="appended"):
+                claude_md.write_bytes(before.encode("utf-8"))
+                harnessing_install.install_doctrine_pointer(self.project, {"claude": True}, check=False)
+                self.assertEqual(claude_md.read_bytes(), (before + nl + self.block.replace("\n", nl)).encode("utf-8"))
+
+    def test_a_block_that_differs_only_in_line_endings_is_current(self):
+        claude_md = self.project / "CLAUDE.md"
+        text = ("a\r\n" * 40 + self.block).encode("utf-8")   # LF block in a CRLF file
+        claude_md.write_bytes(text)
+        steps = harnessing_install.install_doctrine_pointer(self.project, {"claude": True}, check=False)
+        self.assertEqual([s.status for s in steps], ["ok"])
+        self.assertEqual(claude_md.read_bytes(), text)
+
+
+class TestHookRegistration(unittest.TestCase):
+    """install_hook() against a fake HOME: a hook whose registered command leads nowhere is
+    reported and repaired, and nothing else in settings.json is lost on the way.
+    """
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="hookreg_home_"))
+        (self.home / ".claude").mkdir()
+        self.settings = self.home / ".claude" / "settings.json"
+        patcher = mock.patch.object(Path, "home", return_value=self.home)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
+        harnessing_install.install_hook(check=False)
+        self.good = self._load()
+
+    def _load(self):
+        return json.loads(self.settings.read_text(encoding="utf-8"))
+
+    def _save(self, data, nl="\n"):
+        self.settings.write_bytes(json.dumps(data, indent=2).replace("\n", nl).encode("utf-8"))
+
+    def _register(self, event, old, new):
+        data = json.loads(json.dumps(self.good))
+        hook = data["hooks"][event][0]["hooks"][0]
+        self.assertIn(old, hook["command"])
+        hook["command"] = hook["command"].replace(old, new)
+        self._save(data)
+        return data
+
+    def _status(self, event, check):
+        return next(s for s in harnessing_install.install_hook(check=check) if s.name == f"{event} hook")
+
+    def test_a_dead_path_in_the_command_is_reported_and_repaired(self):
+        for event, old, new in (("SessionStart", "doctrine/condensed.md", "gone/condensed.md"),
+                                ("SessionStart", "/hooks/harnessing_", "/gone/harnessing_"),
+                                ("PreToolUse", "/hooks/harnessing_", "/gone/harnessing_")):
+            with self.subTest(event=event, path=new):
+                broken = self._register(event, old, new)
+                step = self._status(event, check=True)
+                self.assertEqual(step.status, "missing")
+                self.assertIn("gone", step.detail)
+                self.assertEqual(self._load(), broken, "--check must write nothing")
+                self.assertEqual(self._status(event, check=False).status, "updated")
+                self.assertEqual(self._load(), self.good)
+                self.assertEqual(self._status(event, check=True).status, "ok")
+
+    def test_a_live_path_to_another_clone_is_left_alone(self):
+        other = self.home / "other clone" / "doctrine"
+        other.mkdir(parents=True)
+        shutil.copyfile(CONDENSED, other / "condensed.md")
+        changed = self._register("SessionStart", CONDENSED.as_posix(), (other / "condensed.md").as_posix())
+        self.assertEqual(self._status("SessionStart", check=False).status, "ok")
+        self.assertEqual(self._load(), changed)
+
+    def test_a_path_that_cannot_be_resolved_is_not_called_dead(self):
+        inside = self.home.as_posix()
+        for path in ("$NOT_SET_ANYWHERE/condensed.md", "somewhere/condensed.md",
+                     f"{inside}/$NOT_SET_ANYWHERE/condensed.md", f"{inside}/${{NOT_SET_ANYWHERE}}/condensed.md",
+                     f"{inside}/%NOT_SET_ANYWHERE%/condensed.md"):
+            with self.subTest(path):
+                self._register("SessionStart", CONDENSED.as_posix(), path)
+                self.assertEqual(self._status("SessionStart", check=True).status, "ok")
+
+    def test_a_repair_keeps_the_other_hooks_of_the_block(self):
+        data = self._register("SessionStart", "doctrine/condensed.md", "gone/condensed.md")
+        theirs = {"type": "command", "command": "echo theirs"}
+        data["hooks"]["SessionStart"][0]["hooks"].append(theirs)
+        data["hooks"]["SessionStart"].append({"matcher": "startup", "hooks": [theirs]})
+        self._save(data)
+        self._status("SessionStart", check=False)
+        self.assertEqual(self._load()["hooks"]["SessionStart"],
+                          [{"hooks": [theirs]}, {"matcher": "startup", "hooks": [theirs]},
+                           self.good["hooks"]["SessionStart"][0]])
+
+    def test_a_working_registration_survives_the_repair_of_a_dead_one(self):
+        other = self.home / "other clone"
+        other.mkdir()
+        shutil.copyfile(CONDENSED, other / "condensed.md")
+        data = self._register("SessionStart", CONDENSED.as_posix(), (other / "condensed.md").as_posix())
+        working = data["hooks"]["SessionStart"][0]
+        dead = json.loads(json.dumps(self.good["hooks"]["SessionStart"][0]).replace("doctrine/condensed.md", "gone/condensed.md"))
+        data["hooks"]["SessionStart"].append(dead)
+        self._save(data)
+        self.assertEqual(self._status("SessionStart", check=True).status, "missing")
+        self._status("SessionStart", check=False)
+        self.assertEqual(self._load()["hooks"]["SessionStart"], [working])
+
+    def test_a_hook_that_only_mentions_the_script_is_not_ours(self):
+        data = self._register("SessionStart", "doctrine/condensed.md", "gone/condensed.md")
+        theirs = {"hooks": [{"type": "command", "command": "cat harnessing_inject_doctrine.py.bak"}]}
+        data["hooks"]["SessionStart"].append(theirs)
+        self._save(data)
+        self._status("SessionStart", check=False)
+        self.assertEqual(self._load()["hooks"]["SessionStart"],
+                          [theirs, self.good["hooks"]["SessionStart"][0]])
+
+    def test_settings_keep_their_line_endings(self):
+        for nl in ("\n", "\r\n"):
+            with self.subTest(repr(nl)):
+                data = self._register("SessionStart", "doctrine/condensed.md", "gone/condensed.md")
+                self._save(data, nl)
+                self._status("SessionStart", check=False)
+                raw = self.settings.read_bytes()
+                self.assertEqual(raw.count(b"\r\n") if nl == "\r\n" else raw.count(b"\n") - raw.count(b"\r\n"),
+                                  raw.count(b"\n"))
+
 
 class TestDriftCheck(unittest.TestCase):
     """inject_doctrine.py's drift check: repairs hooks+links silently, reports
