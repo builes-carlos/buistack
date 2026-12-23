@@ -19,7 +19,7 @@ class StatusAfterARetirement(unittest.TestCase):
         self.inst = pathlib.Path(tmp.name).resolve() / "inst"
         (self.inst / "scripts").mkdir(parents=True)
         (self.inst / ".claude" / "skills").mkdir(parents=True)
-        for name in ("area.py", "migrate_areas.py"):
+        for name in ("area.py", "migrate_areas.py", "layout.py", "fileops.py"):
             shutil.copy(BRAINIA / "scripts" / name, self.inst / "scripts" / name)
         shutil.copytree(BRAINIA / "areas", self.inst / "areas", ignore=shutil.ignore_patterns(".activated.json"))
 

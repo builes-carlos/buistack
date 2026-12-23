@@ -63,6 +63,7 @@ own sentence). Not checked: citations without quotes, and sections cited by numb
 No third-party dependencies (stdlib only).
 """
 import html
+import importlib.util
 import json
 import os
 import re
@@ -73,7 +74,7 @@ ENV_CONFIG_PATH = "DEVAING_GATE_DOC_LINT_CONFIG"
 DEFAULT_CONFIG_PATH = ".devaing/gate/doc_lint.json"
 DEFAULT_EARS_SECTION = "Acceptance criteria"
 
-ALLOWED_TOP_KEYS = {"roots", "exclude", "parent_links", "lane_traces", "ears"}
+ALLOWED_TOP_KEYS = {"roots", "exclude", "parent_links", "lane_traces", "ears", "installed_maps"}
 DEFAULT_EXCLUDED_DIR_NAMES = {
     ".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
     "vendor", ".next",
@@ -396,6 +397,14 @@ def validate_config(raw):
                 files_regex, _ = compile_glob(files_pattern)
                 ears = {"files_regex": files_regex, "section": section}
 
+    installed_maps = raw.get("installed_maps", [])
+    if not isinstance(installed_maps, list) or not all(
+            isinstance(m, dict) and isinstance(m.get("root"), str) and m.get("root")
+            and isinstance(m.get("map"), str) and os.path.isfile(m.get("map"))
+            for m in installed_maps):
+        errors.append("'installed_maps' must be a list of {root, map} where map is a file")
+        installed_maps = []
+
     if errors:
         return None, errors
     return {
@@ -404,6 +413,7 @@ def validate_config(raw):
         "parent_links": parent_links,
         "lane_traces": lane_traces,
         "ears": ears,
+        "installed_maps": installed_maps,
     }, []
 
 
@@ -441,7 +451,46 @@ def discover_markdown_files(roots, extra_excludes):
     return found
 
 
-def check_broken_links(files, file_texts):
+def load_installed_maps(entries):
+    """(root, function, {installed path: repository path}) per entry. A folder whose files are
+    installed somewhere else than the repository keeps them (map's installed_path says where)
+    writes its links as they read once installed."""
+    found = []
+    for entry in entries:
+        root = to_posix(os.path.normpath(entry["root"]))
+        spec = importlib.util.spec_from_file_location("installed_map", entry["map"])
+        module = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(module)
+        placed = {}
+        for base, dirs, names in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in DEFAULT_EXCLUDED_DIR_NAMES]
+            for name in names:
+                source = to_posix(os.path.relpath(os.path.join(base, name), root))
+                installed = module.installed_path(source)
+                placed[installed] = f"{root}/{source}"
+                while "/" in installed and "/" in source:
+                    installed, source = installed.rsplit("/", 1)[0], source.rsplit("/", 1)[0]
+                    placed.setdefault(installed, f"{root}/{source}")
+        found.append((root, module.installed_path, placed))
+    return found
+
+
+def resolve_installed(file_rel, target, maps):
+    """The repository path a link leads to, None when it leads nowhere once installed, or
+    False when no map has a say (the file is outside every root, or the link leaves it)."""
+    for root, installed_path, placed in maps:
+        # A link that leaves the folder in the repository is the repository's own, not installed.
+        if file_rel.startswith(root + "/") and resolve_link(file_rel, target).startswith(root + "/"):
+            here = installed_path(file_rel[len(root) + 1:])
+            there = resolve_link(here, target)
+            if there == ".." or there.startswith("../"):
+                return False
+            return placed.get(there)
+    return False
+
+
+def check_broken_links(files, file_texts, maps=()):
     """Resolve every relative link in every file. Returns (errors, resolved_count, link_index)."""
     errors = []
     resolved_count = 0
@@ -461,8 +510,10 @@ def check_broken_links(files, file_texts):
                     if anchor.lower() not in heading_anchors(file_texts[f]):
                         errors.append(f"BROKEN ANCHOR   {f} -> #{anchor}")
                 continue
-            candidate = resolve_link(f, target)
-            if os.path.exists(candidate):
+            candidate = resolve_installed(f, target, maps)
+            if candidate is False:
+                candidate = resolve_link(f, target)
+            if candidate is not None and os.path.exists(candidate):
                 resolved_targets.append(candidate)
                 resolved_count += 1
                 if anchor and candidate.endswith(".md") and candidate in file_texts:
@@ -755,7 +806,8 @@ def main():
     # the config-driven checks (see is_skipped).
     rule_files = [f for f in files if f not in skipped]
 
-    errors, resolved_count, link_index = check_broken_links(files, file_texts)
+    maps = load_installed_maps(compiled_config["installed_maps"]) if compiled_config else []
+    errors, resolved_count, link_index = check_broken_links(files, file_texts, maps)
     errors.extend(check_section_citations(files, file_texts))
 
     if compiled_config:

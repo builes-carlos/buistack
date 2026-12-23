@@ -3,7 +3,7 @@ area_id: career
 display_name: Career
 aliases: [Career]
 sibling: Career/
-writes_to: [vault/areas/career/]
+writes_to: [areas/career/]
 methodology: none
 reads_back: []
 skills: []

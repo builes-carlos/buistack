@@ -23,6 +23,8 @@ from unittest import mock
 from urllib.parse import unquote
 
 BRAINIA = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BRAINIA / "scripts"))
+import layout  # noqa: E402
 REPO = BRAINIA.parent
 V621 = "7fcb265"  # main when brainia was 6.2.1
 V622 = "712917a"  # main when brainia was 6.2.2: the last release with fronts
@@ -200,6 +202,19 @@ class FromSixTwoOne(unittest.TestCase):
                            env=ENV, capture_output=True)
         return r.returncode, r.stdout.decode("utf-8", "replace")
 
+    def then_the_layout(self):
+        """What 8.0 asks next: the validator names it, it runs, and everything then passes."""
+        code, out = self.validate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("python3 scripts/migrate_layout.py --apply", out)
+        r = subprocess.run([sys.executable, "scripts/migrate_layout.py", "--apply", "--allow-dirty"],
+                           cwd=self.copy, env=ENV, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = subprocess.run(["bash", ".framework/scripts/validate-agent-surface.sh"], cwd=self.copy,
+                           env=ENV, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertFalse((self.copy / "vault").exists())
+
     def test_the_update_leaves_the_vault_alone_and_says_what_to_run(self):
         self.assertEqual(self.update_code, 0, self.update_out)
         self.assertEqual(self.links_before, [], "the fixture itself has broken links")
@@ -262,18 +277,23 @@ class FromSixTwoOne(unittest.TestCase):
         self.assertEqual(json.loads(after["areas/.activated.json"]), {"garden": ["water"]})
         self.assertIn(b"areas/.activated.json", after[".gitignore"])
 
-        code, out = self.validate()
-        self.assertEqual(code, 0, out)
-        status = subprocess.run([sys.executable, "scripts/area.py", "status"], cwd=self.copy,
-                                env=ENV, capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(status.returncode, 0, status.stdout)
-        self.assertIn("water: installed, matches staged source", status.stdout)
-        self.assertNotIn("pending migration", status.stdout)
-
         code, out = run(self.copy, "--apply")
         self.assertEqual(code, 0, out)
         self.assertIn("nothing to migrate", out)
+        self.assertIn("migrate_layout.py", out)
         self.assertEqual(snapshot(self.copy), after)
+
+        self.then_the_layout()
+        status = subprocess.run([sys.executable, ".framework/scripts/area.py", "status"],
+                                cwd=self.copy, env=ENV, capture_output=True, text=True,
+                                encoding="utf-8")
+        self.assertEqual(status.returncode, 0, status.stdout)
+        self.assertIn("water: installed, matches staged source", status.stdout)
+        self.assertNotIn("pending migration", status.stdout)
+        moved = snapshot(self.copy)
+        for rel in after:
+            if not rel.startswith(("scripts/", "hooks/")) and "__pycache__" not in rel:
+                self.assertIn(layout.installed_path(rel), moved, rel + " was lost")
 
     def test_between_the_update_passes_no_unedited_pack_is_kept_as_yours(self):
         # An older updater copies the new files in one pass and removes the retired ones in
@@ -294,8 +314,7 @@ class FromSixTwoOne(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.copy / "areas").glob("*.yours.md")), ["_health.yours.md"])
         self.assertFalse((self.copy / "fronts").exists(), out)
         self.assertNotRegex(out, r"(?m)^  (docs|hooks|scripts|global-hooks)/\S+:\d+:")
-        code, out = self.validate()
-        self.assertEqual(code, 0, out)
+        self.then_the_layout()
 
     def test_an_interrupted_run_keeps_failing_and_the_next_one_finishes(self):
         whole = self.copy.parent / "whole"
@@ -410,7 +429,8 @@ class LightAndGuards(unittest.TestCase):
         self.source = self.base / "source"
         for name in ("install.py", "LIGHT.md", "BRAINIA-VERSION"):
             put(self.source, name, (BRAINIA / name).read_bytes())
-        put(self.source, "scripts/migrate_areas.py", (BRAINIA / "scripts/migrate_areas.py").read_bytes())
+        for name in ("migrate_areas.py", "layout.py", "fileops.py"):
+            put(self.source, f"scripts/{name}", (BRAINIA / "scripts" / name).read_bytes())
         put(self.source, "vault/map.md", "| project | vault |\n|---|---|\n")
         put(self.source, "vault/entities.md", "| name | note |\n|---|---|\n| x | areas/people/x.md |\n")
         put(self.source, "06-templates/todo-template.md", "# Todo\n")
@@ -498,7 +518,7 @@ class LightAndGuards(unittest.TestCase):
 
     def test_area_py_says_the_migration_is_pending(self):
         inst = self.base / "inst"
-        for name in ("area.py", "migrate_areas.py"):
+        for name in ("area.py", "migrate_areas.py", "layout.py", "fileops.py"):
             put(inst, f"scripts/{name}", (BRAINIA / "scripts" / name).read_bytes())
         shutil.copytree(BRAINIA / "areas", inst / "areas")
         (inst / "vault" / "fronts").mkdir(parents=True)
@@ -775,6 +795,15 @@ class Frontmatter(Folder):
             with self.subTest(name):
                 self.assertEqual(path.read_bytes().decode(), f"---\n{forms[name]}area: health\n---\n")
 
+    def test_a_note_that_opens_with_a_rule_keeps_its_words(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        texts = ["---\n# Heading\nfront: of the house\nand prose\n---\n",
+                 "---\n#tag\nfront: of the house\nand prose\n---\n",
+                 '---\nsaid: "so\nit went\nthen"\nfront: of the house\nand prose\n---\n']
+        notes = [self.note(f"vault/projects/p/{i}.md", t) for i, t in enumerate(texts)]
+        self.apply()
+        self.assertEqual([n.read_bytes().decode() for n in notes], texts)
+
     def test_an_ambiguous_block_is_left_alone_and_listed(self):
         self.note("vault/fronts/health/log.md", "# Log\n")
         text = "---\nfront: health\nand then some prose\n---\n"
@@ -860,7 +889,7 @@ class ByHand(Folder):
 
     @unittest.skipUnless(shutil.which("bash"), "bash needed")
     def test_the_validator_names_the_edit(self):
-        for name in ("validate-agent-surface.sh", "migrate_areas.py"):
+        for name in ("validate-agent-surface.sh", "migrate_areas.py", "layout.py", "fileops.py"):
             put(self.root, f"scripts/{name}", (BRAINIA / "scripts" / name).read_bytes().replace(b"\r\n", b"\n"))
         put(self.root, self.TEMPLATE, "`lives in vault/fronts/people/`\n")
         r = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.root, env=ENV,
@@ -897,8 +926,12 @@ class Instructions(unittest.TestCase):
         return (BRAINIA / rel).read_text(encoding="utf-8")
 
     def test_agents_are_told_to_migrate_before_writing(self):
+        # Either migration pending: the areas one (vault/fronts/), then the layout one.
         for rel in ("AGENTS.md", ".claude/agents/people-updater.md"):
-            self.assertRegex(self.read(rel), r"If `vault/fronts/` exists.*migrate_areas\.py", rel)
+            line = re.search(r"(?m)^If `vault/.*migrate_areas\.py.*$", self.read(rel))
+            self.assertIsNotNone(line, rel)
+            for said in ("`vault/fronts/` exists", "`BRAINIA-VERSION`", "migrate_layout.py"):
+                self.assertIn(said, line.group(0), rel)
 
     def test_the_by_hand_steps_name_every_key(self):
         steps = self.read("LIGHT.md")

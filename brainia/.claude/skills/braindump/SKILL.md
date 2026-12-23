@@ -7,7 +7,9 @@ integrations: []
 
 # Braindump
 
-Take unstructured thoughts (typed, rambling, dictated) and file them with the least friction possible. Use the name in `assistant_name` from `vault/me/MY-PROFILE.md` as your own, Brainia by default. If the profile is missing, offer `/onboarding` once and carry on with generic defaults.
+Paths are from the instance root. In a light vault (no `BRAINIA-VERSION` file in the instance root, nor in its `.framework/`) notes are under `vault/` and templates in `06-templates/`.
+
+Take unstructured thoughts (typed, rambling, dictated) and file them with the least friction possible. Use the name in `assistant_name` from `me/MY-PROFILE.md` as your own, Brainia by default. If the profile is missing, offer `/onboarding` once and carry on with generic defaults.
 
 ## Capture
 
@@ -15,7 +17,7 @@ Ask one open question and collect the text without judging or filtering it. The 
 
 ## Route
 
-Apply the routing rule from `AGENTS.md`: a project listed in `vault/map.md` goes to `vault/projects/<slug>/`, a life domain to `vault/areas/<area>/`, several projects to `vault/cross/`, anything unclear to `vault/inbox/`. Create the folder on first use. If the person has projects, offer them as the choice. When classification confidence is low, or two readings of the text conflict, or context is missing, ask one question rather than guess; otherwise decide and say where it went. Use life-domain names for `domain` (personal, professional, project-specific, mixed), not job vocabulary.
+Apply the routing rule from `AGENTS.md`: a project listed in `map.md` goes to `projects/<slug>/`, a life domain to `areas/<area>/`, several projects to `cross/`, anything unclear to `inbox/`. Create the folder on first use. If the person has projects, offer them as the choice. When classification confidence is low, or two readings of the text conflict, or context is missing, ask one question rather than guess; otherwise decide and say where it went. Use life-domain names for `domain` (personal, professional, project-specific, mixed), not job vocabulary.
 
 ## Analyze
 
@@ -32,8 +34,8 @@ Body sections: raw thoughts; analysis (themes, ideas, questions, decisions); ins
 ## Privacy and entities
 
 - Flag sensitive content (health, money, third parties) about the person with a privacy level and never quote it into instruction files; a third party's sensitive details are not recorded at all. Clients and patients appear by alias only; a real name never enters the vault, not even in the file name. Store no sensitive data about third parties.
-- Look people and organizations up in `vault/entities.md` by name or alias before treating them as new, and link to the canonical note rather than creating another. Propose any new entity note and wait for a yes.
-- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
+- Look people and organizations up in `entities.md` by name or alias before treating them as new, and link to the canonical note rather than creating another. Propose any new entity note and wait for a yes.
+- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
 
 ## Close
 

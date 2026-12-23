@@ -18,6 +18,8 @@ import tempfile
 import unittest
 
 BRAINIA = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BRAINIA / "scripts"))
+import layout  # noqa: E402
 INSTALL = BRAINIA / "install.py"
 SHIM = BRAINIA / "global-hooks" / "install.py"
 HOOK_NAME = "guard-bulk-extraction.py"
@@ -59,10 +61,10 @@ class InstallerTest(unittest.TestCase):
 
     def fake_instance(self, path, version="0.0.1"):
         path.mkdir(parents=True)
-        (path / "BRAINIA-VERSION").write_text(version + "\n")
-        (path / "brainia-update.sh").write_text("#!/usr/bin/env bash\n")
-        (path / "vault").mkdir()
-        (path / "vault" / "note.md").write_text("my own content\n")
+        (path / ".framework").mkdir()
+        (path / ".framework" / "BRAINIA-VERSION").write_text(version + "\n")
+        (path / ".framework" / "brainia-update.sh").write_text("#!/usr/bin/env bash\n")
+        (path / "note.md").write_text("my own content\n")
         return path
 
 
@@ -236,8 +238,15 @@ class Instance(InstallerTest):
         r = self.run_install("--instance", str(inst))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("[written", self.line(r, "instance"))
-        self.assertEqual((inst / "BRAINIA-VERSION").read_bytes(), (BRAINIA / "BRAINIA-VERSION").read_bytes())
-        self.assertTrue((inst / "install.py").is_file())
+        self.assertEqual((inst / ".framework" / "BRAINIA-VERSION").read_bytes(),
+                         (BRAINIA / "BRAINIA-VERSION").read_bytes())
+        for rel in (".framework/install.py", ".framework/areas/code.md", ".claude/settings.json",
+                    "map.md", "me/BRAINIA-MENTOR-CHARTER.md", "areas/people/README.md",
+                    "templates/todo-template.md", ".gitignore", "AGENTS.md"):
+            if (BRAINIA / rel).is_file() or rel != ".claude/settings.json":
+                self.assertTrue((inst / rel).is_file(), rel)
+        for rel in ("vault", "06-templates", "scripts", "install.py", "BRAINIA-VERSION"):
+            self.assertFalse((inst / rel).exists(), rel)
         self.assertFalse(list(inst.rglob("__pycache__")))
         self.assertFalse([p for p in inst.parent.iterdir() if p != inst], "work folder left behind")
         again = self.run_install("--instance", str(inst))
@@ -249,12 +258,38 @@ class Instance(InstallerTest):
         inst.mkdir()
         r = self.run_install("--instance", str(inst))
         self.assertIn("[written", self.line(r, "instance"))
-        self.assertTrue((inst / "brainia-update.sh").is_file())
+        self.assertTrue((inst / ".framework" / "brainia-update.sh").is_file())
 
     def test_identified_by_contents_not_by_name(self):
         inst = self.fake_instance(self.work / "Brain", version=(BRAINIA / "BRAINIA-VERSION").read_text().strip())
         r = self.run_install("--instance", str(inst))
         self.assertIn("[ok", self.line(r, "instance"))
+
+    def test_an_instance_not_yet_moved_is_stale_and_names_the_command(self):
+        inst = self.work / "old"
+        inst.mkdir()
+        for name in ("BRAINIA-VERSION", "brainia-update.sh"):
+            (inst / name).write_bytes((BRAINIA / name).read_bytes())
+        (inst / "vault").mkdir()
+        before = listing(inst)
+        r = self.run_install("--instance", str(inst))
+        self.assertIn("[stale", self.line(r, "instance"))
+        self.assertIn("migrate_layout.py", self.line(r, "instance"))
+        self.assertEqual(listing(inst), before)
+
+    def test_an_installed_instance_checks_itself_and_copies_nowhere_else(self):
+        inst = self.work / "inst"
+        self.run_install("--instance", str(inst))
+        script = inst / ".framework" / "install.py"
+        r = self.run_install("--instance", str(inst), script=script)
+        self.assertIn("[ok", self.line(r, "instance"))
+        other = self.work / "other"
+        r = self.run_install("--instance", str(other), script=script)
+        self.assertIn("[obstructed", self.line(r, "instance"))
+        self.assertFalse(other.exists())
+        r = self.run_install("--instance", str(other), "--light", script=script)
+        self.assertIn("[obstructed", self.line(r, "light vault"))
+        self.assertFalse(other.exists())
 
     def test_stale_instance_is_reported_and_never_overwritten(self):
         inst = self.fake_instance(self.work / "brainia-old", version="0.0.1")
@@ -355,6 +390,8 @@ class FrameworkFolder(InstallerTest):
         mod = load_install()
         folder = self.work / name
         (folder / "global-hooks").mkdir(parents=True)
+        (folder / "scripts").mkdir()
+        (folder / "scripts" / "layout.py").write_bytes((BRAINIA / "scripts" / "layout.py").read_bytes())
         (folder / "install.py").write_bytes(INSTALL.read_bytes())
         (folder / "global-hooks" / HOOK_NAME).write_bytes(
             (BRAINIA / "global-hooks" / HOOK_NAME).read_bytes())
@@ -400,7 +437,6 @@ class RunFromAnInstance(FrameworkFolder):
         "pre-5.0 layout": "vault/00-inbox/MY-PROFILE.md",
         "a project": "vault/projects/someproject/hub.md",
         "area note": "vault/areas/health/log.md",
-        "new obsidian setting": "vault/.obsidian/hotkeys.json",
     }
 
     def test_a_clean_framework_folder_copies(self):
@@ -409,7 +445,7 @@ class RunFromAnInstance(FrameworkFolder):
         r = self.install_from(folder, dest)
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("[written", self.line(r, "instance"))
-        self.assertTrue((dest / "vault" / "map.md").is_file())
+        self.assertTrue((dest / "map.md").is_file())
 
     def test_any_unshipped_vault_file_makes_the_instance_item_obstructed(self):
         for label, rel in self.OWN_CONTENT.items():
@@ -429,7 +465,8 @@ class RunFromAnInstance(FrameworkFolder):
                     self.assertFalse(list(self.work.glob(".copy-*")))
                 self.assertEqual(listing(folder), before)
 
-    def test_obsidian_local_state_neither_refuses_nor_travels(self):
+    def test_no_install_gets_an_obsidian_folder(self):
+        # A clone someone opened in an editor has one; it neither refuses nor travels.
         folder = self.make_folder()
         for rel in ("vault/.obsidian/workspace.json", "vault/.obsidian/workspace-mobile.json",
                     "vault/.obsidian/cache/x", "vault/.obsidian/plugins/p/main.js",
@@ -438,9 +475,12 @@ class RunFromAnInstance(FrameworkFolder):
         dest = self.work / "copy"
         r = self.install_from(folder, dest)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertTrue((dest / "vault" / ".obsidian" / "app.json").is_file())
-        self.assertEqual(sorted(p.name for p in (dest / "vault" / ".obsidian").iterdir()),
-                         ["app.json", "appearance.json", "core-plugins.json", "graph.json"])
+        self.assertEqual(list(dest.rglob(".obsidian")), [])
+        light = self.work / "light"
+        r = self.run_install("--instance", str(light), "--light")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(list(light.rglob(".obsidian")), [])
+        self.assertEqual(list(BRAINIA.glob("vault/.obsidian")), [])
 
     def test_local_and_private_state_is_left_out_of_the_copy(self):
         folder = self.make_folder()
@@ -455,9 +495,11 @@ class RunFromAnInstance(FrameworkFolder):
         r = self.install_from(folder, dest)
         self.assertEqual(r.returncode, 0, r.stdout)
         for rel in local:
-            self.assertFalse((dest / rel).exists(), rel)
+            if rel != "vault/.trash/gone.md":
+                self.assertFalse((dest / layout.installed_path(rel)).exists(), rel)
+        self.assertFalse((dest / ".trash").exists())
         for rel in kept + ["install.py", "BRAINIA-VERSION"]:
-            self.assertTrue((dest / rel).is_file(), rel)
+            self.assertTrue((dest / layout.installed_path(rel)).is_file(), rel)
 
     def test_the_hook_item_still_works_from_an_instance(self):
         folder = self.make_folder()
@@ -470,7 +512,7 @@ class RunFromAnInstance(FrameworkFolder):
         self.assertEqual(again.returncode, 0, again.stdout)
 
     def test_the_real_framework_folder_is_not_taken_for_an_instance(self):
-        # Only meaningful where the checkout is clean; a local Obsidian file would refuse.
+        # Only meaningful where the checkout is clean; a local vault file would refuse.
         mod = load_install()
         own = mod._unshipped_vault_files(BRAINIA)
         if own:
@@ -794,7 +836,7 @@ class SessionCapture(InstallerTest):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("[written", self.line(r, self.NAME))
         (handler,) = self.registered()
-        script = (self.inst / "scripts" / "session_capture.py").as_posix()
+        script = (self.inst / ".framework" / "scripts" / "session_capture.py").as_posix()
         self.assertEqual(handler["command"], f'"{PY}" "{script}" --hook')
         self.assertEqual(handler["type"], "command")
         before = self.settings.read_bytes()
@@ -923,7 +965,7 @@ class ConfigDirAndInterpreter(InstallerTest):
     def test_an_entry_for_the_same_script_is_replaced_not_duplicated(self):
         inst = self.work / "inst"
         self.run_install("--instance", str(inst))  # makes the instance, no capture hook yet
-        script = (inst.resolve() / "scripts" / "session_capture.py").as_posix()
+        script = (inst.resolve() / ".framework" / "scripts" / "session_capture.py").as_posix()
         for old in ('python "%s" --hook' % script, '"/usr/bin/other-python" "%s" --hook' % script):
             with self.subTest(old=old):
                 (self.custom / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [

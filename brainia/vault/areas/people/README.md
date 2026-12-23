@@ -28,4 +28,4 @@ Each entry ends with `[Source: [note](path) | YYYY-MM-DD | confidence: high|medi
 
 ## Creating and updating
 
-Look the name and its aliases up in `vault/entities.md` first, so one person stays one note. Then copy `06-templates/people-profile-template.md`, or let the `people-updater` agent do it: it folds observations from meeting transcripts, braindumps and other captured notes into profiles, append only and with citations. In a light vault (no `BRAINIA-VERSION` beside `vault/`) it only proposes new notes and waits for your yes.
+Look the name and its aliases up in `entities.md` first, so one person stays one note. Then copy the people profile template (`templates/`, or `06-templates/` in a light folder), or let the `people-updater` agent do it: it folds observations from meeting transcripts, braindumps and other captured notes into profiles, append only and with citations. In a light vault it only proposes new notes and waits for your yes.

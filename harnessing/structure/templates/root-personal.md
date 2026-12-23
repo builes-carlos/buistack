@@ -25,7 +25,8 @@ rules live. Nothing about how to work lives here.
 | <!-- e.g. Health --> | <!-- e.g. Health/ --> | <!-- e.g. brainia area pack --> |
 
 <!-- with a vault installed, keep this line: -->
-Each project's private knowledge lives in `<path to the vault>/projects/<slug>/`;
+Each project's private knowledge lives in `<path to the vault>/projects/<slug>/`
+(the vault is the brainia instance folder, or `vault/` in a light folder);
 the slug is the project's row in `<path to the vault>/map.md`.
 
 See `<path to harnessing instance>/` for the machine-wide doctrine pointer

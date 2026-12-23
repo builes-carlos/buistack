@@ -3,7 +3,7 @@ area_id: personal
 display_name: Personal
 aliases: [Personal]
 sibling: Personal/
-writes_to: [vault/areas/personal/]
+writes_to: [areas/personal/]
 methodology: none
 reads_back: []
 skills: []

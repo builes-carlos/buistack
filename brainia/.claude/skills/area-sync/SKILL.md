@@ -1,6 +1,6 @@
 ---
 name: area-sync
-description: Report, read-only, which projects have the artifacts an active area declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into vault/cross/, so work done outside the brain feeds back into it. Use for "sync my areas", "area sync", "which projects have a CONTEXT.md", after a phase ships or a checkpoint changes, or before trusting a project's CONTEXT.md
+description: Report, read-only, which projects have the artifacts an active area declares in reads_back, and mine mines_durable artifacts for durable findings, promoting stack and universal ones into cross/, so work done outside the brain feeds back into it. Use for "sync my areas", "area sync", "which projects have a CONTEXT.md", after a phase ships or a checkpoint changes, or before trusting a project's CONTEXT.md
 area: all
 integrations: []
 ---
@@ -14,7 +14,7 @@ Close the loop between execution and the brain, without copying anything. Each a
 So this skill does two things, and only the second writes:
 
 - **Part A, state report.** Read-only. For each unit it says which `reads_back` artifacts exist, which are missing and which look old, and writes nothing.
-- **Part B, durable knowledge.** An area pack can also declare `mines_durable`: artifacts where gotchas, stack traps, and litigated decisions tend to land. This skill mines those and writes **only promotions**: a stack-level finding to `vault/cross/stacks/<slug>.md`, a universal one as a proposal in `vault/cross/consolidated/engineering-principles-framework.md`, marked pending approval. A project-level finding stays where it already lives, in the project's own `AGENTS.md` or `REFERENCE.md`.
+- **Part B, durable knowledge.** An area pack can also declare `mines_durable`: artifacts where gotchas, stack traps, and litigated decisions tend to land. This skill mines those and writes **only promotions**: a stack-level finding to `cross/stacks/<slug>.md`, a universal one as a proposal in `cross/consolidated/engineering-principles-framework.md`, marked pending approval. A project-level finding stays where it already lives, in the project's own `AGENTS.md` or `REFERENCE.md`.
 
 This is the mechanism that lets Brainia learn what happened downstream **without owning any of the work**. The software area is the first case: devaing maintains each project's `CONTEXT.md` and `CHECKPOINTS.md`. Nothing here is specific to devaing. Any area that declares `reads_back` is reported the same way, and any area that declares `mines_durable` is mined the same way.
 
@@ -22,7 +22,7 @@ This is the mechanism that lets Brainia learn what happened downstream **without
 
 > **The sibling folder is read-only, and the vault never receives its working files.**
 
-Never copy a source artifact into the vault. Never move working files in. Part A writes nothing. What Part B writes is a **distilled promotion that cites the source and points back at it**. If a sibling artifact is large, the note gets shorter, not the vault fatter. See the Vault Structure rules in `docs/vault-structure.md`.
+Never copy a source artifact into the vault. Never move working files in. Part A writes nothing. What Part B writes is a **distilled promotion that cites the source and points back at it**. If a sibling artifact is large, the note gets shorter, not the vault fatter. See the Vault Structure rules in `.framework/docs/vault-structure.md`.
 
 ## Delegation
 
@@ -30,7 +30,7 @@ A wide sweep over many artifacts may be delegated per harnessing doctrine (Marco
 
 ## Pre-Flight Check
 
-1. **Resolve active areas.** Read `active_areas` from `vault/me/MY-PROFILE.md` frontmatter. If it is absent, tell the user to run `/onboarding` and stop.
+1. **Resolve active areas.** Read `active_areas` from `me/MY-PROFILE.md` frontmatter. If it is absent, tell the user to run `/onboarding` and stop.
 2. **Scope.** If the user named an area, sync only that one. Otherwise sync every active area that declares a non-empty `reads_back` or a non-empty `mines_durable`: an area can have either, both, or neither.
 3. **Get the real timestamp.** Run `date '+%Y-%m-%d %H:%M'` via Bash. Never guess or fabricate a date; it is the basis of every staleness judgment in the output.
 
@@ -40,7 +40,7 @@ Reports where each unit's declared artifacts stand. It writes no file and no vau
 
 ### 1. Read the contract, not the assumption
 
-For each area in scope, read `areas/<area_id>.md` and take from its frontmatter:
+For each area in scope, read the pack `.framework/areas/<area_id>.md` and take from its frontmatter:
 
 - `sibling` — the container folder to read from
 - `reads_back` — the artifact filenames to look for
@@ -119,7 +119,7 @@ Drop anything that fails a leg. Emphasis in the source ("IMPORTANT", bold, all-c
 For each surviving candidate, propose one of three levels and give the one-sentence reasoning:
 
 - **Project**: bites only inside this unit. It already lives in the project's own `AGENTS.md` or `REFERENCE.md`, which is its home. Nothing is written to the vault; it is only listed in the summary.
-- **Stack**: would bite any project sharing this unit's stack (same framework, same runtime quirk, same shared infra). Written to `vault/cross/stacks/<slug>.md` only after the user confirms; state the proposed stack slug and why.
+- **Stack**: would bite any project sharing this unit's stack (same framework, same runtime quirk, same shared infra). Written to `cross/stacks/<slug>.md` only after the user confirms; state the proposed stack slug and why.
 - **Universal**: holds regardless of stack (a methodology point, a review discipline, a decision-making rule). Needs a stronger justification than Stack, since this is the level where an over-eager promotion pollutes every project the vault serves. It is written only as a proposal, marked pending approval, and never into a doctrine.
 
 Never promote silently. A candidate proposed at Stack and not yet confirmed is written nowhere and is listed in the summary as pending promotion; the user confirms or corrects it. A Universal proposal stays marked pending approval until the user approves it.
@@ -130,10 +130,10 @@ Before writing a confirmed candidate, search the destination file for the same c
 
 ### 6. Write promotions, with provenance, one canonical copy
 
-This pass writes promotions only, and only into `vault/cross/`, the place for what touches more than one project:
+This pass writes promotions only, and only into `cross/`, the place for what touches more than one project:
 
-- **Stack** → `vault/cross/stacks/<stack-slug>.md` (one file per stack, created on first promotion)
-- **Universal** → `vault/cross/consolidated/engineering-principles-framework.md`, using the same `consolidated-knowledge` frontmatter `knowledge-consolidation` already writes for frameworks, with `domain: "engineering"` and `framework: "engineering-principles"`, and each new entry marked `status: pending-approval`. A universal finding is a framework like any other the vault holds, not a new document type.
+- **Stack** → `cross/stacks/<stack-slug>.md` (one file per stack, created on first promotion)
+- **Universal** → `cross/consolidated/engineering-principles-framework.md`, using the same `consolidated-knowledge` frontmatter `knowledge-consolidation` already writes for frameworks, with `domain: "engineering"` and `framework: "engineering-principles"`, and each new entry marked `status: pending-approval`. A universal finding is a framework like any other the vault holds, not a new document type.
 
 A finding at Project level is not written anywhere by this skill. Once a finding is promoted, its full text lives only at the promoted level and the project's own file is left as it is, never given a second full copy. This is what step 5's "never duplicate" rule requires in practice.
 
@@ -157,7 +157,7 @@ Report per area: candidates extracted, candidates dropped by the filter (and whi
 ## What this skill does NOT do
 
 - **It does not do the area's work.** It reads what the area's methodology already wrote. If the software area's artifacts are stale, the fix is to run devaing, not to have Brainia infer project state.
-- **It does not write outside `vault/cross/`.** Part A writes nothing, and Part B writes promotions there and nowhere else.
+- **It does not write outside `cross/`.** Part A writes nothing, and Part B writes promotions there and nowhere else.
 - **It does not touch the sibling folder.** Read-only, always. This includes `mines_durable` artifacts, which are mined, never edited.
 - **It does not invent state.** If an artifact does not say it, the report does not claim it.
 - **It does not save every candidate it finds.** A candidate that fails the admission filter is dropped, not stored "just in case."
@@ -170,7 +170,7 @@ Sync is successful when:
 2. Every promotion carries a source citation with a real date per factual claim
 3. No source artifact was copied or moved into the vault, and Part A wrote nothing
 4. Old and missing artifacts were reported rather than filled in with inference
-5. Nothing was written outside `vault/cross/`
+5. Nothing was written outside `cross/`
 6. The sibling folders are byte-for-byte unchanged
 7. Every durable finding kept passed all three admission-filter legs
 8. No finding was promoted past Project scope without the user's confirmation
@@ -180,7 +180,7 @@ Sync is successful when:
 
 - **`active_areas` missing** — send the user to `/onboarding`, do not guess the areas.
 - **Area pack missing for an active area** — an area with no pack is valid and simply has nothing to sync. Skip it silently.
-- **`vault/cross/stacks/` absent** — create it on the first confirmed Stack promotion. Part A needs no folder, since it writes nothing.
+- **`cross/stacks/` absent** — create it on the first confirmed Stack promotion. Part A needs no folder, since it writes nothing.
 - **Sibling folder absent** — report it. The area may have been renamed or moved, which is normal and is the user's call, not something to auto-correct.
 - **Artifact unparseable** — record what could be read, flag the rest, never fabricate the gap.
 - **`mines_durable` absent**: that area simply has no durable-knowledge pass this run. The state report still runs if `reads_back` is set. Skip Part B silently, same as a missing area pack.

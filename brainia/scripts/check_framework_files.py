@@ -39,10 +39,6 @@ from check_version_bump import parse_list  # noqa: E402  same parser the version
 # absent (never overwrites). Repository-only files: copied by install.py but of no use to an instance.
 _STARTER = "starter: copied once into a new instance, the user's from then on"
 NOT_FRAMEWORK = {
-    "vault/.obsidian/app.json": _STARTER,
-    "vault/.obsidian/appearance.json": _STARTER,
-    "vault/.obsidian/core-plugins.json": _STARTER,
-    "vault/.obsidian/graph.json": _STARTER,
     "vault/entities.md": _STARTER + " (docs: vault/entities.md never touched)",
     "vault/map.md": _STARTER + " (docs: vault/map.md never touched)",
     "vault/inbox/WELCOME-TO-BRAINIA.md": _STARTER + " (docs: vault/inbox never touched)",

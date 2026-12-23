@@ -3,7 +3,7 @@ area_id: strategy
 display_name: Strategy
 aliases: [Strategy]
 sibling: Strategy/
-writes_to: [vault/areas/strategy/]
+writes_to: [areas/strategy/]
 methodology: none
 reads_back: []
 skills: []

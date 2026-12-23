@@ -3,7 +3,7 @@ area_id: code
 display_name: Code
 aliases: [Code]
 sibling: Code/
-writes_to: [vault/projects/]
+writes_to: [projects/]
 methodology: devaing
 reads_back: [CONTEXT.md, CHECKPOINTS.md]
 mines_durable: [AGENTS.md, REFERENCE.md]
@@ -18,7 +18,7 @@ integrations: []
 and shipping software, plus the discovery that directly feeds a build (specs, prototypes,
 architecture). A project is more than its code: it owns everything of its own, business
 included (strategy, market intel, ownership/legal, co-founders, the user's own pay), and that
-private knowledge lives in the project's folder in the vault, `vault/projects/<slug>/`, not in
+private knowledge lives in the project's folder in the vault, `projects/<slug>/`, not in
 this area and not in the repo. What the project commits for its collaborators (`CONTEXT.md`,
 `docs/`, `adr/`) stays in the repo.
 
@@ -78,7 +78,7 @@ traps, and litigated decisions end up in practice. Those get written to whatever
 the workspace root (`Code/AGENTS.md`, `Code/REFERENCE.md`), or a single project's own. None of
 that is state, so `area-sync` never reports it as state. It mines these
 files on a separate pass for durable findings and promotes the ones that outgrow a single
-project to `vault/cross/`; a project-level finding stays in its own file. See `area-sync`'s
+project to `cross/`; a project-level finding stays in its own file. See `area-sync`'s
 Durable Knowledge process. The sibling root itself becomes a unit for this pass even though it
 holds no `CONTEXT.md` and is invisible to the state report.
 

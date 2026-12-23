@@ -7,13 +7,15 @@ integrations: []
 
 # Weekly check-in
 
+Paths are from the instance root. In a light vault (no `BRAINIA-VERSION` file in the instance root, nor in its `.framework/`) notes are under `vault/` and templates in `06-templates/`.
+
 A conversation about the week, backed by what the vault already holds. Use it for "weekly checkin", "weekly review", "reflect on my week" or any end-of-week reflection. It follows the shared rules in `AGENTS.md` (routing, citations, entities, integrations).
 
 ## Gather first
 
-Read everything new in the last 7 days from all four places: every project folder listed in `vault/map.md` (`vault/projects/<slug>/`), `vault/areas/*/`, `vault/cross/` and `vault/inbox/`. Reading only one of them and reporting "nothing new" is a defect. Also read earlier check-ins in `vault/me/daily/checkins/`, `vault/me/MY-PROFILE.md` (name, `active_areas`, active projects) and, if present, the open threads in `vault/me/mentorship/`. Count the braindumps and the other notes you reviewed. A very wide week may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise read it inline.
+Read everything new in the last 7 days from all four places: every project folder listed in `map.md` (`projects/<slug>/`), `areas/*/`, `cross/` and `inbox/`. Reading only one of them and reporting "nothing new" is a defect. Also read earlier check-ins in `me/daily/checkins/`, `me/MY-PROFILE.md` (name, `active_areas`, active projects) and, if present, the open threads in `me/mentorship/`. Count the braindumps and the other notes you reviewed. A very wide week may be delegated per harnessing doctrine (MarcoPolo if harnessing is installed), otherwise read it inline.
 
-Without a profile, offer `/onboarding` once and carry on with the folders you find. In a light vault (no `BRAINIA-VERSION` file in the instance root) there is no profile: take the areas from `vault/areas/*/` and the projects from `vault/map.md`, and do not offer `/onboarding`.
+Without a profile, offer `/onboarding` once and carry on with the folders you find. In a light vault there is no profile: take the areas from `areas/*/` and the projects from `map.md`, and do not offer `/onboarding`.
 
 ## Interview
 
@@ -23,7 +25,7 @@ Be warm and honest: name specific wins, do not pad a hard week, do not judge a r
 
 ## Write the check-in
 
-Path: `vault/me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`; in a light vault, create `vault/me/daily/checkins/` the first time you run (LIGHT.md says so). Take the date and time from `date`. `week_of` is the Monday of the week reviewed.
+Path: `me/daily/checkins/weekly-checkin-YYYY-MM-DD.md`; in a light vault, create `me/daily/checkins/` the first time you run (LIGHT.md says so). Take the date and time from `date`. `week_of` is the Monday of the week reviewed.
 
 Frontmatter (valid YAML, strings quoted): `type: weekly-checkin`, `domain: integrated`, `date`, `week_of`, `created`, `tags`, `domains_analyzed`, `rating`, `braindumps_reviewed`, `notes_reviewed`.
 
@@ -35,7 +37,7 @@ Body, in this order:
 - The week in numbers: notes reviewed and the sentiment trend against earlier check-ins.
 - Strategic observations, deeper questions and, if the person offers it, gratitude.
 
-Facts taken from other notes carry the citation form from `AGENTS.md`. Each next step is a task line with a due date computed from today (next Monday, next Friday, +1 week), and it is also appended to the relevant `todo.md` (the project's, or `vault/areas/<area>/todo.md`).
+Facts taken from other notes carry the citation form from `AGENTS.md`. Each next step is a task line with a due date computed from today (next Monday, next Friday, +1 week), and it is also appended to the relevant `todo.md` (the project's, or `areas/<area>/todo.md`).
 
 ## Close
 

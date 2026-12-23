@@ -40,6 +40,11 @@ from pathlib import Path
 from urllib.parse import unquote
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import layout  # noqa: E402
+from fileops import (CLOSES, JUNK, QUOTE, TEMP, YAML_KEY, Stop, cause, decode, decided_elsewhere, dirty_files,  # noqa: E402
+                     discard, fence, frontmatter_end, is_link, list_files, normalized,
+                     read_text, remove_empty, same_place, temp_path, write_bytes)
 
 OLD, NEW = "fronts", "areas"
 KEYS = {"front": "area", "front_id": "area_id", "active_fronts": "active_areas"}
@@ -62,12 +67,9 @@ SHIPPED = {
 SHIPPED_PACKS = frozenset(SHIPPED)
 # Retired before 7.0.0 and left in fronts/ by the updater when edited: not moved.
 OLD_RETIRED = re.compile(r"^(code|work)/(profiles|skills)/")
-JUNK = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 STATE = ".activated.json"
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+:")
-# What a file being rewritten is called until it replaces the original, and what says a run
-# is under way, so that one which stops half way stays pending.
-TEMP = ".brainia-migrating.tmp"
+# What says a run is under way, so that one which stops half way stays pending.
 MARKER = ".brainia-migrating"
 # vault/fronts written in plain text (an HTML comment included), with nothing path-like before it.
 PLAIN = re.compile(r"(?<![\w./\\~:%$@+-])vault/fronts(?![\w-]|\.\w)")
@@ -78,15 +80,7 @@ SKIPPED_FOLDERS = frozenset({".git", ".brainia", "node_modules", "__pycache__", 
 BACKUP = re.compile(r"\.backup-\d{8}-\d{6}$|\.bak$|~$")
 # The only sentence of the shipped 6.x templates that names the folder.
 TEMPLATE_SIGN = b"in vault/fronts/people/"
-# Neither can cross a colon or a closing quote, so a long line stays linear.
-YAML_KEY = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|\w[\w .()/+&'-]*):(?:\s|$)""")
-QUOTE = re.compile(r"""[ \t]*(?:- +)?(?:(?:"[^"\n]*"|'[^'\n]*'|[^:"'\n]*):[ \t]+)?(["'])""")
-CLOSES = {'"': re.compile(r'[^"\\]*(?:\\.[^"\\]*)*"'), "'": re.compile(r"[^']*(?:''[^']*)*'(?!')")}
 OLD_KEY = re.compile(r"^(front|front_id|active_fronts)(?=[ \t]*:)")
-
-
-class Stop(Exception):
-    """A reason to end the run before (or without further) writing."""
 
 
 # --------------------------------------------------------------------------
@@ -102,95 +96,13 @@ def vault_of(root):
     return None
 
 
-def is_link(path):
-    """A symlink, a Windows junction or another reparse point that stands for a different path.
-    Cloud placeholders (OneDrive, iCloud) are reparse points too, and are ordinary files."""
-    try:
-        info = os.lstat(path)
-    except OSError:
-        return False
-    # Bit 29 of a reparse tag marks a name surrogate: symlinks and mount points have it.
-    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_reparse_tag", 0) & 0x20000000)
-
-
-def _files(folder):
-    """Every file and link under folder, as paths relative to it. Links are not entered."""
-    found = []
-    for base, dirs, files in os.walk(folder):
-        links = [d for d in dirs if is_link(Path(base) / d)]
-        dirs[:] = [d for d in dirs if d not in links]
-        for name in files + links:
-            found.append((Path(base) / name).relative_to(folder).as_posix())
-    return sorted(found)
-
-
-def _same_place(one, other):
-    """True when two folders are one, or one holds the other, however the links spell it."""
-    if not (os.path.exists(one) and os.path.exists(other)):
-        return False
-    if os.path.samefile(one, other):
-        return True
-    a, b = (os.path.normcase(os.path.realpath(p)) + os.sep for p in (one, other))
-    return a.startswith(b) or b.startswith(a)
-
-
-def _norm(data):
-    return data.replace(b"\r\n", b"\n")
-
-
 def unedited(path):
     """True when path is a shipped pack exactly as some release had it, whatever its line endings."""
     if path.name not in SHIPPED or is_link(path) or not path.is_file():
         return False
-    data = _norm(path.read_bytes())
+    data = normalized(path.read_bytes())
     data = data[3:] if data.startswith(b"\xef\xbb\xbf") else data
     return hashlib.sha1(data).hexdigest()[:16] in SHIPPED[path.name].split()
-
-
-def _frontmatter_end(lines):
-    """The index of the line closing the frontmatter, or 0 when the file has none: a note may
-    open with a --- rule, and what follows it is prose, not YAML."""
-    if not lines or lines[0].rstrip() != "---":
-        return 0
-    quote, keyed, needed_quote = None, False, False
-    for number in range(1, len(lines)):
-        line = lines[number].rstrip()
-        if line == "---":
-            # Lines that only a quoted value could explain, in a quote that never closed.
-            return 0 if not keyed or quote and needed_quote else number
-        key = YAML_KEY.match(line)
-        comment = line.lstrip().startswith("#")
-        if not keyed and line and not comment:
-            if not key:
-                return 0
-            keyed = True
-        fits = bool(key) or not line or line[0] in " \t#]}" or line == "-" or line.startswith("- ")
-        if quote:
-            if line.startswith(("```", "~~~")):
-                return 0
-            needed_quote = needed_quote or not fits
-            if CLOSES[quote].match(line):
-                quote = None
-        elif not fits:
-            return 0
-        elif not comment:
-            opened = QUOTE.match(line)
-            if opened and not CLOSES[opened.group(1)].match(line, opened.end()):
-                quote = opened.group(1)
-    return 0
-
-
-def _fence(line):
-    """(blockquote depth, the ``` or ~~~ run or None, what follows it). Linear on any line."""
-    rest, depth = line.rstrip("\r\n").lstrip(" \t"), 0
-    while rest.startswith(">"):
-        rest, depth = rest[1:].lstrip(" \t"), depth + 1
-    item = re.match(r"(?:[-*+]|\d{1,9}[.)])[ \t]+", rest)
-    rest = rest[item.end():] if item else rest
-    mark = re.match(r"```+|~~~+", rest)
-    if not mark:
-        return depth, None, ""
-    return depth, mark.group(0), rest[mark.end():]
 
 
 def _signed(path, data):
@@ -199,7 +111,7 @@ def _signed(path, data):
         return TEMPLATE_SIGN in data
     read = decode(data)
     lines = read[0].splitlines() if read else []
-    keys = {l.split(":")[0].rstrip() for l in lines[1:_frontmatter_end(lines)] if ":" in l}
+    keys = {l.split(":")[0].rstrip() for l in lines[1:frontmatter_end(lines)] if ":" in l}
     return "active_fronts" in keys and "active_areas" not in keys
 
 
@@ -220,11 +132,14 @@ def _not_migrated(root, vault):
 
 def by_hand(root, plan=None):
     """The pending signs a run will not clear, as (description, edit): the plan does not rewrite
-    that file, or the sentence survives the rewrite."""
+    that file, or the sentence survives the rewrite. Without a plan it makes one, and only when
+    nothing but such signs is pending: otherwise the run is what says."""
     root = Path(root)
     vault = vault_of(root)
     signs = _not_migrated(root, vault) if vault is not None else []
-    if signs and plan is None:
+    if plan is None:
+        if not signs or pending(root) != [what for _, what, _ in signs]:
+            return []
         plan = Plan(root)
     return [(what, edit) for path, what, edit in signs
             if _signed(path, plan.writes[path][0] if path in plan.writes else path.read_bytes())]
@@ -233,6 +148,9 @@ def by_hand(root, plan=None):
 def pending(root):
     """What still sits in the old place, as short descriptions. Empty when migrated."""
     root = Path(root)
+    # An installed instance came through this migration before the layout one.
+    if layout.framework_of(root) != root and not os.path.lexists(root / "vault"):
+        return [f"{MARKER} (a run that did not finish)"] if os.path.lexists(root / MARKER) else []
     vault = vault_of(root)
     found = []
     if vault is not None and os.path.lexists(vault / OLD):
@@ -240,7 +158,7 @@ def pending(root):
     if vault != root and is_link(root / OLD):
         found.append(f"{OLD}/ (a link)")
     elif vault != root and (root / OLD).is_dir():
-        mine = [f for f in _files(root / OLD)
+        mine = [f for f in list_files(root / OLD)
                 if not OLD_RETIRED.match(f) and Path(f).name not in JUNK]
         if mine:
             found.append(f"{OLD}/ ({', '.join(mine[:3])}{', ...' if len(mine) > 3 else ''})")
@@ -251,8 +169,9 @@ def pending(root):
     return found
 
 
-def command(apply=False):
-    return "python3 scripts/migrate_areas.py" + (" --apply" if apply else "")
+def command(apply=False, root=None):
+    return layout.command(root or layout.locate(__file__).root, "migrate_areas.py",
+                          *(["--apply"] if apply else []))
 
 
 # --------------------------------------------------------------------------
@@ -396,7 +315,7 @@ class Rewriter:
         hits = [m.span() for m in PLAIN.finditer(line)]
         if not hits:
             return line
-        skip = _decided_elsewhere(line)
+        skip = decided_elsewhere(line)
         starts = [a for a, _ in skip]
         out, end = [], 0
         for a, b in hits:
@@ -412,9 +331,9 @@ class Rewriter:
         """(new text, number of changes, lines that still mention the old paths)."""
         lines = text.splitlines(keepends=True)
         count, mentions, out = [0], [], []
-        end = _frontmatter_end(lines)
+        end = frontmatter_end(lines)
         keys = {l.split(":")[0] for l in lines[1:end] if ":" in l}
-        fence = None  # (the run that opened it, its blockquote depth)
+        opened = None  # (the run that opened it, its blockquote depth)
         if not end and lines and lines[0].rstrip() == "---":
             close = next((n for n in range(1, len(lines)) if lines[n].rstrip() == "---"), 0)
             for number in range(1, close):
@@ -446,50 +365,20 @@ class Rewriter:
                     line = self.line(line, folder, count)
                     line = re.sub(r"""[^\s\[\]{}(),'"`|]+""", value, line)
             else:
-                depth, mark, rest = _fence(line)
-                if fence and depth < fence[1]:
-                    fence = None  # the blockquote holding the block ended
-                if fence:
-                    if mark and depth == fence[1] and mark.startswith(fence[0]) and not rest.strip():
-                        fence = None
+                depth, mark, rest = fence(line)
+                if opened and depth < opened[1]:
+                    opened = None  # the blockquote holding the block ended
+                if opened:
+                    if mark and depth == opened[1] and mark.startswith(opened[0]) and not rest.strip():
+                        opened = None
                 elif mark and not (mark[0] == "`" and "`" in rest):
-                    fence = (mark, depth)
+                    opened = (mark, depth)
                 elif old_word:
                     line = self.plain(self.line(line, folder, count), count)
             if old_word and MENTION.search(line):
                 mentions.append((number + 1, line.strip()[:120]))
             out.append(line)
         return "".join(out), count[0], mentions
-
-
-def _decided_elsewhere(line):
-    """The merged spans of a line the plain-text rule leaves to others: code spans, wikilinks,
-    link targets, reference definitions and URLs."""
-    spans = []
-    runs = [(m.start(), m.end() - m.start()) for m in re.finditer("`+", line)]
-    by_length = {}
-    for start, length in runs:
-        by_length.setdefault(length, []).append(start)
-    end = 0
-    for start, length in runs:
-        same = by_length[length]
-        closing = bisect.bisect_right(same, start)
-        if start >= end and closing < len(same):
-            end = same[closing] + length
-            spans.append((start, end))
-    for pattern in (r"\[\[[^\[\]\n]*\]\]", r"\]\([^)\n\]]*(?:\](?!\()[^)\n\]]*)*\)"):
-        spans += [m.span() for m in re.finditer(pattern, line)]
-    if re.match(r" {0,3}\[[^\]\n]+\]:", line):
-        spans.append((0, len(line)))
-    if "://" in line:
-        spans += [m.span() for m in re.finditer(r"[^\s`]+", line) if "://" in m.group(0)]
-    merged = []
-    for a, b in sorted(spans):
-        if merged and a <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], b)
-        else:
-            merged.append([a, b])
-    return merged
 
 
 def _exists_ci(root, parts):
@@ -513,67 +402,6 @@ def _is_path(text):
     """A code span or table cell that is one path, not a command or a sentence."""
     return bool(re.match(r"^(\.{0,2}[/\\])*([\w.<>{}*%-]+[/\\])?(vault[/\\])?fronts([/\\#?]|$)", text)) \
         and ("/" in text or "\\" in text)
-
-
-def read_text(path):
-    """(text, encoding, bom) or None when the file cannot be decoded."""
-    return decode(path.read_bytes())
-
-
-def decode(raw):
-    for bom, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"),
-                          (b"\xfe\xff", "utf-16-be"), (b"", "utf-8")):
-        if raw.startswith(bom):
-            try:
-                return raw[len(bom):].decode(encoding), encoding, bom
-            except UnicodeDecodeError:
-                return None
-
-
-def discard(path):
-    """Delete a file or an empty folder, read-only or not (Windows refuses a read-only one)."""
-    delete = os.rmdir if os.path.isdir(path) and not is_link(path) else os.unlink
-    try:
-        delete(path)
-    except PermissionError:
-        if is_link(path):
-            raise
-        os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | stat.S_IWRITE)
-        delete(path)
-
-
-def temp_path(path):
-    """What path is written as before it replaces the original: a short name in the same folder,
-    inside any name limit however long path's own name is."""
-    digest = hashlib.sha1(path.name.encode("utf-8", "surrogatepass")).hexdigest()[:12]
-    return path.with_name(digest + TEMP)
-
-
-def write_bytes(path, data):
-    """Replace a file in one step, so an interrupted run never leaves half a file. The file
-    keeps its mode, a read-only one included."""
-    temp = temp_path(path)
-    mode = stat.S_IMODE(os.stat(path).st_mode) if path.exists() else None
-    windows, unlocked = os.name == "nt", False
-    if os.path.lexists(temp):
-        discard(temp)
-    try:
-        temp.write_bytes(data)
-        if mode is not None and not windows:
-            os.chmod(temp, mode)
-        elif mode is not None and not mode & stat.S_IWRITE:
-            os.chmod(path, mode | stat.S_IWRITE)  # Windows replaces no read-only file
-            unlocked = True
-        os.replace(temp, path)
-        if mode is not None and windows:
-            os.chmod(path, mode)
-    except OSError:
-        if unlocked:
-            os.chmod(path, mode)
-        raise
-    finally:
-        if os.path.lexists(temp):
-            discard(temp)
 
 
 # --------------------------------------------------------------------------
@@ -605,11 +433,13 @@ class Plan:
 
     def _listed(self, name):
         """The paths a list in this instance's brainia-update.sh names."""
-        script = self.root / "brainia-update.sh"
+        framework = layout.framework_of(self.root)
+        script = framework / "brainia-update.sh"
         if not script.is_file():
             return set()
         block = re.search(rf"^{name}=\((.*?)^\)", script.read_text(encoding="utf-8"), re.M | re.S)
-        return {p for e in re.findall(r'"([^"]+)"', block.group(1) if block else "") for p in e.split()}
+        listed = {p for e in re.findall(r'"([^"]+)"', block.group(1) if block else "") for p in e.split()}
+        return listed if framework == self.root else {layout.installed_path(p) for p in listed}
 
     def _candidates(self):
         root, vault, seen = self.root, self.vault, []
@@ -625,7 +455,7 @@ class Plan:
                 if folder != root / OLD and is_link(folder):
                     self.notes.append(f"{self.rel(folder)}: a link, not looked inside")
                 continue
-            for f in _files(folder):
+            for f in list_files(folder):
                 path = folder / f
                 rel = self.rel(path)
                 if is_link(path):
@@ -716,7 +546,7 @@ class Plan:
                    self.root / ".claude" / "skills"]
         left = {self.root / f for f in os.listdir(self.root)}
         left.update(folder / f for folder in folders if folder.is_dir() and
-                    (folder == self.vault or not is_link(folder)) for f in _files(folder))
+                    (folder == self.vault or not is_link(folder)) for f in list_files(folder))
         # Only with the original beside it: a temporary file is never the only copy removed.
         temps = [p for p in left if p.name.endswith(TEMP) and not is_link(p)]
         beside = {temp_path(p) for p in left if p.is_file()} if temps else set()
@@ -747,7 +577,7 @@ class Plan:
         return None
 
     def _final(self, path):
-        return _norm(self.writes[path][0] if path in self.writes else path.read_bytes())
+        return normalized(self.writes[path][0] if path in self.writes else path.read_bytes())
 
     def _move(self, source, destination):
         for parent in destination.parents:
@@ -792,7 +622,7 @@ class Plan:
         if not old.is_dir():
             return
         retired_kept = []
-        for f in _files(old):
+        for f in list_files(old):
             source = old / f
             if source in self.stale:
                 continue
@@ -840,39 +670,13 @@ class Plan:
         elif not old.is_dir():
             self.collisions.append((old, new))
         else:
-            for f in _files(old):
+            for f in list_files(old):
                 if old / f not in self.stale:
                     self._move(old / f, new / f)
 
     def dirty(self):
         """Files to be rewritten whose current content is in no commit, per git repo."""
-        repos = {}
-        for path in self.writes:
-            if self._copy_of_staged(path):
-                continue
-            for folder in path.parents:
-                if (folder / ".git").exists():
-                    repos.setdefault(folder, []).append(path)
-                    break
-        found = []
-        for repo, paths in repos.items():
-            names = [p.relative_to(repo).as_posix() for p in paths]
-            try:
-                tree = subprocess.run(["git", "ls-tree", "-r", "-z", "HEAD"], cwd=repo,
-                                      capture_output=True).stdout.decode("utf-8", "replace")
-                hashes = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=repo, check=True,
-                                        input="\n".join(names).encode("utf-8"),
-                                        capture_output=True).stdout.decode().split()
-            except (OSError, subprocess.CalledProcessError) as exc:
-                raise Stop(f"cannot ask git about {repo} ({exc}); commit your work and pass "
-                           "--allow-dirty")
-            committed = {}
-            for entry in tree.split("\0"):
-                if "\t" in entry:
-                    meta, name = entry.split("\t", 1)
-                    committed[name] = meta.split()[2]
-            found += [p for p, n, h in zip(paths, names, hashes) if committed.get(n) != h]
-        return sorted(found)
+        return dirty_files([p for p in self.writes if not self._copy_of_staged(p)])
 
     def _copy_of_staged(self, path):
         """An activated skill identical to its staged source can be rebuilt from it."""
@@ -905,28 +709,15 @@ class Plan:
             other = destination.is_file() and not is_link(destination) and \
                 not os.path.samefile(source, destination)
             same = source.name in JUNK or (source, destination) in self.stock and unedited(source) \
-                or other and _norm(source.read_bytes()) == _norm(destination.read_bytes())
+                or other and normalized(source.read_bytes()) == normalized(destination.read_bytes())
             if not (other and same):
                 raise Stop(f"{self.rel(source)} was not removed: {self.rel(destination)} is not a second "
                            "copy of it. Nothing is lost; compare the two, then run this again")
             discard(source)
         for folder in ([self.root / OLD] if self.vault != self.root else []) + [tree]:
             if folder.is_dir() and not is_link(folder):
-                _remove_empty(folder, self.vault / NEW if folder == tree else None)
+                remove_empty(folder, self.vault / NEW if folder == tree else None)
         discard(marker)
-
-
-def _remove_empty(folder, mirror):
-    """Remove the folders left empty, recreating empty ones of the vault under their new name."""
-    for child in sorted(folder.iterdir()):
-        if child.is_dir() and not is_link(child):
-            _remove_empty(child, mirror / child.name if mirror else None)
-        elif child.name in JUNK:
-            discard(child)
-    if not any(folder.iterdir()):
-        if mirror:
-            mirror.mkdir(parents=True, exist_ok=True)
-        discard(folder)
 
 
 # --------------------------------------------------------------------------
@@ -962,15 +753,6 @@ def _report_by_hand(hand):
             print(f"  {edit}")
 
 
-def _cause(exc):
-    name = getattr(exc, "filename2", None) or getattr(exc, "filename", None)
-    folder = os.path.dirname(str(name)) if name else ""
-    if folder and os.path.isdir(folder) and not os.access(folder, os.W_OK):
-        return f"The folder {folder} is read-only for you: change its permissions"
-    return ("Something holds the file (a viewer, an editor, a sync client) or its permissions "
-            "forbid the change: close or fix that")
-
-
 def run(root, apply=False, allow_dirty=False):
     vault = vault_of(root)
     if vault is None:
@@ -979,11 +761,15 @@ def run(root, apply=False, allow_dirty=False):
     # Before anything is planned: moving a tree onto itself would delete the only copy.
     for old in (vault / OLD, root / OLD):
         for new in (vault / NEW, root / NEW):
-            if _same_place(old, new):
+            if same_place(old, new):
                 raise Stop(f"{old} and {new} are the same place (one is a link to the other, or "
                            "inside it). Nothing was written. Remove the link, not the folder it "
                            "leads to, then run this again")
     todo = pending(root)
+    after = ""
+    if layout.pending(root):
+        after = ("Next, the framework moves to .framework/ and vault/ goes away: "
+                 f"{layout.command(root, 'migrate_layout.py')} to preview, then add --apply.")
     plan = Plan(root)
     hand = by_hand(root, plan)
     if not todo:
@@ -993,6 +779,8 @@ def run(root, apply=False, allow_dirty=False):
             print(f"  left alone: {plan.rel(path)}: names the old folders or keys ({count})")
         for note in plan.notes:
             print(f"  left alone: {note}")
+        if after:
+            print(after)
         return 0
     if plan.problems:
         for problem in plan.problems:
@@ -1021,7 +809,7 @@ def run(root, apply=False, allow_dirty=False):
     try:
         plan.apply()
     except OSError as exc:
-        raise Stop(f"stopped part way: {exc}. Nothing is lost. {_cause(exc)}, then run this "
+        raise Stop(f"stopped part way: {exc}. Nothing is lost. {cause(exc)}, then run this "
                    "again to finish")
     report(plan, applied=True)
     _report_by_hand(hand)
@@ -1032,6 +820,8 @@ def run(root, apply=False, allow_dirty=False):
     print("Instruction files outside this folder that name fronts/ are yours to update.")
     if hand:
         raise Stop("the migration stays pending until you make the edit(s) listed under \"by hand\"")
+    if after:
+        print(after)
     return 0
 
 
@@ -1046,7 +836,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
-    root = Path(args.root).expanduser() if args.root else Path(__file__).parent.parent
+    root = Path(args.root).expanduser() if args.root else layout.locate(__file__).root
     try:
         return run(root.resolve(), args.apply, args.allow_dirty)
     except Stop as exc:

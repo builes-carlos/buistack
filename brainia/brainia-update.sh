@@ -4,6 +4,9 @@
 #
 #   bash brainia-update.sh [--check | --dry-run | --force | --validate | --help]
 #
+# Every path in the lists is a source path, as the framework's repository spells it. In an
+# installed instance (this script in .framework/) installed_path says where each one lives.
+#
 # It adds a remote and fetches; it never commits and never rewrites history. The lists
 # below are the whole decision about what an update may touch: FRAMEWORK_FILES are replaced
 # when upstream differs, STARTER_FILES are created only when absent, RETIRED_FILES are
@@ -69,8 +72,13 @@ FRAMEWORK_FILES=(
   "hooks/test_update.py"
   "scripts/check_framework_files.py"
   "scripts/check_version_bump.py"
+  "hooks/test_layout.py"
+  "hooks/test_migrate_layout.py"
   "scripts/area.py"
+  "scripts/fileops.py"
+  "scripts/layout.py"
   "scripts/migrate_areas.py"
+  "scripts/migrate_layout.py"
   "scripts/session_capture.py"
   "scripts/validate-agent-surface.sh"
 )
@@ -140,12 +148,14 @@ RETIRED_FILES=(
 )
 
 MODE=interactive
+FW=""             # ".framework/" in an installed instance, empty before that
 UPSTREAM_REF=""
 PREFIX=""
 NEW_LIST=()
 CHANGED_LIST=()
 GONE_LIST=()      # retired and untouched since shipped: safe to remove
 KEPT_LIST=()      # retired but edited by the person: reported, never deleted
+YOURS_LIST=()     # the person's own file under a framework name in other capitals
 BACKUPS=0
 
 say()  { printf '%s\n' "$*"; }
@@ -163,8 +173,8 @@ Usage: bash brainia-update.sh [option]
   --validate    only run scripts/validate-agent-surface.sh
   --help, -h    this text
 
-Run it from anywhere; it works on the folder it sits in, which must be inside a git
-repository. Personal content (vault/, 06-templates/ once present) is never touched.
+Run it from anywhere; it works on the instance it sits in (from .framework/, the folder
+above), which must be inside a git repository. Your notes and templates are never touched.
 USAGE
 }
 
@@ -184,6 +194,18 @@ version_lt() {
   done
   return 1
 }
+
+# The same map as scripts/layout.py (a test compares the two): what the agents and git read
+# stays at the root, vault/ and 06-templates/ are the person's, the rest is .framework/.
+installed_path() {
+  case $1 in
+    .claude/*|AGENTS.md|CLAUDE.md|.gitignore) printf '%s' "$1" ;;
+    vault/*) printf '%s' "${1#vault/}" ;;
+    06-templates/*) printf 'templates/%s' "${1#06-templates/}" ;;
+    *) printf '.framework/%s' "$1" ;;
+  esac
+}
+local_path() { if [ -n "$FW" ]; then installed_path "$1"; else printf '%s' "$1"; fi; }
 
 up_path()  { printf '%s%s' "$PREFIX" "$1"; }
 up_has()   { git cat-file -e "$UPSTREAM_REF:$(up_path "$1")" 2>/dev/null; }
@@ -214,13 +236,14 @@ load_upstream_lists() {
   done
 }
 
-# True when the local file equals some version upstream ever shipped at that path (or at
-# the staging path given as the second argument).
+# True when the local file of source path $1 equals some version upstream ever shipped at
+# that path (or at the staging path given as the second argument).
 shipped_before() {
-  local want lf c b p
-  want=$(local_blob "$1")
+  local want lf c b p file
+  file=$(local_path "$1")
+  want=$(local_blob "$file")
   [ -n "$want" ] || return 1
-  lf=$(tr -d '\r' <"$1" | git hash-object --stdin)   # a CRLF checkout of a shipped file is unedited
+  lf=$(tr -d '\r' <"$file" | git hash-object --stdin)   # a CRLF checkout of a shipped file is unedited
   for p in "$1" ${2:-}; do
     for c in $(git log --format=%H "$UPSTREAM_REF" -- "$(up_path "$p")" 2>/dev/null); do
       b=$(git rev-parse -q --verify "$c:$(up_path "$p")" 2>/dev/null) || continue
@@ -230,15 +253,45 @@ shipped_before() {
   return 1
 }
 
+# True when $1 is there only under other capitals. Windows and macOS answer to either, and
+# such a file is the person's: never replaced or removed.
+other_case() {
+  local rest=$1 folder=. part entry found=1 before
+  [ -e "$1" ] || return 1
+  before=$(shopt -p nullglob dotglob)
+  shopt -s nullglob dotglob
+  while [ -n "$rest" ] && [ "$found" = 1 ]; do
+    part=${rest%%/*}
+    [ "$part" = "$rest" ] && rest="" || rest=${rest#*/}
+    found=0
+    for entry in "$folder"/*; do
+      [ "${entry##*/}" = "$part" ] && { found=1; break; }
+    done
+    folder="$folder/$part"
+  done
+  eval "$before"
+  [ "$found" = 0 ]
+}
+
+show_yours() {
+  local f
+  [ "${#YOURS_LIST[@]}" -gt 0 ] || return 0
+  say "Yours, left alone (the name differs from a brainia file only in capitals; rename yours to get brainia's):"
+  for f in "${YOURS_LIST[@]}"; do say "  ! $(local_path "$f")"; done
+}
+
 collect() {
-  local f entry path origin
-  NEW_LIST=(); CHANGED_LIST=(); GONE_LIST=(); KEPT_LIST=()
+  local f entry path origin file
+  NEW_LIST=(); CHANGED_LIST=(); GONE_LIST=(); KEPT_LIST=(); YOURS_LIST=()
   for f in "${FRAMEWORK_FILES[@]}"; do
     [ -n "$f" ] || continue
     up_has "$f" || continue
-    if [ ! -e "$f" ]; then
+    file=$(local_path "$f")
+    if other_case "$file"; then
+      YOURS_LIST+=("$f")
+    elif [ ! -e "$file" ]; then
       NEW_LIST+=("$f")
-    elif [ "$(local_blob "$f")" != "$(up_blob "$f")" ]; then
+    elif [ "$(local_blob "$file")" != "$(up_blob "$f")" ]; then
       CHANGED_LIST+=("$f")
     fi
   done
@@ -246,14 +299,15 @@ collect() {
   for f in "${STARTER_FILES[@]}"; do
     [ -n "$f" ] || continue
     up_has "$f" || continue
-    [ -e "$f" ] || NEW_LIST+=("$f")
+    [ -e "$(local_path "$f")" ] || NEW_LIST+=("$f")
   done
   for entry in "${RETIRED_FILES[@]}"; do
     [ -n "$entry" ] || continue
     path=${entry%% *}
     origin=""
     [ "$entry" != "$path" ] && origin=${entry#* }
-    [ -f "$path" ] || continue
+    [ -f "$(local_path "$path")" ] || continue
+    other_case "$(local_path "$path")" && continue
     up_has "$path" && continue        # upstream still ships it: not retired after all
     if shipped_before "$path" "$origin"; then
       GONE_LIST+=("$path")
@@ -264,65 +318,78 @@ collect() {
 }
 
 write_upstream() {
-  local f=$1 mode tmp
+  local f=$1 mode tmp file
+  file=$(local_path "$f")
   mode=$(up_mode "$f")
-  mkdir -p "$(dirname "$f")" || return 1
-  tmp="$f.tmp.$$"
+  mkdir -p "$(dirname "$file")" || return 1
+  tmp="$file.tmp.$$"
   git show "$UPSTREAM_REF:$(up_path "$f")" >"$tmp" || { rm -f "$tmp"; return 1; }
   if [ "$mode" = "100755" ]; then chmod +x "$tmp" 2>/dev/null; else chmod -x "$tmp" 2>/dev/null; fi
-  mv -f "$tmp" "$f"   # a new inode, so a running copy of this script is not overwritten under itself
+  mv -f "$tmp" "$file"   # a new inode, so a running copy of this script is not overwritten under itself
 }
 
 backup() {
-  cp -p "$1" "$1.backup-$(date +%Y%m%d-%H%M%S)" && BACKUPS=$((BACKUPS + 1))
+  local file
+  file=$(local_path "$1")
+  cp -p "$file" "$file.backup-$(date +%Y%m%d-%H%M%S)" && BACKUPS=$((BACKUPS + 1))
 }
 
 remove_retired() {
-  rmdir -p "$(dirname "$1")" 2>/dev/null
-  rm -f "$1"
-  rmdir -p "$(dirname "$1")" 2>/dev/null
+  local file
+  file=$(local_path "$1")
+  rmdir -p "$(dirname "$file")" 2>/dev/null
+  rm -f "$file"
+  rmdir -p "$(dirname "$file")" 2>/dev/null
   return 0
 }
 
 run_validator() {
-  if [ ! -f scripts/validate-agent-surface.sh ]; then
-    warn "scripts/validate-agent-surface.sh is missing, so nothing was validated"
+  if [ ! -f "${FW}scripts/validate-agent-surface.sh" ]; then
+    warn "${FW}scripts/validate-agent-surface.sh is missing, so nothing was validated"
     return 0
   fi
-  bash scripts/validate-agent-surface.sh
+  bash "${FW}scripts/validate-agent-surface.sh"
 }
 
 show_kept() {
   local f
   [ "${#KEPT_LIST[@]}" -gt 0 ] || return 0
   say "Retired but edited by you (kept; delete it yourself if you no longer use it):"
-  for f in "${KEPT_LIST[@]}"; do say "  ! $f"; done
+  for f in "${KEPT_LIST[@]}"; do say "  ! $(local_path "$f")"; done
 }
 
 show_lists() {
   local verb_new=$1 verb_chg=$2 verb_gone=$3 f
   if [ "${#NEW_LIST[@]}" -gt 0 ]; then
     say "New ($verb_new):"
-    for f in "${NEW_LIST[@]}"; do say "  + $f"; done
+    for f in "${NEW_LIST[@]}"; do say "  + $(local_path "$f")"; done
   fi
   if [ "${#CHANGED_LIST[@]}" -gt 0 ]; then
     say "Changed ($verb_chg):"
-    for f in "${CHANGED_LIST[@]}"; do say "  ~ $f"; done
+    for f in "${CHANGED_LIST[@]}"; do say "  ~ $(local_path "$f")"; done
   fi
   if [ "${#GONE_LIST[@]}" -gt 0 ]; then
     say "Retired, unedited ($verb_gone):"
-    for f in "${GONE_LIST[@]}"; do say "  - $f"; done
+    for f in "${GONE_LIST[@]}"; do say "  - $(local_path "$f")"; done
   fi
   show_kept
+  show_yours
 }
 
 layout_notice() {
   local preview=$1 major=${UP_VERSION%%.*}
   [[ $major =~ ^[0-9]+$ ]] || return 0
+  [ -z "$FW" ] || return 0
   if [ "$major" -ge 7 ] && { [ -e vault/fronts ] || [ -L vault/fronts ] || [ -f fronts/.activated.json ]; }; then
     local when="Run"
     [ "$preview" = 1 ] && when="After updating, run"
     warn "fronts are now called areas and this instance still has the old folders. $when python3 scripts/migrate_areas.py to preview, then python3 scripts/migrate_areas.py --apply. Until then, do not create or write vault/areas/."
+  fi
+  # vault/ beside BRAINIA-VERSION, except in the framework's own clone.
+  if [ "$major" -ge 8 ] && [ -d vault ] && ! grep -q '"./brainia"' ../.claude-plugin/marketplace.json 2>/dev/null; then
+    local run="Run"
+    [ "$preview" = 1 ] && run="After updating, run"
+    warn "brainia 8.0 has no vault/ folder: your notes move to the root and the framework to .framework/. $run python3 scripts/migrate_layout.py to preview, then python3 scripts/migrate_layout.py --apply."
   fi
   [ "$major" -ge 5 ] || return 0
   if [ -f vault/00-inbox/MY-PROFILE.md ] && [ ! -f vault/me/MY-PROFILE.md ]; then
@@ -343,14 +410,14 @@ warn_if_dirty() {
 apply_all() {
   local f
   for f in "${NEW_LIST[@]}"; do
-    if write_upstream "$f"; then say "  + $f"; else warn "could not write $f"; fi
+    if write_upstream "$f"; then say "  + $(local_path "$f")"; else warn "could not write $(local_path "$f")"; fi
   done
   for f in "${CHANGED_LIST[@]}"; do
-    backup "$f" || { warn "could not back up $f; left as it is"; continue; }
-    if write_upstream "$f"; then say "  ~ $f"; else warn "could not write $f"; fi
+    backup "$f" || { warn "could not back up $(local_path "$f"); left as it is"; continue; }
+    if write_upstream "$f"; then say "  ~ $(local_path "$f")"; else warn "could not write $(local_path "$f")"; fi
   done
   for f in "${GONE_LIST[@]}"; do
-    remove_retired "$f"; say "  - $f"
+    remove_retired "$f"; say "  - $(local_path "$f")"
   done
 }
 
@@ -362,25 +429,25 @@ ask() {  # ask "prompt" -> reads one answer into REPLY; fails at end of input
 apply_interactive() {
   local f
   for f in "${NEW_LIST[@]}"; do
-    ask "Add $f? [Y/n] " || return 0
+    ask "Add $(local_path "$f")? [Y/n] " || return 0
     case $REPLY in [nN]*) continue ;; esac
-    write_upstream "$f" && say "  + $f"
+    write_upstream "$f" && say "  + $(local_path "$f")"
   done
   for f in "${CHANGED_LIST[@]}"; do
     while :; do
-      ask "Update $f? [Y/n/d(iff)/b(ackup then update)] " || return 0
+      ask "Update $(local_path "$f")? [Y/n/d(iff)/b(ackup then update)] " || return 0
       case $REPLY in
         [nN]*) break ;;
-        [dD]*) git show "$UPSTREAM_REF:$(up_path "$f")" | diff -u "$f" - | ${PAGER:-cat} ;;
-        [bB]*) backup "$f" && write_upstream "$f" && say "  ~ $f (backup kept)"; break ;;
-        *) write_upstream "$f" && say "  ~ $f"; break ;;
+        [dD]*) git show "$UPSTREAM_REF:$(up_path "$f")" | diff -u "$(local_path "$f")" - | ${PAGER:-cat} ;;
+        [bB]*) backup "$f" && write_upstream "$f" && say "  ~ $(local_path "$f") (backup kept)"; break ;;
+        *) write_upstream "$f" && say "  ~ $(local_path "$f")"; break ;;
       esac
     done
   done
   for f in "${GONE_LIST[@]}"; do
-    ask "Remove retired $f? [Y/n] " || return 0
+    ask "Remove retired $(local_path "$f")? [Y/n] " || return 0
     case $REPLY in [nN]*) continue ;; esac
-    remove_retired "$f"; say "  - $f"
+    remove_retired "$f"; say "  - $(local_path "$f")"
   done
 }
 
@@ -399,12 +466,22 @@ main() {
 
   export MSYS_NO_PATHCONV=1
   cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
-  [ -f BRAINIA-VERSION ] || die "BRAINIA-VERSION is not next to this script; run it from inside a brainia folder."
-  chmod +x brainia-update.sh scripts/validate-agent-surface.sh 2>/dev/null || true
+  local framework=$PWD
+  if [ "${framework##*/}" = .framework ]; then
+    cd .. || exit 1
+    FW=".framework/"
+  fi
+  if [ -e .brainia-migrating-layout ] && [ "$MODE" != validate ]; then
+    local move=.framework/scripts/migrate_layout.py
+    [ -f "$move" ] || move=scripts/migrate_layout.py
+    die "the move out of vault/ did not finish, and an update now would write into a half-moved folder. Run python3 $move --apply first. Nothing was changed."
+  fi
+  [ -f "${FW}BRAINIA-VERSION" ] || die "BRAINIA-VERSION is not next to this script; run it from inside a brainia folder."
+  chmod +x "${FW}brainia-update.sh" "${FW}scripts/validate-agent-surface.sh" 2>/dev/null || true
 
   if [ "$MODE" = validate ]; then
-    [ -f scripts/validate-agent-surface.sh ] || die "scripts/validate-agent-surface.sh is missing."
-    bash scripts/validate-agent-surface.sh
+    [ -f "${FW}scripts/validate-agent-surface.sh" ] || die "${FW}scripts/validate-agent-surface.sh is missing."
+    bash "${FW}scripts/validate-agent-surface.sh"
     exit $?
   fi
 
@@ -413,7 +490,7 @@ main() {
 
   # Local overrides first, then defaults for whatever is still unset (an explicit empty
   # prefix stays empty: it means the upstream repo is flat).
-  [ -f .brainia-update.local ] && . ./.brainia-update.local
+  [ -f "${FW}.brainia-update.local" ] && . "./${FW}.brainia-update.local"
   : "${BRAINIA_REMOTE_NAME=upstream}"
   : "${BRAINIA_REMOTE_URL=https://github.com/builes-carlos/buistack.git}"
   : "${BRAINIA_REMOTE_PATH_PREFIX=brainia/}"
@@ -433,7 +510,7 @@ main() {
     || die "could not fetch $remote/$branch. Check the network and the URL in the remote (git remote -v)."
   UPSTREAM_REF="refs/remotes/$remote/$branch"
 
-  LOCAL_VERSION=$(tr -d '[:space:]' <BRAINIA-VERSION)
+  LOCAL_VERSION=$(tr -d '[:space:]' <"${FW}BRAINIA-VERSION")
   UP_VERSION=$(git show "$UPSTREAM_REF:${PREFIX}BRAINIA-VERSION" 2>/dev/null | tr -d '[:space:]')
   [ -n "$UP_VERSION" ] || die "could not read BRAINIA-VERSION from $remote/$branch under '${PREFIX}'. Check BRAINIA_REMOTE_PATH_PREFIX."
   if version_lt "$UP_VERSION" "$LOCAL_VERSION"; then
@@ -447,6 +524,7 @@ main() {
   if [ "$total" -eq 0 ]; then
     say "brainia is up to date (version $LOCAL_VERSION)."
     show_kept
+    show_yours
     layout_notice 0
     exit 0
   fi
@@ -467,6 +545,7 @@ main() {
   if [ "$MODE" = force ]; then
     apply_all
     show_kept
+    show_yours
     say "$total file(s) applied."
     [ "$BACKUPS" -eq 0 ] || say "$BACKUPS replaced file(s) were copied to <file>.backup-<timestamp>; delete them once you have checked your own edits survived."
     run_validator || warn "the validator reported problems (see above); the update itself is applied."
