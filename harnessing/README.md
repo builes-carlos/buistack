@@ -50,7 +50,9 @@ python install.py --path <your project>   # also write the doctrine pointer into
 The doctrine pointer is written at the directory you name with `--path` (or at the current
 directory), never inside this folder: from a fresh clone, `python install.py` writes nothing
 into the clone itself, and reports that it skipped the pointer there. A file that already has
-a hand-written `## harnessing doctrine` section without the markers is left as it is.
+a hand-written `## harnessing doctrine` section without the markers is left as it is. The
+pointer asks an agent to read `doctrine/universal.md` in full before it starts, unless the
+condensed version is already in its context.
 
 Bare `install.py` is the idempotent primitive: it detects which agents are on
 the machine (`~/.claude`, `~/.codex`, `~/.gemini`) and writes only to those,
