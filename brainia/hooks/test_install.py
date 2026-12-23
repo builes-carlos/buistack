@@ -242,7 +242,7 @@ class Instance(InstallerTest):
                          (BRAINIA / "BRAINIA-VERSION").read_bytes())
         for rel in (".framework/install.py", ".framework/areas/code.md", ".claude/settings.json",
                     "map.md", "me/BRAINIA-MENTOR-CHARTER.md", "areas/people/README.md",
-                    "templates/todo-template.md", ".obsidian/app.json", ".gitignore", "AGENTS.md"):
+                    "templates/todo-template.md", ".gitignore", "AGENTS.md"):
             if (BRAINIA / rel).is_file() or rel != ".claude/settings.json":
                 self.assertTrue((inst / rel).is_file(), rel)
         for rel in ("vault", "06-templates", "scripts", "install.py", "BRAINIA-VERSION"):
@@ -437,7 +437,6 @@ class RunFromAnInstance(FrameworkFolder):
         "pre-5.0 layout": "vault/00-inbox/MY-PROFILE.md",
         "a project": "vault/projects/someproject/hub.md",
         "area note": "vault/areas/health/log.md",
-        "new obsidian setting": "vault/.obsidian/hotkeys.json",
     }
 
     def test_a_clean_framework_folder_copies(self):
@@ -466,7 +465,8 @@ class RunFromAnInstance(FrameworkFolder):
                     self.assertFalse(list(self.work.glob(".copy-*")))
                 self.assertEqual(listing(folder), before)
 
-    def test_obsidian_local_state_neither_refuses_nor_travels(self):
+    def test_no_install_gets_an_obsidian_folder(self):
+        # A clone someone opened in an editor has one; it neither refuses nor travels.
         folder = self.make_folder()
         for rel in ("vault/.obsidian/workspace.json", "vault/.obsidian/workspace-mobile.json",
                     "vault/.obsidian/cache/x", "vault/.obsidian/plugins/p/main.js",
@@ -475,9 +475,12 @@ class RunFromAnInstance(FrameworkFolder):
         dest = self.work / "copy"
         r = self.install_from(folder, dest)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertTrue((dest / ".obsidian" / "app.json").is_file())
-        self.assertEqual(sorted(p.name for p in (dest / ".obsidian").iterdir()),
-                         ["app.json", "appearance.json", "core-plugins.json", "graph.json"])
+        self.assertEqual(list(dest.rglob(".obsidian")), [])
+        light = self.work / "light"
+        r = self.run_install("--instance", str(light), "--light")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(list(light.rglob(".obsidian")), [])
+        self.assertEqual(list(BRAINIA.glob("vault/.obsidian")), [])
 
     def test_local_and_private_state_is_left_out_of_the_copy(self):
         folder = self.make_folder()
@@ -509,7 +512,7 @@ class RunFromAnInstance(FrameworkFolder):
         self.assertEqual(again.returncode, 0, again.stdout)
 
     def test_the_real_framework_folder_is_not_taken_for_an_instance(self):
-        # Only meaningful where the checkout is clean; a local Obsidian file would refuse.
+        # Only meaningful where the checkout is clean; a local vault file would refuse.
         mod = load_install()
         own = mod._unshipped_vault_files(BRAINIA)
         if own:

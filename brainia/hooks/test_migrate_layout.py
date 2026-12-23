@@ -42,14 +42,19 @@ NOTES = {
         "```\nvault/projects/demo/demo.md\n```\n"
         "| note | vault/projects/demo/demo.md |\n"),
     "vault/areas/health/log.md": "TOKEN-log\n[t](../../../06-templates/mine.md)\n",
-    "vault/scripts/note.md": "TOKEN-vault-scripts\n",
-    "vault/docs/own.md": "TOKEN-vault-docs\n",
+    # Folders of the person's that differ from a framework folder only in capitals.
+    "vault/Scripts/note.md": "TOKEN-vault-scripts\n",
+    "vault/Scripts/area.py": "# TOKEN-own-area\n",
+    "vault/Hooks/test_area.py": "# TOKEN-own-hook\n",
+    "vault/Docs/commands.md": "TOKEN-vault-docs\n",
     "vault/secret.md": "TOKEN-secret\n",
     "06-templates/mine.md": "---\nplace: vault/projects/<slug>/\n---\nTOKEN-template\n[m](../vault/map.md)\n",
     "areas/garden.md": ("---\narea_id: garden\ndisplay_name: Garden\naliases: []\nsibling: Garden/\n"
                         "writes_to: [vault/areas/garden/]\nmethodology: none\nskills: []\n"
                         "profiles: []\n---\nTOKEN-pack\n"),
     "tools/mine.py": "# TOKEN-tool\n",
+    # An instance from before 8.0 has the folder brainia used to ship.
+    "vault/.obsidian/app.json": "{}\n",
     # A shipped pack the person edited and an update kept.
     "areas/health.md": ("---\narea_id: health\ndisplay_name: Health\naliases: []\nsibling: Health/\n"
                         "writes_to: [vault/areas/health/]\nmethodology: none\nskills: []\n"
@@ -75,6 +80,11 @@ def put(root, rel, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
     return path
+
+
+def remove_tree(folder):
+    """git's objects are read-only, which stops Windows deleting them."""
+    shutil.rmtree(folder, onerror=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p)))
 
 
 def build(base):
@@ -180,7 +190,7 @@ class Moved(Instance):
         secret = (self.inst / "vault" / "secret.md").read_bytes()
         out = self.apply()
         for rel in ("me/MY-PROFILE.md", "areas/health/log.md", "projects/demo/demo.md",
-                    "scripts/note.md", "docs/own.md", "templates/mine.md", "map.md", "entities.md",
+                    "Scripts/note.md", "Docs/commands.md", "templates/mine.md", "map.md", "entities.md",
                     "tools/mine.py", ".claude/settings.json", "AGENTS.md", "CLAUDE.md",
                     ".framework/BRAINIA-VERSION", ".framework/areas/garden.md",
                     ".framework/areas/.activated.json", ".framework/scripts/area.py",
@@ -188,12 +198,13 @@ class Moved(Instance):
                     ".framework/tmp/session-capture.json", ".framework/docs/commands.md",
                     ".framework/AGENTS.md.backup-20260101-000000"):
             self.assertTrue((self.inst / rel).is_file(), rel)
-        for gone in ("vault", "06-templates", "hooks", "fronts", "brainia-update.sh",
-                     "BRAINIA-VERSION", "scripts/area.py", "docs/commands.md", layout.MARKER):
+        for gone in ("vault", "06-templates", "hooks/guard-vault-writes.py", "fronts", "brainia-update.sh",
+                     "BRAINIA-VERSION", "scripts/layout.py", "docs/vault-structure.md", layout.MARKER):
             self.assertFalse((self.inst / gone).exists(), gone)
         self.assertEqual((self.inst / "secret.md").read_bytes(), secret)
         self.assertFalse(layout.pending(self.inst))
-        for line in ("--session-capture", "Obsidian", "Brain/vault/map.md", "tools/"):
+        self.assertNotIn("Obsidian", out)
+        for line in ("--session-capture", "Brain/vault/map.md", "tools/"):
             self.assertIn(line, out)
 
     def test_the_paths_that_moved_are_rewritten_and_nothing_else(self):
@@ -406,6 +417,170 @@ class Refused(Instance):
         self.assertEqual(list(files(outside)), ["keep.md"])
 
 
+class Reviewed(Instance):
+    """What two reviews of 8.0.0 broke, one test a finding."""
+
+    def test_a_folder_in_other_capitals_survives_a_stop_at_the_last_step(self):
+        real = os.replace
+
+        def die(source, destination):
+            if pathlib.Path(source) == self.inst / "BRAINIA-VERSION":
+                raise Kill
+            return real(source, destination)
+
+        with mock.patch.object(os, "replace", die), self.assertRaises(Kill):
+            run(self.inst, "--apply")
+        self.apply()
+        self.assertEqual(self.read("Scripts/area.py"), "# TOKEN-own-area\n")
+        self.assertEqual(self.read("Hooks/test_area.py"), "# TOKEN-own-hook\n")
+        self.assertEqual((self.inst / ".framework" / "scripts" / "area.py").read_bytes(),
+                         (BRAINIA / "scripts" / "area.py").read_bytes())
+
+    def test_a_root_file_that_is_a_framework_name_in_other_capitals_is_the_persons(self):
+        (self.inst / "TO-DO.md").unlink()  # theirs took its place
+        put(self.inst, "to-do.md", "TOKEN-own-todo\n")
+        self.apply()
+        self.assertEqual(self.read("to-do.md"), "TOKEN-own-todo\n")
+
+    def ignored(self, rel):
+        put(self.inst, rel, "new\n")
+        return rel in git_ignored(self.inst)
+
+    def test_ignore_rules_hold_for_files_that_do_not_exist_yet(self):
+        rules = (self.inst / ".gitignore").read_bytes()
+        put(self.inst, ".gitignore", rules + b"**/vault/private/\nvault/**/*.key\n*/drafts/\n"
+                                             b"vault/me/*.secret\n!vault/me/open.secret\n")
+        put(self.inst, "vault/private/old.md", "old\n")
+        git(self.inst, "add", "-A")
+        git(self.inst, "commit", "-qm", "rules")
+        self.apply()
+        for rel in ("private/old.md", "private/new.md", "me/a.key", "brand-new/b.key",
+                    "drafts/d.md", "me/a.secret"):
+            self.assertTrue(self.ignored(rel), rel)
+        self.assertFalse(self.ignored("me/open.secret"))
+
+    def test_a_rule_that_cannot_keep_its_meaning_stops_it(self):
+        for rule in (b"vault/**\n", b"v*/\n"):
+            put(self.inst, ".gitignore", (self.template / "Brain" / ".gitignore").read_bytes() + rule)
+            self.assertIn(".gitignore", self.refused("--allow-dirty"), rule)
+
+    def test_a_rule_of_a_repository_above_holds_for_later_files(self):
+        shutil.rmtree(self.inst / ".git", onerror=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p)))
+        put(self.base, ".gitignore", "Brain/vault/private/\n")
+        git(self.base, "init", "-q")
+        git(self.base, "config", "core.autocrlf", "false")
+        git(self.base, "add", "-A")
+        git(self.base, "commit", "-qm", "all")
+        self.apply()
+        self.assertTrue(self.ignored("private/later.md"))
+
+    def stops_before_anything(self, *args):
+        before = files(self.inst)
+        dry, said = run(self.inst)
+        self.assertEqual((dry, files(self.inst)), (1, before), said)
+        out = self.refused(*args)
+        self.assertNotIn("stopped part way", out)
+        return out
+
+    def test_a_second_templates_folder_stops_it_at_planning(self):
+        put(self.inst, "vault/06-templates/entity-template.md", "mine, and different\n")
+        out = self.stops_before_anything()
+        self.assertIn("differ", out)
+        (self.inst / "vault" / "06-templates" / "entity-template.md").unlink()
+        put(self.inst, "vault/06-templates/only-mine.md", "mine\n")
+        self.assertIn("only-mine.md", self.stops_before_anything())
+
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to move an open file")
+    def test_an_open_file_stops_it_at_planning(self):
+        with open(self.inst / "06-templates" / "todo-template.md", "rb"):
+            self.assertIn("todo-template.md (another program holds it open)",
+                          self.stops_before_anything())
+        self.apply()
+
+    @unittest.skipIf(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                     "needs POSIX permissions that bind")
+    def test_a_read_only_folder_stops_it_at_planning(self):
+        folder = self.inst / "vault" / "projects" / "demo"
+        os.chmod(folder, 0o500)
+        self.addCleanup(lambda: folder.is_dir() and os.chmod(folder, 0o700))
+        self.assertIn("read-only", self.stops_before_anything())
+
+    def test_a_link_anywhere_that_would_dangle_stops_it(self):
+        (self.inst / "tools2").mkdir()
+        self._junction(self.inst / "tools2" / "notes", self.inst / "vault" / "projects")
+        self.assertIn("tools2/notes", self.stops_before_anything())
+        self._unlink(self.inst / "tools2" / "notes")
+        self._junction(self.inst / "vault" / "fwdocs", self.inst / "docs")
+        self.assertIn("vault/fwdocs", self.stops_before_anything())
+
+    def test_a_link_beside_the_instance_into_the_vault_is_listed(self):
+        self._junction(self.base / "shortcut", self.inst / "vault" / "projects")
+        self.assertIn("a link into vault/", self.apply())
+
+    _junction = Refused._junction
+
+    def _unlink(self, link):
+        (os.rmdir if os.name == "nt" else os.unlink)(link)
+
+    def test_a_hidden_folder_in_both_places_is_compared_and_neither_is_touched(self):
+        put(self.inst, ".obsidian/app.json", '{"a": 1}\n')
+        put(self.inst, ".obsidian/root-only.json", "{}\n")
+        out = self.stops_before_anything()
+        for said in ("vault/.obsidian and .obsidian at the root",
+                     "only in .obsidian: root-only.json", "different in both: app.json"):
+            self.assertIn(said, out)
+
+    def test_every_file_naming_the_old_places_is_listed_and_none_is_edited(self):
+        outside = {"Code/demo/CLAUDE.local.md": "notes live in vault\\projects\\demo\n",
+                   "Code/demo/sub/deep/CLAUDE.md": "see <instance-folder>/vault for them\n",
+                   "Other/AGENTS.md": "".join(f"line {i} Brain/vault/x\n" for i in range(60))}
+        for rel, text in outside.items():
+            put(self.base, rel, text)
+        inside = {".cursorrules": "write to vault/me\n", ".gemini/settings.md": "vault/\n",
+                  ".github/workflows/x.yml": "path: vault/map.md\n",
+                  "tools/check.py": "ROOT = 'vault/'\n"}
+        for rel, text in inside.items():
+            put(self.inst, rel, text)
+        put(self.inst, "vault/me/paths.md", "Read `docs/commands.md` first.\n")
+        out = self.apply()
+        listed = dict.fromkeys(("outside", "still-naming"), "")
+        for name in listed:
+            path = re.search(rf"All of them: (\S.*brainia-{name}\.txt)", out)
+            listed[name] = pathlib.Path(path.group(1)).read_text(encoding="utf-8") if path else out
+        for rel in outside:
+            self.assertIn(os.path.normpath(rel), os.path.normpath(listed["outside"]), rel)
+        self.assertIn("line 59 ", listed["outside"])
+        for rel in list(inside) + ["vault/me/paths.md"]:
+            self.assertIn(rel, listed["still-naming"], rel)
+        for rel, text in outside.items():
+            self.assertEqual((self.base / rel).read_text(encoding="utf-8"), text)
+        for rel, text in inside.items():
+            self.assertEqual(self.read(rel), text)
+
+    def test_code_and_another_repositorys_vault_are_not_rewritten(self):
+        put(self.base, "Code/app/README.md", "x\n")
+        text = ("Run:\n\n    cp vault/me/MY-PROFILE.md backup/\n\n- item\n\n    in vault/me/ too\n\n"
+                "In the Code/app repo, the folder vault/projects/ holds fixtures.\n"
+                "That repository keeps vault/projects/ too.\n")
+        put(self.inst, "vault/cross/code.md", text)
+        self.apply("--allow-dirty")
+        self.assertEqual(self.read("cross/code.md"), text.replace("in vault/me/ too", "in me/ too"))
+
+    def test_a_damaged_journal_is_refused_with_a_message(self):
+        good = {"version": 2, "phase": "lift", "copies": [], "keep": [], "settings": [],
+                "files": [], "ignore": [], "exclude": [], "notes": [], "mentions": [],
+                "framework": [], "lift": [], "rewrites": {}}
+        broken = [{k: v for k, v in good.items() if k != "rewrites"},
+                  {k: v for k, v in good.items() if k != "files"},
+                  dict(good, lift=[["vault/a"]]), dict(good, copies=["../outside"]), [1]]
+        for journal in broken:
+            put(self.inst, layout.MARKER, json.dumps(journal))
+            for args in ((), ("--apply",)):
+                code, out = run(self.inst, *args)
+                self.assertEqual(code, 1, out)
+                self.assertIn("cannot be read", out)
+
+
 class Interrupted(Instance):
     MUTATIONS = ("rename", "replace", "unlink", "rmdir", "mkdir")
 
@@ -451,6 +626,17 @@ class Interrupted(Instance):
         if layout.MARKER in have:
             self.assertTrue(layout.pending(self.inst))
 
+    def copies(self):
+        return [p for p in ("scripts/migrate_layout.py", ".framework/scripts/migrate_layout.py")
+                if (self.inst / p).is_file()]
+
+    def from_disk(self, script, *args):
+        """The run as a person resumes it: that copy of the script, its own imports."""
+        r = subprocess.run([sys.executable, script, *args], cwd=self.inst, capture_output=True,
+                           env=dict(ENV, CLAUDE_CONFIG_DIR=os.environ["CLAUDE_CONFIG_DIR"]),
+                           text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, f"{script}: {r.stdout}{r.stderr}")
+
     def finish(self):
         """Run again, from whichever copy of the script the messages would name."""
         code, out = run(self.inst, "--apply")
@@ -461,10 +647,13 @@ class Interrupted(Instance):
         shutil.copytree(self.inst, pristine)
         self.apply()
         want = {r: d for r, d in files(self.inst).items()}
-        number = 0
+        number, seen = 0, None
+        # BRAINIA_SWEEP_FROM_DISK=1 finishes every stop from each copy of the script on disk,
+        # which takes the better part of an hour; without it each set of copies is loaded once.
+        whole = os.environ.get("BRAINIA_SWEEP_FROM_DISK")
         while True:
             number += 1
-            shutil.rmtree(self.inst, onerror=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p)))
+            remove_tree(self.inst)
             shutil.copytree(pristine, self.inst)
             if not self.killed_at(number):
                 break
@@ -473,10 +662,31 @@ class Interrupted(Instance):
             if started:
                 command = layout.command(self.inst, "migrate_layout.py")
                 self.assertTrue((self.inst / command.split()[1]).is_file(), f"kill {number}")
-            self.finish()
-            got = {r: d for r, d in files(self.inst).items() if not r.endswith(migrate_layout.TEMP)}
-            self.assertEqual(sorted(got), sorted(want), f"kill {number}")
-            self.assertEqual([r for r in got if got[r] != want[r]], [], f"kill {number}")
+            scripts = sorted(r for r in files(self.inst) if r.endswith(".py")
+                             and r.rpartition("/")[0] in ("scripts", ".framework/scripts"))
+            if started and not whole and scripts != seen:
+                seen = scripts
+                for script in self.copies():
+                    self.from_disk(script)  # a dry run: it loads and reads the journal
+            resumes = [None]
+            if whole and self.copies():
+                half = self.base / "half"
+                if half.exists():
+                    remove_tree(half)
+                shutil.copytree(self.inst, half)
+                resumes = self.copies()
+            for script in resumes:
+                if script != resumes[0]:
+                    remove_tree(self.inst)
+                    shutil.copytree(half, self.inst)
+                if script:
+                    self.from_disk(script, "--apply")
+                else:
+                    self.finish()
+                got = {r: d for r, d in files(self.inst).items()
+                       if not r.endswith(migrate_layout.TEMP)}
+                self.assertEqual(sorted(got), sorted(want), f"kill {number} {script}")
+                self.assertEqual([r for r in got if got[r] != want[r]], [], f"kill {number} {script}")
         self.assertGreater(number, 40)
 
     def half(self):
@@ -561,6 +771,7 @@ class Interrupted(Instance):
         self.assertIn("TOKEN-demo", self.read("projects/demo/demo.md"))
 
     def test_a_guard_run_from_elsewhere_keeps_its_file(self):
+        shutil.rmtree(self.inst / "vault" / "Hooks")  # the kept file would share its name
         config = pathlib.Path(os.environ["CLAUDE_CONFIG_DIR"])
         put(config, "settings.json", json.dumps({"hooks": {"PreToolUse": [{"hooks": [{
             "type": "command",

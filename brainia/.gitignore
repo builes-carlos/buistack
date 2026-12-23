@@ -1,4 +1,5 @@
-# Obsidian: per-device workspace state, caches and plugins stay local; the starter config files are kept.
+# brainia ships nothing for Obsidian. If you open these notes with it, its per-device
+# workspace state, caches and plugins stay out of git.
 vault/.obsidian/workspace*
 vault/.obsidian/cache/
 vault/.obsidian/plugins/

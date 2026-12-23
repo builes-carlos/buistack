@@ -73,7 +73,7 @@ Updates only touch framework files (skills, docs, scripts) — your personal con
 
 ## Task Format
 
-Pending work lives in `todo.md`, one per project or area, with plain `- [ ]` checkboxes. Skills that generate tasks use the [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (optional viewer; the format stays plain text):
+Pending work lives in `todo.md`, one per project or area, with plain `- [ ]` checkboxes. Skills that generate tasks use the [Obsidian Tasks emoji format](https://publish.obsidian.md/tasks/Reference/Task+Formats/Tasks+Emoji+Format) (the format stays plain text):
 
 ```markdown
 - [ ] Action item 📅 YYYY-MM-DD
@@ -100,4 +100,4 @@ Brainia follows these principles:
 - **Configuration as knowledge:** Preferences stored as editable notes
 - **Self-evolving:** Patterns and frameworks grow over time
 - **Low friction:** Quick capture, systematic organization
-- **Task format:** Plain `- [ ]` checkboxes; tasks a skill generates add an emoji due date, which Obsidian Tasks can query if you use it
+- **Task format:** Plain `- [ ]` checkboxes; tasks a skill generates add an emoji due date

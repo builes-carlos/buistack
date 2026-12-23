@@ -36,9 +36,9 @@ Going from light to full adds machinery and moves no notes. Install the full ins
 
 An optional, mechanical capture archives each Claude Code session that ran in a project listed in `map.md`, with no model call, and keeps one line per active day in the project's `activity.md`. The assistant reads the archives only when you ask about the project, then writes the decision and its why into the hub. Setup: [SETUP.md](SETUP.md#session-capture-optional).
 
-## Obsidian is optional
+## Any editor
 
-The vault is markdown, so any editor or none will do. Obsidian is a good viewer for the links and the `- [ ]` tasks, and nothing in brainia depends on it.
+The vault is plain markdown: any editor or viewer works.
 
 ## Privacy
 

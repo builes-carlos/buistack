@@ -35,8 +35,8 @@ Two independent items, each safe to re-run (a third is opt-in, see below):
      brainia/), the instance item is `obstructed` and copies nothing. The copy itself leaves
      out local and private state: .git, .env*, .claude/settings.local.json, CLAUDE.local.md,
      .brainia-update.local, areas/.activated.json, __pycache__, *.pyc, *.pyo, .trash/, tmp/,
-     *.tmp, *.bak, *.backup-*, .DS_Store, Thumbs.db, and Obsidian's gitignored
-     vault/.obsidian/workspace*, cache/, plugins/ and community-plugins.json. That is the
+     *.tmp, *.bak, *.backup-*, .DS_Store, Thumbs.db, and any .obsidian folder (an editor makes
+     one in a clone it opens, and brainia ships none). That is the
      whole guarantee: nothing wider is claimed about what else an instance may hold.
      Registering the instance's opt-in vault-write hook (hooks/guard-vault-writes.py) is
      not part of this installer. brainia-update.sh needs the instance to be a git repo: run
@@ -128,10 +128,6 @@ INSTANCE_MARKERS = (VERSION_FILE, "brainia-update.sh")
 # compares them, so this list cannot drift silently). Anything else under vault/ is
 # somebody's own content.
 VAULT_SKELETON = frozenset({
-    "vault/.obsidian/app.json",
-    "vault/.obsidian/appearance.json",
-    "vault/.obsidian/core-plugins.json",
-    "vault/.obsidian/graph.json",
     "vault/cross/.gitkeep",
     "vault/entities.md",
     "vault/areas/people/README.md",
@@ -156,7 +152,7 @@ _EXCLUDED_GLOBS = (".env*", "*.tmp", "*.pyc", "*.pyo", "*.backup-*", "*.bak")
 
 def _excluded(rel: tuple[str, ...], is_dir: bool) -> bool:
     """True for what a copy leaves behind and the vault check does not count: local
-    and private state, generated files, and the gitignored Obsidian state. `rel` is the
+    and private state, generated files, and an editor's .obsidian folder. `rel` is the
     path relative to this folder, split into parts.
     """
     name = rel[-1]
@@ -168,10 +164,7 @@ def _excluded(rel: tuple[str, ...], is_dir: bool) -> bool:
     if rel in ((".claude", "settings.local.json"), ("areas", ".activated.json"), (layout.MARKER,),
                ("fronts", ".activated.json")):
         return True
-    if len(rel) > 2 and rel[:2] == ("vault", ".obsidian"):
-        return (rel[2].startswith("workspace")
-                or rel[2] in ("cache", "plugins", "community-plugins.json"))
-    return False
+    return name == ".obsidian"
 
 
 def _copy_ignore(directory: str, names: list[str]) -> set[str]:
@@ -400,7 +393,7 @@ def _is_instance(path: Path) -> bool:
 def _unshipped_vault_files(folder: Path) -> list[str]:
     """Files under folder/vault that the framework does not ship, sorted. Empty for the
     framework clone. Anything here is somebody's own content (notes, a profile, the
-    pre-5.0 layout, new Obsidian settings), whatever it is called and wherever it sits.
+    pre-5.0 layout), whatever it is called and wherever it sits.
     What a copy leaves behind anyway (see _excluded) is not counted.
     """
     found = []

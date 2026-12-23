@@ -62,6 +62,20 @@ def is_source(root):
         return False
 
 
+def exact(root, rel):
+    """True when rel is there under root spelled exactly so. Windows and macOS answer yes to
+    any capitals, and a file that differs from the framework's only in them is the person's."""
+    folder = Path(root)
+    for part in rel.split("/"):
+        try:
+            if part not in os.listdir(folder):
+                return False
+        except OSError:
+            return False
+        folder /= part
+    return True
+
+
 def pending(root):
     """True when the instance at root still has to move to the installed layout: a vault/
     beside a root BRAINIA-VERSION, or a migration that did not finish. A light folder has no
@@ -94,9 +108,14 @@ def locate(script):
 
 def command(root, script, *args):
     """The command that runs scripts/<script> of the instance at root, as typed from root,
-    built from where the script is now."""
+    built from where the script is now. While a migration is unfinished a root scripts/ may
+    already be the person's, so the copy in .framework/ is named whenever it is there."""
     root = Path(root)
     rel = f"scripts/{script}"
-    if not (root / rel).is_file():
-        rel = f"{FRAMEWORK}/{rel}"
+    inside = f"{FRAMEWORK}/{rel}"
+    if (root / inside).is_file() and (os.path.lexists(root / MARKER) or not exact(root, rel)
+                                      or framework_of(root) != root):
+        rel = inside
+    elif not (root / rel).is_file():
+        rel = inside
     return " ".join(("python3", rel) + args)

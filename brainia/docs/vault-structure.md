@@ -97,7 +97,7 @@ Three core types, each with a template in `templates/` (`process-template.md`, `
 | context | `context-<slug>.md` | constraints and stable facts that change slowly |
 | analysis | `analysis-YYYY-MM-DD-<slug>.md` | a diagnosis as of its date; a later one is a new file |
 
-The project's hub note (`templates/project-hub-template.md`) links its processes, constraints, state, sources and to do, and holds little else. Pending work is `todo.md` in the project folder (or in `areas/<area>/` for an area), with plain `- [ ]` checkboxes: they work in any viewer, and Obsidian Tasks can read them because it is plain text.
+The project's hub note (`templates/project-hub-template.md`) links its processes, constraints, state, sources and to do, and holds little else. Pending work is `todo.md` in the project folder (or in `areas/<area>/` for an area), with plain `- [ ]` checkboxes: they are plain text and work in any viewer.
 
 ### Entities
 
@@ -131,7 +131,7 @@ The script is not an agent session, so the write boundary below does not apply t
 
 ### Write boundary
 
-A session opened in a brainia instance writes only inside that instance, and never in its hidden root entries (`.framework/`, `.claude/`, `.git/`, `.obsidian/`...) or its root agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`). `templates/` is yours and writable. Sessions opened in a project write that project's repo as always, and its own folder `projects/<slug>/` in the vault, which they reach through the slug in the vault's `map.md`.
+A session opened in a brainia instance writes only inside that instance, and never in its hidden root entries (`.framework/`, `.claude/`, `.git/`...) or its root agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`). `templates/` is yours and writable. Sessions opened in a project write that project's repo as always, and its own folder `projects/<slug>/` in the vault, which they reach through the slug in the vault's `map.md`.
 
 For Claude Code the boundary has teeth. `.framework/hooks/guard-vault-writes.py` is a `PreToolUse` hook that denies Edit, Write, MultiEdit and NotebookEdit when the target path resolves outside that boundary in the instance it is installed in (relative paths are resolved against the session cwd; `..` and symlinks are resolved first). It ships with the framework and the update brings it into the instance, but the instance registers it itself, in its own `.claude/settings.json`:
 

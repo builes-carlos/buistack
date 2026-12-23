@@ -19,14 +19,16 @@ What it does:
     it covered;
   - lists, never edits, files outside the instance that name its vault/.
 
-It stops before writing anything when a name is used both in vault/ and at the root, or when
-a link would change what it leads to. An interrupted run is finished by running it again:
+It stops before writing anything, dry run and --apply alike, when a name is used both in vault/
+and at the root, when a link would change what it leads to, when a .gitignore rule cannot keep
+its meaning, or when something holds a file that has to move. An interrupted run is finished by running it again:
 what it set out to do is written first to .brainia-migrating-layout, and until that file is
 gone the instance counts as not migrated. Nothing of yours is ever deleted.
 A light folder (no BRAINIA-VERSION) keeps its vault/. Standard library only, Python 3.8+.
 """
 import argparse
 import bisect
+import fnmatch
 import hashlib
 import json
 import os
@@ -34,6 +36,8 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
+import unicodedata
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -42,8 +46,8 @@ import layout  # noqa: E402
 import migrate_areas  # noqa: E402
 import session_capture  # noqa: E402  (map.md is read one way only)
 from fileops import (JUNK, TEMP, Stop, cause, decided_elsewhere, decode, dirty_files,  # noqa: E402
-                     discard, fence, frontmatter_end, is_link, list_files, temp_path,
-                     write_bytes)
+                     discard, fence, frontmatter_end, held, is_link, list_files, normalized,
+                     temp_path, write_bytes)
 
 FRAMEWORK = layout.FRAMEWORK
 MARKER = layout.MARKER
@@ -67,7 +71,16 @@ STANDARD = ("me", "areas", "projects", "cross", "inbox", "map.md", "entities.md"
 # A hook command naming the guard in the instance: $CLAUDE_PROJECT_DIR, the instance's own
 # path, ./ or nothing, then hooks/. Either separator, as JSON spells a backslash.
 _SEP = r"(?:/|\\\\)"
-MENTION = re.compile(r"(?<![\w-])vault[/\\]|(?<![\w-])06-templates(?![\w-])")
+# Windows and macOS take any capitals for the same name.
+INSENSITIVE = sys.platform in ("win32", "darwin")
+MENTION = re.compile(r"(?<![\w-])vault[/\\]|(?<![\w-])06-templates(?![\w-])", re.I)
+# The same, in a file that is only listed: also a path that ends at the folder.
+NAMES_VAULT = re.compile(r"(?<![\w-])vault[/\\]|[/\\]vault(?![\w-])|(?<![\w-])06-templates(?![\w-])",
+                         re.I)
+PATHLIKE = re.compile(r"[\w.-]+(?:/[\w.-]+)+")
+INSTRUCTION_NAMES = ("agents.md", "agents.override.md", "claude.md", "claude.local.md",
+                     "gemini.md", ".cursorrules")
+NOT_OURS_TO_WALK = ("node_modules", "venv", "dist", "build", "target", "vendor", "__pycache__")
 PLAIN = re.compile(r"(?<![\w./\\~:%$@+-])(vault|06-templates)/(?=([^\s/`\"'()\[\]|,;:]*))")
 
 
@@ -80,7 +93,12 @@ def _rel(root, path):
 
 
 def _fold(name):
-    return name.casefold()
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _is(name, expected):
+    """name is expected, as this filesystem compares names."""
+    return _fold(name) == expected if INSENSITIVE else name == expected
 
 
 # --------------------------------------------------------------------------
@@ -94,13 +112,16 @@ class Places:
     def __init__(self, root, framework_files):
         self.root = root
         self.files = set(framework_files)
+        packs = [f"{d}/{f}" for d in PACK_DIRS if (root / d).is_dir() for f in list_files(root / d)]
+        # What a written path may name that will not be there any more.
+        self.gone = self.files | set(packs)
 
     def new(self, parts):
         if not parts or parts[0] == "..":
             return parts
-        if parts[0] == "vault":
+        if _is(parts[0], "vault"):
             return parts[1:]
-        if parts[0] == "06-templates":
+        if _is(parts[0], "06-templates"):
             return ["templates"] + parts[1:]
         if parts[0] in PACK_DIRS or "/".join(parts) in self.files:
             return [FRAMEWORK] + parts
@@ -137,6 +158,9 @@ class Rewriter:
         self.known = set(STANDARD) | ({p.name for p in vault.iterdir()} if vault.is_dir() else set())
         self.known |= {n[:-3] for n in self.known if n.endswith(".md")}
         spelled = re.escape(str(self.root).replace("\\", "/")).replace("/", r"[/\\]")
+        self.projects = {}
+        if (vault / "map.md").is_file():
+            self.projects = session_capture.read_projects(vault, self.root.parent)
         self.absolute = re.compile(rf"^({spelled}[/\\])(vault[/\\]|06-templates(?=[/\\]|$))",
                                    re.I if os.name == "nt" else 0)
 
@@ -177,16 +201,17 @@ class Rewriter:
 
     def _literal(self, token, pieces, names, folder, tail):
         start = 1 if names[0] in ("", self.root.name) else 0
-        if start >= len(names) - 1 or names[start] not in ("vault", "06-templates"):
+        if start >= len(names) - 1 or not (_is(names[start], "vault")
+                                           or _is(names[start], "06-templates")):
             return token
         rest = names[start + 1]
-        if names[start] == "vault" and not (rest in self.known or rest[:1] in ("<", "{", "*")):
+        if _is(names[start], "vault") and not (rest in self.known or rest[:1] in ("<", "{", "*")):
             return token
         # A folder of that name beside the citing file is that project's own.
         if len(folder) > 1 and names[0] not in ("", self.root.name) \
                 and os.path.exists(self.root.joinpath(*folder, *names)):
             return token
-        if names[start] == "06-templates":
+        if _is(names[start], "06-templates"):
             pieces[start * 2] = "templates"
         else:
             del pieces[start * 2:start * 2 + 2]
@@ -243,12 +268,28 @@ class Rewriter:
             count[0] += 1
         return "".join(out) + line[end:]
 
+    def foreign(self, line, folder):
+        """True when a vault/ written in this line may be another project's own: the line
+        speaks of a repository or names a folder beside the instance, or the project this
+        note belongs to has a vault/ of its own."""
+        if re.search(r"\brepo(?:s|sitory|sitories|sitorio)?\b", line, re.I):
+            return True
+        for name in re.findall(r"(?<![\w./\\-])([\w-][\w.-]*)/[\w.-]", line):
+            if name != self.root.name and name not in self.known and name != "06-templates" \
+                    and not (self.root / name).exists() and (self.root.parent / name).is_dir():
+                return True
+        if folder[:2] == ["vault", "projects"] and len(folder) > 2:
+            project = self.projects.get(folder[2])
+            return bool(project) and any((Path(f) / "vault").is_dir() for f in project.folders)
+        return False
+
     def text(self, text, folder):
         """(new text, number of changes, lines that still name the old folders)."""
         lines = text.splitlines(keepends=True)
         count, mentions, out = [0], [], []
         end = frontmatter_end(lines)
         opened = None  # (the run that opened a fenced block, its blockquote depth)
+        blank, listed, indented = True, False, False
 
         def value(match):
             token = match.group(0)
@@ -276,12 +317,35 @@ class Rewriter:
                         opened = None
                 elif mark and not (mark[0] == "`" and "`" in rest):
                     opened = (mark, depth)
-                elif "/" in line or "\\" in line:
-                    line = self.plain(self.line(line, folder, count), count)
-            if MENTION.search(line):
+                elif not line.strip():
+                    blank = True
+                else:
+                    # Four spaces after a blank line, outside a list, is a block of code.
+                    wide = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip(" "))
+                    indented = wide >= 4 and not listed and (blank or indented)
+                    if not indented:
+                        if re.match(r"\s*(?:[-*+]|\d{1,9}[.)])\s", line):
+                            listed = True
+                        elif not wide and blank:
+                            listed = False
+                        if "/" in line or "\\" in line:
+                            line = self.line(line, folder, count)
+                            if not self.foreign(line, folder):
+                                line = self.plain(line, count)
+                    blank = False
+            if MENTION.search(line) or self.names_a_moved_file(line, folder):
                 mentions.append((number + 1, line.strip()[:120]))
             out.append(line)
         return "".join(out), count[0], mentions
+
+    def names_a_moved_file(self, line, folder):
+        """True for a path, as written, of a framework file that will not be there."""
+        for token in PATHLIKE.findall(line):
+            token = token[2:] if token.startswith("./") else token.rstrip(".")
+            if token in self.places.gone and not os.path.exists(
+                    self.root.joinpath(*[p for p in folder if p != "vault"], token)):
+                return True
+        return False
 
     def file(self, path):
         """(new bytes, changes, mentions) for a note, or None when it cannot be decoded."""
@@ -365,28 +429,89 @@ def _outside_guard_users(root):
     return found
 
 
-def _translated(pattern):
-    """A .gitignore line as it has to read for the new places, or None when it needs none."""
+def _matches(name, segment):
+    return fnmatch.fnmatchcase(_fold(name), _fold(segment)) if INSENSITIVE \
+        else fnmatch.fnmatchcase(name, segment)
+
+
+def _parts(pattern):
+    """(negation, segments without leading **/, whether a slash ties it to its folder)."""
     negated = "!" if pattern.startswith("!") else ""
-    body = pattern[len(negated):].lstrip("/")
-    if re.fullmatch(r"vault(/\*{0,2})?", body):
+    body = pattern[len(negated):]
+    anchored = "/" in body.rstrip("/")
+    segments = body.lstrip("/").split("/")
+    while len(segments) > 1 and segments[0] == "**":
+        segments = segments[1:]
+    return negated, segments, anchored
+
+
+def _translated(pattern):
+    """The line a .gitignore rule needs for the new places, beside the one there is, or None."""
+    negated, segments, anchored = _parts(pattern)
+    first, rest = segments[0], "/".join(segments[1:])
+    if first == "vault" and rest in ("", "*", "**"):
+        if negated:
+            return None
         raise Stop(f".gitignore ignores the whole vault ({pattern}), and after the move no one "
                    "line can say that. Decide what git should ignore, change that line, then "
                    "run this again. Nothing was moved")
-    for old, new in layout.PERSONS:
-        if body.startswith(old):
-            return f"{negated}/{new}{body[len(old):]}"
-    top = body.split("/")[0]
-    if "/" in body.rstrip("/") and top in PACK_DIRS + COPIED_DIRS + ("docs", "global-hooks", "tmp"):
-        return f"{negated}/{FRAMEWORK}/{body}"
+    if not anchored:
+        slash = "/" if pattern.endswith("/") else ""
+        return f"{negated}/templates{slash}" if first == "06-templates" else None
+    if len(segments) == 1 or segments[1:] == [""] and first != "06-templates":
+        return None  # a name at any depth: it means the same where it goes
+    for old, new in (("vault", ""), ("06-templates", "templates/")):
+        if _matches(old, first):
+            return f"{negated}/{new}{rest}" if new or rest else None
+    if not pattern.lstrip("!/").startswith("**/") \
+            and first in PACK_DIRS + COPIED_DIRS + ("docs", "global-hooks", "tmp"):
+        return f"{negated}/{FRAMEWORK}/{'/'.join(segments)}"
     return None
 
 
-def ignore_additions(raw):
-    """The lines .gitignore is missing for the new layout."""
-    lines = [l.rstrip("\r ") for l in raw.decode("utf-8-sig", "replace").split("\n")]
-    have = set(lines)
-    wanted = [_translated(l) for l in lines if l and not l.startswith("#")]
+def _localized(pattern, above):
+    """A rule of a folder above the instance, as the instance would write it; None when it
+    cannot reach inside."""
+    negated, segments, anchored = _parts(pattern)
+    if not anchored or pattern.lstrip("!").startswith("**/"):
+        return pattern
+    for name in above:
+        if not segments or not _matches(name, segments[0]):
+            return None
+        segments = segments[1:]
+    return f"{negated}/{'/'.join(segments)}" if segments and segments != [""] else None
+
+
+def _sample(segments):
+    text = "/".join(segments)
+    text = re.sub(r"\[[!^]?(.)[^\]]*\]", r"\1", text)
+    text = text.replace("**", "zz").replace("*", "zz").replace("?", "z")
+    text = re.sub(r"\\(.)", r"\1", text)
+    return text + "zz" if text.endswith("/") else text
+
+
+def _probes(pattern):
+    """Files under vault/ or 06-templates/ that are not there, to ask git what it would do
+    with one."""
+    _, segments, anchored = _parts(pattern)
+    if not anchored:
+        tail = _sample(segments)
+        return [f"vault/{tail}", f"vault/zz/{tail}", f"06-templates/{tail}"]
+    for old in ("vault", "06-templates"):
+        if len(segments) > 1 and _matches(old, segments[0]):
+            return [f"{old}/{_sample(segments[1:])}"]
+    return []
+
+
+def _rules(data):
+    lines = (l.rstrip("\r ") for l in data.decode("utf-8-sig", "replace").split("\n"))
+    return [l for l in lines if l and not l.startswith("#")]
+
+
+def ignore_additions(raw, more=()):
+    """The lines .gitignore is missing for the new layout. more: rules of the folders above."""
+    have = {l.rstrip("\r ") for l in raw.decode("utf-8-sig", "replace").split("\n")}
+    wanted = [_translated(l) for l in _rules(raw) + list(more)]
     wanted += [f"/{FRAMEWORK}/areas/.activated.json", f"/{MARKER}"]
     return [w for i, w in enumerate(wanted) if w and w not in have and w not in wanted[:i]]
 
@@ -399,38 +524,121 @@ def _appended(raw, lines):
     return raw + end + eol.join(l.encode("utf-8") for l in lines) + eol
 
 
-def _git(root, args, names):
-    """git <args> in root, fed NUL-separated names; the names it prints."""
-    try:
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True,
-                           input="\0".join(names).encode("utf-8", "surrogateescape"))
-    except OSError as exc:
-        raise Stop(f"cannot ask git what it ignores ({exc})")
-    if r.returncode not in (0, 1):
-        raise Stop(f"git {args[0]} failed: {r.stderr.decode('utf-8', 'replace').strip()}")
-    return [n for n in r.stdout.decode("utf-8", "surrogateescape").split("\0") if n]
-
-
 def _in_git(root):
     return any((folder / ".git").exists() for folder in (root, *root.parents))
 
 
-def _ignored(root):
-    """The files git ignores by a rule that does not move with them."""
+def _read(path):
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b""
+
+
+def _mirror_ignores(files, exclude, everyone, ignorecase, names):
+    """Which of names git would ignore in a repository holding only these ignore files."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        top = Path(tmp) / "r"
+        top.mkdir()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "init", "-q", "."], cwd=top, env=env, capture_output=True, check=True)
+        for rel, data in files.items():
+            (top / rel).parent.mkdir(parents=True, exist_ok=True)
+            (top / rel).write_bytes(data)
+        (top / ".git" / "info").mkdir(exist_ok=True)
+        (top / ".git" / "info" / "exclude").write_bytes(exclude)
+        other = Path(tmp) / "everyone"
+        other.write_bytes(everyone)
+        r = subprocess.run(
+            ["git", "-c", f"core.excludesFile={other.as_posix()}", "-c", f"core.ignorecase={ignorecase}",
+             "check-ignore", "--no-index", "-z", "--stdin"], cwd=top, env=env, capture_output=True,
+            input="\0".join(names).encode("utf-8", "surrogateescape"))
+        if r.returncode not in (0, 1):
+            raise Stop(f"git check-ignore failed: {r.stderr.decode('utf-8', 'replace').strip()}")
+        return set(r.stdout.decode("utf-8", "surrogateescape").split("\0"))
+
+
+def _ignore_plan(root, places):
+    """(lines for .gitignore, lines for .git/info/exclude) that keep every rule meaning what it
+    means, for the files that are there and for later ones. Git is asked, in two bare copies
+    of the rules: as they are, and as they will be. Stop when they disagree."""
+    raw = _read(root / ".gitignore")
     if not _in_git(root):
-        return []
-    names = _git(root, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"], [])
-    names = [n for n in names if "__pycache__" not in n and "node_modules/" not in n
-             and not n.endswith(TEMP)]
-    if not names:
-        return []
-    # source, line, pattern, path for each; a .gitignore further down travels with its folder.
-    fields = _git(root, ["check-ignore", "--no-index", "-v", "-z", "--stdin"], names)
-    # A source further down is spelled from the repository's top, which may be above root.
-    prefix = "".join(n.strip() for n in _git(root, ["rev-parse", "--show-prefix"], []))
-    local = re.compile(r"^(vault|06-templates|areas|fronts|docs|hooks|scripts|global-hooks)/")
-    return [fields[i + 3] for i in range(0, len(fields) - 3, 4) if not local.match(fields[i][len(prefix):] if fields[i].startswith(prefix)
-                                      else fields[i])]
+        return ignore_additions(raw), []
+
+    def ask(*args):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True)
+        return r.stdout.decode("utf-8", "surrogateescape").strip()
+
+    top = Path(ask("rev-parse", "--show-toplevel") or root)
+    prefix = ask("rev-parse", "--show-prefix")
+    segments = [s for s in prefix.split("/") if s]
+    ignorecase = ask("config", "--bool", "core.ignorecase") or "false"
+    exclude = _read(Path(root) / ask("rev-parse", "--git-path", "info/exclude"))
+    configured = ask("config", "--path", "core.excludesFile")
+    home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    everyone = _read(Path(configured).expanduser() if configured else home / "git" / "ignore")
+
+    # A rule of a folder above, rewritten for here; the private lists stay private.
+    above, parents, patterns = [], {}, list(_rules(raw))
+    for depth in range(len(segments)):
+        folder = "/".join(segments[:depth])
+        data = _read(top / folder / ".gitignore")
+        if data:
+            parents[f"{folder}/.gitignore" if folder else ".gitignore"] = data
+            above += filter(None, (_localized(l, segments[depth:]) for l in _rules(data)))
+    private = list(filter(None, (_localized(l, segments) for l in _rules(exclude) + _rules(everyone))))
+    patterns += above + private
+
+    lines = ignore_additions(raw, above)
+    hidden = [t for t in map(_translated, private) if t]
+    anchored = [f"{'!' if t[0] == '!' else ''}/{prefix}{t.lstrip('!/')}" for t in hidden]
+    anchored = [t for t in anchored if t not in _rules(exclude)]
+
+    present = _all_files(root)
+    # A note nobody has written yet, in each folder there is: a rule may cover them all.
+    folders = [""] + [f"{p.name}/" for p in (root / "vault").iterdir() if p.is_dir()]
+    probes = {f"vault/{f}zz-new-note.md": "a new note" for f in folders}
+    for pattern in patterns:
+        for probe in _probes(pattern):
+            probes.setdefault(probe, pattern)
+    names = sorted(set(present) | set(probes))
+    moved = {n: "/".join(places.new(n.split("/"))) for n in names}
+
+    nested = {f: _read(root / f) for f in present
+              if f.split("/")[-1] == ".gitignore" and f != ".gitignore"}
+    before = dict(parents)
+    before.update({prefix + f: d for f, d in nested.items()})
+    before[prefix + ".gitignore"] = raw
+    old = _mirror_ignores(before, exclude, everyone, ignorecase, [prefix + n for n in names])
+
+    def now(extra):
+        after = dict(parents)
+        after.update({prefix + "/".join(places.new(f.split("/"))): d for f, d in nested.items()})
+        after[prefix + ".gitignore"] = _appended(raw, lines + extra)
+        return _mirror_ignores(after, _appended(exclude, anchored), everyone, ignorecase,
+                               [prefix + moved[n] for n in names])
+
+    new = now([])
+    literal = [_literal_line(moved[n]) for n in present
+               if prefix + n in old and prefix + moved[n] not in new]
+    if literal:
+        new = now(literal)
+    wrong = []
+    for name in names:
+        was, will = prefix + name in old, prefix + moved[name] in new
+        probe = name in probes and name not in present
+        kept = probe and probes[name].startswith("!")
+        mine = name not in places.gone
+        if was and not will:
+            wrong.append(f"{probes.get(name, name)}: {name} is ignored today and {moved[name]} would not be")
+        elif will and not was and mine and (kept or not probe):
+            wrong.append(f"{name} is not ignored today and {moved[name]} would be")
+    if wrong:
+        raise Stop("some .gitignore rules cannot keep their meaning after the move: "
+                   + "; ".join(wrong[:10]) + ". Change those rules so they say it for both "
+                   "places, then run this again. Nothing was written")
+    return lines + literal, anchored
 
 
 def _literal_line(name):
@@ -450,7 +658,7 @@ def _listed(root, name):
 def _framework_files(root):
     """Which files of this instance are the framework's own, outside the pack folders:
     listed by its updater, their backups, and the few no list names. A person's own file
-    in docs/ or scripts/ is not among them."""
+    in docs/ or scripts/ is not among them, one that differs only in capitals included."""
     listed = [p for p in _listed(root, "FRAMEWORK_FILES") + _listed(root, "RETIRED_FILES")
               if layout.installed_path(p).startswith(FRAMEWORK + "/")]
     if len(listed) < 10:
@@ -461,7 +669,7 @@ def _framework_files(root):
         if rel.split("/")[0] in PACK_DIRS:
             continue
         path = root / rel
-        if path.is_file() or is_link(path):
+        if (path.is_file() or is_link(path)) and layout.exact(root, rel):
             found.append(rel)
         if path.parent.is_dir() and not is_link(path.parent):
             found += [_rel(root, b) for b in sorted(path.parent.iterdir())
@@ -505,35 +713,122 @@ def _real(path):
     return os.path.normcase(os.path.realpath(path))
 
 
-def _check_links(root, places, trees):
+def _links(root):
+    """Every link and junction of the instance, without entering any."""
+    for base, dirs, files in os.walk(root):
+        links = [d for d in dirs if is_link(Path(base) / d)]
+        dirs[:] = [d for d in dirs if d not in links and d not in (".git", "node_modules")]
+        for name in links + files:
+            path = Path(base) / name
+            if name in links or is_link(path):
+                yield path
+
+
+def _check_links(root, places):
     """Stop when moving a link, or what it leads to, would change where it leads."""
     real_root = _real(root)
-    for tree in trees:
-        top = root / tree
-        items = [top] if is_link(top) else \
-            [top / f for f in list_files(top)] if top.is_dir() else []
-        for link in filter(is_link, items):
-            try:
-                written = os.readlink(link)
-            except OSError as exc:
-                raise Stop(f"{_rel(root, link)} is a link that cannot be read ({exc})")
-            written = written[4:] if written.startswith("\\\\?\\") else written
-            target = _real(link)
-            old = os.path.relpath(target, real_root).split(os.sep) \
-                if os.path.splitdrive(target)[0] == os.path.splitdrive(real_root)[0] else None
-            new = places.new(old) if old else old
-            if os.path.isabs(written):
-                broken = new != old
-            else:
-                want = os.path.join(real_root, *new) if old else target
-                here = places.new(_rel(root, link).split("/"))[:-1]
-                got = os.path.join(real_root, *here, written)
-                broken = os.path.normcase(os.path.normpath(got)) != \
-                    os.path.normcase(os.path.normpath(want))
-            if broken:
-                raise Stop(f"{_rel(root, link)} is a link to {written} and would lead elsewhere "
-                           "once moved. Replace or remove it, then run this again. Nothing was "
-                           "written")
+    for link in _links(root):
+        try:
+            written = os.readlink(link)
+        except OSError as exc:
+            raise Stop(f"{_rel(root, link)} is a link that cannot be read ({exc})")
+        written = written[4:] if written.startswith("\\\\?\\") else written
+        target = _real(link)
+        old = os.path.relpath(target, real_root).split(os.sep) \
+            if os.path.splitdrive(target)[0] == os.path.splitdrive(real_root)[0] else None
+        new = places.new(old) if old else old
+        if os.path.isabs(written):
+            broken = new != old
+        else:
+            want = os.path.join(real_root, *new) if old else target
+            here = places.new(_rel(root, link).split("/"))[:-1]
+            got = os.path.join(real_root, *here, written)
+            broken = os.path.normcase(os.path.normpath(got)) != \
+                os.path.normcase(os.path.normpath(want))
+        # A framework folder keeps its path in the eyes of places and is emptied all the same.
+        if old and new == old and os.path.isdir(target):
+            inside = os.path.normcase("/".join(old) + "/")
+            broken = broken or any(os.path.normcase(f).startswith(inside) for f in places.gone)
+        if broken:
+            raise Stop(f"{_rel(root, link)} is a link to {written} and would lead elsewhere "
+                       "once moved. Replace or remove it, then run this again. Nothing was "
+                       "written")
+
+
+def _difference(one, other, names):
+    """How two folders of one name differ, in a few words."""
+    mine, theirs = set(list_files(one)), set(list_files(other))
+    parts = []
+    for title, found in ((f"only in {names[0]}", mine - theirs), (f"only in {names[1]}", theirs - mine),
+                         ("different in both", {f for f in mine & theirs
+                                                if (one / f).is_file() and (other / f).is_file()
+                                                and (one / f).read_bytes() != (other / f).read_bytes()})):
+        if found:
+            parts.append(f"{title}: {', '.join(sorted(found)[:5])}"
+                         + (f" and {len(found) - 5} more" if len(found) > 5 else ""))
+    return "; ".join(parts) or "they hold the same files"
+
+
+def _empty_folder_in_the_way(source, entry):
+    """A folder the framework leaves behind in entry where source brings a file."""
+    for base, dirs, _ in os.walk(entry):
+        for name in dirs:
+            there = source / (Path(base) / name).relative_to(entry)
+            if os.path.lexists(there) and (is_link(there) or not there.is_dir()):
+                return True
+    return False
+
+
+def _check_held(root, paths):
+    """Stop when something that has to move or be replaced cannot be."""
+    stuck = []
+    for path in paths:
+        if not os.path.lexists(path):
+            continue
+        items = [path]
+        if path.is_dir() and not is_link(path):
+            for base, dirs, files in os.walk(path):
+                items += [Path(base) / n for n in dirs + files]
+        for item in items:
+            why = held(item)
+            if why:
+                stuck.append(f"{_rel(root, item)} ({why})")
+    if stuck:
+        raise Stop("these cannot be moved now: " + "; ".join(stuck[:10])
+                   + (f" and {len(stuck) - 10} more" if len(stuck) > 10 else "")
+                   + ". Close what holds them (an editor, a viewer, a terminal inside one of "
+                   "these folders, a sync client) or fix the permissions, then run this again. "
+                   "Nothing was written")
+
+
+def _all_files(root):
+    """Every file and link of the instance, as paths under it, git's and tools' aside."""
+    found = []
+    for base, dirs, files in os.walk(root):
+        links = [d for d in dirs if is_link(Path(base) / d)]
+        dirs[:] = [d for d in dirs if d not in links and d not in (".git", "node_modules", "__pycache__")]
+        found += [(Path(base) / n).relative_to(root).as_posix() for n in files + links
+                  if not n.endswith(TEMP)]
+    return sorted(found)
+
+
+def _other_mentions(root, places, rewriter, notes):
+    """Lines naming the old places in the files of the instance this does not rewrite."""
+    found = []
+    ours = places.gone | set(layout.ROOT_FILES) | {MARKER}
+    ours |= {p for p in _listed(root, "FRAMEWORK_FILES") if p.startswith(".claude/")}
+    for rel in _all_files(root):
+        path = root / rel
+        if rel in ours or path in notes or rel.startswith(FRAMEWORK + "/") or ".backup-" in rel \
+                or is_link(path) or not path.is_file() or path.stat().st_size > 1000000:
+            continue
+        read = decode(path.read_bytes())
+        if read is None or "\0" in read[0]:
+            continue
+        folder = rel.split("/")[:-1]
+        found += [f"{rel}:{n}: {line.strip()[:120]}" for n, line in enumerate(read[0].splitlines(), 1)
+                  if NAMES_VAULT.search(line) or rewriter.names_a_moved_file(line, folder)]
+    return found
 
 
 def plan(root):
@@ -549,13 +844,28 @@ def plan(root):
     vault = root / "vault"
     if not vault.is_dir():
         raise Stop(f"{vault} is not a folder. Nothing was written")
-    for name in (".git", FRAMEWORK):
+    for child in sorted(vault.iterdir()):
+        if _fold(child.name) == "06-templates":
+            inside = list_files(child) if child.is_dir() else []
+            differ = [f for f in inside if (root / "06-templates" / f).is_file()
+                      and (child / f).read_bytes() != (root / "06-templates" / f).read_bytes()]
+            raise Stop(f"vault/{child.name}/ is a second templates folder beside 06-templates/ "
+                       f"(it holds {', '.join(inside[:8]) or 'nothing'}"
+                       + (f"; these differ from the ones in 06-templates/: {', '.join(differ[:8])}"
+                          if differ else "")
+                       + "). Move what you want to keep into 06-templates/, then run this again. "
+                       "Nothing was written")
+    for name in (".git", FRAMEWORK, MARKER):
         if any(_fold(p.name) == _fold(name) for p in vault.iterdir()):
             raise Stop(f"vault/{name} exists: {'vault/ is a git repository of its own' if name == '.git' else 'that name is taken'}. "
                        "Move it out of the way, then run this again. Nothing was written")
 
+    unlike = [n for n, _ in AWARE if not layout.exact(root, n)]
+    if unlike:
+        raise Stop(f"{', '.join(unlike)} is spelled with other capitals than brainia ships; rename "
+                   "it, then run this again. Nothing was written")
     files = _framework_files(root)
-    packs = [d for d in PACK_DIRS if (root / d).is_dir()]
+    packs = [d for d in PACK_DIRS if (root / d).is_dir() and layout.exact(root, d)]
     for folder in packs:
         stray = _strays(root / folder)
         if stray:
@@ -576,6 +886,10 @@ def plan(root):
                                             and target.read_bytes() == (root / source).read_bytes()):
             raise Stop(f"{destination} already exists and {source} has to go there. Move one "
                        "of the two aside, then run this again. Nothing was written")
+        for above in target.relative_to(root).parents:
+            if os.path.lexists(root / above) and not (root / above).is_dir():
+                raise Stop(f"{above.as_posix()} is a file where a folder has to be. Nothing was "
+                           "written")
 
     # What stays at the root once the framework left: a name the vault needs must be free.
     leaving = set(files) - set(keep)
@@ -600,20 +914,23 @@ def plan(root):
             if entry.name in leaving - {VERSION} and not entry.is_dir():
                 continue
             if entry.is_dir() and not is_link(entry) and (root / source).is_dir() and all(
-                    f"{entry.name}/{f}" in leaving or f.startswith("__pycache__/")
-                    or f.endswith(".pyc") for f in list_files(entry)):
+                    f"{entry.name}/{f}" in leaving or "__pycache__/" in f or f.endswith(".pyc")
+                    or f.split("/")[-1] in JUNK for f in list_files(entry)) \
+                    and not _empty_folder_in_the_way(root / source, entry):
                 continue
-            clashes.append(f"{source} and {entry.name} at the root")
+            how = ""
+            if entry.is_dir() and (root / source).is_dir() and not is_link(entry) \
+                    and not is_link(root / source):
+                how = f" ({_difference(root / source, entry, (source, entry.name))})"
+            clashes.append(f"{source} and {entry.name} at the root{how}")
     if clashes:
         raise Stop("these names are used twice: " + "; ".join(clashes) + ". Rename or merge "
                    "one of each pair, then run this again. Nothing was written")
-    _check_links(root, places, ("vault", "06-templates") + PACK_DIRS + ("docs", "global-hooks",
-                                                                       ".claude"))
+    _check_links(root, places)
 
-    ignore = root / ".gitignore"
-    if is_link(ignore):
+    if is_link(root / ".gitignore"):
         raise Stop(".gitignore is a link; replace it with the real file, then run this again")
-    ignore_additions(ignore.read_bytes() if ignore.is_file() else b"")  # may Stop
+    ignore, exclude = _ignore_plan(root, places)  # may Stop
     settings = [f".claude/{n}" for n in ("settings.json", "settings.local.json")
                 if (root / ".claude" / n).is_file() and repointed(root, root / ".claude" / n)]
     if settings and is_link(root / ".claude"):
@@ -626,7 +943,8 @@ def plan(root):
         if path.is_file() and re.search(rb"(?<![\w-])scripts[/\\]", path.read_bytes()):
             notes.append(f".claude/{name}: something there still names scripts/, which is now "
                          f"{FRAMEWORK}/scripts/; only the write guard is re-pointed")
-    for path in _notes(root, files):
+    mine = set(_notes(root, files))
+    for path in sorted(mine):
         result = rewriter.file(path)
         if result is None:
             notes.append(f"{_rel(root, path)}: not UTF-8 or UTF-16 text, left as it is")
@@ -635,6 +953,7 @@ def plan(root):
         if count:
             rewrites[_rel(root, path)] = [_sha(path.read_bytes()), _sha(data), count]
         mentions += [f"{_rel(root, path)}:{n}: {line}" for n, line in found]
+    mentions += _other_mentions(root, places, rewriter, mine)
 
     for entry in sorted(root.iterdir()):
         name = entry.name
@@ -651,9 +970,13 @@ def plan(root):
         notes.append(f"{', '.join(outside)} runs hooks/{GUARD} by its full path, so that file "
                      f"is kept. Point it at {root.as_posix()}/{FRAMEWORK}/hooks/{GUARD}, then "
                      "delete it")
-    return {"version": 1, "copies": copied, "keep": keep, "settings": settings,
-            "rewrites": rewrites, "framework": framework_moves, "lift": lifted,
-            "files": files, "notes": notes, "mentions": mentions}
+    _check_held(root, [vault, root / "06-templates", root / VERSION, root / ".gitignore"]
+                + [root / s for s, _ in framework_moves] + [root / f for f in copied + settings]
+                + [root / f for f in rewrites])
+    return {"version": 2, "phase": "framework", "copies": copied, "keep": keep,
+            "settings": settings, "rewrites": rewrites, "framework": framework_moves,
+            "lift": lifted, "files": files, "ignore": ignore, "exclude": exclude,
+            "notes": notes, "mentions": mentions}
 
 
 def _notes(root, files):
@@ -748,57 +1071,43 @@ def _sweep(root):
                 discard(Path(base) / name)
 
 
-def _write_ignore(root, moves, ignored):
-    """Append the lines the new places need, then check that nothing git ignored before would
-    be visible after."""
-    ignore = root / ".gitignore"
-    raw = ignore.read_bytes() if ignore.is_file() else b""
-    new = _appended(raw, ignore_additions(raw))
-    if new != raw:
-        write_bytes(ignore, new)
-    info = root / ".git" / "info" / "exclude"
-    if info.is_file():
-        old = info.read_bytes()
-        have = set(old.decode("utf-8", "replace").splitlines())
-        extra = [t for t in (_translated(l) for l in sorted(have) if l and l[0] != "#")
-                 if t and t not in have]
-        if extra:
-            write_bytes(info, _appended(old, extra))
-    if not ignored:
-        return
-    places = Places(root, moves)
-    after = sorted({"/".join(places.new(name.split("/"))) for name in ignored})
-    for last in (False, True):
-        seen = set(_git(root, ["check-ignore", "--no-index", "-z", "--stdin"], after))
-        visible = [n for n in after if n not in seen]
-        if not visible:
-            return
-        if last:
-            raise Stop("git would start seeing these, which it ignores today: "
-                       + ", ".join(visible[:10]) + ". Add them to .gitignore, then run this again")
-        write_bytes(ignore, _appended(ignore.read_bytes(), [_literal_line(n) for n in visible]))
+def _write_ignore(root, lines, private):
+    """Append what the plan worked out, each line once."""
+    path = root / ".gitignore"
+    targets = [(path, lines)]
+    if private:
+        r = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root,
+                           capture_output=True, text=True)
+        targets.append((root / r.stdout.strip(), private))
+    for path, wanted in targets:
+        raw = _read(path)
+        have = {l.rstrip("\r ") for l in raw.decode("utf-8-sig", "replace").split("\n")}
+        new = _appended(raw, [l for l in wanted if l not in have])
+        if new != raw:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes(path, new)
 
 
 def apply(root, journal, report):
-    """Do what the journal says, from wherever a previous run stopped."""
-    names = {destination for source, destination in journal["lift"] if source.startswith("vault/")}
-
-    def persons(rel):
-        """True once the folder at the top of rel is the person's, lifted out of vault/: from
-        then on the journal's framework paths under it say nothing about what is there."""
-        top = rel.split("/")[0]
-        return top in names and not os.path.lexists(root / "vault" / top) \
-            and os.path.lexists(root / top)
-
+    """Do what the journal says, from wherever a previous run stopped. Two stretches: first
+    the framework leaves, then what the person has comes to the root. The journal says which
+    one is under way, because after the first a root path says nothing about whose it is."""
     _sweep(root)
-    for rel in journal["copies"]:
-        if persons(rel):
-            continue
+    if journal["phase"] == "framework":
+        _move_framework(root, journal, report)
+        journal["phase"] = "lift"
+        write_bytes(root / MARKER, json.dumps(journal, indent=1).encode("utf-8"))
+    _lift_all(root, journal, report)
+
+
+def _move_framework(root, journal, report):
+    # This script last: once its copy is there, everything it imports is there too.
+    for rel in sorted(journal["copies"], key=lambda f: f == "scripts/migrate_layout.py"):
         if (root / rel).is_file():
             _copy(root / rel, root / FRAMEWORK / rel)
         elif not (root / FRAMEWORK / rel).is_file():
             report.append(f"{rel}: gone before it could be moved")
-    _write_ignore(root, journal["files"], journal.get("ignored", []))
+    _write_ignore(root, journal["ignore"], journal["exclude"])
     for rel in journal["settings"]:
         path = root / rel
         data = repointed(root, path) if path.is_file() else None
@@ -810,7 +1119,7 @@ def apply(root, journal, report):
     rewriter = Rewriter(Places(root, journal["files"]))
     for rel, (before, after, _) in sorted(journal["rewrites"].items()):
         path = root / rel
-        if persons(rel) or not path.is_file():
+        if not path.is_file():
             continue
         have = _sha(path.read_bytes())
         if have == after:
@@ -831,16 +1140,17 @@ def apply(root, journal, report):
     # The originals, this script first: without it the next run uses the complete copy.
     for rel in sorted(journal["copies"], key=lambda f: (f != "scripts/migrate_layout.py", f)):
         path, copy = root / rel, root / FRAMEWORK / rel
-        if persons(rel) or not path.is_file() or rel in journal["keep"]:
+        if not path.is_file() or rel in journal["keep"]:
             continue
         if not copy.is_file() or path.read_bytes() != copy.read_bytes():
             report.append(f"{rel}: differs from {FRAMEWORK}/{rel}, so both were kept")
             continue
         discard(path)
     for folder in COPIED_DIRS + ("docs", "global-hooks", ".claude-plugin"):
-        if not persons(folder):
-            _prune(root / folder)
+        _prune(root / folder)
 
+
+def _lift_all(root, journal, report):
     vault = root / "vault"
     for source, destination in journal["lift"]:
         if source.startswith("vault/"):
@@ -863,20 +1173,38 @@ def apply(root, journal, report):
 # Reporting
 # --------------------------------------------------------------------------
 
+def _instruction_files(top, root):
+    """Every agent instruction file under top, the instance aside."""
+    home = os.path.realpath(Path.home())
+    wide = top.parent == top or os.path.realpath(top) == home  # not a whole disk or home
+    for base, dirs, files in os.walk(top):
+        dirs[:] = [] if wide else sorted(
+            d for d in dirs if d not in NOT_OURS_TO_WALK and not is_link(Path(base) / d)
+            and (not d.startswith(".") or d in (".claude", ".cursor", ".gemini", ".kiro", ".github"))
+            and _real(Path(base) / d) != _real(root))
+        for name in sorted(files):
+            if name.casefold() in INSTRUCTION_NAMES:
+                yield Path(base) / name
+
+
 def _outside_mentions(root):
-    """Instruction files beyond this folder that name its vault/."""
+    """Instruction files beyond this folder that name a vault/, and links into this one."""
     folders = [root.parent]
     vault = root / "vault" if (root / "vault" / "map.md").is_file() else root
     for project in session_capture.read_projects(vault, root.parent).values():
         folders += [Path(f) for f in project.folders]
-    spelled = "|".join(re.escape(n) for n in {root.name, root.as_posix()})
-    wanted = re.compile(rf"(?:{spelled})/+vault(?![\w-])", re.I)
     found, seen = [], set()
+    inside = _real(root / "vault") + os.sep
+    if root.parent.is_dir():
+        for entry in sorted(root.parent.iterdir()):
+            if is_link(entry) and (_real(entry) + os.sep).startswith(inside):
+                found.append(f"{entry}: a link into vault/, which will not be there")
     for folder in folders:
-        for name in ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"):
-            path = folder / name
+        if not folder.is_dir() or folder.resolve() == root:
+            continue
+        for path in _instruction_files(folder, root):
             key = _real(path)
-            if key in seen or folder.resolve() == root or not path.is_file():
+            if key in seen or not path.is_file():
                 continue
             seen.add(key)
             try:
@@ -884,17 +1212,52 @@ def _outside_mentions(root):
             except OSError:
                 continue
             found += [f"{path}:{n}: {line.strip()[:120]}" for n, line in enumerate(lines, 1)
-                      if wanted.search(re.sub(r"\\+", "/", line))]
+                      if NAMES_VAULT.search(line)]
     return found
 
 
-def _listing(title, lines, most=40):
-    if lines:
-        print(f"{title} ({len(lines)}):")
-        for line in lines[:most]:
-            print(f"  {line}")
-        if len(lines) > most:
-            print(f"  ... and {len(lines) - most} more")
+def _listing(title, lines, root, name, most=40):
+    """Print the lines; a long list goes whole to a file the output names."""
+    if not lines:
+        return
+    print(f"{title} ({len(lines)}):")
+    for line in lines[:most]:
+        print(f"  {line}")
+    if len(lines) > most:
+        folder = root / FRAMEWORK / "tmp" if (root / FRAMEWORK / VERSION).is_file() \
+            else Path(tempfile.gettempdir())
+        path = folder / f"brainia-{name}.txt"
+        folder.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(line + "\n" for line in lines), encoding="utf-8", errors="replace")
+        print(f"  ... and {len(lines) - most} more. All of them: {path}")
+
+
+def _journal(data):
+    """The journal a run left, or ValueError when it is not one."""
+    def relative(value):
+        return isinstance(value, str) and value and not os.path.isabs(value) \
+            and not value.startswith(("/", "\\")) and ".." not in value.split("/")
+
+    def require(true, what):
+        if not true:
+            raise ValueError(f"its {what} is missing or wrong")
+
+    journal = json.loads(data)
+    require(isinstance(journal, dict) and journal.get("version") == 2, "version")
+    require(journal.get("phase") in ("framework", "lift"), "phase")
+    for key in ("copies", "keep", "settings", "files"):
+        require(isinstance(journal.get(key), list) and all(map(relative, journal[key])), key)
+    for key in ("ignore", "exclude", "notes", "mentions"):
+        require(isinstance(journal.get(key), list)
+                and all(isinstance(v, str) for v in journal[key]), key)
+    for key in ("framework", "lift"):
+        require(isinstance(journal.get(key), list) and all(
+            isinstance(p, list) and len(p) == 2 and all(map(relative, p)) for p in journal[key]), key)
+    rewrites = journal.get("rewrites")
+    require(isinstance(rewrites, dict) and all(
+        relative(k) and isinstance(v, list) and len(v) == 3 and isinstance(v[2], int)
+        for k, v in rewrites.items()), "rewrites")
+    return journal
 
 
 def _describe(root, journal, applied):
@@ -914,14 +1277,13 @@ def _describe(root, journal, applied):
             print(f"  rewrite  {rel} ({count})")
         for rel in journal["settings"]:
             print(f"  re-point the write guard in {rel}")
-    _listing("left alone, for you to check", journal["notes"])
-    _listing("still naming vault/ or 06-templates", journal["mentions"])
+    _listing("left alone, for you to check", journal["notes"], root, "left-alone")
+    _listing("still naming the old places", journal["mentions"], root, "still-naming")
 
 
 def _next_steps(root):
     framework = root / FRAMEWORK
-    print("Now:\n  - reopen the folder in Obsidian: its root is the instance folder now, not vault/;\n"
-          "  - restart any agent session open in this folder, so it reads the new hook path;")
+    print("Now:\n  - restart any agent session open in this folder, so it reads the new hook path;")
     print("  - session capture and any scheduled task point at the old place: if you use them, run\n"
           f'      python "{framework / "install.py"}" --instance "{root}" --session-capture\n'
           f'    and point the task at "{framework / "scripts" / "session_capture.py"}";')
@@ -934,9 +1296,8 @@ def run(root, do_apply=False, allow_dirty=False):
     marker = root / MARKER
     if os.path.lexists(marker):
         try:
-            journal = json.loads(marker.read_bytes())
-            journal["copies"], journal["framework"], journal["lift"]
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+            journal = _journal(marker.read_bytes())
+        except (OSError, ValueError, TypeError) as exc:
             raise Stop(f"{marker} cannot be read ({exc}). It records an unfinished migration: "
                        "restore the folder from git, or ask for help before writing anything")
         print(f"brainia folder: {root}\nfinishing a migration that did not finish")
@@ -983,26 +1344,24 @@ def run(root, do_apply=False, allow_dirty=False):
         if not (root / ".git").exists():
             print("note: no git here, so there is no way back from this; copy the folder first "
                   "if you want one")
-        _listing("outside this folder, yours to update", _outside_mentions(root))
+        _listing("outside this folder, yours to update", _outside_mentions(root), root, "outside")
         if not do_apply:
             print("dry run: nothing was written. Run again with --apply to do it.")
             return 0
-        # Asked before anything changes what git ignores.
-        journal["ignored"] = _ignored(root)
         write_bytes(marker, json.dumps(journal, indent=1).encode("utf-8"))
 
     report = []
     try:
         apply(root, journal, report)
     except OSError as exc:
-        _listing("so far", report)
+        _listing("so far", report, root, "so-far")
         raise Stop(f"stopped part way: {exc}. Nothing is lost. {cause(exc)}, then run "
                    f"`{layout.command(root, 'migrate_layout.py', '--apply')}` to finish")
     except Stop as exc:
         raise Stop(f"{exc}. To finish: `{layout.command(root, 'migrate_layout.py', '--apply')}`")
     _describe(root, journal, applied=True)
-    _listing("check by hand", report)
-    _listing("outside this folder, yours to update", _outside_mentions(root))
+    _listing("check by hand", report, root, "by-hand")
+    _listing("outside this folder, yours to update", _outside_mentions(root), root, "outside")
     _next_steps(root)
     return 0
 
@@ -1020,7 +1379,11 @@ def main(argv=None):
             stream.reconfigure(errors="replace")
     root = Path(args.root).expanduser() if args.root else layout.locate(__file__).root
     try:
-        return run(root.resolve(), args.apply, args.allow_dirty)
+        root = root.resolve()
+        # A folder this process stands in cannot be renamed on Windows.
+        if any(_real(os.getcwd()).startswith(_real(root / n)) for n in ("vault", "06-templates")):
+            os.chdir(root)
+        return run(root, args.apply, args.allow_dirty)
     except Stop as exc:
         print(f"error: {exc}.", file=sys.stderr)
         return 1

@@ -163,6 +163,36 @@ def discard(path):
         delete(path)
 
 
+def held(path):
+    """Why path cannot be moved or replaced right now, or None. Asks without changing it."""
+    if os.name != "nt":
+        flags = getattr(os.lstat(path), "st_flags", 0)
+        if flags & (stat.UF_IMMUTABLE | stat.SF_IMMUTABLE):
+            return "it is locked"
+        parent = os.path.dirname(os.path.abspath(path))
+        return None if os.access(parent, os.W_OK | os.X_OK) else "its folder is read-only"
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                   ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                   wintypes.HANDLE]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    full = os.path.abspath(path)
+    if len(full) > 240 and not full.startswith("\\\\"):
+        full = "\\\\?\\" + full
+    # DELETE access, sharing everything: what a rename needs. Fails when another program
+    # holds the file without letting it be renamed.
+    handle = kernel.CreateFileW(full, 0x00010000, 7, None, 3, 0x02200000, None)
+    if handle == wintypes.HANDLE(-1).value:
+        error = ctypes.get_last_error()
+        return {32: "another program holds it open", 33: "another program holds it open",
+                5: "permission is denied"}.get(error)
+    kernel.CloseHandle(handle)
+    return None
+
+
 def temp_path(path):
     """What path is written as before it replaces the original: a short name in the same folder,
     inside any name limit however long path's own name is."""

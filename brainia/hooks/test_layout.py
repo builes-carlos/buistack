@@ -195,8 +195,12 @@ class UpdateOfAnInstalledInstance(Temp):
         self.git(self.root, "add", "-A")
         self.git(self.root, "commit", "-qm", "instance")
         put(self.root, "map.md", "my rows\n")
+        # A file of theirs under a framework name in other capitals: on Windows and macOS
+        # it is the only file that name opens.
+        (self.root / ".framework" / "SETUP.md").unlink()
+        put(self.root, ".framework/setup.md", "my setup notes\n")
         (self.root / "entities.md").unlink()
-        for rel in ("docs/commands.md", "AGENTS.md", "vault/map.md", "06-templates/todo-template.md"):
+        for rel in ("docs/commands.md", "AGENTS.md", "SETUP.md", "vault/map.md", "06-templates/todo-template.md"):
             path = upstream / "brainia" / rel
             path.write_bytes(path.read_bytes() + b"\nupstream change\n")
         self.git(upstream, "commit", "-qam", "next")
@@ -205,6 +209,7 @@ class UpdateOfAnInstalledInstance(Temp):
                            env=ENV, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("all checks passed", r.stdout)
+        self.assertEqual((self.root / ".framework" / "setup.md").read_text(), "my setup notes\n")
         for rel in (".framework/docs/commands.md", "AGENTS.md"):
             self.assertIn("upstream change", (self.root / rel).read_text(encoding="utf-8"), rel)
         self.assertEqual((self.root / "map.md").read_text(), "my rows\n")
@@ -236,7 +241,16 @@ def released(commit):
 
 @unittest.skipUnless(shutil.which("bash") and released(V700), "git, bash and the 7.0.0 commit needed")
 class FromSevenZero(Temp):
+    # 7.0.0 shipped these and 8.0.0 does not. Nothing may take them from an instance.
+    OBSIDIAN = ("app.json", "appearance.json", "core-plugins.json", "graph.json")
+
     def test_its_own_updater_then_the_move_each_named_by_the_one_before(self):
+        self.from_seven(edited=False)
+
+    def test_obsidian_files_the_person_edited_stay_as_they_are(self):
+        self.from_seven(edited=True)
+
+    def from_seven(self, edited):
         upstream = self.base / "upstream"
         upstream.mkdir()
         archive = subprocess.run(["git", "archive", "--format=tar", V700, "brainia"], cwd=REPO,
@@ -254,6 +268,15 @@ class FromSevenZero(Temp):
         inst = self.root
         shutil.copytree(upstream / "brainia", inst, dirs_exist_ok=True)
         put(inst, "vault/projects/demo/demo.md", "[tpl](../../../06-templates/todo-template.md)\n")
+        if edited:
+            for name in self.OBSIDIAN:
+                put(inst, f"vault/.obsidian/{name}", f'{{"mine": "{name}"}}\n')
+        kept = {name: (inst / "vault" / ".obsidian" / name).read_bytes() for name in self.OBSIDIAN}
+
+        def obsidian(folder):
+            return {name: (folder / name).read_bytes() for name in self.OBSIDIAN
+                    if (folder / name).is_file()}
+
         git(inst, "init", "-q")
         git(inst, "add", "-A")
         git(inst, "commit", "-qm", "instance")
@@ -274,6 +297,7 @@ class FromSevenZero(Temp):
         self.assertEqual(code, 0, out)
         self.assertIn("python3 scripts/migrate_layout.py --apply", out)
         self.assertFalse((inst / ".framework").exists())
+        self.assertEqual(obsidian(inst / "vault" / ".obsidian"), kept, "after the update")
         for extra in ((), ("--apply", "--allow-dirty")):
             r = subprocess.run([sys.executable, "scripts/migrate_layout.py", *extra], cwd=inst,
                                env=dict(ENV, CLAUDE_CONFIG_DIR=str(self.base / "cfg")),
@@ -283,8 +307,10 @@ class FromSevenZero(Temp):
         self.assertEqual(code, 0, out)
         self.assertEqual((inst / "projects" / "demo" / "demo.md").read_text(),
                          "[tpl](../../templates/todo-template.md)\n")
-        code, out = bash(".framework/brainia-update.sh", "--check")
+        self.assertEqual(obsidian(inst / ".obsidian"), kept, "after the migration")
+        code, out = bash(".framework/brainia-update.sh", "--force")
         self.assertEqual(code, 0, out)
+        self.assertEqual(obsidian(inst / ".obsidian"), kept, "after the next update")
         self.assertFalse((inst / "vault").exists() or (inst / "06-templates").exists())
 
 

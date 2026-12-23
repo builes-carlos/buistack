@@ -105,7 +105,6 @@
       "People CRM with tiered enrichment and evidence-based profiles"
     ],
     "requirements": {
-      "obsidian": "Optional viewer for the markdown vault",
       "git": "Optional but recommended for version control and safe updates",
       "claudeCode": "Recommended for the full 9-skill core native experience",
       "agentsMd": "Common surface for Codex and other markdown-reading agents"

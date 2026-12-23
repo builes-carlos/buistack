@@ -155,6 +155,7 @@ NEW_LIST=()
 CHANGED_LIST=()
 GONE_LIST=()      # retired and untouched since shipped: safe to remove
 KEPT_LIST=()      # retired but edited by the person: reported, never deleted
+YOURS_LIST=()     # the person's own file under a framework name in other capitals
 BACKUPS=0
 
 say()  { printf '%s\n' "$*"; }
@@ -252,14 +253,43 @@ shipped_before() {
   return 1
 }
 
+# True when $1 is there only under other capitals. Windows and macOS answer to either, and
+# such a file is the person's: never replaced or removed.
+other_case() {
+  local rest=$1 folder=. part entry found=1 before
+  [ -e "$1" ] || return 1
+  before=$(shopt -p nullglob dotglob)
+  shopt -s nullglob dotglob
+  while [ -n "$rest" ] && [ "$found" = 1 ]; do
+    part=${rest%%/*}
+    [ "$part" = "$rest" ] && rest="" || rest=${rest#*/}
+    found=0
+    for entry in "$folder"/*; do
+      [ "${entry##*/}" = "$part" ] && { found=1; break; }
+    done
+    folder="$folder/$part"
+  done
+  eval "$before"
+  [ "$found" = 0 ]
+}
+
+show_yours() {
+  local f
+  [ "${#YOURS_LIST[@]}" -gt 0 ] || return 0
+  say "Yours, left alone (the name differs from a brainia file only in capitals; rename yours to get brainia's):"
+  for f in "${YOURS_LIST[@]}"; do say "  ! $(local_path "$f")"; done
+}
+
 collect() {
   local f entry path origin file
-  NEW_LIST=(); CHANGED_LIST=(); GONE_LIST=(); KEPT_LIST=()
+  NEW_LIST=(); CHANGED_LIST=(); GONE_LIST=(); KEPT_LIST=(); YOURS_LIST=()
   for f in "${FRAMEWORK_FILES[@]}"; do
     [ -n "$f" ] || continue
     up_has "$f" || continue
     file=$(local_path "$f")
-    if [ ! -e "$file" ]; then
+    if other_case "$file"; then
+      YOURS_LIST+=("$f")
+    elif [ ! -e "$file" ]; then
       NEW_LIST+=("$f")
     elif [ "$(local_blob "$file")" != "$(up_blob "$f")" ]; then
       CHANGED_LIST+=("$f")
@@ -277,6 +307,7 @@ collect() {
     origin=""
     [ "$entry" != "$path" ] && origin=${entry#* }
     [ -f "$(local_path "$path")" ] || continue
+    other_case "$(local_path "$path")" && continue
     up_has "$path" && continue        # upstream still ships it: not retired after all
     if shipped_before "$path" "$origin"; then
       GONE_LIST+=("$path")
@@ -342,6 +373,7 @@ show_lists() {
     for f in "${GONE_LIST[@]}"; do say "  - $(local_path "$f")"; done
   fi
   show_kept
+  show_yours
 }
 
 layout_notice() {
@@ -440,8 +472,8 @@ main() {
     FW=".framework/"
   fi
   if [ -e .brainia-migrating-layout ] && [ "$MODE" != validate ]; then
-    local move=scripts/migrate_layout.py
-    [ -f "$move" ] || move=".framework/$move"
+    local move=.framework/scripts/migrate_layout.py
+    [ -f "$move" ] || move=scripts/migrate_layout.py
     die "the move out of vault/ did not finish, and an update now would write into a half-moved folder. Run python3 $move --apply first. Nothing was changed."
   fi
   [ -f "${FW}BRAINIA-VERSION" ] || die "BRAINIA-VERSION is not next to this script; run it from inside a brainia folder."
@@ -492,6 +524,7 @@ main() {
   if [ "$total" -eq 0 ]; then
     say "brainia is up to date (version $LOCAL_VERSION)."
     show_kept
+    show_yours
     layout_notice 0
     exit 0
   fi
@@ -512,6 +545,7 @@ main() {
   if [ "$MODE" = force ]; then
     apply_all
     show_kept
+    show_yours
     say "$total file(s) applied."
     [ "$BACKUPS" -eq 0 ] || say "$BACKUPS replaced file(s) were copied to <file>.backup-<timestamp>; delete them once you have checked your own edits survived."
     run_validator || warn "the validator reported problems (see above); the update itself is applied."
