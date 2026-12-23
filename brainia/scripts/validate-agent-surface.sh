@@ -17,10 +17,17 @@ fi
 
 python3 - <<'PY' | tr -d '\r'
 import json
+import os
 import pathlib
 import re
 import sys
 
+# The script's folder is the framework's: the instance root itself, or .framework/ inside it.
+# Work from the root; FW is the framework under it.
+here = pathlib.Path.cwd()
+FW = pathlib.Path(".framework" if here.name == ".framework" else ".")
+if str(FW) != ".":
+    os.chdir(here.parent)
 ROOT = pathlib.Path(".")
 fails = []
 warns = []
@@ -75,38 +82,52 @@ def parse_frontmatter(lines):
     return data
 
 
-# 0. A pending 7.0.0 migration comes first and alone: every check below would report its
-# side effects and bury the one command that fixes it.
+# 0. A pending migration comes first and alone: every check below would report its side
+# effects and bury the one command that fixes it.
+def stop(msg):
+    fail(msg)
+    print()
+    print("1 check(s) failed, 0 warning(s)")
+    sys.exit(1)
+
+
 sys.dont_write_bytecode = True
-sys.path.insert(0, "scripts")
+sys.path.insert(0, str(FW / "scripts"))
 try:
+    import layout
     import migrate_areas
-except ImportError:
-    fail("scripts/migrate_areas.py is missing")
+except ImportError as exc:
+    fail(f"{FW / 'scripts'} is missing a module ({exc})")
 else:
-    old = migrate_areas.pending(ROOT.resolve())
+    here = ROOT.resolve()
+    move = (f"run `{layout.command(here, 'migrate_layout.py')}` to preview, then "
+            f"`{layout.command(here, 'migrate_layout.py', '--apply')}`")
+    if os.path.lexists(layout.MARKER):
+        stop("the move out of vault/ did not finish: " + move.replace("to preview, then",
+             "to see what is left, then") + ". Until then, do not create notes by hand")
+    old = migrate_areas.pending(here)
     if old:
         try:
-            hand = migrate_areas.by_hand(ROOT.resolve())
-        except (migrate_areas.Stop, OSError):
+            hand = migrate_areas.by_hand(here)
+        except Exception:
             hand = []  # the run itself will say what stops it
         edits = "; ".join(edit for _, edit in hand)
         if hand and set(old) <= {what for what, _ in hand}:
-            fail(f"pending migration to areas that no run clears. Edit by hand: {edits}")
-        else:
-            fail(f"pending migration to areas, {', '.join(old)} still there: run "
-                 f"`{migrate_areas.command()}` to preview, then `{migrate_areas.command(True)}`. "
-                 "Until then, do not create or write vault/areas/"
-                 + (f". Also edit by hand: {edits}" if hand else ""))
-        print()
-        print("1 check(s) failed, 0 warning(s)")
-        sys.exit(1)
+            stop(f"pending migration to areas that no run clears. Edit by hand: {edits}")
+        stop(f"pending migration to areas, {', '.join(old)} still there: run "
+             f"`{migrate_areas.command(False, here)}` to preview, then "
+             f"`{migrate_areas.command(True, here)}`. "
+             "Until then, do not create or write vault/areas/"
+             + (f". Also edit by hand: {edits}" if hand else ""))
+    if layout.pending(here):
+        stop("pending migration: the notes move out of vault/ and the framework into "
+             f".framework/: {move}")
 
 # 1. Manifests parse.
 manifests = {}
 for name in (".claude-plugin/plugin.json", "marketplace-entry.json"):
     try:
-        manifests[name] = json.loads(read(name))
+        manifests[name] = json.loads(read(FW / name))
         ok(f"{name} is valid JSON")
     except (OSError, ValueError) as exc:
         fail(f"{name} is missing or not valid JSON ({exc})")
@@ -115,14 +136,14 @@ market = manifests.get("marketplace-entry.json", {})
 
 # Areas that are active: their skills are copies, not core skills.
 active = {}
-state_file = ROOT / "areas" / ".activated.json"
+state_file = FW / "areas" / ".activated.json"
 if state_file.is_file():
     try:
         state = json.loads(read(state_file))
         if isinstance(state, dict):
             active = {k: list(v) for k, v in state.items() if isinstance(v, list)}
     except ValueError:
-        warn("areas/.activated.json is not valid JSON; treating no area as active")
+        warn(f"{state_file.as_posix()} is not valid JSON; treating no area as active")
 area_owned = {name: fid for fid, names in active.items() for name in names}
 
 # Retired framework files: the list brainia-update.sh removes. One still on disk is either
@@ -130,11 +151,13 @@ area_owned = {name: fid for fid, names in active.items() for name in names}
 # cannot tell which. Either way it is a warning that names the file, not a failure, and it
 # is left out of the counts below.
 retired_present = set()
-updater = ROOT / "brainia-update.sh"
+updater = FW / "brainia-update.sh"
 if updater.is_file():
     block = re.search(r"^RETIRED_FILES=\((.*?)^\)", read(updater), re.M | re.S)
     for entry in re.findall(r'"([^"]+)"', block.group(1) if block else ""):
         for path in entry.split():
+            if str(FW) != ".":
+                path = layout.installed_path(path)
             if (ROOT / path).is_file():
                 retired_present.add(path)
 for path in sorted(retired_present):
@@ -161,9 +184,10 @@ else:
          f"SKILL.md files ({', '.join(core)})")
 
 # 3. Every declared skill exists and is documented.
-commands = read("docs/commands.md") if (ROOT / "docs" / "commands.md").is_file() else ""
+commands_md = FW / "docs" / "commands.md"
+commands = read(commands_md) if commands_md.is_file() else ""
 if not commands:
-    fail("docs/commands.md is missing")
+    fail(f"{commands_md.as_posix()} is missing")
 bad = 0
 for entry in declared:
     name = entry.get("name", "?") if isinstance(entry, dict) else str(entry)
@@ -181,7 +205,7 @@ if not bad:
 versions = {
     "plugin.json": str(plugin.get("version", "")),
     "marketplace-entry.json": str(market.get("version", "")),
-    "BRAINIA-VERSION": read("BRAINIA-VERSION").strip() if (ROOT / "BRAINIA-VERSION").is_file() else "",
+    "BRAINIA-VERSION": read(FW / "BRAINIA-VERSION").strip() if (FW / "BRAINIA-VERSION").is_file() else "",
 }
 if len(set(versions.values())) == 1 and "" not in versions.values():
     ok(f"version {versions['BRAINIA-VERSION']} agrees in all three places")
@@ -191,8 +215,8 @@ else:
 # 5. The instruction file is spelled AGENTS.md in the docs.
 low = []
 for doc in ("README.md", "SETUP.md", "CONTRIBUTING.md"):
-    if (ROOT / doc).is_file():
-        for n, line in enumerate(read(doc).splitlines(), 1):
+    if (FW / doc).is_file():
+        for n, line in enumerate(read(FW / doc).splitlines(), 1):
             if "agents.md" in line:
                 low.append(f"{doc}:{n}")
 if low:
@@ -201,13 +225,14 @@ else:
     ok("no lowercase agents.md in README.md, SETUP.md, CONTRIBUTING.md")
 
 # 6. The agent support note exists.
-if (ROOT / "docs" / "AGENT-SUPPORT.md").is_file():
+if (FW / "docs" / "AGENT-SUPPORT.md").is_file():
     ok("docs/AGENT-SUPPORT.md exists")
 else:
     fail("docs/AGENT-SUPPORT.md is missing")
 
 # 7. Area templates exist; the job-title axis is gone.
-missing = [t for t in ("areas/_template.md", "areas/_profile-template.md") if not (ROOT / t).is_file()]
+missing = [(FW / t).as_posix() for t in ("areas/_template.md", "areas/_profile-template.md")
+           if not (FW / t).is_file()]
 if missing:
     fail("missing " + ", ".join(missing))
 elif (ROOT / ".claude" / "roles").exists():
@@ -220,7 +245,7 @@ REQUIRED = ("area_id", "display_name", "aliases", "sibling", "writes_to", "metho
             "skills", "profiles")
 packs = {}
 pack_problems = 0
-for pack in sorted((ROOT / "areas").glob("*.md")):
+for pack in sorted((FW / "areas").glob("*.md")):
     if pack.name.startswith("_"):
         continue
     fm_lines, body = split_frontmatter(read(pack))
@@ -240,24 +265,24 @@ for pack in sorted((ROOT / "areas").glob("*.md")):
     skills = fm.get("skills", []) if isinstance(fm.get("skills"), list) else []
     profiles = fm.get("profiles", []) if isinstance(fm.get("profiles"), list) else []
     for s in skills:
-        if not (ROOT / "areas" / stem / "skills" / s / "SKILL.md").is_file():
-            problems.append(f"declared skill {s} has no areas/{stem}/skills/{s}/SKILL.md")
+        if not (FW / "areas" / stem / "skills" / s / "SKILL.md").is_file():
+            problems.append(f"declared skill {s} has no {(FW / 'areas').as_posix()}/{stem}/skills/{s}/SKILL.md")
     for p in profiles:
-        if not (ROOT / "areas" / stem / "profiles" / f"{p}.md").is_file():
-            problems.append(f"declared profile {p} has no areas/{stem}/profiles/{p}.md")
+        if not (FW / "areas" / stem / "profiles" / f"{p}.md").is_file():
+            problems.append(f"declared profile {p} has no {(FW / 'areas').as_posix()}/{stem}/profiles/{p}.md")
     meth = fm.get("methodology", "none")
     if isinstance(meth, str) and meth and meth != "none" and meth.lower() not in body.lower():
         problems.append(f"methodology {meth!r} is not described in the pack body")
-    staged = ROOT / "areas" / stem / "skills"
+    staged = FW / "areas" / stem / "skills"
     if staged.is_dir():
         for d in sorted(x for x in staged.iterdir() if x.is_dir()):
             if d.name not in skills:
-                problems.append(f"orphan staged skill areas/{stem}/skills/{d.name}/")
-    prof = ROOT / "areas" / stem / "profiles"
+                problems.append(f"orphan staged skill {(FW / 'areas').as_posix()}/{stem}/skills/{d.name}/")
+    prof = FW / "areas" / stem / "profiles"
     if prof.is_dir():
         for f in sorted(prof.glob("*.md")):
             if f.stem not in profiles:
-                problems.append(f"orphan profile areas/{stem}/profiles/{f.name}")
+                problems.append(f"orphan profile {(FW / 'areas').as_posix()}/{stem}/profiles/{f.name}")
     for p in problems:
         fail(f"area {stem}: {p}")
     pack_problems += len(problems)

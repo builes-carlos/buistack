@@ -35,8 +35,8 @@ Two independent items, each safe to re-run (a third is opt-in, see below):
      brainia/), the instance item is `obstructed` and copies nothing. The copy itself leaves
      out local and private state: .git, .env*, .claude/settings.local.json, CLAUDE.local.md,
      .brainia-update.local, areas/.activated.json, __pycache__, *.pyc, *.pyo, .trash/, tmp/,
-     *.tmp, *.bak, *.backup-*, .DS_Store, Thumbs.db, and Obsidian's gitignored
-     vault/.obsidian/workspace*, cache/, plugins/ and community-plugins.json. That is the
+     *.tmp, *.bak, *.backup-*, .DS_Store, Thumbs.db, and any .obsidian folder (an editor makes
+     one in a clone it opens, and brainia ships none). That is the
      whole guarantee: nothing wider is claimed about what else an instance may hold.
      Registering the instance's opt-in vault-write hook (hooks/guard-vault-writes.py) is
      not part of this installer. brainia-update.sh needs the instance to be a git repo: run
@@ -102,6 +102,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE / "scripts"))
+import layout  # noqa: E402
 
 HOOK_NAME = "guard-bulk-extraction.py"
 HOOK_SRC = HERE / "global-hooks" / HOOK_NAME
@@ -125,10 +128,6 @@ INSTANCE_MARKERS = (VERSION_FILE, "brainia-update.sh")
 # compares them, so this list cannot drift silently). Anything else under vault/ is
 # somebody's own content.
 VAULT_SKELETON = frozenset({
-    "vault/.obsidian/app.json",
-    "vault/.obsidian/appearance.json",
-    "vault/.obsidian/core-plugins.json",
-    "vault/.obsidian/graph.json",
     "vault/cross/.gitkeep",
     "vault/entities.md",
     "vault/areas/people/README.md",
@@ -153,7 +152,7 @@ _EXCLUDED_GLOBS = (".env*", "*.tmp", "*.pyc", "*.pyo", "*.backup-*", "*.bak")
 
 def _excluded(rel: tuple[str, ...], is_dir: bool) -> bool:
     """True for what a copy leaves behind and the vault check does not count: local
-    and private state, generated files, and the gitignored Obsidian state. `rel` is the
+    and private state, generated files, and an editor's .obsidian folder. `rel` is the
     path relative to this folder, split into parts.
     """
     name = rel[-1]
@@ -162,13 +161,10 @@ def _excluded(rel: tuple[str, ...], is_dir: bool) -> bool:
     if any(fnmatch.fnmatch(name, g) for g in _EXCLUDED_GLOBS):
         return True
     # fronts/.activated.json: state a pre-7.0 clone may still hold, never to be copied.
-    if rel in ((".claude", "settings.local.json"), ("areas", ".activated.json"),
+    if rel in ((".claude", "settings.local.json"), ("areas", ".activated.json"), (layout.MARKER,),
                ("fronts", ".activated.json")):
         return True
-    if len(rel) > 2 and rel[:2] == ("vault", ".obsidian"):
-        return (rel[2].startswith("workspace")
-                or rel[2] in ("cache", "plugins", "community-plugins.json"))
-    return False
+    return name == ".obsidian"
 
 
 def _copy_ignore(directory: str, names: list[str]) -> set[str]:
@@ -390,13 +386,14 @@ def install_guard_hook(check: bool) -> list[Step]:
 # ------------------------------------------------------------ item 2: instance
 
 def _is_instance(path: Path) -> bool:
-    return path.is_dir() and all((path / m).is_file() for m in INSTANCE_MARKERS)
+    """Either layout: the markers at the root, or in .framework/."""
+    return path.is_dir() and all((layout.framework_of(path) / m).is_file() for m in INSTANCE_MARKERS)
 
 
 def _unshipped_vault_files(folder: Path) -> list[str]:
     """Files under folder/vault that the framework does not ship, sorted. Empty for the
     framework clone. Anything here is somebody's own content (notes, a profile, the
-    pre-5.0 layout, new Obsidian settings), whatever it is called and wherever it sits.
+    pre-5.0 layout), whatever it is called and wherever it sits.
     What a copy leaves behind anyway (see _excluded) is not counted.
     """
     found = []
@@ -411,7 +408,7 @@ def _unshipped_vault_files(folder: Path) -> list[str]:
 
 
 def _version_of(folder: Path) -> str:
-    return (folder / VERSION_FILE).read_bytes().decode("utf-8-sig").strip()
+    return (layout.framework_of(folder) / VERSION_FILE).read_bytes().decode("utf-8-sig").strip()
 
 
 def install_instance(raw_path: str | None, check: bool) -> list[Step]:
@@ -420,6 +417,11 @@ def install_instance(raw_path: str | None, check: bool) -> list[Step]:
                      "not requested; pass --instance <path> to create one")]
 
     dest = Path(raw_path).expanduser().resolve()
+    if HERE.name == layout.FRAMEWORK and dest != HERE.parent:
+        return [Step("instance", "obstructed",
+                     f"this is the framework of the instance at {HERE.parent}, not the "
+                     f"framework clone: nothing is copied to {dest}; run install.py from the "
+                     f"clone's brainia folder instead")]
     own = _unshipped_vault_files(HERE)
     if own:
         shown = ", ".join(own[:3]) + (f" and {len(own) - 3} more" if len(own) > 3 else "")
@@ -451,6 +453,11 @@ def install_instance(raw_path: str | None, check: bool) -> list[Step]:
 
     if _is_instance(dest):
         have = _version_of(dest)
+        if have == want and layout.pending(dest):
+            return [Step("instance", "stale",
+                         f"brainia {have} at {dest} still has the vault/ folder. From inside "
+                         f"it, run {layout.command(dest, 'migrate_layout.py')} to preview, then "
+                         f"add --apply")]
         if have == want:
             return [Step("instance", "ok", f"no change, brainia {have} at {dest}")]
         if _newer(have, want):
@@ -491,6 +498,20 @@ def _newer(a: str, b: str) -> bool:
     return key(a) > key(b)
 
 
+def _copy_installed(work: Path) -> None:
+    """Every file of this folder at the place an installed instance keeps it."""
+    for base, dirs, files in os.walk(HERE):
+        skip = _copy_ignore(base, dirs + files)
+        dirs[:] = [d for d in dirs if d not in skip]
+        for name in files:
+            if name in skip:
+                continue
+            source = Path(base) / name
+            target = work / layout.installed_path(source.relative_to(HERE).as_posix())
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+
+
 def _copy_instance(dest: Path) -> None:
     """Copy into a sibling work folder, check it, then move it into place, so an
     interrupted copy never leaves something that looks like an instance.
@@ -498,7 +519,7 @@ def _copy_instance(dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     work = dest.parent / f".{dest.name}.installing-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     try:
-        shutil.copytree(HERE, work, ignore=_copy_ignore)
+        _copy_installed(work)
         if not _is_instance(work):
             raise RuntimeError(f"the copy at {work} is not recognisable as an instance")
         if dest.is_dir():
@@ -578,7 +599,8 @@ def install_session_capture(raw_path: str | None, check: bool) -> list[Step]:
         return [Step(name, "skipped",
                      f"no {cdir}: Claude Code is not installed here, so there is "
                      f"nothing to install into")]
-    script = Path(raw_path).expanduser().resolve() / "scripts" / CAPTURE_SCRIPT
+    dest = Path(raw_path).expanduser().resolve()
+    script = layout.framework_of(dest) / "scripts" / CAPTURE_SCRIPT
     if not script.is_file():
         return [Step(name, "absent",
                      f"{script} does not exist yet, so nothing is registered (a hook pointing "
@@ -640,7 +662,8 @@ _OTHER_BLOCK = re.compile(r"<!--\s*[\w.-]+:start\s*-->")
 
 
 def _full_marker(folder: Path) -> bool:
-    return any((folder / m).is_file() for m in (VERSION_FILE, "vault/me/MY-PROFILE.md"))
+    return (layout.framework_of(folder) / VERSION_FILE).is_file() \
+        or (folder / "vault/me/MY-PROFILE.md").is_file()
 
 
 def _holds_light_block(folder: Path) -> bool:
@@ -855,6 +878,12 @@ def install_light(raw_path: str, check: bool, claude_md: bool, update_block: boo
     """A generator, so main prints each step as it completes: a later failure cannot hide
     an earlier write."""
     dest = Path(raw_path).expanduser().resolve()
+    if HERE.name == layout.FRAMEWORK:
+        yield Step("light vault", "obstructed",
+                   f"this is the framework of an instance, which holds no starters to copy: "
+                   f"nothing is written to {dest}; run install.py from the clone's brainia "
+                   f"folder instead")
+        return
     own = _unshipped_vault_files(HERE)
     if own:
         yield Step("light vault", "obstructed",

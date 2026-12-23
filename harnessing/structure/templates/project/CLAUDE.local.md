@@ -14,7 +14,7 @@ A directive may rest on something sensitive about someone: write the
 directive without the reason, and the reason goes in no file.
 The project's private knowledge (partners and ownership, the internal
 position toward a client, each person's role, business state, decisions)
-goes to the vault when one is installed with a `vault/projects/` folder.
+goes to the vault when one is installed with a `projects/` folder.
 Without a vault it stays out of git here: what the agent needs every
 session in this file, the rest in a notes/ folder (in .gitignore in a
 repo) that this file points to. See

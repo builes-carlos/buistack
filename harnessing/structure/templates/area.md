@@ -8,7 +8,7 @@ sections. Delete this comment block once filled in.
 What this file holds: which module this area delegates execution to, and
 how to detect whether that module is actually present.
 The two sections that declare the delegation are used only when brainia is NOT
-installed. With brainia, the area's pack (`areas/<id>.md`, field `methodology`)
+installed. With brainia, the area's pack (`.framework/areas/<id>.md`, field `methodology`)
 is the one declaration, and this file is a one-line pointer to the pack, so the
 delegation is never stated in two places. Detect brainia on disk, never assume it.
 What it never holds: rules that belong to one specific project inside the
@@ -24,7 +24,7 @@ area. Those go in that project's own layer.
 ## Delegates to
 
 <!-- Only without brainia. With brainia this whole file is one line that points
-     at the area's pack (`areas/<id>.md`), and this section is not written.
+     at the area's pack (`.framework/areas/<id>.md`), and this section is not written.
      Which module or framework does the actual work for this area, e.g.
      "devaing, one instance per project under this folder" -->
 

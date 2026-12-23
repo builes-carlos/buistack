@@ -4,7 +4,7 @@ For an assistant that has a folder (a Drive, a synced folder) and no shell. It b
 
 ## What you create
 
-Inside the folder the person gave you, only what is absent. Never overwrite, move or delete anything that exists. If the folder has `vault/fronts/`, stop: it was made before brainia 7.0.0, so follow "Moving an older vault" below first and never create `vault/areas/` beside it.
+Inside the folder the person gave you, only what is absent. Never overwrite, move or delete anything that exists. A folder with `.framework/` or `BRAINIA-VERSION` is a full instance: create nothing there. If the folder has `vault/fronts/`, stop: it was made before brainia 7.0.0, so follow "Moving an older vault" below first and never create `vault/areas/` beside it.
 
 ```
 <folder>/

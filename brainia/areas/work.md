@@ -3,7 +3,7 @@ area_id: work
 display_name: Work
 aliases: [Work]
 sibling: Work/
-writes_to: [vault/projects/]
+writes_to: [projects/]
 methodology: none
 reads_back: []
 skills: []

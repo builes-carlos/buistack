@@ -10,6 +10,6 @@ The core is now domain-agnostic. Onboarding resolves areas from the filesystem i
 
 ## Deferred, on purpose
 
-- **`brainia-update.sh` awareness of `areas/`.** The script compares framework files by path and knows nothing about the areas tree. Only matters when an update actually happens.
+- **`brainia-update.sh` awareness of `.framework/areas/`.** The script compares framework files by path and knows nothing about the areas tree. Only matters when an update actually happens.
 - **Area-owned skill activation mechanics.** Copy is the current design (mirroring `devaing/install.sh` and `global-hooks/install.py`). Symlinks may be better; not decided.
 - **Publishing.** No third-party install path beyond `marketplace-entry.json`, no example areas beyond the real ones. The trigger to generalize is a **second** area delegating to a second external methodology with zero core changes. Until that happens, the architecture is unproven and this stays personal.

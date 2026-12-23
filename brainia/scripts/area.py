@@ -26,11 +26,14 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import layout  # noqa: E402
 import migrate_areas  # noqa: E402  (the one definition of a pending migration)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
-AREAS_DIR = REPO_ROOT / "areas"
+WHERE = layout.locate(__file__)
+REPO_ROOT = WHERE.root
+# The packs are the framework's; the person's own areas/ holds notes.
+AREAS_DIR = WHERE.framework / "areas"
 CLAUDE_SKILLS_DIR = REPO_ROOT / ".claude" / "skills"
 STATE_FILE = AREAS_DIR / ".activated.json"
 # Default: "the container is the parent of this repo's own directory." This
@@ -230,15 +233,21 @@ def resolve_container(explicit_container):
 
 
 def migration_note():
-    """The note for an instance that still has its pre-7.0 fronts, or None."""
+    """The note for an instance with a migration still to run, or None."""
     old = migrate_areas.pending(REPO_ROOT)
-    if not old:
-        return None
-    return (
-        f"note: pending migration. Fronts are now called areas and {', '.join(old)} "
-        f"still there. Run `{migrate_areas.command()}` to preview, then "
-        f"`{migrate_areas.command(True)}`."
-    )
+    if old:
+        return (
+            f"note: pending migration. Fronts are now called areas and {', '.join(old)} "
+            f"still there. Run `{migrate_areas.command(False, REPO_ROOT)}` to preview, then "
+            f"`{migrate_areas.command(True, REPO_ROOT)}`."
+        )
+    if layout.pending(REPO_ROOT):
+        return (
+            "note: pending migration. The vault/ folder is gone from brainia 8.0: run "
+            f"`{layout.command(REPO_ROOT, 'migrate_layout.py')}` to preview, then "
+            f"`{layout.command(REPO_ROOT, 'migrate_layout.py', '--apply')}`."
+        )
+    return None
 
 
 def container_notes(packs, container, explicit):
@@ -263,7 +272,7 @@ def container_notes(packs, container, explicit):
     # the framework before moving the vault does not make a real instance look like
     # a framework checkout. It is reported as a pending migration, never as "does
     # not look like a container instance", which would be the false claim.
-    if (REPO_ROOT / "vault" / "me" / "MY-PROFILE.md").is_file():
+    if (WHERE.vault / "me" / "MY-PROFILE.md").is_file():
         return [], True
     if (REPO_ROOT / "vault" / "00-inbox" / "MY-PROFILE.md").is_file():
         note = (
@@ -346,7 +355,7 @@ def cmd_list(args):
     packs = load_all_packs()
     state = load_state()
     if not packs:
-        print("no area packs found in areas/")
+        print(f"no area packs found in {rel(AREAS_DIR)}/")
         return 0
 
     container, explicit = resolve_container(args.container)
@@ -399,7 +408,7 @@ def cmd_list(args):
     if shown_rows == 0 and not had_error and not effective_all:
         print(
             "no areas detected in this container. Use --all to browse "
-            "every available area, or see areas/_template.md to add one."
+            f"every available area, or see {rel(AREAS_DIR / '_template.md')} to add one."
         )
 
     return 1 if had_error else 0
@@ -428,11 +437,11 @@ def cmd_status(args):
                 drift_found = True
                 continue
             if pack is None:
-                print(f"  {name}: installed (pack areas/{area_id}.md no longer resolvable, cannot compare)")
+                print(f"  {name}: installed (pack {rel(AREAS_DIR / f'{area_id}.md')} no longer resolvable, cannot compare)")
                 continue
             staged_path = AREAS_DIR / area_id / "skills" / name
             if not staged_path.is_dir():
-                print(f"  DRIFT: {name} installed but staged source areas/{area_id}/skills/{name}/ is missing")
+                print(f"  DRIFT: {name} installed but staged source {rel(staged_path)}/ is missing")
                 drift_found = True
                 continue
             if dirs_equal(installed_path, staged_path):
@@ -442,7 +451,7 @@ def cmd_status(args):
                 drift_found = True
         if no_longer_ships:
             print(f"  {area_id} lists skills that no longer ship: run "
-                  f"`python3 scripts/area.py deactivate {area_id}` (and `activate {area_id}` "
+                  f"`{layout.command(REPO_ROOT, 'area.py', 'deactivate', area_id)}` (and `activate {area_id}` "
                   "again if you want the area)")
     return 1 if drift_found else 0
 

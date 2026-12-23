@@ -3,7 +3,7 @@ area_id: health
 display_name: Health
 aliases: [Health]
 sibling: Health/
-writes_to: [vault/areas/health/]
+writes_to: [areas/health/]
 methodology: none
 reads_back: []
 skills: []

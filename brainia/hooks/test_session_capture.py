@@ -999,7 +999,8 @@ class SilentHook(Fixture):
     def setUp(self):
         super().setUp()
         (self.instance / "scripts").mkdir(parents=True)
-        shutil.copy(SCRIPT, self.instance / "scripts" / "session_capture.py")
+        for name in ("session_capture.py", "layout.py"):
+            shutil.copy(SCRIPT.with_name(name), self.instance / "scripts" / name)
         self.home = self.container.parent / "home"
         self.home.mkdir()
         self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),

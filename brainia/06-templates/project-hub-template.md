@@ -6,7 +6,7 @@ created: "YYYY-MM-DD"
 status: active
 ---
 
-<!-- File name: <Project Name>.md, in vault/projects/<slug>/. Links only: the detail lives in the notes it points to. Write each file name below as a markdown link (title in square brackets, file in parentheses) when the note exists. -->
+<!-- File name: <Project Name>.md, in projects/<slug>/. Links only: the detail lives in the notes it points to. Write each file name below as a markdown link (title in square brackets, file in parentheses) when the note exists. -->
 
 # {{Project Name}}
 

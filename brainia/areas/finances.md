@@ -3,7 +3,7 @@ area_id: finances
 display_name: Finances
 aliases: [Finances]
 sibling: Finances/
-writes_to: [vault/areas/finances/]
+writes_to: [areas/finances/]
 methodology: none
 reads_back: []
 skills: []

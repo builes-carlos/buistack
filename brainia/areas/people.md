@@ -3,7 +3,7 @@ area_id: people
 display_name: People
 aliases: [People]
 sibling: People/
-writes_to: [vault/areas/people/]
+writes_to: [areas/people/]
 methodology: none
 reads_back: []
 skills: []
@@ -14,7 +14,7 @@ integrations: []
 # Area Pack: People
 
 The user's personal CRM: relationships, contacts, and interactions across every other area.
-Progressive, evidence-based profiles land in `vault/areas/people/`.
+Progressive, evidence-based profiles land in `areas/people/`.
 
 ## Notes
 

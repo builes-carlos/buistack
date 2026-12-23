@@ -227,6 +227,14 @@ class FromFiveSixZero(unittest.TestCase):
                            env=self.env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def validate(self):
+        """The layout migration, which the validator asks for next, then the validator."""
+        r = subprocess.run([sys.executable, "scripts/migrate_layout.py", "--apply", "--allow-dirty"],
+                           cwd=self.inst, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return subprocess.run(["bash", ".framework/scripts/validate-agent-surface.sh"],
+                              cwd=self.inst, capture_output=True, text=True)
+
     def test_second_run_ends_clean(self):
         for rel in self.retired:
             self.assertTrue((self.inst / rel).is_file(), rel + " missing from the 5.6.0 fixture")
@@ -245,8 +253,7 @@ class FromFiveSixZero(unittest.TestCase):
         self.assertEqual((self.inst / "BRAINIA-VERSION").read_text(),
                          (BRAINIA / "BRAINIA-VERSION").read_text())
         self.assertTrue((self.inst / ".claude/agents/people-updater.md").is_file())
-        check = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.inst,
-                               capture_output=True, text=True)
+        check = self.validate()
         self.assertEqual(check.returncode, 0, check.stdout)
         self.assertNotIn("warn:", check.stdout)
 
@@ -259,8 +266,7 @@ class FromFiveSixZero(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(kept.is_file())
         self.migrate()
-        check = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.inst,
-                               capture_output=True, text=True)
+        check = self.validate()
         self.assertEqual(check.returncode, 0, check.stdout)
         self.assertRegex(check.stdout, r"warn: .*\.claude/skills/team-brief/SKILL\.md")
         self.assertNotIn("FAIL", check.stdout)

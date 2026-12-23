@@ -26,7 +26,8 @@ their language. Do this, in order.
    Take only what the need asks for; two needs, two modules. A module they do not need is
    not installed. "Start here" below is advice for a person choosing alone, not for you.
 2. **Look before creating.** A brainia instance is any folder holding
-   `vault/me/MY-PROFILE.md`, or an `AGENTS.md` with a `brainia:start` block (light mode);
+   `.framework/BRAINIA-VERSION` (or `BRAINIA-VERSION` beside `vault/`, one that has not
+   migrated), or an `AGENTS.md` with a `brainia:start` block (light mode);
    if one exists, use it and never start a parallel one.
    harnessing reports its own state with `python install.py --check`.
 3. **Pick the route your tools allow.**

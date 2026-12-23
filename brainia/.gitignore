@@ -1,8 +1,14 @@
-# Obsidian: per-device workspace state, caches and plugins stay local; the starter config files are kept.
+# brainia ships nothing for Obsidian. If you open these notes with it, its per-device
+# workspace state, caches and plugins stay out of git.
 vault/.obsidian/workspace*
 vault/.obsidian/cache/
 vault/.obsidian/plugins/
 vault/.obsidian/community-plugins.json
+# The same, where an installed instance has them.
+.obsidian/workspace*
+.obsidian/cache/
+.obsidian/plugins/
+.obsidian/community-plugins.json
 
 # Local updater settings (upstream URL, prefix, branch).
 .brainia-update.local
@@ -14,6 +20,10 @@ tmp/
 
 # Generated state: which areas are active on this machine.
 areas/.activated.json
+.framework/areas/.activated.json
+
+# The journal of an unfinished move out of vault/.
+.brainia-migrating-layout
 
 # Operating system and editor leftovers.
 .DS_Store
