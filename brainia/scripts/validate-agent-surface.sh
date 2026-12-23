@@ -86,9 +86,18 @@ except ImportError:
 else:
     old = migrate_areas.pending(ROOT.resolve())
     if old:
-        fail(f"pending migration to areas, {', '.join(old)} still there: run "
-             f"`{migrate_areas.command()}` to preview, then `{migrate_areas.command(True)}`. "
-             "Until then, do not create or write vault/areas/")
+        try:
+            hand = migrate_areas.by_hand(ROOT.resolve())
+        except (migrate_areas.Stop, OSError):
+            hand = []  # the run itself will say what stops it
+        edits = "; ".join(edit for _, edit in hand)
+        if hand and set(old) <= {what for what, _ in hand}:
+            fail(f"pending migration to areas that no run clears. Edit by hand: {edits}")
+        else:
+            fail(f"pending migration to areas, {', '.join(old)} still there: run "
+                 f"`{migrate_areas.command()}` to preview, then `{migrate_areas.command(True)}`. "
+                 "Until then, do not create or write vault/areas/"
+                 + (f". Also edit by hand: {edits}" if hand else ""))
         print()
         print("1 check(s) failed, 0 warning(s)")
         sys.exit(1)

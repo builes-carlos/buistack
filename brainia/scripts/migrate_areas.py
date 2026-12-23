@@ -23,7 +23,9 @@ What it does:
 
 It rewrites first and moves vault/fronts/ last, so an interrupted run leaves that folder in
 place: the validator keeps failing and running this again finishes the job. Nothing is copied:
-every file is rewritten in place and then renamed. Standard library only, Python 3.8+.
+every file is rewritten in place and then renamed. A sign of the old names in a file no run
+rewrites is named with the edit to make by hand, and --apply exits 1 until it is made.
+Standard library only, Python 3.8+.
 """
 import argparse
 import bisect
@@ -76,7 +78,11 @@ SKIPPED_FOLDERS = frozenset({".git", ".brainia", "node_modules", "__pycache__", 
 BACKUP = re.compile(r"\.backup-\d{8}-\d{6}$|\.bak$|~$")
 # The only sentence of the shipped 6.x templates that names the folder.
 TEMPLATE_SIGN = b"in vault/fronts/people/"
-YAML_KEY = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|\w[\w .-]*):(?:\s|$)""")
+# Neither can cross a colon or a closing quote, so a long line stays linear.
+YAML_KEY = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|\w[\w .()/+&'-]*):(?:\s|$)""")
+QUOTE = re.compile(r"""[ \t]*(?:- +)?(?:(?:"[^"\n]*"|'[^'\n]*'|[^:"'\n]*):[ \t]+)?(["'])""")
+CLOSES = {'"': re.compile(r'[^"\\]*(?:\\.[^"\\]*)*"'), "'": re.compile(r"[^']*(?:''[^']*)*'(?!')")}
+OLD_KEY = re.compile(r"^(front|front_id|active_fronts)(?=[ \t]*:)")
 
 
 class Stop(Exception):
@@ -146,15 +152,31 @@ def _frontmatter_end(lines):
     open with a --- rule, and what follows it is prose, not YAML."""
     if not lines or lines[0].rstrip() != "---":
         return 0
+    quote, keyed, needed_quote = None, False, False
     for number in range(1, len(lines)):
         line = lines[number].rstrip()
         if line == "---":
-            return number
+            # Lines that only a quoted value could explain, in a quote that never closed.
+            return 0 if not keyed or quote and needed_quote else number
         key = YAML_KEY.match(line)
-        if number == 1 and not key:
+        comment = line.lstrip().startswith("#")
+        if not keyed and line and not comment:
+            if not key:
+                return 0
+            keyed = True
+        fits = bool(key) or not line or line[0] in " \t#]}" or line == "-" or line.startswith("- ")
+        if quote:
+            if line.startswith(("```", "~~~")):
+                return 0
+            needed_quote = needed_quote or not fits
+            if CLOSES[quote].match(line):
+                quote = None
+        elif not fits:
             return 0
-        if line and not (key or line[0] in " \t#]}" or line == "-" or line.startswith("- ")):
-            return 0
+        elif not comment:
+            opened = QUOTE.match(line)
+            if opened and not CLOSES[opened.group(1)].match(line, opened.end()):
+                quote = opened.group(1)
     return 0
 
 
@@ -171,21 +193,41 @@ def _fence(line):
     return depth, mark.group(0), rest[mark.end():]
 
 
+def _signed(path, data):
+    """True when data, as the content of this profile or template, still uses the old names."""
+    if path.name != "MY-PROFILE.md":
+        return TEMPLATE_SIGN in data
+    read = decode(data)
+    lines = read[0].splitlines() if read else []
+    keys = {l.split(":")[0].rstrip() for l in lines[1:_frontmatter_end(lines)] if ":" in l}
+    return "active_fronts" in keys and "active_areas" not in keys
+
+
 def _not_migrated(root, vault):
-    """Signs of an instance that never had a vault/fronts/ folder and still uses the old names."""
+    """Signs of an instance that never had a vault/fronts/ folder and still uses the old names,
+    each as (file, short description, the edit that clears it)."""
+    sentence = TEMPLATE_SIGN.decode()
+    signs = [(vault / "me" / "MY-PROFILE.md", "active_fronts:", "active_fronts:", "active_areas:")]
+    signs += [(root / "06-templates" / name, f"vault/{OLD}/", sentence, sentence.replace(OLD, NEW))
+              for name in ("entity-template.md", "people-profile-template.md")]
     found = []
-    profile = vault / "me" / "MY-PROFILE.md"
-    if profile.is_file():
-        read = read_text(profile)
-        lines = read[0].splitlines() if read else []
-        keys = {l.split(":")[0].rstrip() for l in lines[1:_frontmatter_end(lines)] if ":" in l}
-        if "active_fronts" in keys and "active_areas" not in keys:
-            found.append(f"{profile.relative_to(root).as_posix()} (active_fronts:)")
-    for name in ("entity-template.md", "people-profile-template.md"):
-        template = root / "06-templates" / name
-        if template.is_file() and TEMPLATE_SIGN in template.read_bytes():
-            found.append(f"06-templates/{name} (vault/fronts/)")
+    for path, what, old, new in signs:
+        if path.is_file() and _signed(path, path.read_bytes()):
+            rel = path.relative_to(root).as_posix()
+            found.append((path, f"{rel} ({what})", f'{rel}: change "{old}" to "{new}"'))
     return found
+
+
+def by_hand(root, plan=None):
+    """The pending signs a run will not clear, as (description, edit): the plan does not rewrite
+    that file, or the sentence survives the rewrite."""
+    root = Path(root)
+    vault = vault_of(root)
+    signs = _not_migrated(root, vault) if vault is not None else []
+    if signs and plan is None:
+        plan = Plan(root)
+    return [(what, edit) for path, what, edit in signs
+            if _signed(path, plan.writes[path][0] if path in plan.writes else path.read_bytes())]
 
 
 def pending(root):
@@ -205,7 +247,7 @@ def pending(root):
     if os.path.lexists(root / MARKER):
         found.append(f"{MARKER} (a run that did not finish)")
     if not found and vault is not None:
-        found = _not_migrated(root, vault)
+        found = [what for _, what, _ in _not_migrated(root, vault)]
     return found
 
 
@@ -373,6 +415,13 @@ class Rewriter:
         end = _frontmatter_end(lines)
         keys = {l.split(":")[0] for l in lines[1:end] if ":" in l}
         fence = None  # (the run that opened it, its blockquote depth)
+        if not end and lines and lines[0].rstrip() == "---":
+            close = next((n for n in range(1, len(lines)) if lines[n].rstrip() == "---"), 0)
+            for number in range(1, close):
+                m = OLD_KEY.match(lines[number])
+                if m:
+                    mentions.append((number + 1, f"{m.group(1)}: not renamed, cannot tell whether "
+                                                 "this --- block is frontmatter"))
 
         def value(match):
             token = match.group(0)
@@ -387,7 +436,7 @@ class Rewriter:
             # A line without the old word cannot change, however long it is.
             old_word = "front" in line.lower()
             if 0 < number < end:
-                m = re.match(r"^(front|front_id|active_fronts)(?=[ \t]*:)", line)
+                m = OLD_KEY.match(line)
                 if m and KEYS[m.group(1)] not in keys:
                     line = KEYS[m.group(1)] + line[m.end():]
                     count[0] += 1
@@ -468,7 +517,10 @@ def _is_path(text):
 
 def read_text(path):
     """(text, encoding, bom) or None when the file cannot be decoded."""
-    raw = path.read_bytes()
+    return decode(path.read_bytes())
+
+
+def decode(raw):
     for bom, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"),
                           (b"\xfe\xff", "utf-16-be"), (b"", "utf-8")):
         if raw.startswith(bom):
@@ -490,10 +542,17 @@ def discard(path):
         delete(path)
 
 
+def temp_path(path):
+    """What path is written as before it replaces the original: a short name in the same folder,
+    inside any name limit however long path's own name is."""
+    digest = hashlib.sha1(path.name.encode("utf-8", "surrogatepass")).hexdigest()[:12]
+    return path.with_name(digest + TEMP)
+
+
 def write_bytes(path, data):
     """Replace a file in one step, so an interrupted run never leaves half a file. The file
     keeps its mode, a read-only one included."""
-    temp = path.with_name(path.name + TEMP)
+    temp = temp_path(path)
     mode = stat.S_IMODE(os.stat(path).st_mode) if path.exists() else None
     windows, unlocked = os.name == "nt", False
     if os.path.lexists(temp):
@@ -527,6 +586,7 @@ class Plan:
         self.vault = vault_of(root)
         self.writes = {}      # path -> (bytes, number of changes)
         self.moves = []       # (source, destination)
+        self.planned = set()  # the destinations of moves
         self.drops = []       # (source, identical destination)
         self.stock = []       # (unedited old pack, the new pack that replaces it)
         self.stale = []       # temporary files an interrupted run left
@@ -658,8 +718,11 @@ class Plan:
         left.update(folder / f for folder in folders if folder.is_dir() and
                     (folder == self.vault or not is_link(folder)) for f in _files(folder))
         # Only with the original beside it: a temporary file is never the only copy removed.
-        self.stale = sorted(p for p in left if p.name.endswith(TEMP) and not is_link(p)
-                            and p.with_name(p.name[:-len(TEMP)]).is_file())
+        temps = [p for p in left if p.name.endswith(TEMP) and not is_link(p)]
+        beside = {temp_path(p) for p in left if p.is_file()} if temps else set()
+        # The second form is the long name an earlier version of this script wrote.
+        self.stale = sorted(p for p in temps
+                            if p in beside or p.with_name(p.name[:-len(TEMP)]).is_file())
         if (self.root / ".claude" / "skills" / "front-sync" / "SKILL.md").is_file():
             self.notes.append(".claude/skills/front-sync/: the old skill is still there and reads fronts/. "
                               "The next brainia-update.sh run removes it unless you edited it; if you did, "
@@ -703,11 +766,13 @@ class Plan:
                 self.problems.append(f"{self.rel(source)} is a link and cannot be moved: {problem}")
             else:
                 self.moves.append((source, destination))
+                self.planned.add(destination)
                 self.notes.append(f"{self.rel(source)}: a link, moved as it is; what it leads to is not rewritten")
-        elif any(destination == planned for _, planned in self.moves):
+        elif destination in self.planned:
             self.collisions.append((source, destination))  # two files, one new name
         elif not os.path.lexists(destination):
             self.moves.append((source, destination))
+            self.planned.add(destination)
         elif is_link(destination) or os.path.exists(destination) and os.path.samefile(source, destination):
             self.problems.append(f"{self.rel(source)} and {self.rel(destination)} are one file or a link to it")
         elif source.is_file() and destination.is_file() and self._final(source) == self._final(destination):
@@ -890,6 +955,13 @@ def report(plan, applied):
             print(f"  {note}")
 
 
+def _report_by_hand(hand):
+    if hand:
+        print(f"by hand, no run changes these ({len(hand)}):")
+        for _, edit in hand:
+            print(f"  {edit}")
+
+
 def _cause(exc):
     name = getattr(exc, "filename2", None) or getattr(exc, "filename", None)
     folder = os.path.dirname(str(name)) if name else ""
@@ -913,6 +985,7 @@ def run(root, apply=False, allow_dirty=False):
                            "leads to, then run this again")
     todo = pending(root)
     plan = Plan(root)
+    hand = by_hand(root, plan)
     if not todo:
         # Migrated: newer notes may name anything they like. List it, write nothing.
         print("nothing to migrate")
@@ -942,6 +1015,7 @@ def run(root, apply=False, allow_dirty=False):
             raise Stop(message + ". Nothing was written")
         print("note: --apply will refuse: " + message)
     if not apply:
+        _report_by_hand(hand)
         print("dry run: nothing was written. Run again with --apply to do it.")
         return 0
     try:
@@ -950,11 +1024,14 @@ def run(root, apply=False, allow_dirty=False):
         raise Stop(f"stopped part way: {exc}. Nothing is lost. {_cause(exc)}, then run this "
                    "again to finish")
     report(plan, applied=True)
+    _report_by_hand(hand)
     agents = root / "AGENTS.md"
     if agents.is_file() and b"<!-- brainia:start -->" in agents.read_bytes():
         print("To bring the brainia block of AGENTS.md up to date, run from a buistack clone: "
               f'python brainia/install.py --instance "{root}" --light --update-block')
     print("Instruction files outside this folder that name fronts/ are yours to update.")
+    if hand:
+        raise Stop("the migration stays pending until you make the edit(s) listed under \"by hand\"")
     return 0
 
 

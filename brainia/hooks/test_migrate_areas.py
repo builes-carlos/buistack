@@ -525,7 +525,7 @@ def can_symlink():
     return True
 
 
-class Small(unittest.TestCase):
+class Folder(unittest.TestCase):
     """A few files in a temporary folder, one broken state each."""
 
     def setUp(self):
@@ -543,6 +543,9 @@ class Small(unittest.TestCase):
         got, out = run(self.root, "--apply", *extra)
         self.assertEqual(got, code, out)
         return out
+
+
+class Small(Folder):
 
     def test_one_place_under_two_names_stops_before_anything_is_deleted(self):
         for tree in ("vault/", ""):
@@ -759,6 +762,132 @@ class Small(unittest.TestCase):
                         self.assertTrue(migrate.unedited(self.base / name), f"{commit[:7]} {name}")
         put(self.base, "health.md", "mine\n")
         self.assertFalse(migrate.unedited(self.base / "health.md"))
+
+
+class Frontmatter(Folder):
+    def test_frontmatter_forms_still_get_their_keys_renamed(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        forms = {"comment": "# mine\n", "blank": "\n", "parens": "fecha (aprox): 2024\n",
+                 "slash": "a/b: c\n", "double": 'desc: "one\ntwo"\n', "single": "l:\n  - 'it''s\nsplit'\n"}
+        notes = {k: self.note(f"vault/projects/p/{k}.md", f"---\n{v}front: health\n---\n") for k, v in forms.items()}
+        self.apply()
+        for name, path in notes.items():
+            with self.subTest(name):
+                self.assertEqual(path.read_bytes().decode(), f"---\n{forms[name]}area: health\n---\n")
+
+    def test_an_ambiguous_block_is_left_alone_and_listed(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        text = "---\nfront: health\nand then some prose\n---\n"
+        unclosed = '---\nx: "never closed\nfront: health\nprose\n---\n'
+        notes = [self.note(text=text), self.note("vault/projects/p/u.md", unclosed)]
+        out = self.apply()
+        self.assertEqual([n.read_bytes().decode() for n in notes], [text, unclosed])
+        self.assertIn("vault/projects/p/n.md:2: front:", out)
+        self.assertIn("vault/projects/p/u.md:3: front:", out)
+
+
+class LongNames(Folder):
+    def test_a_long_file_name_is_rewritten(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        note = self.note("vault/projects/p/" + "\u00e9" * 118 + ".md")  # 239 bytes
+        real, names = os.replace, []
+
+        def watch(source, destination):
+            names.append(os.path.basename(str(source)))
+            real(source, destination)
+
+        with mock.patch.object(migrate.os, "replace", watch):
+            self.apply()
+        self.assertEqual(note.read_bytes(), b"[[areas/health/log]]\n")
+        self.assertTrue(names)
+        self.assertEqual([n for n in names if len(n.encode("utf-8")) > 255], [])
+
+    def test_leftover_temporaries_are_removed_only_beside_their_original(self):
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        note = self.note()
+        short = self.note("vault/projects/p/" + migrate.temp_path(note).name, "half")
+        long = self.note("vault/projects/p/n.md" + migrate.TEMP, "half")
+        orphan = self.note("vault/projects/p/" + migrate.temp_path(note.with_name("gone.md")).name, "only")
+        self.apply()
+        self.assertEqual((short.exists(), long.exists(), orphan.read_bytes()), (False, False, b"only"))
+
+
+class Planning(Folder):
+    def test_planning_does_not_compare_every_move_with_every_other(self):
+        for number in range(300):
+            self.note(f"vault/fronts/health/{number}.md", "x\n")
+        real, calls = pathlib.PurePath.__eq__, []
+
+        def counted(one, other):
+            calls.append(1)
+            return real(one, other)
+
+        with mock.patch.object(pathlib.PurePath, "__eq__", counted):
+            plan = migrate.Plan(self.root)
+        self.assertEqual(len(plan.moves), 300)
+        self.assertLess(len(calls), 30000)  # linear is about 34 a note; pairwise adds 44850
+
+
+class ByHand(Folder):
+    """A pending sign in a file no run rewrites is named, with the edit that clears it."""
+
+    TEMPLATE = "06-templates/entity-template.md"
+    EDIT = 'change "in vault/fronts/people/" to "in vault/areas/people/"'
+
+    def check(self, rel):
+        code, out = run(self.root)
+        self.assertIn(rel, out)
+        out = self.apply(code=1)
+        self.assertIn(rel, out)
+        self.assertIn(self.EDIT, out)
+
+    def test_a_latin_1_template(self):
+        put(self.root, self.TEMPLATE, "<!-- caf\u00e9 in vault/fronts/people/ -->\n".encode("latin-1"))
+        self.check(self.TEMPLATE)
+
+    def test_a_linked_templates_folder(self):
+        put(self.base / "shared", "entity-template.md", "<!-- in vault/fronts/people/ -->\n")
+        link_folder(self.root / "06-templates", self.base / "shared")
+        self.check(self.TEMPLATE)
+
+    def test_a_sentence_in_a_code_span(self):
+        put(self.root, self.TEMPLATE, "`lives in vault/fronts/people/`\n[[fronts/health/log]]\n")
+        self.check(self.TEMPLATE)
+
+    def test_a_sign_a_run_clears_is_not_by_hand(self):
+        put(self.root, self.TEMPLATE, "<!-- in vault/fronts/people/ -->\n")
+        self.assertNotIn("by hand", self.apply())
+
+    @unittest.skipUnless(shutil.which("bash"), "bash needed")
+    def test_the_validator_names_the_edit(self):
+        for name in ("validate-agent-surface.sh", "migrate_areas.py"):
+            put(self.root, f"scripts/{name}", (BRAINIA / "scripts" / name).read_bytes().replace(b"\r\n", b"\n"))
+        put(self.root, self.TEMPLATE, "`lives in vault/fronts/people/`\n")
+        r = subprocess.run(["bash", "scripts/validate-agent-surface.sh"], cwd=self.root, env=ENV,
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertIn(self.TEMPLATE, r.stdout)
+        self.assertIn(self.EDIT, r.stdout)
+        self.assertNotIn("--apply", r.stdout)
+
+
+class HalfFinished(Folder):
+    def test_the_guard_sends_a_waiting_note_to_the_migration_which_then_opens_it(self):
+        spec = importlib.util.spec_from_file_location("guard", BRAINIA / "hooks" / "guard-vault-writes.py")
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+
+        def ask(rel):
+            payload = {"tool_name": "Edit", "tool_input": {"file_path": str(self.root / rel)}}
+            return guard.decide(payload, str(self.root))
+
+        self.note("vault/fronts/health/log.md", "# Log\n")
+        self.note("vault/areas/people/x.md", "# x\n")
+        (self.root / migrate.MARKER).write_bytes(b"")
+        reason = ask("vault/fronts/health/log.md")
+        self.assertIn(migrate.command(True), reason)
+        self.assertNotIn(os.path.join("areas", "health"), reason)
+        self.apply()
+        self.assertIsNone(ask("vault/areas/health/log.md"))
 
 
 class Instructions(unittest.TestCase):
