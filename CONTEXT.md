@@ -38,6 +38,9 @@ delivers on its own. What each one is, and how to install it, is in
   the rework that touches all three. It is read on demand, never loaded as
   instructions, and its "Cómo retomar" section says where the next session starts. A check about one module
   lives inside that module.
+- `docs/adr/` holds the decisions about how the modules relate, one numbered file each. Its
+  status line says whether the decision is built. An accepted one is not rewritten: a later
+  one replaces it and says so.
 - Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root:
   the root `README.md` is the entry for a person and for an agent given only the link
   (its section "If you are an agent given this link" routes by need and by what the

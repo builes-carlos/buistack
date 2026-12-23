@@ -8,6 +8,8 @@ Two things in one:
 1. **The devaing framework** — eight Claude Code skills for hyper-agile product development (`skills/`). Read `STRATEGY.md` for the full framework design.
 2. **Checks**: Python scripts that validate the skills (`scripts/`): `quick_validate.py` for frontmatter, `check_integrity.py` for skill integrity.
 
+devaing requires harnessing, the sibling module: it owns how agents are launched and reviewed. `install.sh` installs it and links these skills into `~/.claude/skills/`.
+
 ## Commands
 
 ### Validate a skill
@@ -50,6 +52,7 @@ Both grill-me calls receive `<granularity>` and calibrate question depth accordi
 
 - `STRATEGY.md` — framework design, decision rationale, flows. Authoritative source. `STRATEGY.html` is a periodic human-facing snapshot, never auto-generated.
 - `skills/<name>/SKILL.md` — thin adapter (5-10 lines). Claude Code runs the `body.md` installed next to it; a project's `.devaing/skills/` copies are for the other runtimes.
-- `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project, overwriting them on every run, so other LLMs (Codex, Aider, Cursor) can follow the same flow. Diverges from SKILL.md only in sub-agent invocation style.
+- `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project, overwriting them on every run, so other LLMs (Codex, Aider, Cursor) can follow the same flow.
+- `shipped.sha256`: every published version of every skill file; how the installer tells an old copy from a person's file. After changing a file under `skills/`, run `python scripts/gen_shipped.py` from the repository root and commit both.
 - `scripts/` — validation checks, runnable as `python -m scripts.<name>` from the devaing folder.
 - `scripts/__init__.py` — empty, makes `scripts/` a package.

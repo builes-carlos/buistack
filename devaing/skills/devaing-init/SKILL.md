@@ -991,7 +991,7 @@ enforcement: <gate|off>
 
 Runtime-agnostic config. For Claude Code, use the `/devaing-*` skills directly. Any other runtime follows `.devaing/skills/<name>.md`; `.devaing/AGENTS.md` maps each command to its file.
 
-`subagent_cli` is how a runtime other than Claude Code starts a sub-agent. `claude -p` denies whatever would need approval, file edits and commits included, until you allow it: add `--permission-mode auto` to the line above, or allow edits, `git add`, `git commit` and the test command in `permissions.allow` of `.claude/settings.json`.
+`subagent_cli` is the command a runtime other than Claude Code launches an agent with. How it is used, permissions included, is in harnessing's `doctrine/dispatch.md`.
 
 `enforcement: gate` means `.github/workflows/devaing-gate.yml` is installed and checks CONTEXT.md sync, migration numbering, and documentation lint on every push/PR — see `.devaing/gate/*.py`. `enforcement: off` means those stay instruction only (the skill steps still write CONTEXT.md, but nothing outside a skill session catches a change that skips them).
 ```
@@ -1037,8 +1037,8 @@ read and execute the corresponding file in `.devaing/skills/`.
 
 Each skill file is self-contained markdown with bash commands. Follow it literally.
 
-Sub-agent CLI: see `.devaing.md` field `subagent_cli`. Default: `claude -p --model sonnet`.
-For Codex: `codex exec`, for Aider: `aider --message`.
+devaing requires harnessing. Agents are launched as its `doctrine/dispatch.md` says, with the command
+in the `subagent_cli` field of `.devaing.md`.
 EOF
 ```
 

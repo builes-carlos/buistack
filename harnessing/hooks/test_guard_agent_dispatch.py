@@ -17,6 +17,7 @@ reads or writes the real ~/.claude, so the suite passes on a machine with no age
 installed.
 """
 import contextlib
+import difflib
 import json
 import os
 import shutil
@@ -61,6 +62,24 @@ def tearDownModule():
             os.environ[k] = v
     for h in _MODULE_HOME:
         shutil.rmtree(h, ignore_errors=True)
+
+
+def publish(module: Path, rel: str, text: str) -> None:
+    """List `text` in a module's manifest as a version of `rel` it once published."""
+    with open(module / "shipped.sha256", "a", encoding="utf-8") as f:
+        f.write(f"{harnessing_install.digest(text.encode('utf-8'))} {rel}\n")
+
+
+def old_version(rel: str) -> bytes:
+    """A version of a harnessing file that git history holds and differs from today's."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=HARNESSING_DIR, capture_output=True, check=True).stdout
+    now = (HARNESSING_DIR / rel).read_bytes().replace(b"\r", b"")
+    for commit in git("log", "--format=%H", "--", rel).decode().split():
+        data = git("show", f"{commit}:harnessing/{rel}")
+        if data.replace(b"\r", b"") != now:
+            return data
+    raise RuntimeError(f"git history holds no other version of {rel}")
 
 
 def agent_input(session_id="sess-1", description="Faber: issue 98 distributors",
@@ -510,8 +529,9 @@ class TestSkillLinking(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="linktest_"))
-        self.src = self.tmp / "src_skill"
-        self.src.mkdir()
+        self.module = self.tmp / "module"
+        self.src = self.module / "skills" / "myskill"
+        self.src.mkdir(parents=True)
         (self.src / "SKILL.md").write_text("v1", encoding="utf-8")
         self.dest = self.tmp / "dest" / "myskill"
 
@@ -559,6 +579,7 @@ class TestSkillLinking(unittest.TestCase):
     def test_existing_copy_stale_content_is_replaced_with_a_link(self):
         self.dest.mkdir(parents=True)
         (self.dest / "SKILL.md").write_text("an old copy, repo moved on", encoding="utf-8")
+        publish(self.module, "skills/myskill/SKILL.md", "an old copy, repo moved on")
         state, _ = harnessing_install._skill_state(self.dest, self.src)
         self.assertEqual(state, "copied_stale")
 
@@ -575,7 +596,7 @@ class TestSkillLinking(unittest.TestCase):
         shutil.rmtree(self.src)
         step = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=False)
         self.assertEqual(step.status, "missing")
-        self.assertIn("leaving the existing", step.detail)
+        self.assertIn("leaving", step.detail)
         self.assertTrue(self.dest.is_dir() and not self.dest.is_symlink())
         self.assertEqual(self._content(self.dest), "whatever was copied here")
 
@@ -599,8 +620,8 @@ class TestSkillLinking(unittest.TestCase):
 
         # point dest at a different (new) source path -- a real relink, not a
         # junction/symlink resolving again purely because the old path reappeared
-        new_src = self.tmp / "new_src"
-        new_src.mkdir()
+        new_src = self.tmp / "moved" / "module" / "skills" / "myskill"
+        new_src.mkdir(parents=True)
         (new_src / "SKILL.md").write_text("v-new", encoding="utf-8")
         step = harnessing_install._install_one_skill("myskill", new_src, self.dest, check=False)
         self.assertEqual(step.status, "updated")  # replacing a dangling link, not a fresh install
@@ -616,26 +637,54 @@ class TestSkillLinking(unittest.TestCase):
         self.assertTrue(self.dest.is_file())
         self.assertEqual(self.dest.read_text(encoding="utf-8"), "not a skill, just a stray file")
 
-    def test_fallback_to_copy_when_both_linking_methods_fail(self):
-        with mock.patch.object(os, "symlink", side_effect=OSError("no privilege")), \
-             mock.patch.object(harnessing_install.subprocess, "run") as mock_run:
-            mock_run.return_value = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="mklink denied")
-            method, note = harnessing_install._link_skill(self.src, self.dest)
-        self.assertEqual(method, "copy")
-        self.assertIn("no privilege", note)
-        self.assertTrue(self.dest.is_dir())
-        self.assertFalse(self.dest.is_symlink())
-        self.assertFalse(harnessing_install._is_junction(self.dest))
-        self.assertEqual(self._content(self.dest), "v1")
-
-    def test_install_one_skill_reports_fallback_to_copy_honestly(self):
-        with mock.patch.object(os, "symlink", side_effect=OSError("no privilege")), \
-             mock.patch.object(harnessing_install.subprocess, "run") as mock_run:
-            mock_run.return_value = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="mklink denied")
+    def test_fallback_to_copy_when_no_link_can_be_made(self):
+        with mock.patch.object(harnessing_install, "_make_link", side_effect=OSError("no privilege")):
             step = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=False)
+            again = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=False)
         self.assertEqual(step.status, "written")
-        self.assertIn("copied", step.detail)
-        self.assertIn("linking failed", step.detail)
+        self.assertIn("linking failed -- no privilege", step.detail)
+        self.assertFalse(harnessing_install._is_junction(self.dest) or self.dest.is_symlink())
+        self.assertEqual(self._content(self.dest), "v1")
+        self.assertEqual(again.status, "ok")
+
+    def test_any_character_a_folder_can_hold_links(self):
+        src = self.tmp / "R&D q'q cl\u00f4ne (x) %y% ^z" / "skills" / "myskill"
+        src.mkdir(parents=True)
+        (src / "SKILL.md").write_text("v1", encoding="utf-8")
+        dest = self.tmp / "a&b's \u4e2d" / "myskill"
+        step = harnessing_install._install_one_skill("myskill", src, dest, check=False)
+        self.assertNotIn("linking failed", step.detail)
+        self.assertTrue(os.path.samefile(dest, src))
+        harnessing_install._remove_installed_skill(dest)
+
+    def test_a_link_to_another_clone_is_adopted_only_when_asked(self):
+        other = self.tmp / "old clone" / "module"
+        theirs = other / "skills" / "myskill"
+        theirs.mkdir(parents=True)
+        (theirs / "SKILL.md").write_text("theirs", encoding="utf-8")
+        (other / ".claude-plugin").mkdir()
+        (other / ".claude-plugin" / "plugin.json").write_text('{"name": "harnessing"}', encoding="utf-8")
+        self.dest.parent.mkdir()
+        harnessing_install._make_link(theirs, self.dest)
+
+        repair = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=False)
+        self.assertEqual(repair.status, "ok")
+        self.assertTrue(os.path.samefile(self.dest, theirs))
+        asked = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=False, adopt=True)
+        self.assertEqual(asked.status, "updated")
+        self.assertTrue(os.path.samefile(self.dest, self.src))
+        self.assertEqual(self._content(theirs), "theirs")
+
+    def test_a_persons_own_link_is_not_touched(self):
+        mine = self.tmp / "mine"
+        mine.mkdir()
+        self.dest.parent.mkdir()
+        harnessing_install._make_link(mine, self.dest)
+        for check in (True, False):
+            step = harnessing_install._install_one_skill("myskill", self.src, self.dest, check=check, adopt=True)
+            self.assertEqual(step.status, "missing")
+            self.assertIn("obstructed", step.detail)
+        self.assertTrue(os.path.samefile(self.dest, mine))
 
 
 class TestInstallSkillsIntegration(unittest.TestCase):
@@ -691,7 +740,7 @@ class TestInstallSkillsIntegration(unittest.TestCase):
         r = self._run("--check")
         self.assertIn("copied and current", r.stdout)
 
-        (dest / next(src.glob("*.md")).name).write_text("stale content", encoding="utf-8")
+        (dest / "SKILL.md").write_bytes(old_version(f"skills/{name}/SKILL.md"))
         r = self._run("--check")
         self.assertIn("copied and stale", r.stdout)
 
@@ -790,7 +839,7 @@ class TestRoleAgentsInstall(unittest.TestCase):
 
     def test_stale_copy_is_refreshed(self):
         self._run()
-        self._dest("faber").write_text("stale", encoding="utf-8")
+        self._dest("faber").write_bytes(old_version("agents/faber.md"))
         r = self._run("--check")
         self.assertIn("would update", r.stdout)
         self._run()
@@ -929,6 +978,41 @@ class TestHookRegistration(unittest.TestCase):
         self.assertEqual(self._status("SessionStart", check=False).status, "ok")
         self.assertEqual(self._load(), changed)
 
+    def test_running_the_installer_points_the_hook_at_this_clone(self):
+        other = self.home / "other clone" / "doctrine"
+        other.mkdir(parents=True)
+        shutil.copyfile(CONDENSED, other / "condensed.md")
+        self._register("SessionStart", CONDENSED.as_posix(), (other / "condensed.md").as_posix())
+        harnessing_install.install_hook(check=False, adopt=True)
+        self.assertEqual(self._load(), self.good)
+
+    def test_what_is_not_ours_stays_byte_for_byte(self):
+        mine = ('{"matcher": "Bash", "hooks": [ {"type":"command",'
+                '"command":"my-audit --watch harnessing_guard_agent_dispatch.py"} ]}')
+        for before in ('{\n\t"x": "\u00f1 \\u00f1", "n": 1.50,\n\t"hooks": {"PreToolUse": [' + mine + ']}\n}\n',
+                       '{\n    "hooks": {\n        "Stop": []\n    },\n    "allow": ["a", "b"]\n}',
+                       '{"hooks":{},"x":"\u00f1"}', '{}'):
+            with self.subTest(before):
+                self.settings.write_bytes(before.encode("utf-8"))
+                harnessing_install.install_hook(check=False)
+                after = self.settings.read_bytes().decode("utf-8")
+                changes = {op[0] for op in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()}
+                self.assertLessEqual(changes, {"equal", "insert"}, after)
+                ours = [c for blocks in self._load()["hooks"].values() for b in blocks for h in b["hooks"]
+                        for c in [h["command"]] if c.startswith("python ")]
+                self.assertEqual(len(ours), 2, after)
+                self.assertEqual({s.status for s in harnessing_install.install_hook(check=True)}, {"ok"})
+
+    def test_settings_of_another_shape_are_reported_and_left(self):
+        for before in ("[]", "null", '{"hooks": null}', '{"hooks": []}', '{"hooks": {"SessionStart": null}}',
+                       '{"hooks": {"SessionStart": {}}}', "not json", "\u00ff"):
+            with self.subTest(before):
+                self.settings.write_bytes(before.encode("latin-1"))
+                steps = harnessing_install.install_hook(check=False)
+                self.assertEqual([s.status for s in steps], ["missing"], steps)
+                self.assertRegex(steps[0].detail, "shape Claude Code reads|not valid JSON")
+                self.assertEqual(self.settings.read_bytes(), before.encode("latin-1"))
+
     def test_a_path_that_cannot_be_resolved_is_not_called_dead(self):
         inside = self.home.as_posix()
         for path in ("$NOT_SET_ANYWHERE/condensed.md", "somewhere/condensed.md",
@@ -945,9 +1029,9 @@ class TestHookRegistration(unittest.TestCase):
         data["hooks"]["SessionStart"].append({"matcher": "startup", "hooks": [theirs]})
         self._save(data)
         self._status("SessionStart", check=False)
+        ours = self.good["hooks"]["SessionStart"][0]["hooks"][0]
         self.assertEqual(self._load()["hooks"]["SessionStart"],
-                          [{"hooks": [theirs]}, {"matcher": "startup", "hooks": [theirs]},
-                           self.good["hooks"]["SessionStart"][0]])
+                          [{"hooks": [ours, theirs]}, {"matcher": "startup", "hooks": [theirs]}])
 
     def test_a_working_registration_survives_the_repair_of_a_dead_one(self):
         other = self.home / "other clone"
@@ -969,7 +1053,7 @@ class TestHookRegistration(unittest.TestCase):
         self._save(data)
         self._status("SessionStart", check=False)
         self.assertEqual(self._load()["hooks"]["SessionStart"],
-                          [theirs, self.good["hooks"]["SessionStart"][0]])
+                          [self.good["hooks"]["SessionStart"][0], theirs])
 
     def test_settings_keep_their_line_endings(self):
         for nl in ("\n", "\r\n"):
@@ -1086,6 +1170,252 @@ class TestDriftCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         out = json.loads(r.stdout)
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
+
+
+class TestNothingIsLost(unittest.TestCase):
+    """What a person wrote survives, a source tree is never written to, two runs do not
+    interleave and a run cut short is finished by the next one. In process, against a
+    fake home.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="keep_"))
+        self.home = self.tmp / "home"
+        (self.home / ".claude").mkdir(parents=True)
+        for patcher in (mock.patch.object(Path, "home", return_value=self.home),):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.addCleanup(self._drop)
+        self.skills = self.home / ".claude" / "skills"
+        self.agents = self.home / ".claude" / "agents"
+
+    def _drop(self):
+        for folder in (self.skills, self.agents, self.home / ".claude" / "hooks"):
+            if folder.is_symlink() or harnessing_install._is_junction(folder):
+                harnessing_install._remove_installed_skill(folder)
+            elif folder.is_dir():
+                for entry in folder.iterdir():
+                    if entry.is_symlink() or harnessing_install._is_junction(entry):
+                        harnessing_install._remove_installed_skill(entry)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _steps(self, steps):
+        return {s.name: s for s in steps}
+
+    def _files(self, root: Path) -> dict:
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    def _backups(self) -> str:
+        return "".join(p.read_text(encoding="utf-8") for p in
+                       (self.home / ".buistack" / "backups").rglob("*") if p.is_file())
+
+    def test_a_persons_own_skill_and_agent_are_left_alone(self):
+        own = self.skills / "office-hours"
+        own.mkdir(parents=True)
+        (own / "SKILL.md").write_text("my own office hours", encoding="utf-8")
+        (own / "clients.md").write_text("mine", encoding="utf-8")
+        lone = self.skills / "harnessing-audit"
+        lone.mkdir()
+        (lone / "SKILL.md").write_text("mine too", encoding="utf-8")
+        self.agents.mkdir()
+        (self.agents / "janus.md").write_text("my janus", encoding="utf-8")
+        before = (self._files(own), self._files(lone))
+
+        for check in (True, False):
+            steps = self._steps(harnessing_install.install_skills(check)
+                                + harnessing_install.install_role_agents(check))
+            for name in ("office-hours", "harnessing-audit", "agent janus"):
+                self.assertEqual(steps[name].status, "missing", name)
+                self.assertIn("obstructed", steps[name].detail)
+        self.assertEqual((self._files(own), self._files(lone)), before)
+        self.assertEqual((self.agents / "janus.md").read_text(encoding="utf-8"), "my janus")
+
+    def test_an_edited_copy_is_backed_up_before_it_is_replaced(self):
+        src = harnessing_install.SKILLS_DIR / "office-hours"
+        dest = self.skills / "office-hours"
+        dest.mkdir(parents=True)
+        shutil.copyfile(src / "SKILL.md", dest / "SKILL.md")
+        second = self.tmp / "src" / "skills" / "two"
+        second.mkdir(parents=True)
+        (second / "SKILL.md").write_text("shipped", encoding="utf-8")
+        (second / "body.md").write_text("shipped body", encoding="utf-8")
+        copy = self.skills / "two"
+        shutil.copytree(second, copy)
+        (copy / "body.md").write_text("what I changed", encoding="utf-8")
+
+        step = harnessing_install._install_one_skill("two", second, copy, check=False)
+        self.assertEqual(step.status, "updated")
+        self.assertIn("backups", step.detail)
+        self.assertIn("what I changed", self._backups())
+        self.assertEqual((copy / "body.md").read_text(encoding="utf-8"), "shipped body")
+
+    def test_a_skills_or_agents_folder_inside_a_clone_is_refused(self):
+        clone = self.tmp / "other" / "harnessing"
+        (clone / ".claude-plugin").mkdir(parents=True)
+        (clone / ".claude-plugin" / "plugin.json").write_text('{"name": "harnessing"}', encoding="utf-8")
+        for folder, src in ((self.skills, "skills"), (self.agents, "agents")):
+            shutil.copytree(HARNESSING_DIR / src, clone / src)
+            harnessing_install._link_skill(clone / src, folder)
+        (clone / "agents" / "faber.md").write_bytes(old_version("agents/faber.md"))
+        before = self._files(clone)
+
+        for check in (True, False):
+            steps = harnessing_install.install_skills(check) + harnessing_install.install_role_agents(check)
+            self.assertEqual([s.status for s in steps], ["missing", "missing"])
+            self.assertTrue(all("source folder" in s.detail for s in steps))
+        self.assertEqual(self._files(clone), before)
+        for name in harnessing_install.SKILL_NAMES:
+            self.assertFalse(harnessing_install._is_junction(clone / "skills" / name)
+                             or (clone / "skills" / name).is_symlink(), name)
+
+    def test_a_hooks_folder_inside_a_clone_is_refused(self):
+        clone = self.tmp / "other" / "harnessing"
+        (clone / ".claude-plugin").mkdir(parents=True)
+        (clone / ".claude-plugin" / "plugin.json").write_text('{"name": "harnessing"}', encoding="utf-8")
+        (clone / "hooks").mkdir()
+        harnessing_install._link_skill(clone / "hooks", self.home / ".claude" / "hooks")
+
+        for check in (True, False):
+            steps = harnessing_install.install_hook(check)
+            self.assertEqual([s.status for s in steps], ["missing"])
+            self.assertIn("source folder", steps[0].detail)
+        self.assertEqual(self._files(clone), {".claude-plugin/plugin.json": b'{"name": "harnessing"}'})
+
+    def test_a_second_run_changes_nothing_and_a_dead_one_leaves_no_lock(self):
+        holder = subprocess.Popen(
+            [sys.executable, "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import install; "
+             "held = install.install_lock(); print(held.__enter__(), flush=True); sys.stdin.read()",
+             str(HARNESSING_DIR)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)))
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), "True")
+            steps = harnessing_install.install_skills(False) + harnessing_install.install_hook(False)
+            self.assertTrue(all("another install is running" in s.detail for s in steps), steps)
+            self.assertFalse(self.skills.exists())
+        finally:
+            holder.kill()
+            holder.communicate()
+        self.assertEqual({s.status for s in harnessing_install.install_skills(False)}, {"written"})
+
+    def test_a_state_folder_that_is_a_file_is_reported_and_the_rest_runs(self):
+        (self.home / ".buistack").write_text("something else", encoding="utf-8")
+        r = subprocess.run([sys.executable, str(INSTALL_PY), "--skip-doctrine"], capture_output=True, text=True,
+                           env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("doctrine record: failed", r.stdout)
+        self.assertTrue((self.skills / "office-hours" / "SKILL.md").is_file())
+        self.assertTrue((self.agents / "faber.md").is_file())
+
+    def test_a_run_cut_between_removal_and_link_is_finished_by_the_next_one(self):
+        src = harnessing_install.SKILLS_DIR / "office-hours"
+        dest = self.skills / "office-hours"
+        shutil.copytree(src, dest)
+        real = harnessing_install._link_skill
+
+        def cut(source, where):
+            if source == src:
+                raise KeyboardInterrupt
+            return real(source, where)
+
+        with mock.patch.object(harnessing_install, "_link_skill", side_effect=cut), \
+             mock.patch.object(harnessing_install, "_can_link", return_value=True):
+            with self.assertRaises(KeyboardInterrupt):
+                harnessing_install.install_skills(False)
+        self.assertEqual(self._steps(harnessing_install.install_skills(True))["office-hours"].status, "missing")
+        self.assertEqual(self._steps(harnessing_install.install_skills(False))["office-hours"].status, "written")
+
+    def test_one_item_that_fails_does_not_stop_the_others(self):
+        real = harnessing_install._link_skill
+
+        def link(src, dest):
+            if src.name == "harnessing-init":
+                raise PermissionError("held open")
+            return real(src, dest)
+
+        with mock.patch.object(harnessing_install, "_link_skill", side_effect=link):
+            steps = self._steps(harnessing_install.install_skills(False))
+        self.assertEqual(steps["harnessing-init"].status, "missing")
+        self.assertIn("held open", steps["harnessing-init"].detail)
+        self.assertEqual({steps[n].status for n in ("harnessing-audit", "office-hours")}, {"written"})
+
+    def test_a_junction_is_seen_without_path_is_junction(self):
+        """Before Python 3.12. Taking it for a folder would delete the source through it."""
+        target = self.tmp / "target"
+        target.mkdir()
+        (target / "SKILL.md").write_text("x", encoding="utf-8")
+        link = self.skills / "j"
+        self.skills.mkdir()
+        harnessing_install._link_skill(target, link)
+        with mock.patch.object(Path, "is_junction", side_effect=AttributeError, create=True):
+            self.assertTrue(link.is_symlink() or harnessing_install._is_junction(link))
+            self.assertFalse(harnessing_install._is_junction(target))
+
+    def test_an_edited_hook_script_is_left_and_settings_are_backed_up(self):
+        hooks = self.home / ".claude" / "hooks"
+        hooks.mkdir()
+        mine = hooks / "harnessing_guard_agent_dispatch.py"
+        mine.write_text("# my change", encoding="utf-8")
+        settings = self.home / ".claude" / "settings.json"
+        settings.write_text('{"mine": 1}', encoding="utf-8")
+        steps = self._steps(harnessing_install.install_hook(False))
+        self.assertEqual(steps["PreToolUse hook"].status, "missing")
+        self.assertEqual(mine.read_text(encoding="utf-8"), "# my change")
+        self.assertEqual(steps["SessionStart hook"].status, "written")
+        self.assertIn('{"mine": 1}', self._backups())
+
+
+    def test_a_replaced_doctrine_block_is_backed_up(self):
+        start, end = harnessing_install.MARKER_START, harnessing_install.MARKER_END
+        project = self.tmp / "project"
+        project.mkdir()
+        (project / "CLAUDE.md").write_text(f"{start}\nmy note inside the block\n{end}\n", encoding="utf-8")
+        step = harnessing_install.install_doctrine_pointer(project, {"claude": True}, check=False)[0]
+        self.assertIn("saved at", step.detail)
+        self.assertIn("my note inside the block", self._backups())
+
+
+class TestAnyHomeAndAnyConsole(unittest.TestCase):
+    """The command devaing prints has to leave something behind on a machine with no agent
+    folder, and a path a console cannot show must not fail the run.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="any_"))
+        self.home = self.tmp / "h\u00f4me \u4e2d"
+        self.project = self.tmp / "proj \u00e9"
+        self.home.mkdir()
+        self.project.mkdir()
+        self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
+                        PYTHONIOENCODING="ascii")
+        self.env.pop("BUISTACK_INSTALL_LOCKED", None)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _run(self, *args):
+        return subprocess.run([sys.executable, str(INSTALL_PY), "--path", str(self.project), *args],
+                              env=self.env, cwd=str(self.project), capture_output=True,
+                              encoding="utf-8", errors="replace")
+
+    def test_no_agent_folder_still_records_where_the_doctrine_is(self):
+        r = self._run()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        record = (self.home / ".buistack" / "doctrine-path").read_text(encoding="utf-8")
+        self.assertTrue((Path(record) / "dispatch.md").is_file())
+
+    def test_a_console_that_cannot_show_the_path_does_not_fail_the_install(self):
+        (self.home / ".claude").mkdir()
+        try:
+            for args in ((), ("--check",)):
+                r = self._run(*args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+        finally:
+            skills = self.home / ".claude" / "skills"
+            for entry in skills.iterdir() if skills.is_dir() else []:
+                if entry.is_symlink() or harnessing_install._is_junction(entry):
+                    harnessing_install._remove_installed_skill(entry)
 
 
 if __name__ == "__main__":

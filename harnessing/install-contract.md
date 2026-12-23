@@ -68,13 +68,13 @@ drawn from what it already does, not invented for this document.
   installed, updated, or repaired, and where. A silent installer is how drift hides,
   which is the entire premise this contract exists to close off.
 
-- **Declares what it depends on, and reports rather than fails when a dependency is
-  absent.** A module that is absent is information, not an error (already the rule
-  for the modules themselves; an installer follows the same rule for its own
-  dependencies). If a sibling piece is missing — a doctrine file an injector would
-  read, a script a hook would call — the installer states the consequence (which
-  pointer will not resolve, which feature stays inert) and completes rather than
-  aborting.
+- **Declares what it depends on, and reports a missing dependency by name.** A module
+  that is absent is information, not an error. If a sibling piece is missing (a doctrine
+  file an injector would read, a script a hook would call), the installer states the
+  consequence (which pointer will not resolve, which feature stays inert) and installs what
+  it can rather than aborting. It exits non-zero when what is missing is something the
+  module requires, as `devaing` requires `harnessing`, and zero when only an optional
+  feature is lost.
 
 ## What this contract does not require
 
@@ -95,14 +95,12 @@ violation of anything above.
 ## Status of each module against this contract
 
 - **harnessing** (`install.py`): meets it. Reference implementation.
-- **devaing** (`install.sh`): meets every requirement above except one. It reports per
-  item in the same state vocabulary, answers `--check` without writing, names only what
-  it actually changed, refuses to write over anything it does not own, and says so when
-  `~/.claude` is absent instead of failing. What it does not do is **link**: it still
-  copies each skill, so a devaing install goes stale the moment the repository moves
-  ahead, which is the failure harnessing removed for its own skills by linking instead.
-  Whether devaing should link too is a decision about that module, deliberately not
-  taken here.
+- **devaing** (`install.sh`): meets it. It links each skill into the clone (a symlink, or
+  a junction on Windows), copying only where neither works, installs the `harnessing` it
+  requires by running its `install.py`, and exits non-zero without it. An edited copy of
+  one of its skills is backed up before it is replaced; what it cannot recognize as its own
+  is `obstructed`. Every version it has published is listed in `shipped.sha256`, as
+  harnessing's is; `scripts/gen_shipped.py` writes both after a shipped file changes.
 - **brainia** (`install.py`): meets it. The two verbs are two scripts, kept apart.
   `install.py` is the install verb: no network, no prompts, `--check` writes nothing,
   every item reported in the state vocabulary, a second run saying "no change" per item.

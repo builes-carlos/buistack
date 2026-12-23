@@ -111,7 +111,7 @@ Every skill answers "where is this phase" the same way:
 ### Sub-agent with fresh context
 Issues are implemented by a sub-agent spawned with a clean context. The parent skill passes a filtered CONTEXT.md (only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints` — not Phases history) plus the full issue content. The sub-agent commits and reports back. This isolates context rot to the sub-agent, not the orchestrating session.
 
-The implementer is one agent per epic (D14 of the re-engineering plan, following the doctrine: an agent lives a slice, not a task). In Claude Code it is spawned on the epic's first issue, then continued with SendMessage (naming the new issue number and its `(closes #<N>)` commit message) for the epic's next issues in the same session, including separate `/devaing-work #N` calls, and for the fix rounds of its own issue. A fresh one starts when the epic changes (the previous one is closed: its id is discarded and never messaged again), in a new session, after a Revert (its context describes commits that no longer exist), when most of what it holds is finished work, or when it goes in circles, hangs or breaks a constraint it used to respect. An agent idle for more than about five minutes reloads its whole context when written to again, so each message carries everything known at that moment (a fix round is one message, and a known failure is never held back for a later check); idleness is not a reason of its own, and the implementer is closed early only when most of what it holds is finished work and its report and the commits carry its decisions. The `subagent_cli` pipe of other environments cannot keep an agent alive, so there every call is a new invocation. Reviewers and verifiers (adversarial review, data integrity check, known-limitations check) are always fresh and never the implementer.
+The implementer is harnessing's `Faber`, one per epic (D14 of the re-engineering plan): its zone is the epic branch, so it covers the epic's issues and their fix rounds, and it is dropped after a Revert because its context describes commits that no longer exist. Every review and verification is a new `Testarossa`. devaing requires harnessing and does not restate it: how long an agent lives, when it is replaced and which model it runs on are its doctrine, and how it is launched, in Claude Code or through `subagent_cli`, is its `doctrine/dispatch.md`.
 
 ### Progressive scope
 Issues are generated phase by phase, never for the whole product upfront. Scope for a future phase is genuinely unknown until the current one ships, and generating it early would just be backlog that rots before anyone touches it. Deferred epics are tracked in `CONTEXT.md ## Next phase backlog` until their phase is defined.
@@ -164,9 +164,11 @@ The file is human-readable for manual auditing when returning to a project after
 ### Portability: thin adapter + body.md
 Each skill is split into two files:
 - `SKILL.md` — thin adapter (5-10 lines): runs `body.md` in the same directory.
-- `body.md` — portable body: full flow, no frontmatter, sub-agent invocation described tool-agnostically.
+- `body.md` — portable body: full flow, no frontmatter. How agents are launched is in harnessing's `doctrine/dispatch.md`, which devaing requires.
 
-`devaing-init` copies the installed body.md files to `.devaing/skills/` in each project, overwriting them on every run, and writes `.devaing/AGENTS.md` so Codex, Aider, and Cursor can follow the same workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model sonnet`) lets the user swap models or tools for sub-agent invocations without touching the skill files.
+`devaing-init` copies the installed body.md files to `.devaing/skills/` in each project, overwriting them on every run, and writes `.devaing/AGENTS.md` so Codex, Aider, and Cursor can follow the same workflow. The `subagent_cli:` field in `.devaing.md` lets the user swap models or tools for sub-agent launches without touching the skill files; harnessing's `doctrine/dispatch.md` has its default.
+
+`install.sh` links the skills into `~/.claude/skills/`, so a `git pull` updates them, and installs harnessing from the same clone.
 
 ### Production deployment strategy
 
