@@ -3,6 +3,15 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [8.1.0] - 2026-12-23
+
+### The plugin manifest loads, and the installer only replaces hooks it wrote
+
+- **`.claude-plugin/plugin.json`** names its repository as a string and each skill as its folder, so `claude plugin validate` passes and the plugin installs from the marketplace. `validate-agent-surface.sh` checks that each of those folders holds a `SKILL.md`.
+- **`install.py`** replaces a guard or session capture registration only when its command has the shape it writes and the script it runs is brainia's or is gone. A hook of yours that only shares the file name stays as it is.
+- **README and SETUP** say where brainia stands beside harnessing and devaing, and that turning session capture on also archives, on its first run, the last 30 days of sessions in your project folders.
+- **`install.py`** finishes on a console or pipe whose code page cannot print a path.
+
 ## [8.0.0] - 2026-12-23
 
 ### No vault/ folder: the instance is the vault (breaking)

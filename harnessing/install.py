@@ -9,7 +9,7 @@ Four independent operations, each safe to re-run:
                         exist as slash commands, and so the installed skill IS
                         the clone rather than a snapshot of it -- a `git pull`
                         updates the machine, nothing to fall out of date. A
-                        symlink on Linux; a directory junction (`mklink /J`) on
+                        symlink on Linux; a directory junction on
                         Windows, since `os.symlink` there needs Developer Mode
                         or admin and can't be relied on. If neither linking
                         method works, falls back to a plain copy and says so.
@@ -44,6 +44,14 @@ Four independent operations, each safe to re-run:
                         blocking) when a role already dispatched this session is
                         dispatched again.
 
+Nothing a person wrote is lost. Ownership is decided by content, never by name: a file or
+folder is a module's when it holds what some version of it published (its shipped.sha256).
+Anything else at a managed path is reported and left alone; an installed copy someone
+edited, the doctrine block it replaces and the settings.json it edits are saved under
+~/.buistack/backups first. settings.json is edited in place, so what is not harnessing's
+stays byte for byte. Nothing is written inside a buistack source folder, one run at a time
+holds ~/.buistack/install.lock, and ~/.buistack/doctrine-path records where the doctrine is.
+
 Stdlib only. Runs on Windows and Linux.
 
 Usage:
@@ -66,12 +74,16 @@ the user confirmed, and by re-runs of the skill to keep the install current.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import os
 import re
 import shutil
-import subprocess
+import stat
 import sys
+import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -145,6 +157,164 @@ class Step:
 
     def line(self) -> str:
         return f"  [{self.status:<8}] {self.name}: {self.detail}"
+
+
+# ── what an install keeps ────────────────────────────────────────────────────
+
+_lock_depth = 0
+
+
+def state_dir() -> Path:
+    """Outside every agent's folder, so nothing kept here is loaded as a skill or an agent."""
+    return Path.home() / ".buistack"
+
+
+def lock_path() -> Path:
+    return state_dir() / "install.lock"
+
+
+def _lock(handle) -> None:
+    if os.name == "nt":
+        import msvcrt
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+@contextlib.contextmanager
+def install_lock():
+    """One install at a time: two can meet, since every session start repairs links.
+    Yields False when another run holds the lock. The system drops it with the process, so
+    a killed run leaves nothing to clear.
+    """
+    global _lock_depth
+    handle = None
+    if not _lock_depth:
+        try:
+            state_dir().mkdir(parents=True, exist_ok=True)
+            handle = open(lock_path(), "a+b")
+        except OSError:
+            pass   # no usable state folder: whatever needs it fails and says so
+    if handle is not None:
+        try:
+            _lock(handle)
+        except OSError:
+            handle.close()
+            yield False
+            return
+    _lock_depth += 1
+    try:
+        yield True
+    finally:
+        _lock_depth -= 1
+        if handle is not None:
+            handle.close()
+
+
+def busy_message() -> str:
+    return "another install is running; nothing changed. Run this again when it finishes"
+
+
+def digest(data: bytes) -> str:
+    """Line endings do not count: a checkout may turn LF into CRLF."""
+    return hashlib.sha256(data.replace(b"\r", b"")).hexdigest()
+
+
+def shipped_files(module: Path) -> list[tuple[str, str]]:
+    """(digest, path in the module) for every version of every file the module has
+    published: its shipped.sha256, written by scripts/gen_shipped.py.
+    """
+    try:
+        lines = (module / "shipped.sha256").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [tuple(line.split(" ", 1)) for line in lines if line and not line.startswith("#")]
+
+
+def is_published(data: bytes, module: Path, current: Path) -> bool:
+    wanted = digest(data)
+    return ((current.is_file() and digest(current.read_bytes()) == wanted)
+            or any(d == wanted for d, _ in shipped_files(module)))
+
+
+_backup_run: Path | None = None
+
+
+def backup(path: Path, key: str, data: bytes | None = None) -> Path:
+    """Save `path` (or `data`, a part of it) before it is replaced."""
+    global _backup_run
+    if _backup_run is None or state_dir() not in _backup_run.parents:
+        _backup_run = state_dir() / "backups" / f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+    dest = _backup_run / key
+    n = 1
+    while dest.exists():
+        n += 1
+        dest = _backup_run / f"{key}.{n}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(path.read_bytes() if data is None else data)
+    return dest
+
+
+def source_root(path: Path) -> Path | None:
+    """The buistack source folder `path` resolves into, links followed, or None."""
+    resolved = path.resolve()
+    for folder in (resolved, *resolved.parents):
+        for manifest, names in (("plugin.json", ("harnessing", "devaing", "brainia")),
+                                ("marketplace.json", ("buistack",))):
+            try:
+                data = json.loads((folder / ".claude-plugin" / manifest).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict) and data.get("name") in names:
+                return folder
+    return None
+
+
+def refusal(name: str, path: Path) -> "Step | None":
+    root = source_root(path)
+    if root is None:
+        return None
+    return Step(name, "missing", f"obstructed: {path} resolves into a buistack source folder "
+                                 f"({root}); nothing is written there")
+
+
+def write_file(dest: Path, data: bytes) -> None:
+    """Whole or not at all: half a settings.json is a person's configuration lost. A link
+    is followed, so it stays a link.
+    """
+    dest = dest.resolve()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}.")
+    os.close(handle)
+    tmp = Path(name)
+    try:
+        tmp.write_bytes(data)
+        if dest.is_file():
+            shutil.copymode(dest, tmp)
+        else:
+            tmp.chmod(0o644)
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def failed(name: str, error: Exception) -> "Step":
+    return Step(name, "missing", f"failed, and nothing else was skipped: {error}")
+
+
+def record_doctrine(check: bool) -> list["Step"]:
+    """Where a trade module, on any runtime, finds the doctrine."""
+    path = state_dir() / "doctrine-path"
+    wanted = DOCTRINE_DIR.as_posix().encode("utf-8")
+    if path.is_file() and path.read_bytes() == wanted:
+        return [Step("doctrine record", "ok", f"{path} names {DOCTRINE_DIR}")]
+    if check:
+        return [Step("doctrine record", "missing", f"would write {path}")]
+    status = "updated" if path.is_file() else "written"
+    write_file(path, wanted)
+    return [Step("doctrine record", status, f"{path} names {DOCTRINE_DIR}")]
 
 
 def detect_agents() -> dict[str, bool]:
@@ -239,14 +409,7 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
     # The buistack clone root (the folder holding .claude-plugin/marketplace.json next to this
     # module) is source too: `python harnessing/install.py` run from there must not write either.
     resolved = target_dir.resolve()
-    clone_root = HERE.resolve().parent
-    in_source = resolved == clone_root and (clone_root / ".claude-plugin" / "marketplace.json").is_file()
-    try:
-        resolved.relative_to(HERE.resolve())
-        in_source = True
-    except ValueError:
-        pass
-    if in_source:
+    if source_root(resolved) is not None:
         steps.append(Step("doctrine pointer", "ok",
                            "target is the buistack source tree itself; the doctrine lives here, "
                            "nothing written. Pass --path <your project> to point a project at it"))
@@ -278,6 +441,10 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
                 continue
 
         new_content, changed = replace_or_append_block(existing, block)
+        refused = refusal(filename, path) if changed and path.is_symlink() else None
+        if refused:
+            steps.append(refused)
+            continue
 
         if not changed:
             steps.append(Step(filename, "ok", "doctrine block already current"))
@@ -288,42 +455,90 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
             steps.append(Step(filename, "missing", f"{reason} doctrine block at {path}"))
             continue
 
-        path.write_bytes(new_content.encode("utf-8"))
+        saved = ""
+        start, end = existing.find(MARKER_START), existing.find(MARKER_END)
+        if start != -1 and end > start:
+            old = existing[start:end + len(MARKER_END)].encode("utf-8")
+            saved = f"; the block it replaced is saved at {backup(path, filename, old)}"
+        write_file(path, new_content.encode("utf-8"))
         steps.append(Step(filename, "written" if not existing else "updated",
-                           f"doctrine block at {path}"))
+                           f"doctrine block at {path}{saved}"))
     return steps
 
 
 def _is_junction(path: Path) -> bool:
-    """Path.is_junction() is 3.12+. Older interpreters just never see a junction,
-    which degrades to treating it as a plain directory -- wrong shape, but not
-    a reason to crash an installer that declares no minimum version.
-    """
+    """Path.is_junction() is 3.12+, and this installer declares no minimum version."""
     try:
         return path.is_junction()
     except AttributeError:
-        return False
+        # Before 3.12: a reparse point that is not a symlink. Missing it would treat the
+        # junction as a folder and delete the source through it.
+        try:
+            attributes = getattr(os.lstat(path), "st_file_attributes", 0)
+        except OSError:
+            return False
+        return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)) and not path.is_symlink()
+
+
+def _link_target(dest: Path) -> str:
+    try:
+        target = os.readlink(dest)
+    except OSError:
+        return "unreadable target"
+    return target[4:] if target.startswith("\\\\?\\") else target
+
+
+def _survey_copy(dest: Path, src: Path) -> tuple[list[Path], list[Path]] | None:
+    """(published files, edited files) of an installed copy, or None when the folder is
+    not provably the module's: it holds something the module never shipped, or nothing in
+    it is a published version. An empty folder has nothing to lose.
+    """
+    module = src.parent.parent
+    prefix = f"skills/{src.name}/"
+    names = {f.name for f in src.glob("*.md")} | {k[len(prefix):] for _, k in shipped_files(module)
+                                                  if k.startswith(prefix)}
+    ours, edited = [], []
+    for f in sorted(dest.iterdir()):
+        if f.is_symlink() or _is_junction(f) or not f.is_file() or f.name not in names:
+            return None
+        (ours if is_published(f.read_bytes(), module, src / f.name) else edited).append(f)
+    if edited and not ours:
+        return None
+    return ours, edited
 
 
 def _skill_state(dest: Path, src: Path) -> tuple[str, str]:
     """Classify what is currently at `dest`, without changing anything.
 
-    Returns (state, detail) where state is one of:
-      absent, linked, dangling, copied_current, copied_stale, obstructed
+    Returns (state, detail) where state is one of: absent, linked, linked_elsewhere (to
+    this skill in another buistack clone), dangling, copied_current, copied_stale,
+    copied_edited, obstructed
     """
     if dest.is_symlink() or _is_junction(dest):
-        if dest.exists():  # follows the link/junction; True means the target resolves
+        target = _link_target(dest)
+        if not dest.exists():  # follows the link/junction; False means the target is gone
+            ours = target.replace("\\", "/").rstrip("/").endswith(
+                f"{src.parent.parent.name}/skills/{src.name}")
+            return ("dangling" if ours else "obstructed"), target
+        if src.is_dir() and os.path.samefile(dest, src):
             return "linked", ""
-        try:
-            target = os.readlink(dest)
-        except OSError:
-            target = "unreadable target"
-        return "dangling", target
+        other = dest.resolve()
+        if (other.name, other.parent.name) == (src.name, "skills") and source_root(other):
+            return "linked_elsewhere", target
+        return "obstructed", target
 
     if dest.is_dir():
+        # The skills folder is itself a link to the source: the same files, not a copy.
+        if src.is_dir() and os.path.samefile(dest, src):
+            return "linked", ""
+        survey = _survey_copy(dest, src)
+        if survey is None:
+            return "obstructed", ""
+        if survey[1]:
+            return "copied_edited", ""
         same = all(
             (dest / f.name).is_file()
-            and (dest / f.name).read_text(encoding="utf-8") == f.read_text(encoding="utf-8")
+            and digest((dest / f.name).read_bytes()) == digest(f.read_bytes())
             for f in src.glob("*.md")
         )
         return ("copied_current" if same else "copied_stale"), ""
@@ -334,13 +549,11 @@ def _skill_state(dest: Path, src: Path) -> tuple[str, str]:
     return "absent", ""
 
 
-def _remove_installed_skill(dest: Path) -> None:
-    """Remove whatever this installer put at `dest`, using the operation that
-    matches what it actually is. Never shutil.rmtree a symlink or junction --
-    that walks through the reparse point and would delete the repo's own
-    source files instead of just detaching the pointer. Callers are expected
-    to have already verified `dest` is one of the shapes this function knows
-    how to remove; it raises rather than guess on anything else.
+def _remove_installed_skill(dest: Path, first: list[Path] | None = None) -> None:
+    """Remove whatever this installer put at `dest`: a link as a link, a copy file by
+    file and never recursively, so nothing is reached through a link. `first` goes
+    before the rest, so that a removal cut short leaves a folder still recognized.
+    Callers have already verified `dest` is theirs to remove.
     """
     if dest.is_symlink():
         # Windows requires RemoveDirectory (rmdir), not DeleteFile (unlink), for
@@ -349,111 +562,154 @@ def _remove_installed_skill(dest: Path) -> None:
     elif _is_junction(dest):
         dest.rmdir()
     elif dest.is_dir():
-        shutil.rmtree(dest)
+        first = first or []
+        for f in first + [f for f in dest.iterdir() if f not in first]:
+            f.unlink()
+        dest.rmdir()
     elif dest.is_file():
         raise RuntimeError(f"refusing to remove {dest}: it is a file, not a link, "
                             f"junction, or directory this installer owns")
 
 
-def _link_skill(src: Path, dest: Path) -> tuple[str, str]:
-    """Try a portable symlink, then (Windows only) a directory junction via the
-    `mklink /J` shell built-in -- there is no public stdlib API for a junction.
-    Falls back to a plain copy if both fail, rather than leaving no skill at
-    all. Returns (method, note); note is empty on a clean symlink/junction and
-    otherwise explains what was tried and why it fell through.
+def _make_link(src: Path, dest: Path) -> str:
+    """A symlink, or on Windows without that privilege a directory junction. No shell, so
+    no character in either path can be misread. Raises OSError when neither works.
     """
     try:
         os.symlink(src, dest, target_is_directory=True)
-        return "symlink", ""
+        return "symlink"
     except OSError as e:
-        symlink_err = str(e)  # `e` itself is unbound once the except clause ends
+        if os.name != "nt":
+            raise
+        existed = os.path.lexists(dest)
+        try:
+            from _winapi import CreateJunction   # private to CPython, in every Windows build
+            CreateJunction(str(src), str(dest))
+        except (ImportError, OSError) as second:
+            if not existed:
+                with contextlib.suppress(OSError):
+                    dest.rmdir()
+            raise OSError(f"symlink failed ({e}); junction failed ({second})") from None
+        return "junction"
 
-    if os.name == "nt":
-        result = subprocess.run(
-            ["cmd", "/c", "mklink", "/J", str(dest), str(src)],
-            capture_output=True, text=True,
-        )
-        if result.returncode == 0:
-            return "junction", ""
-        junction_err = (result.stderr or result.stdout or f"mklink exited {result.returncode}").strip()
-        note = f"symlink failed ({symlink_err}); junction failed ({junction_err})"
-    else:
-        note = f"symlink failed ({symlink_err})"
 
-    dest.mkdir(parents=True, exist_ok=True)
+def _link_skill(src: Path, dest: Path) -> tuple[str, str]:
+    """A link, or a plain copy where no link can be made rather than no skill at all.
+    Returns (method, note); the note says why it is a copy.
+    """
+    try:
+        return _make_link(src, dest), ""
+    except OSError as e:
+        note = str(e)
+    dest.mkdir()   # fails on anything that is there
     for f in src.glob("*.md"):
         shutil.copyfile(f, dest / f.name)
     return "copy", note
 
 
-def _install_one_skill(name: str, src: Path, dest: Path, check: bool) -> Step:
+def _can_link(src: Path, beside: Path) -> bool:
+    """Tried next to the destination, so that a current copy is only removed for a link."""
+    with tempfile.TemporaryDirectory(dir=beside, prefix=".probe-") as scratch:
+        link = Path(scratch) / "link"
+        try:
+            _make_link(src, link)
+        except OSError:
+            return False
+        _remove_installed_skill(link)   # before the scratch folder is deleted
+    return True
+
+
+def _install_one_skill(name: str, src: Path, dest: Path, check: bool, adopt: bool = False) -> Step:
+    """`adopt` takes over a link into another clone: asked for by running the installer,
+    never by the session-start repair, which would move links back and forth.
+    """
     # Classify what's at `dest` before asking whether `src` exists: a dangling
     # link and an already-good link are dest-only facts, true whether or not
-    # this run's source is present, and "linked" / "obstructed" are terminal
-    # either way.
+    # this run's source is present.
     state, extra = _skill_state(dest, src)
 
-    if state == "linked":
+    if state == "linked" or (state == "linked_elsewhere" and not adopt):
         return Step(name, "ok", f"linked and resolving at {dest}")
+
+    if not src.is_dir():
+        # Verify the source before removing anything: no source means no basis to touch
+        # what is already there. A stale skill beats no skill.
+        return Step(name, "missing", f"{src} not found in this clone"
+                    + ("" if state == "absent" else f"; leaving {dest} as it is")
+                    + (f", linked but dangling (target: {extra})" if state == "dangling" else ""))
 
     if state == "obstructed":
         return Step(name, "missing",
-                     f"{dest} exists and is not a directory, link, or junction this "
-                     f"installer owns -- not touching it")
-
-    if not src.is_dir():
-        # Verify the source before removing anything, per the rule this whole
-        # branch exists for: no source means no basis to touch what's already
-        # there, whatever shape it is in. A stale skill beats no skill.
-        if state == "absent":
-            return Step(name, "missing", f"{src} not found in this clone")
-        leave_alone = {
-            "dangling": f"linked but dangling (target: {extra}), and {src} is also "
-                        f"missing -- leaving the broken link rather than guessing",
-            "copied_current": f"{src} not found in this clone; leaving the existing copy at {dest} alone",
-            "copied_stale": f"{src} not found in this clone; leaving the existing (stale) copy at {dest} alone",
-        }[state]
-        return Step(name, "missing", leave_alone)
+                     f"obstructed: {dest} is not a link or a copy this installer can recognize "
+                     f"as its own -- not touching it. Move it away and run again")
 
     action = {
         "absent": f"would link {dest} -> {src}",
+        "linked_elsewhere": f"linked to another clone ({extra}); would relink to {src}",
         "dangling": f"linked but dangling (target: {extra}); would relink {dest} -> {src}",
         "copied_current": f"copied and current at {dest}; would replace with a link to {src}",
         "copied_stale": f"copied and stale at {dest}; would replace with a current link to {src}",
+        "copied_edited": f"copied and stale at {dest}, edited since; would back it up and "
+                         f"replace it with a link to {src}",
     }[state]
+
+    if state == "copied_current" and not _can_link(src, dest.parent):
+        return Step(name, "ok", f"copied and current at {dest} (this machine cannot link)")
 
     if check:
         return Step(name, "missing", action)
 
-    if dest.exists() or dest.is_symlink() or _is_junction(dest):
-        _remove_installed_skill(dest)
+    saved = f"; it was linked to {extra}" if state == "linked_elsewhere" else ""
+    edited: list[Path] = []
+    if state == "copied_edited":
+        edited = _survey_copy(dest, src)[1]
+        where = [backup(f, f"skills/{name}/{f.name}") for f in edited]
+        saved = f"; your edited copy is saved in {where[0].parent}"
+    if state != "absent":
+        _remove_installed_skill(dest, edited)
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     method, note = _link_skill(src, dest)
     status = "written" if state == "absent" else "updated"
     if method == "copy":
-        return Step(name, status, f"copied to {dest} (linking failed -- {note})")
-    return Step(name, status, f"linked ({method}) {dest} -> {src}")
+        return Step(name, status, f"copied to {dest} (linking failed -- {note}){saved}")
+    return Step(name, status, f"linked ({method}) {dest} -> {src}{saved}")
 
 
-def install_skills(check: bool) -> list[Step]:
+def install_skills(check: bool, adopt: bool = False, module_skills: Path | None = None) -> list[Step]:
+    """harnessing's skills, plus those of a module that requires it (`module_skills`)."""
     steps: list[Step] = []
     claude_skills_dir = Path.home() / ".claude" / "skills"
     if not (Path.home() / ".claude").is_dir():
         steps.append(Step("skills", "skipped", "no ~/.claude on this machine"))
         return steps
 
-    for name in SKILL_NAMES:
-        src = SKILLS_DIR / name
-        dest = claude_skills_dir / name
-        steps.append(_install_one_skill(name, src, dest, check))
+    refused = refusal("skills", claude_skills_dir)
+    if refused:
+        return [refused]
+
+    sources = [SKILLS_DIR / name for name in SKILL_NAMES]
+    if module_skills is not None:
+        theirs = sorted(p for p in module_skills.resolve().glob("*") if p.is_dir())
+        if not theirs:
+            steps.append(Step("skills", "missing", f"no skill folders under {module_skills}"))
+        sources = theirs + sources
+
+    with contextlib.nullcontext(True) if check else install_lock() as held:
+        if not held:
+            return [Step("skills", "missing", busy_message())]
+        for src in sources:
+            try:
+                steps.append(_install_one_skill(src.name, src, claude_skills_dir / src.name, check, adopt))
+            except Exception as e:
+                steps.append(failed(src.name, e))
     return steps
 
 
 def install_role_agents(check: bool) -> list[Step]:
     """Copy each role definition into ~/.claude/agents/, skipping one already
-    identical. A copy rather than a link: these are single files, and _link_skill's
-    Windows fallback (`mklink /J`) makes directory junctions only.
+    identical and leaving alone one it cannot recognize. A copy rather than a link: these are single files, and a junction,
+    the Windows fallback, links directories only.
     """
     steps: list[Step] = []
     claude_dir = Path.home() / ".claude"
@@ -462,34 +718,44 @@ def install_role_agents(check: bool) -> list[Step]:
         return steps
 
     dest_dir = claude_dir / "agents"
+    refused = refusal("role agents", dest_dir)
+    if refused:
+        return [refused]
     for name in ROLE_AGENT_NAMES:
-        label = f"agent {name}"
-        src = AGENTS_DIR / f"{name}.md"
-        dest = dest_dir / f"{name}.md"
-
-        if not src.is_file():
-            steps.append(Step(label, "missing", f"{src} not found"))
-            continue
-        if dest.exists() and not dest.is_file():
-            steps.append(Step(label, "missing",
-                               f"{dest} exists and is not a file, leaving it alone"))
-            continue
-
-        wanted = src.read_text(encoding="utf-8")
-        if dest.is_file() and dest.read_text(encoding="utf-8") == wanted:
-            steps.append(Step(label, "ok", f"current at {dest}"))
-            continue
-
-        status = "updated" if dest.is_file() else "written"
-        if check:
-            steps.append(Step(label, "missing",
-                               f"would {'update' if status == 'updated' else 'write'} {dest}"))
-            continue
-
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest.write_text(wanted, encoding="utf-8")
-        steps.append(Step(label, status, f"copied {src.name} to {dest}"))
+        try:
+            steps.append(_install_one_agent(name, dest_dir / f"{name}.md", check))
+        except Exception as e:
+            steps.append(failed(f"agent {name}", e))
     return steps
+
+
+def _install_one_agent(name: str, dest: Path, check: bool) -> Step:
+    label = f"agent {name}"
+    src = AGENTS_DIR / f"{name}.md"
+
+    if not src.is_file():
+        return Step(label, "missing", f"{src} not found")
+    if dest.is_symlink():   # writing would go through it, to wherever it leads
+        if dest.exists() and os.path.samefile(dest, src):
+            return Step(label, "ok", f"current at {dest}, a link to {src}")
+        return Step(label, "missing", f"obstructed: {dest} is a link, leaving it alone")
+    if dest.exists() and not dest.is_file():
+        return Step(label, "missing", f"{dest} exists and is not a file, leaving it alone")
+
+    wanted = src.read_bytes()
+    if dest.is_file() and digest(dest.read_bytes()) == digest(wanted):
+        return Step(label, "ok", f"current at {dest}")
+    if dest.is_file() and not is_published(dest.read_bytes(), HERE, src):
+        return Step(label, "missing",
+                     f"obstructed: {dest} is not a version harnessing published (yours, or "
+                     f"edited) -- leaving it alone. Move it away and run again")
+
+    status = "updated" if dest.is_file() else "written"
+    if check:
+        return Step(label, "missing", f"would {'update' if status == 'updated' else 'write'} {dest}")
+
+    write_file(dest, wanted.decode("utf-8").replace("\r\n", "\n").replace("\n", os.linesep).encode("utf-8"))
+    return Step(label, status, f"copied {src.name} to {dest}")
 
 
 def dead_paths(command: str, names: set[str]) -> list[str]:
@@ -508,7 +774,142 @@ def dead_paths(command: str, names: set[str]) -> list[str]:
     return dead
 
 
-def install_hook(check: bool) -> list[Step]:
+_SKIP = re.compile(r"[ \t\r\n,]*")
+_COLON = re.compile(r"[ \t\r\n]*:[ \t\r\n]*")
+
+
+def _members(text: str, path: tuple) -> tuple[int, list[tuple], int]:
+    """Where the object or array at `path` sits in JSON `text`: its opening bracket, its
+    members as (key or index, start, value start, end), and its closing bracket.
+    settings.json is edited through these, so every byte that is not ours stays as it was.
+    """
+    opening = _SKIP.match(text).end()
+    for wanted in path:
+        opening = {m[0]: m[2] for m in _scan(text, opening)[0]}[wanted]
+    members, closing = _scan(text, opening)
+    return opening, members, closing
+
+
+def _scan(text: str, opening: int) -> tuple[list[tuple], int]:
+    decoder = json.JSONDecoder()
+    closing = "}" if text[opening] == "{" else "]"
+    members: list[tuple] = []
+    i = opening + 1
+    while True:
+        i = _SKIP.match(text, i).end()
+        if text[i] == closing:
+            return members, i
+        start, key = i, len(members)
+        if closing == "}":
+            key, i = decoder.raw_decode(text, i)
+            i = _COLON.match(text, i).end()
+        end = decoder.raw_decode(text, i)[1]
+        members.append((key, start, i, end))
+        i = end
+
+
+def _set(text: str, path: tuple, value: str) -> str:
+    _, members, _ = _members(text, path[:-1])
+    _, _, start, end = {m[0]: m for m in members}[path[-1]]
+    return text[:start] + json.dumps(value, ensure_ascii=False) + text[end:]
+
+
+def _delete(text: str, path: tuple) -> str:
+    """Remove one element of an array, with the comma that goes with it."""
+    opening, members, closing = _members(text, path[:-1])
+    i = path[-1]
+    if len(members) == 1:
+        return text[:opening + 1] + text[closing:]
+    if i == 0:
+        return text[:members[0][1]] + text[members[1][1]:]
+    return text[:members[i - 1][3]] + text[members[i][3]:]
+
+
+def _add(text: str, path: tuple, value, key: str | None = None) -> str:
+    """Append to the array or object at `path`, indented the way the file is."""
+    opening, members, closing = _members(text, path)
+    nl = newline_of(text)
+    indented = re.search(r"\n([ \t]+)\S", text)
+    unit = indented.group(1) if indented else "  "
+    line = text[text.rfind("\n", 0, opening) + 1:opening]
+    base = line[:len(line) - len(line.lstrip(" \t"))]
+    body = json.dumps(value, indent=unit, ensure_ascii=False).replace("\n", nl + base + unit)
+    if key is not None:
+        body = f"{json.dumps(key)}: {body}"
+    if members:
+        end = members[-1][3]
+        return text[:end] + f",{nl}{base}{unit}{body}" + text[end:]
+    return text[:opening + 1] + f"{nl}{base}{unit}{body}{nl}{base}" + text[closing:]
+
+
+def _our_commands(settings, hd: HookDef) -> list[tuple]:
+    """(block, position, command) of every registration of this hook: a command of exactly
+    the shape this installer writes, wherever its paths lead. One that only mentions the
+    script is somebody else's.
+    """
+    hooks = settings.get("hooks", {}) if isinstance(settings, dict) else None
+    blocks = hooks.get(hd.event, []) if isinstance(hooks, dict) else None
+    if not isinstance(blocks, list):
+        raise ValueError("settings.json does not have the shape Claude Code reads "
+                         f"(an object whose hooks.{hd.event} is a list); not touching it")
+    doctrine = ' "[^"]*/condensed\\.md"' if hd.prereq is not None else ""
+    shape = re.compile(rf'(python3?|py) "[^"]*/{re.escape(hd.installed_name)}"{doctrine}')
+    return [(i, j, h["command"])
+            for i, block in enumerate(blocks) if isinstance(block, dict) and isinstance(block.get("hooks"), list)
+            for j, h in enumerate(block["hooks"])
+            if isinstance(h, dict) and isinstance(h.get("command"), str) and shape.fullmatch(h["command"])]
+
+
+def _same_paths(one: str, other: str) -> bool:
+    """Whether two commands run the same files."""
+    a, b = re.findall(r'"([^"]*)"', one), re.findall(r'"([^"]*)"', other)
+    return len(a) == len(b) and all(
+        x == y or (os.path.exists(x) and os.path.exists(y) and os.path.samefile(x, y))
+        for x, y in zip(a, b))
+
+
+def _register_one(text: str, hd: HookDef, dst: Path, adopt: bool) -> str:
+    """`text` with this hook registered once and working. `adopt` also points a
+    registration of another clone at this one.
+    """
+    names = {hd.installed_name} | ({hd.prereq.name} if hd.prereq is not None else set())
+    canonical = hd.build_command(dst)
+    found = _our_commands(json.loads(text), hd)
+    live = [f for f in found if not dead_paths(f[2], names)]
+    if found:
+        keeper = next((f for f in live if _same_paths(f[2], canonical)), (live or found)[0])
+        block, position, command = keeper
+        if keeper not in live or (adopt and not _same_paths(command, canonical)):
+            command = command.split(" ", 1)[0] + " " + canonical.split(" ", 1)[1]
+            text = _set(text, ("hooks", hd.event, block, "hooks", position, "command"), command)
+        # Other dead registrations go, last first so the positions still hold.
+        for block, position, _ in reversed([f for f in found if f != keeper and f not in live]):
+            alone = len(json.loads(text)["hooks"][hd.event][block]["hooks"]) == 1
+            where = (block,) if alone else (block, "hooks", position)
+            text = _delete(text, ("hooks", hd.event, *where))
+        return text
+    entry: dict = {"hooks": [{"type": "command", "command": canonical}]}
+    if hd.matcher is not None:
+        entry["matcher"] = hd.matcher
+    settings = json.loads(text)
+    if "hooks" not in settings:
+        return _add(text, (), {hd.event: [entry]}, "hooks")
+    if hd.event not in settings["hooks"]:
+        return _add(text, ("hooks",), [entry], hd.event)
+    return _add(text, ("hooks", hd.event), entry)
+
+
+def install_hook(check: bool, adopt: bool = False) -> list[Step]:
+    with contextlib.nullcontext(True) if check else install_lock() as held:
+        if not held:
+            return [Step("hooks", "missing", busy_message())]
+        try:
+            return _register_hooks(check, adopt)
+        except Exception as e:
+            return [failed("hooks", e)]
+
+
+def _register_hooks(check: bool, adopt: bool) -> list[Step]:
     """Register every hook in HOOK_DEFS. One settings.json read and (at most) one
     write for the whole operation, so two hooks landing in the same run never
     clobber each other's edit.
@@ -520,20 +921,21 @@ def install_hook(check: bool) -> list[Step]:
         return steps
 
     settings_path = claude_dir / "settings.json"
-    settings: dict = {}
-    settings_newline = os.linesep
+    original = "{}" + os.linesep
     if settings_path.is_file():
         try:
-            settings_text = read_exact(settings_path)
-            settings_newline = newline_of(settings_text)
-            settings = json.loads(settings_text)
-        except json.JSONDecodeError:
+            original = read_exact(settings_path)
+            json.loads(original)
+        except ValueError:
             steps.append(Step("hooks", "missing",
                                f"{settings_path} is not valid JSON, not touching it"))
             return steps
 
     hooks_dir = claude_dir / "hooks"
-    settings_changed = False
+    refused = refusal("hooks", hooks_dir) or refusal("hooks", settings_path)
+    if refused:
+        return [refused]
+    text = original
 
     for hd in HOOK_DEFS:
         label = f"{hd.event} hook"
@@ -548,21 +950,18 @@ def install_hook(check: bool) -> list[Step]:
 
         dst = hooks_dir / hd.installed_name
         existed_before = dst.is_file()
-        script_current = existed_before and dst.read_text(encoding="utf-8") == hd.src.read_text(encoding="utf-8")
+        script_current = existed_before and digest(dst.read_bytes()) == digest(hd.src.read_bytes())
+        if not script_current and (dst.is_symlink() or (dst.exists() and not (
+                existed_before and is_published(dst.read_bytes(), HERE, hd.src)))):
+            steps.append(Step(label, "missing",
+                               f"obstructed: {dst} is not a version harnessing published (yours, or "
+                               f"edited) -- leaving it and its registration alone. Move it away and run again"))
+            continue
 
-        def is_ours(hook: dict, name: str = hd.installed_name) -> bool:
-            # The whole file name: a command on a `.bak` of the script is not this hook.
-            return re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", hook.get("command", "")) is not None
-
-        event_entries = settings.get("hooks", {}).get(hd.event, [])
-        registered = [h["command"] for b in event_entries for h in b.get("hooks", []) if is_ours(h)]
-        # A command whose paths are dead is registered in name only: with no condensed.md
-        # the SessionStart hook injects nothing and reports no error.
         names = {hd.installed_name} | ({hd.prereq.name} if hd.prereq is not None else set())
-        dead = [p for command in registered for p in dead_paths(command, names)]
-        live = [command for command in registered if not dead_paths(command, names)]
-
-        if script_current and registered and not dead:
+        dead = [p for f in _our_commands(json.loads(text), hd) for p in dead_paths(f[2], names)]
+        updated = _register_one(text, hd, dst, adopt)
+        if script_current and updated == text:
             steps.append(Step(label, "ok", f"registered and current at {dst}"))
             continue
 
@@ -571,31 +970,18 @@ def install_hook(check: bool) -> list[Step]:
             steps.append(Step(label, "missing", f"would install/register the {hd.event} hook{why}"))
             continue
 
-        hooks_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(hd.src, dst)
+        if not script_current:
+            write_file(dst, hd.src.read_bytes())
+        detail = f"installed at {dst}" + ("" if updated == text else f", registered in {settings_path}")
+        text = updated
+        steps.append(Step(label, "updated" if existed_before else "written", detail))
 
-        hooks = settings.setdefault("hooks", {})
-        this_event = hooks.setdefault(hd.event, [])
-        # With a current script and an entry that works, only the dead entries go.
-        keep = live if script_current else []
-        for block in [b for b in this_event if any(is_ours(h) for h in b.get("hooks", []))]:
-            # Only this hook's entries go: the block may hold someone else's too.
-            block["hooks"] = [h for h in block["hooks"] if not is_ours(h) or h["command"] in keep]
-            if not block["hooks"]:
-                this_event.remove(block)
-        if not keep:
-            entry: dict = {"hooks": [{"type": "command", "command": hd.build_command(dst)}]}
-            if hd.matcher is not None:
-                entry["matcher"] = hd.matcher
-            this_event.append(entry)
-        settings_changed = True
-
-        steps.append(Step(label, "updated" if existed_before else "written",
-                           f"installed at {dst}, registered in {settings_path}"))
-
-    if settings_changed:
-        text = json.dumps(settings, indent=2) + "\n"
-        settings_path.write_bytes(text.replace("\n", settings_newline).encode("utf-8"))
+    if text != original:
+        json.loads(text)   # never write what cannot be read back
+        if settings_path.is_file():
+            saved = backup(settings_path, "settings.json")
+            steps.append(Step("settings.json", "updated", f"the file from before is saved at {saved}"))
+        write_file(settings_path, text.encode("utf-8"))
 
     return steps
 
@@ -609,21 +995,46 @@ def main() -> int:
     parser.add_argument("--skip-agents", action="store_true")
     parser.add_argument("--skip-doctrine", action="store_true")
     parser.add_argument("--skip-hook", action="store_true")
+    parser.add_argument("--module-skills", type=Path,
+                         help="also install the skill folders of a module that requires harnessing")
     args = parser.parse_args()
+
+    # A console code page cannot show every path. Never let printing one fail the run.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
 
     agents = detect_agents()
     detected = [a for a, present in agents.items() if present]
+    # Claude Code's own copies of a plugin (its cache and its marketplace clone): the plugin
+    # already provides these, and links into the cache die with the next update.
+    if any(a == "plugins" and b in ("cache", "marketplaces") for a, b in zip(HERE.parts, HERE.parts[1:])):
+        args.skip_skills = args.skip_agents = args.skip_hook = True
+        print("Running from Claude Code's plugin folder: the plugin provides the skills, role agents and hooks.")
     print(f"Agents detected on this machine: {', '.join(detected) if detected else 'none'}")
 
-    all_steps: list[Step] = []
+    operations = []
     if not args.skip_skills:
-        all_steps += install_skills(args.check)
+        operations.append(("skills", lambda: install_skills(args.check, True, args.module_skills)))
     if not args.skip_agents:
-        all_steps += install_role_agents(args.check)
+        operations.append(("role agents", lambda: install_role_agents(args.check)))
     if not args.skip_doctrine:
-        all_steps += install_doctrine_pointer(args.path.resolve(), agents, args.check)
+        operations.append(("doctrine pointer",
+                           lambda: install_doctrine_pointer(args.path.resolve(), agents, args.check)))
     if not args.skip_hook:
-        all_steps += install_hook(args.check)
+        operations.append(("hooks", lambda: install_hook(args.check, True)))
+    operations.append(("doctrine record", lambda: record_doctrine(args.check)))
+
+    all_steps: list[Step] = []
+    with contextlib.nullcontext(True) if args.check else install_lock() as held:
+        if not held:
+            print(f"\n  [missing ] install: {busy_message()}")
+            return 1
+        for name, operation in operations:
+            try:
+                all_steps += operation()
+            except Exception as e:
+                all_steps.append(failed(name, e))
 
     print()
     for step in all_steps:

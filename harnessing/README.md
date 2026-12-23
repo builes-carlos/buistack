@@ -21,9 +21,10 @@ not care whether that work is a software feature or a personal errand.
 - **The `.md` hierarchy.** The layers a repo or a machine can carry
   (`structure/`), what each one is allowed to hold, and what it must never
   repeat from the layer above.
-- **The module contract.** devaing and brainia implement this doctrine in
-  their own domain. harnessing does not require either to function, and
-  neither requires harnessing.
+- **The module contract.** harnessing and brainia are the base, devaing is a
+  trade built on harnessing. See "The contract between modules".
+- **The rules every module shares.** How the person's notes are found and used
+  (`structure/README.md`) and how third-party skills are used (below).
 - **The install contract.** What any module's own install step has to
   guarantee (idempotent, a `--check` that writes nothing, no network,
   non-interactive, per-item reporting) so "what of mine is out of date" has
@@ -32,7 +33,7 @@ not care whether that work is a software feature or a personal errand.
 ## What it does not govern
 
 Building software is devaing's domain. Running a personal vault is brainia's.
-harnessing carries the vocabulary both borrow (see `doctrine/universal.md` for
+harnessing carries the vocabulary both use (see `doctrine/universal.md` for
 the shared agent roles) and the mechanism that gets any of them off the
 ground, nothing about how a codebase or a vault should be organized inside
 itself.
@@ -81,9 +82,22 @@ the bootstrap above has put it on the machine:
 
 `harnessing-init` asks three questions and one confirmation, detects
 everything else (see `skills/harnessing-init/SKILL.md`), and calls
-`install.py` with the answers. `install.py` alone does not know where your
+`install.py` with the answers. Inside that confirmation it also sets up
+brainia, unless one already exists or you say no. `install.py` alone does not know where your
 instance goes or what your profile says; the skill is what turns detection
 into a decision.
+
+### What it keeps on your machine
+
+`~/.buistack/` holds what the installers and `harnessing-init` need outside any
+agent's folder. devaing's installer uses the same one.
+
+| Path | What it is |
+|---|---|
+| `doctrine-path` | one line, the `doctrine/` folder of the harnessing installed last; a trade finds the doctrine through it |
+| `instance-path` | one line, your harnessing instance, written by `harnessing-init` |
+| `install.lock` | held while an install runs, so two never overlap; the file staying there is normal |
+| `backups/<time>-<pid>/` | copies of what an installer was about to replace: a skill you edited, the doctrine block, `settings.json`. Never deleted for you |
 
 To check the install later, or audit a repo that has drifted:
 
@@ -98,25 +112,25 @@ measured rather than estimated.
 
 | What | Words | When it loads |
 |---|---|---|
-| `doctrine/condensed.md` | ~800 | Every session, injected by the hook |
-| Every installed skill's name and description | ~160 harnessing alone, ~820 with the skills of all three modules, ~845 counting brainia's agents and area packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
+| `doctrine/condensed.md` | ~790 | Every session, injected by the hook |
+| Every installed skill's name and description | ~160 harnessing alone, ~830 with the skills of all three modules, ~850 counting brainia's agents and area packs | Every session. This is how an agent knows a skill exists at all, so it is in the system prompt whether or not the skill ever fires |
 | `doctrine/universal.md` | ~3,300 | Only when an agent follows the pointer, which is the point of the condensed version |
-| `devaing/DOCTRINE.md` | ~1,700 | Only while building software |
+| `devaing/DOCTRINE.md` | ~1,850 | Only while building software |
 
-**The standing cost is about 960 words with harnessing alone and about 1,640 with all
+**The standing cost is about 950 words with harnessing alone and about 1,640 with all
 three installed.** The ceiling, if an agent reads every pointer, is around 4,250 with
-harnessing alone and around 6,680 with all three. These sums come from what the gate
-prints: condensed 798, harnessing's skills 158, every announced skill across the
-surfaces 844, `universal.md` 3,297, `devaing/DOCTRINE.md` 1,739. Harnessing alone:
-798 + 158 + 3,297 = 4,253. All three: 798 + 844 + 3,297 + 1,739 = 6,678. (Standing:
-798 + 158 = 956, and 798 + 844 = 1,642.)
+harnessing alone and around 6,790 with all three. These sums come from what the gate
+prints: condensed 788, harnessing's skills 158, every announced skill across the
+surfaces 851, `universal.md` 3,298, `devaing/DOCTRINE.md` 1,854. Harnessing alone:
+788 + 158 + 3,298 = 4,244. All three: 788 + 851 + 3,298 + 1,854 = 6,791. (Standing:
+788 + 158 = 946, and 788 + 851 = 1,639.)
 
 That second row is the one that gets forgotten, including by the first version of this
 table, which claimed 620 and was short by a factor of two. Descriptions are not free:
 they are the routing surface, they are always resident, and they grow every time a
 skill is added.
 
-devaing pays the most there, roughly 49 words per skill against brainia's 30. Whether
+devaing pays the most there, roughly 50 words per skill against brainia's 30. Whether
 that is waste or the minimum a router needs is not obvious, since a description too
 thin means the skill never fires, so it is measured and left alone rather than trimmed
 on instinct.
@@ -131,31 +145,52 @@ included. If any of them grows past its cap the build fails, because a rule abou
 wasting context that quietly triples its own footprint is not a rule anyone should
 trust.
 
-The announced budget currently sits at 844 words against a cap of 1,000. That is 156
+The announced budget currently sits at 851 words against a cap of 1,000. That is 149
 words of headroom, and it is spent a skill at a time: adding a skill to the stack should
 require a decision about what it costs everyone, not just the person adding it.
 
 ## The contract between modules
 
-**Modules suggest each other. They never require each other.** devaing's
-`STRATEGY.md` lists harnessing as its governing doctrine, and brainia's
-code area pack points at devaing for the software area, and neither
-import breaks if the pointed-at module is missing. An absent module is
-information your agent reports, never an error that halts a skill.
+| Module | Kind | Requires |
+|---|---|---|
+| harnessing | base: how work gets done | nothing |
+| brainia | base: what is known | nothing |
+| devaing | trade: building a software product | harnessing |
 
-**Each one is fully effective alone.** Someone who installs only harnessing
-gets the complete discipline of dispatch: the roles, the context-compression
-rules, the `.md` hierarchy. They lose nothing by not also building software
-through devaing or running a vault through brainia. The same holds in
-reverse: devaing without harnessing still ships software, just without the
-shared vocabulary for agent roles, and it falls back to an inline description
-of each pattern instead of pointing at harnessing's doctrine.
+**brainia comes with harnessing by default and can be removed.** It comes through
+`/harnessing-init`; installing the harnessing plugin does not install it.
+`harnessing-init` sets it up unless you say no, records the no, and everything in harnessing keeps
+working without it. brainia also installs alone and works without harnessing.
 
-**Detection replaces dependency.** Any skill that would benefit from another
-module checks for it on disk (a directory, a marker file, a skill already
-installed under `~/.claude/skills/`) and adapts. It never fails a run because
-the other module is absent, and it never installs the other module on the
-user's behalf: that decision belongs to the user.
+**A trade requires harnessing.** devaing's installer installs it from the same
+clone, and `/devaing-work` stops without it. Nothing requires a trade: a script or
+a small fix needs only harnessing.
+
+**Everything else is suggested, never required.** brainia's code area points at
+devaing and reads its projects, and neither breaks if devaing is missing. A skill
+checks for an optional module on disk and adapts. An absent optional module is
+information your agent reports, never an error that halts a skill, and no skill
+installs one except `harnessing-init` with brainia, inside its confirmation.
+
+**One rule, one place.** A rule that would serve a second trade as well as the
+first belongs here in harnessing, and the trades receive it from here.
+
+## Third-party skills
+
+Some stages run better with a skill that is not part of buistack. The stage map and
+each module say which one at which step. The rule for all of them:
+
+1. **Use it if it is installed:** a skill is listed among the session's skills, or
+   `~/.claude/skills/<name>/SKILL.md` exists; a plugin shows in `claude plugin list`.
+2. **Otherwise run the step with the module's own text**, written where the step is.
+3. **Say which one is running**, once.
+4. **Never install it for the person.** Naming the command is enough.
+
+Own text for an interview, in place of `grill-me`: one question at a time, each
+branch settled before the next, and nothing asked that the code or the notes
+already answer. A fact only the person knows is asked without a suggested answer. A
+decision comes with your recommendation. Continue until no branch is open, not for a
+fixed number of questions.
 
 ## The stage-to-owner map
 
@@ -214,10 +249,7 @@ knowledge lives"): `<vault>/projects/<slug>/` when a vault is installed, the pro
 own ignored notes when it is not. A stage whose owning module is absent reads as "no owner
 installed", which is information the agent reports, never an error that stops the work.
 
-`grill-me` is not part of buistack, so detect it instead of assuming it: it is listed
-among the session's skills, or `~/.claude/skills/grill-me/SKILL.md` exists. Without it, the
-agent runs the interview itself, one question at a time, each question with its
-recommended answer, until the domain's terms and decisions are settled.
+`grill-me` is not part of buistack: it runs under "Third-party skills" above.
 
 ## Structure of this folder
 
@@ -231,7 +263,9 @@ harnessing/
   scripts/            context_weight.py, which measures what a project's instruction files cost
   install.py          idempotent installer, --check mode; the contract's reference
                       implementation
-  hooks/              two hook scripts installed into ~/.claude/hooks/: SessionStart
+  hooks/              two hook scripts, installed into ~/.claude/hooks/ by install.py,
+                      or run from hooks/hooks.json by the plugin, which stands down
+                      when install.py's registration is there: SessionStart
                       (injects doctrine/condensed.md, and self-repairs hook
                       registrations and skill links every session -- reports,
                       but never fixes, a stale doctrine pointer block, since

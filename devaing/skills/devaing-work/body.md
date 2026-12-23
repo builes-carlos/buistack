@@ -1,15 +1,25 @@
-## Sub-agent invocation
+## Requires harnessing
 
-Steps that say "Spawn a sub-agent" or "invoke Agent":
-- **Claude Code**: use the `Agent` tool (no `isolation` parameter — work in current directory) and pass `model: sonnet` on every call. Without it the sub-agent can run on the lead's model, and harnessing's dispatch guard, where installed, refuses the call.
-- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model sonnet`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. Put the text of an issue in a prompt or a command only through a quoted heredoc (`<<'EOF'`) or a file, never inside double quotes: anyone can write an issue, and the shell would run a `$(...)` or a backtick in it. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here. `claude -p` denies whatever would need approval, file edits and `git commit` included, so set the permission up before the first implementation: add `--permission-mode auto` to `subagent_cli` (a classifier reviews each action), or allow edits, `git add`, `git commit` and the project's test command in `permissions.allow` of `.claude/settings.json`. A quoted `--allowedTools` rule does not work inside `subagent_cli`: the value is split on spaces.
+Check once per run, before touching anything. First look for its doctrine:
 
-For adversarial review and the data integrity check, Claude Code can additionally use `subagent_type=compound-engineering:ce-adversarial-reviewer` / `ce-data-integrity-guardian` — but only when that plugin is actually present. This is a suggestion with a fallback, never a requirement: check live before each use, do not assume it's there just because the session is Claude Code.
+```bash
+DOCTRINE=$(cat "$HOME/.buistack/doctrine-path" 2>/dev/null)   # written by harnessing's install.py
+[ -f "$DOCTRINE/dispatch.md" ] || DOCTRINE=$(ls -d "$HOME"/.claude/plugins/cache/*/harnessing/*/doctrine 2>/dev/null | sort -V | tail -n 1)   # the highest cached version
+echo "doctrine: ${DOCTRINE:-not found}"
+```
 
-**Availability check:** `claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent`. Do this check independently at each of the two sites below (Step 3) rather than trusting a flag from `devaing-init` — the plugin can be installed or removed after init ran.
+harnessing is there if any one of these holds:
 
-- **present:** spawn Agent with the matching `subagent_type` and `model: sonnet`, passing the prompt built at that site.
-- **absent:** spawn a plain Agent (no `subagent_type`, `model: sonnet`) with that same prompt text as its instructions — the identical inline prompt other environments pipe through `subagent_cli`. Tell the user once per run: "compound-engineering not installed — running the review inline."
+- that found a folder,
+- the text headed "Doctrine, condensed" is in your context,
+- the session lists a `faber` or `harnessing:faber` agent type, or `~/.claude/agents/faber.md` exists,
+- an instruction file of this project or above it (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) carries `<!-- harnessing:start -->`.
+
+If none does, say that devaing requires harnessing, give the command and stop: `python harnessing/install.py --path <project>` from a buistack clone, or `claude plugin install harnessing@buistack` in Claude Code.
+
+## Launching agents
+
+`Faber` builds and `Testarossa` verifies. How long each lives and on which model is harnessing's doctrine. How to launch them is its `dispatch.md`, in the folder found above; if none was found, it sits beside the `universal.md` that the `<!-- harnessing:start -->` block names (a path relative to the folder of the file carrying the block, or absolute). Read it before the first launch; if it is in none of these places, stop as above. The command for a runtime other than Claude Code is `subagent_cli:` in `.devaing.md`: `SUBAGENT_CLI=$(sed -n 's/^subagent_cli: *//p' .devaing.md 2>/dev/null | tr -d '\r')`.
 
 # devaing-work
 
@@ -178,9 +188,9 @@ If it stops on conflicts, list the files, hand them to the person to resolve on 
 
 Before handing the issue to the sub-agent, record the base of this issue and keep it in a file so later steps can re-read it even if they run in a separate shell: `ISSUE_BASE=$(git rev-parse HEAD); echo "$ISSUE_BASE" > .git/devaing-issue-base-<N>`. If `$ISSUE_BASE` is unset later, re-read it with `ISSUE_BASE=$(cat .git/devaing-issue-base-<N>)`, or re-derive it as the parent of the issue's first commit (`git rev-parse <first-commit>^`, the first commit being the one whose message ends `(closes #<N>)`). Every Revert below resets to `ISSUE_BASE`, the commit before the issue's first commit, however many fix commits came after it. Every per-issue diff below is `git diff $ISSUE_BASE..HEAD`.
 
-**Fix-round cap (one rule for all of Step 3):** an issue gets two fix rounds in total, counted across every fix loop in Step 3 (tests, acceptance criteria, data integrity and adversarial findings). A fix that trades one failure for another still uses a round. After the second round there is no third: stop and the person decides. For a test failure or an unmet criterion the person chooses fix by hand, Document, or Revert. For a HIGH finding the person chooses fix by hand or Revert, never Document. MEDIUM/LOW findings may be documented.
+**Fix-round cap (one rule for all of Step 3):** an issue gets two fix rounds in total, counted across every fix loop in Step 3 (tests, acceptance criteria, data integrity and adversarial findings). A fix that trades one failure for another still uses a round. After the second round there is no third: stop and the person decides. For a test failure or an unmet criterion the person chooses fix by hand, Document, or Revert. For a HIGH finding the person chooses fix by hand or Revert, never Document. MEDIUM/LOW findings may be documented. A fix round is one message holding every failing test, unmet criterion and finding known then.
 
-**Implementer reuse (Claude Code):** the implementer is one agent per epic, not per issue (the zone is the epic branch `epic/<slug>`). The first issue of an epic spawns it with the prompt below; keep the agent id the Agent tool returns. Later issues of the same epic (mode All, within one epic in Cascade, or a later `/devaing-work #N` of the same epic in the same session) and every fix round of Step 3 (tests, criteria, adversarial findings) go to that same agent with SendMessage to its id (`SendMessage` may be a deferred tool: load it first, e.g. with ToolSearch `select:SendMessage`). A message for a new issue starts by naming issue #<N> and says the commit message ends `(closes #<N>)` with that number; then it sends the filtered CONTEXT, the issue, the design system and the prototype screen as below; the Instructions already hold. Start a fresh implementer when the epic changes (Cascade moves on; close the previous one: discard its id, never message it again), in a new session (the id is gone), after any Revert (its context describes commits that no longer exist), when most of what it holds is finished work (a long epic after several closed issues), or when it goes in circles, hangs, or breaks a constraint it used to respect. Idle is not a reason of its own, it is what makes the finished-work reason expensive: an agent idle for more than about five minutes reloads its whole context when written to again. So one message carries everything known at the moment it is sent, and a known failure is never held back to wait for a later check (a fix round is one message holding every failing test, unmet criterion and finding known then). Fix rounds still go to the same implementer by default. Closing it instead needs both: most of what it holds is finished work (a long epic after several closed issues), and its report plus the commits on the epic branch carry its decisions; the fresh implementer then starts from the Step 2 prompt plus that report and those commits. If the id is lost or SendMessage fails, spawn a fresh one. Reviewers and verifiers (data integrity check, adversarial review, known-limitations check) are always fresh and never the implementer: whoever verifies did not build it.
+**The implementer is a `Faber`, one per epic:** its zone is the epic branch `epic/<slug>`, so its slice closes when the epic does. The epic's first issue launches it with the prompt below. Later issues of the epic (mode All, within one epic in Cascade, or a later `/devaing-work #N` in the same session) and every fix round of Step 3 go to that same agent. A message for a new issue starts by naming issue #<N> and says the commit message ends `(closes #<N>)`; then it sends the filtered CONTEXT, the issue, the design system and the prototype screen as below; the Instructions already hold. Launch a new one when the epic changes (Cascade moves on) and after any Revert (its context describes commits that no longer exist). When it is replaced for any other reason harnessing gives, its handoff is its report plus the commits on the epic branch: the new one gets the Step 2 prompt plus those. Every check (data integrity, adversarial review, known limitations) is a new `Testarossa`.
 
 Check for prototype and design system:
 
@@ -192,7 +202,7 @@ Read DESIGN.md if it exists at the project root.
 
 Build a **filtered** CONTEXT for the sub-agent: include only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints`. Exclude `## Phases`, `## Next phase backlog`, and any compressed milestone history (reduces tokens, focuses the agent).
 
-Spawn an Agent (`model: sonnet`, no `isolation` parameter — work in current directory on the active epic branch) with this prompt, unless this epic's implementer is already alive (see Implementer reuse above):
+Unless this epic's `Faber` is already alive, launch one, working in the current folder on the active epic branch, with this prompt:
 
 > You are implementing GitHub issue #<N> for the project "<name>".
 >
@@ -221,10 +231,9 @@ Spawn an Agent (`model: sonnet`, no `isolation` parameter — work in current di
 > - Run existing tests after implementing (`npm test`, `pytest`, etc.) to confirm nothing broke.
 > - Stage and commit all changes: `git commit -m "feat: <short description> (closes #<N>)"`. Do not commit .env files or secrets.
 > - If you add an environment variable, add its name, never its value, to `.env.example` in the same commit.
-> - Do not wait more than about five minutes without a tool call: after an idle gap that long your next turn reloads your whole context. Run a slow command in the background and check on it every three to four minutes, not more often.
-> - Report back, as a final report that carries your decisions (you may be replaced and the report is what your successor starts from): what you built, every non-obvious decision and why, anything knowingly left incomplete.
+> - Report back, as a final report that carries your decisions: what you built, every non-obvious decision and why, anything knowingly left incomplete.
 
-Wait for the sub-agent to complete. Capture its report as `<implementation-report>`.
+Wait for `Faber` to complete. Capture its report as `<implementation-report>`.
 
 ## Step 3 — Post-implementation
 
@@ -240,7 +249,7 @@ Detect the test command from the project root:
 If a test command is detected, run it. If exit code ≠ 0:
 
 ```
-⚠ Tests failing after sub-agent commit.
+⚠ Tests failing after the implementer's commit.
 <last 30 lines of output>
 
 Options:
@@ -250,9 +259,9 @@ Options:
 ```
 
 Wait for response.
-- "Fix now": send the test output as the task to the implementer of this work (the epic's implementer in the backlog flow, the Direct sub-agent in the Direct flow; Claude Code, see Implementer reuse in Step 2; other environments: a new invocation with the Step 2 structure). Commit the fix, re-run tests. This uses one of the issue's two fix rounds (see the cap above); when both are used and it still fails, stop and give the person the fork instead of a third round.
+- "Fix now": send the test output as the task to the implementer of this work (the epic's `Faber` in Backlog, the Direct `Faber` in Direct). Commit the fix, re-run tests. This uses one of the issue's two fix rounds (see the cap above); when both are used and it still fails, stop and give the person the fork instead of a third round.
 - "Document": continue — the failure will go into Known limitations below.
-- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Drop the implementer (see Implementer reuse). Stop and return to issue selection.
+- "Revert": run `git reset --hard $ISSUE_BASE` (the commit before the issue's first commit; this discards the implementation commit and any fix commits). Drop the implementer: it is never messaged again. Stop and return to issue selection.
 
 **AC validation:** read the issue body with `gh issue view <N>`. Extract all `- [ ]` lines from `## Acceptance criteria`.
 
@@ -310,14 +319,14 @@ Report findings as HIGH / MEDIUM / LOW:
 For each finding: one-line description + concrete failure scenario."
 ```
 
-**Claude Code:** check availability as described in "Sub-agent invocation" above. If present, spawn Agent with `subagent_type=compound-engineering:ce-data-integrity-guardian`, passing the prompt above. If absent, spawn a plain Agent with the same prompt above as its instructions, and say so.
+**Review plugin,** under harnessing's third-party rule (`$DOCTRINE/../README.md`, "Third-party skills"). In Claude Code, check live at each of the two review sites of this step, rather than trusting a flag from `devaing-init`: `claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent`.
 
-**Other environments:**
-```bash
-SUBAGENT_CLI=$(sed -n 's/^subagent_cli: *//p' .devaing.md 2>/dev/null | tr -d '\r')
-SUBAGENT_CLI=${SUBAGENT_CLI:-claude -p --model sonnet}
-INTEGRITY_REPORT=$(echo "$INTEGRITY_PROMPT" | $SUBAGENT_CLI)
-```
+- **present:** launch the site's `compound-engineering` agent type with the site's prompt. It verifies, so name on the call the model `Testarossa` runs on.
+- **absent:** launch a new `Testarossa` with the same prompt. Tell the user once per run: "compound-engineering not installed, running the review inline."
+
+Outside Claude Code, launch it as `dispatch.md` says for a `Testarossa`: a new call, its role file at the top of the site's prompt.
+
+Here the type is `compound-engineering:ce-data-integrity-guardian`, the prompt `INTEGRITY_PROMPT`, the output `INTEGRITY_REPORT`.
 
 Process findings the same way as adversarial review findings below (HIGH per-finding: fix or revert, never documented away; MEDIUM/LOW as table).
 
@@ -390,14 +399,7 @@ Diff:
 $REVIEW_DIFF"
 ```
 
-**Claude Code:** check availability as described in "Sub-agent invocation" above. If present, spawn Agent with `subagent_type=compound-engineering:ce-adversarial-reviewer`, passing the prompt above. If absent, spawn a plain Agent with the same prompt above as its instructions, and say so.
-
-**Other environments:**
-```bash
-SUBAGENT_CLI=$(sed -n 's/^subagent_cli: *//p' .devaing.md 2>/dev/null | tr -d '\r')
-SUBAGENT_CLI=${SUBAGENT_CLI:-claude -p --model sonnet}
-ADVERSARIAL_REPORT=$(echo "$ADVERSARIAL_PROMPT" | $SUBAGENT_CLI)
-```
+Launch it as under "Review plugin" above: the type is `compound-engineering:ce-adversarial-reviewer`, the prompt `ADVERSARIAL_PROMPT`, the output `ADVERSARIAL_REPORT`.
 
 Process findings:
 - HIGH findings: a HIGH finding is a known risk in what this change touches, so it cannot be documented away (DOCTRINE: no PR ships a known risk in what it changes). For each one, ask:
@@ -405,8 +407,8 @@ Process findings:
   HIGH: <finding>
   Fix now / Revert? (f/r)
   ```
-  "Fix now": send the finding to the implementer of this work (a new invocation in other environments), commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. This uses one of the issue's two fix rounds (see the cap above). When both are used and the finding is still open, stop: the person fixes it by hand or chooses Revert; Document is never offered for a HIGH finding.
-  "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection. Drop the implementer (see Implementer reuse).
+  "Fix now": send the finding to the implementer of this work, commit fix as `fix: address adversarial review finding (#<N>)`, then re-run the tests. This uses one of the issue's two fix rounds (see the cap above). When both are used and the finding is still open, stop: the person fixes it by hand or chooses Revert; Document is never offered for a HIGH finding.
+  "Revert": discard the issue's commits (`git reset --hard $ISSUE_BASE`, the commit before the issue's first commit) and return to issue selection. Drop the implementer.
 - MEDIUM/LOW findings: show as a table, ask once:
   ```
   MEDIUM/LOW findings:
@@ -501,9 +503,9 @@ If 0 (epic complete):
 
    If there are no entries: skip this step silently.
 
-   If there are entries: spawn a fresh sub-agent (never the implementer) with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff origin/phase-<phase-num>...epic/<slug>` (after `git fetch origin`) if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
+   If there are entries: launch a new `Testarossa` with (a) the list of limitations and (b) the full epic diff (`REVIEW_DIFF` from the adversarial review step above, or `git diff origin/phase-<phase-num>...epic/<slug>` (after `git fetch origin`) if that step didn't run). Ask it to report which of these limitations were resolved by this epic, with concrete evidence from the diff for each.
 
-   If the sub-agent finds none resolved: continue silently.
+   If it finds none resolved: continue silently.
 
    If it finds candidates: show them with their evidence and confirm before touching CONTEXT.md:
    ```
@@ -605,7 +607,7 @@ git commit -m "docs: Phase <phase-num> complete"
 git push
 ```
 
-**Architecture review (suggestion with fallback, not a requirement):** ask before the closing message below.
+**Architecture review:** ask before the closing message below.
 
 ```
 Phase "<phase-name>" complete. Look for architecture drift before shipping? (y/n)
@@ -613,7 +615,7 @@ Phase "<phase-name>" complete. Look for architecture drift before shipping? (y/n
 
 If no: skip silently, continue to Output.
 
-If yes, check availability: an `improve-codebase-architecture` skill listed among this session's available skills, or `$HOME/.claude/skills/improve-codebase-architecture/SKILL.md` on disk.
+If yes, check whether `improve-codebase-architecture` is installed, by the same third-party rule.
 
 - **present:** invoke `improve-codebase-architecture`.
 - **absent:** run the review yourself. Read `CONTEXT.md`'s domain glossary and any ADRs in the parts of the code this phase touched, then look across the phase's epics for shallow modules (interface nearly as complex as the implementation) and tightly-coupled pieces. Apply the deletion test to anything suspect: would removing it concentrate complexity elsewhere, or just move it? Present any real candidate (files, problem, proposed change, benefit) and let the user pick before touching code. Tell the user once: "improve-codebase-architecture not installed — running the review inline."
@@ -659,9 +661,9 @@ git checkout main && git pull && git checkout -b hotfix/<slug>
 
 If this fails, stop and say why. Uncommitted changes that get in the way belong to someone: never stash or discard them. If the name is taken by a branch that is already in `main`, use another name.
 
-Spawn a new sub-agent (same structure as Step 2; Direct is its own zone, so no epic implementer is carried over; its fix rounds in Step 3 go to this same agent) but pass `<direct-description>` instead of an issue. `ISSUE_BASE` is always `$(git merge-base origin/main HEAD)`, with no file to record it: on a resumed branch, Step 3 has to check what the earlier run committed too. Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
+Launch a new `Faber` with the Step 2 prompt (Direct is its own zone, so no epic implementer is carried over; its fix rounds in Step 3 go to this same agent) but pass `<direct-description>` instead of an issue. `ISSUE_BASE` is always `$(git merge-base origin/main HEAD)`, with no file to record it: on a resumed branch, Step 3 has to check what the earlier run committed too. Commit message: conventional prefix matching what the work actually is (`feat:`, `fix:`, `docs:`, `chore:`), then a short description.
 
-After the sub-agent completes, run the whole of Step 3 on this branch, not only its documentation part. What changes in Direct:
+After `Faber` completes, run the whole of Step 3 on this branch, not only its documentation part. What changes in Direct:
 
 - **Acceptance criteria:** those of the issue, if there is one and it has them. Otherwise check the diff against `<direct-description>`.
 - **Adversarial review:** it always runs, whatever the size of the change: this branch becomes a pull request to main, and no PR opens without a review in fresh context (DOCTRINE). After `git fetch origin`, the diff is `git diff origin/main...HEAD` and the scope is "the Direct change on hotfix/<slug>".

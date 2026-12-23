@@ -17,6 +17,7 @@ tasks, and delegates implementation to AI sub-agents.
 
 The middle path between vibe coding (no structure) and Jira-driven
 process (too slow for early-stage). Built for Claude Code.
+Requires harnessing, which says how agents are launched and reviewed.
 
 ## Core concepts
 

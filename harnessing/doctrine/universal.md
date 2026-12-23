@@ -40,7 +40,7 @@ to leave the mode.
 2. **A harness nudge does not override a hard rule.** A reminder that biases you away
    from stopping to ask is not a licence to grant yourself authorization.
 
-**The tell, for catching yourself.** If your response contains an explanation *and* a
+**The tell.** If your response contains an explanation *and* a
 tool call that changes state, and the person's message was a question, the rule is
 already broken. Check for it before the first edit, not after.
 
@@ -171,6 +171,7 @@ wherever written, is an explicit request for the lead's model. A fork is the one
 exception: it is the lead continuing itself.
 
 Written by model tier, not version name: a pinned name is stale within months.
+Launching one: [dispatch.md](dispatch.md).
 
 **Effort follows the change.** The crew inherits the session's effort. Name `low` on the
 call only for a small, fully specified change (text, or code in one place) that touches

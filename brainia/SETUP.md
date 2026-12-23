@@ -33,7 +33,7 @@ With no shell, an agent does the same by hand from [LIGHT.md](LIGHT.md). Either 
 
 What was said in an agent session about a project, the "why" of a pivot above all, otherwise dies with the session. Capture keeps it with no model call: `.framework/scripts/session_capture.py` archives each Claude Code session that ran inside a working folder listed in `map.md` as `<working folder>/.brainia/sessions/<date>-claude-<id>.md` (git never sees it, common secrets are redacted) and writes one line per active day to `projects/<slug>/activity.md`. Nothing is summarised: when you ask about a project, the assistant reads the archives its `activity.md` cites and writes the decision into the hub (see [docs/vault-structure.md](docs/vault-structure.md#session-capture-and-lazy-distillation)). Claude Code only: where Codex sessions were checked they were zstd-compressed, which the standard library of Python 3.8 cannot read.
 
-Needs a full instance (the script runs from it) with `.framework/scripts/session_capture.py`, so an instance that lacks it is updated first (see Keeping brainia Updated). Then, from the clone:
+Needs a full instance (the script runs from it) with `.framework/scripts/session_capture.py`, so an instance that lacks it is updated first (see Keeping brainia Updated). Turning it on archives, on the first run, the sessions of the last 30 days in those folders, pasted text included, other people's words too. Then, from the clone:
 
 ```bash
 python3 buistack/brainia/install.py --check --instance <instance> --session-capture    # report only

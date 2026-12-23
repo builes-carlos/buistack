@@ -1,11 +1,12 @@
 {
   "name": "devaing",
-  "description": "Building software with agents: phases, epics, vertical slices, tests, and the road to production.",
-  "version": "1.4.2",
+  "description": "Building software with agents: phases, epics, vertical slices, tests, and the road to production. Requires harnessing.",
+  "version": "2.0.0",
   "author": {
     "name": "Carlos Builes",
     "url": "https://github.com/builes-carlos"
   },
   "homepage": "https://github.com/builes-carlos/buistack/tree/main/devaing",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": ["harnessing"]
 }

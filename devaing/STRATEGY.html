@@ -280,7 +280,7 @@
         <span class="text-green-400 text-xl mt-0.5">✓</span>
         <div>
           <p class="font-semibold text-white">One implementer sub-agent per epic, fresh reviewers</p>
-          <p class="text-gray-400 text-sm">Issues are implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md plus the full issue body. In Claude Code the implementer is kept alive across the issues of the same epic within a session (including separate <code class="text-indigo-400">/devaing-work #N</code> calls) and receives its own fix rounds; a fresh one starts when the epic changes (the previous one is closed), in a new session, after a Revert, when most of what it holds is finished work, or when it goes in circles, hangs or breaks a constraint it used to respect. An agent idle for more than about five minutes reloads its whole context when written to again, so each message carries everything known at that moment (a fix round is one message); it is closed early only when most of what it holds is finished work and its report and the commits carry its decisions. Other environments pipe to <code class="text-indigo-400">subagent_cli</code>, which cannot keep an agent alive: one invocation per call. The window is bounded by the epic and by the rule that a long, mostly finished context gets a fresh agent, which keeps it in the low band of the 30/50/70 heuristic (a practitioner figure, not a measurement). Reviewers and verifiers are always fresh and never the implementer. Context rot is handled structurally, not by discipline.</p>
+          <p class="text-gray-400 text-sm">Issues are implemented by harnessing's <code class="text-indigo-400">Faber</code>, which starts with a clean context window and receives a filtered CONTEXT.md plus the full issue body. Its zone is the epic branch, so one covers the epic's issues and their fix rounds; it is dropped after a Revert. Every review is a new <code class="text-indigo-400">Testarossa</code>. devaing requires harnessing, which says how long an agent lives and how it is launched. Context rot is handled structurally, not by discipline.</p>
         </div>
       </div>
       <div class="bg-gray-900 border border-gray-800 rounded-lg p-4 flex gap-4">
@@ -722,7 +722,7 @@
           <div class="mt-2 space-y-2">
             <div class="bg-indigo-950/50 border border-indigo-800/50 rounded p-3 text-xs">
               <p class="font-medium text-indigo-300 mb-1">Clean context window per epic</p>
-              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. The implementer starts with a fresh window on the epic's first issue and is reused for the epic's next issues in the session and its fix rounds (Claude Code); a fresh one starts when the epic changes or in a new session.</p>
+              <p class="text-gray-400">Spawns a sub-agent with filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) + full issue body. Reads DESIGN.md for design system tokens if it exists. One implementer covers the epic's issues and their fix rounds (harnessing's doctrine says when it is replaced).</p>
             </div>
             <div class="bg-gray-800 rounded p-3 text-xs text-gray-400">Sub-agent commits to <code class="text-indigo-400">epic/&lt;slug&gt;</code>, reports back to orchestrator.</div>
           </div>

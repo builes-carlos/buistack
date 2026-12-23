@@ -17,8 +17,8 @@ specification, slices, the three test layers, documentation, enforcement, git.
 
 It is the software half of a larger doctrine. The universal half, how anything gets
 dispatched to an agent at all, lives in [harnessing](../harnessing/) and is the
-authority for anything this file does not cover. devaing works without it. It works
-better with it.
+authority for anything this file does not cover. devaing requires harnessing:
+`/devaing-work` checks for it and stops without it.
 
 ## The core insight
 
@@ -28,7 +28,7 @@ Each issue is a miniature spec that is always current because it is the thing yo
 
 Three things prevent context rot:
 
-**1. One implementer sub-agent per epic, fresh reviewers.** Issues are implemented by a sub-agent spawned with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints — not phase history) plus the full issue. In Claude Code the implementer stays alive across the issues of the same epic within a session (including separate `/devaing-work #N` calls) and receives its own fix rounds; a fresh one starts when the epic changes (the previous one is closed), in a new session, after a Revert, when most of what it holds is finished work, or when it goes in circles, hangs or breaks a constraint it used to respect (other environments pipe to `subagent_cli`, which cannot keep an agent alive: one invocation per call). An implementer idle for more than about five minutes reloads its whole context on the next message, so each message carries everything known at that moment; it is closed early only when most of what it holds is finished work and its report and the commits carry its decisions. The sub-agent starts at a clean context, which keeps it in the range the 30/50/70% heuristic (a practitioner's working figure, not a measurement) treats as peak quality, and the window is bounded by the epic and by the rule that a long, mostly finished context gets a fresh agent. Reviewers and verifiers are always fresh and never the implementer.
+**1. One implementer sub-agent per epic, fresh reviewers.** Issues are implemented by a sub-agent (harnessing's `Faber`) that starts with a clean context window. It receives a filtered CONTEXT.md (architecture, domain glossary, key constraints, not phase history) plus the full issue. Its zone is the epic branch, so one covers the epic's issues and their fix rounds; it is dropped after a Revert. Every review and verification is a new `Testarossa`. How long an agent lives, when it is replaced and which model it runs on are [harnessing's doctrine](../harnessing/doctrine/universal.md), and how it is launched, in Claude Code or through `subagent_cli`, is in [dispatch.md](../harnessing/doctrine/dispatch.md).
 
 **2. CONTEXT.md as the living truth.** One file at the project root, updated after every issue closes. Domain glossary, architecture decisions, key constraints, known limitations. Any session can pick up any issue without a briefing.
 
@@ -85,7 +85,7 @@ Per issue:
 
 1. Checks for an orphaned branch from a prior session (resumes on it instead of starting over)
 2. Reads `DESIGN.md` for design system tokens if it exists (Stitch output)
-3. Hands the issue to the epic's **implementer sub-agent** (spawned on the epic's first issue, reused for the rest of the epic within the session and for its fix rounds in Claude Code; fresh when the epic changes, in a new session or after a Revert) with filtered CONTEXT.md + full issue + relevant prototype screen
+3. Hands the issue to the epic's **implementer sub-agent** (one per epic, which also takes its fix rounds; dropped after a Revert) with filtered CONTEXT.md + full issue + relevant prototype screen
 4. Sub-agent commits to `epic/<slug>`, reports back
 5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked). Fix loops share a cap of two fix rounds per issue in total, then the person decides (fix by hand, known limitation, revert)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
@@ -147,7 +147,7 @@ After each sub-agent commit, devaing-work:
 
 1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
 2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
-3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (the epic's implementer; a new invocation outside Claude Code) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
+3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (the epic's implementer) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
 
 For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.
 
@@ -190,7 +190,7 @@ devaing-init copies all skill execution bodies to `.devaing/skills/` in your pro
 ...
 ```
 
-Codex, Aider, Cursor, or any agent that can read files can drive the full devaing workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model sonnet`) controls the sub-agent invocation command. `claude -p` denies file edits and commits until they are allowed: `.devaing.md` says how.
+Codex, Aider, Cursor, or any agent that can read files can drive the full devaing workflow. The `subagent_cli:` field in `.devaing.md` is the command they launch an agent with; [dispatch.md](../harnessing/doctrine/dispatch.md) has the default and the permissions it needs.
 
 ---
 
@@ -219,6 +219,8 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 
 ## Prerequisites
 
+**harnessing**, installed by `install.sh` from the same clone; it needs Python 3. Without it `/devaing-work` stops before dispatching anything. As a plugin, devaing brings harnessing with it. brainia is not required: with a vault, `/devaing-init` reads what your notes already say and asks only the rest.
+
 **1. Claude Code**
 
 Download from [claude.ai/code](https://claude.ai/code). Requires a Pro, Max, Ultra, Team or Enterprise plan, or a Console account.
@@ -243,7 +245,7 @@ gh auth login
 
 **3. Optional review plugin `compound-engineering`** (recommended)
 
-Provides `ce-adversarial-reviewer` and `ce-data-integrity-guardian`, used by devaing-work for review passes. devaing-work runs without it — review falls back to an inline adversarial prompt.
+Provides `ce-adversarial-reviewer` and `ce-data-integrity-guardian`, used by devaing-work for review passes. devaing-work runs without it: the same review is done by a new `Testarossa`.
 
 ```bash
 claude plugin install compound-engineering
@@ -268,7 +270,19 @@ bash install.sh
 
 Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
-**What the script does:** copies each `skills/devaing-*/` folder (SKILL.md + body.md) into `~/.claude/skills/`. SKILL.md is the thin adapter Claude Code loads; it runs the body.md installed next to it. A project's `.devaing/skills/` copies are for the other runtimes.
+**What the script does:**
+
+- With Python 3 and the sibling `harnessing/`, hands the whole job to harnessing's installer: it installs harnessing and links each `skills/devaing-*/` folder into `~/.claude/skills/` (a symlink on Linux and macOS, a directory junction on Windows, no admin needed). A `git pull` updates the installed skills. Where neither link works it copies and says so; run it again after each update.
+- Replaces only what it can recognize as devaing's by content (`shipped.sha256` lists every version published). A copy you edited is saved under `~/.buistack/backups/` first, and the output names the folder. Anything else at a skill's path is reported as obstructed and left alone: move it away and run again. A `~/.claude/skills` that leads into a buistack source folder is refused.
+- No project is touched. For another runtime, or to point a project at the doctrine, run `python harnessing/install.py --path <project>` from the clone root.
+
+`bash install.sh --check` reports the same, writes nothing and exits non-zero while anything is missing or stale. One install runs at a time, and a run that was cut short is finished by running it again. Without the sibling `harnessing/` or without Python 3, the script copies devaing's skills, names what to run and exits non-zero.
+
+A linked skill is the clone's own file, so whatever writes to the installed path writes into the clone. An installer from before links, run from another clone, copies its old skills straight through them and reports success. `git status` in the linked clone shows it, and `git checkout -- devaing/skills` restores the files.
+
+**The links point into this clone.** Moving or deleting it leaves them dangling and the commands disappear. Run `bash install.sh` from the clone's new place (clone again if it is gone): dangling devaing links are relinked. Running it from another clone moves the links there, and nothing in the old clone changes. A link to anywhere else is reported as obstructed.
+
+SKILL.md is the thin adapter Claude Code loads; it runs the body.md beside it. A project's `.devaing/skills/` copies are real files, written by `devaing-init` for the other runtimes.
 
 ---
 

@@ -152,8 +152,10 @@ def extract_role(description: str, prompt: str, subagent_type: str = "") -> str 
     Never guesses a role that is not one of the five -- every pattern only matches
     ROLE_NAMES literally, case-insensitively.
     """
-    if subagent_type and subagent_type.strip().lower() in _ROLE_AGENT_TYPES:
-        return _CANON[subagent_type.strip().lower()]
+    # Installed as a plugin, the same definitions are named harnessing:<role>.
+    agent_type = re.sub(r"^harnessing:", "", (subagent_type or "").strip().lower())
+    if agent_type in _ROLE_AGENT_TYPES:
+        return _CANON[agent_type]
     if description:
         m = _DESC_RE.match(description)
         if m:
@@ -207,8 +209,11 @@ def declared_model(agent_type: str, cwd: str) -> str | None:
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", name):
         return None  # never build a path out of something unvetted
 
+    # Claude Code sets CLAUDE_PLUGIN_ROOT for a plugin's own hooks: the definitions it ships.
+    plugin_root = os.environ.get("CLAUDE_PLUGIN_ROOT")
     for directory in (Path(cwd) / ".claude" / "agents" if cwd else None,
-                      Path.home() / ".claude" / "agents"):
+                      Path.home() / ".claude" / "agents",
+                      Path(plugin_root) / "agents" if plugin_root else None):
         if directory is None:
             continue
         candidate = directory / f"{name}.md"
@@ -286,7 +291,8 @@ def build_deny_reason(role: str) -> str:
     return (
         f'{role} must run on the working model, and this call says so nowhere. Either '
         f'add an explicit model argument (e.g. model: "sonnet"), or dispatch through '
-        f'the role agent type (subagent_type: "{role.lower()}"), whose definition '
+        f'the role agent type (subagent_type: "{role.lower()}", or "harnessing:{role.lower()}" '
+        f'when harnessing is a plugin), whose definition '
         f'already carries it. No judgment is needed here: the doctrine reserves the top '
         f'of the range for Gaudi alone, and {role} never inherits the model of the lead '
         f'by omission.'

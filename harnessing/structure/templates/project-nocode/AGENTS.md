@@ -18,6 +18,9 @@ everything above it in the directory tree, wherever those layers exist.
 
 <!-- one or two sentences: what the project is and who it is for -->
 
+State, constraints and "How to resume" are in `CONTEXT.md`. A `STEPS.md` here, if
+there is one, holds the steps of work that repeats as a sequence.
+
 ## Sources
 
 <!--

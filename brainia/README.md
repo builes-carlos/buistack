@@ -50,7 +50,7 @@ From the instance, run `/update-brainia`, or `bash .framework/brainia-update.sh 
 
 ## With harnessing and devaing
 
-Brainia works alone. If harnessing is installed, its doctrine governs how work is dispatched, and a wide sweep can be delegated to its agents; otherwise the skills do the work inline. If devaing is installed, the Code area hands software building to it and brainia reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live. Each module suggests the others and none requires them. See the [buistack README](https://github.com/builes-carlos/buistack#readme).
+harnessing and brainia are the base of buistack and neither requires the other. Setting harnessing up creates a brainia instance by default (`/harnessing-init`, unless you say no), and brainia also installs alone, as above. With harnessing, its doctrine governs how work is dispatched and a wide sweep can be delegated to its agents; otherwise the skills do the work inline. devaing, a trade that requires harnessing and not brainia, takes software building: the Code area hands it over, brainia reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live, and devaing reads what your notes already say before it asks you. See the [buistack README](https://github.com/builes-carlos/buistack#readme).
 
 ## Agents
 

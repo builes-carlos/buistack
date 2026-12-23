@@ -19,7 +19,9 @@ Two independent items, each safe to re-run (a third is opt-in, see below):
      only in the project that happens to carry brainia. Reported as two lines, the
      script and the registration, because either can drift without the other.
      Unrelated settings (permissions, env, other hooks, even other handlers in the
-     same matcher block) are never touched. A script already at the install
+     same matcher block) are never touched. A registration is this installer's only when
+     its command has exactly the shape written here and the script it runs is ours or gone:
+     one that only names the guard is left alone. A script already at the install
      path that this installer did not write (no mark of the guard in it) is obstructed and
      the registration is not written. Without ~/.claude there is nothing to
      install into: it says so and completes.
@@ -47,8 +49,8 @@ Session capture (opt-in, `--instance <path> --session-capture`): registers a Ses
 The hook archives agent sessions of registered projects with no model call and prints nothing
 (see docs/vault-structure.md). Reported as one line, `session capture hook`. It is never written
 while the instance's script is not there yet (an instance behind this clone needs
-brainia-update.sh first: `absent`), and only the handler that runs session_capture.py is ever
-replaced. The scheduled task that also covers it is documented in SETUP.md, never created here.
+brainia-update.sh first: `absent`), and only a handler this installer wrote is ever replaced,
+judged as for the guard. The scheduled task that also covers it is documented in SETUP.md, never created here.
 
 Light mode (`--instance <path> --light`, D26): for a person with a folder and an assistant, not a
 machine. Writes only inside <path>, never into the clone, and copies no framework: the vault
@@ -117,6 +119,11 @@ HOOK_OWNERSHIP_MARKER = b"blocks the Read tool on raw LLM-export artifacts"
 CAPTURE_SCRIPT = "session_capture.py"
 CAPTURE_EVENT = "SessionStart"
 CAPTURE_TIMEOUT = 30
+# In the first docstring line of every version of the capture script.
+CAPTURE_OWNERSHIP_MARKER = b"Brainia session capture"
+
+# The interpreter as this installer has ever written it in a hook command.
+_PYTHON = r'(?:python[\d.]*|py|"[^"]*")'
 
 VERSION_FILE = "BRAINIA-VERSION"
 # What makes a folder a brainia instance. Both are framework files, so every
@@ -247,8 +254,23 @@ def _pre_tool_use(settings: dict, settings_path: Path) -> list:
     return pre
 
 
+def _runs_ours(handler: dict, path: str, tail: str, marker: bytes) -> bool:
+    """True for a command of exactly the shape this installer writes whose script is ours or
+    is gone. One that only names the script, or runs somebody else's file of that name, is
+    theirs.
+    """
+    m = re.fullmatch(rf'{_PYTHON} "([^"]*{path})"{tail}', str(handler.get("command", "")))
+    if not m:
+        return False
+    script = Path(os.path.expanduser(os.path.expandvars(m.group(1))))
+    try:
+        return not script.exists() or marker in script.read_bytes()
+    except OSError:
+        return False
+
+
 def _is_guard(handler: dict) -> bool:
-    return HOOK_NAME in str(handler.get("command", ""))
+    return _runs_ours(handler, "/" + re.escape(HOOK_NAME), "", HOOK_OWNERSHIP_MARKER)
 
 
 def _registration_drift(pre: list, dst: Path) -> list[str]:
@@ -533,7 +555,8 @@ def _copy_instance(dest: Path) -> None:
 # ---------------------------------------------------- item 3: session capture
 
 def _is_capture(handler: dict) -> bool:
-    return CAPTURE_SCRIPT in str(handler.get("command", ""))
+    return _runs_ours(handler, "/scripts/" + re.escape(CAPTURE_SCRIPT), " --hook",
+                      CAPTURE_OWNERSHIP_MARKER)
 
 
 def _capture_command(script: Path) -> str:
@@ -964,6 +987,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="with --light: replace a changed brainia block in an existing "
                              "AGENTS.md (that file is the person's: without this it is only "
                              "reported as stale)")
+    # A console or pipe on a legacy code page cannot print every path, and a report that
+    # raises stops the install halfway.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     args = parser.parse_args(argv)
     if args.update_block and not args.light:
         parser.error("--update-block only applies with --light")
