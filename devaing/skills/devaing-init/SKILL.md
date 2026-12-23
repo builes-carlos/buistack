@@ -190,7 +190,7 @@ When we're done, your project is ready to continue building.
 
 Set a flag `<re_flow> = true` to enable RE-specific sub-steps later.
 
-Continue to Step 0 and Step 0b as normal, then run **Step RE-scan** before continuing to Step 2.
+Continue to Steps 0, 0b, 0c and 0d as normal, then run **Step RE-scan** before continuing to Step 2.
 
 ## Step 0 — Working style
 
@@ -270,12 +270,11 @@ Re-run /devaing-init when you're back.
 
 ## Step 0c — Third-party skill availability
 
-devaing suggests a handful of third-party skills at specific steps. Each one is optional: check once here, reuse the result, and never block a step on an absence.
+`<harnessing>` is harnessing's folder: the one above the folder `~/.buistack/doctrine-path` names, or the highest version under `~/.claude/plugins/cache/*/harnessing/`. With neither, say that devaing requires harnessing, give `python harnessing/install.py` from a buistack clone, and go on without notes, interviewing one question at a time.
 
-**`grill-me`.** Used in Step 1b and RE-scan-2b. Availability test: a `grill-me` skill is listed among this session's available skills, or `$HOME/.claude/skills/grill-me/SKILL.md` exists on disk. Store as `<grillme-status>`.
+The third-party skills devaing uses run under one rule, `<harnessing>/README.md`, "Third-party skills": read it. Check once here and reuse the result.
 
-- **present:** invoke `grill-me` as written at each site below.
-- **absent:** run the interview inline instead, same discipline `grill-me` uses: one question at a time, walk each branch of the plan before moving to the next, always propose your own recommended answer next to the question, and read the codebase instead of asking anything it already answers. Continue until every open branch is resolved, not until some fixed count of questions is asked. Tell the user once: "grill-me not installed — running the interview inline."
+**`grill-me`.** Used in Step 1b and RE-scan-2b. Store as `<grillme-status>`. When it is absent, the interview at each site below is that section's own text.
 
 **Review plugin (`compound-engineering`).** Backs `ce-code-review` (referenced in the AGENTS.md written in Step 3), and `ce-adversarial-reviewer` / `ce-data-integrity-guardian` (used by `devaing-work`, which re-checks live rather than trusting a stale flag from init). Checked here, before Step 3, because Step 3 needs the answer:
 
@@ -283,10 +282,16 @@ devaing suggests a handful of third-party skills at specific steps. Each one is 
 claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent
 ```
 
-Store as `<ce-plugin-status>`. This is a suggestion with a fallback, not a requirement — never install it on the user's behalf, same rule harnessing applies to brainia and devaing themselves: report what's found, nothing more.
-
-- **present:** the AGENTS.md written in Step 3 points at `/ce-code-review`.
+Store as `<ce-plugin-status>`. - **present:** the AGENTS.md written in Step 3 points at `/ce-code-review`.
 - **absent:** the AGENTS.md written in Step 3 points at a manual review checklist instead. Note "compound-engineering not installed — code review and devaing-work use the built-in fallback" in the final report.
+
+## Step 0d: What the notes already say
+
+Find the person's vault as `<harnessing>/structure/README.md`, "The person's notes", says, and read what it holds on this project: its row in `map.md` (by folder or name), its hub and its `todo.md`. Store as `<notes-context>`; it is empty with no vault or no row, and then say nothing about it.
+
+With something there, ask only what it does not answer, in the seed question, the interviews and the RE questions alike; tell the person what you took from the notes and from which file, so they can correct it; and give it to the interview as already known. This skill writes nothing to the vault.
+
+`CONTEXT.md` and every other committed file take only what the project's collaborators may read. Partners, ownership, the position toward a client and anything about a person stay in the notes. When in doubt, ask before writing it.
 
 ## Step 1b — Product discovery (greenfield only)
 
@@ -302,7 +307,7 @@ gh auth status 2>/dev/null
 
 If not authenticated, stop: "Run `gh auth login` before continuing. Then re-run `/devaing-init`."
 
-Ask the seed question:
+Ask the seed question, unless `<notes-context>` already answers it (then take `<seed>` from there):
 
 ```
 ¿Qué hace esta app a alto nivel?
@@ -341,7 +346,7 @@ If `<grillme-status>` is present, invoke `grill-me` with:
 >
 > Now capture it properly: what is this, who is it for, what problem does it solve, what are the key constraints, what's out of scope? Ask targeted questions based on what you already know — do not repeat what I already answered."
 
-If `<grillme-status>` is absent, run the inline interview described in Step 0c instead, covering the same ground: what this is, who it's for, what problem it solves, key constraints, what's out of scope. Calibrate depth to `<granularity>` the same way.
+If `<grillme-status>` is absent, run the interview inline instead, covering the same ground: what this is, who it's for, what problem it solves, key constraints, what's out of scope. Calibrate depth to `<granularity>` the same way.
 
 Run until the user signals done. Store all context as `<discovery-context>`.
 
@@ -454,6 +459,7 @@ Then ask:
 
 ```
 A few things the code can't tell me:
+<ask only those `<notes-context>` does not answer>
 
 1. Who are the primary users of this system?
 2. What business rules are most important that aren't obvious from the code?
@@ -485,7 +491,7 @@ If `<grillme-status>` (from Step 0c) is present, invoke `grill-me` with the RE s
 >
 > Now I need to understand the business side: why this exists, who uses it, what decisions shaped it, what's broken or deferred, and where it's going. Ask targeted questions based on what the codebase already reveals."
 
-If `<grillme-status>` is absent, run the inline interview from Step 0c instead, using the RE summary as its starting context: why the project exists, who uses it, what decisions shaped it, what's broken or deferred, and where it's going.
+If `<grillme-status>` is absent, run the interview inline instead, using the RE summary as its starting context: why the project exists, who uses it, what decisions shaped it, what's broken or deferred, and where it's going.
 
 Run until the user signals done. Store responses as `<re-business-context>`.
 

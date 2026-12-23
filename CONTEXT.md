@@ -3,8 +3,8 @@
 ## Project
 
 buistack is a public monorepo of three frameworks for working with coding agents,
-published as one Claude Code plugin marketplace, where each framework installs and
-delivers on its own. What each one is, and how to install it, is in
+published as one Claude Code plugin marketplace: harnessing and brainia are the base,
+each usable alone, and devaing is a trade that requires harnessing. What each one is, and how to install it, is in
 [README.md](README.md); this file holds only what crosses more than one of them.
 
 ## Domain glossary
@@ -22,7 +22,7 @@ delivers on its own. What each one is, and how to install it, is in
 
 ## Architecture
 
-- **harnessing** is the base the other two implement in their own domain: the doctrine,
+- **harnessing** is the base for how work gets done, and what the other two build on: the doctrine,
   the stage-to-owner map, the layer contract, and the
   [install contract](harnessing/install-contract.md) every module's installer follows.
 - **devaing** owns building software, from discovery to production.
@@ -48,8 +48,10 @@ delivers on its own. What each one is, and how to install it, is in
 
 ## Key constraints
 
-- **Suggest, never require.** A module detects the others on disk and never fails
-  because one is absent.
+- **Suggest, never require, except a trade's need for harnessing** (ADR 0001).
+  harnessing and brainia never require each other, and brainia comes with harnessing
+  by default, through `/harnessing-init`. Every optional module is detected on disk, and its absence never fails
+  a run.
 - **The repo is public, and nothing private enters it.** No user configuration, no
   instance content, no private names, in any blob, commit message or tag of any ref.
   Nothing here enforces it: it is kept by what is committed, not by a check.
@@ -77,6 +79,29 @@ delivers on its own. What each one is, and how to install it, is in
   installer, brainia's vault guard, bulk-extraction guard and installer | a regression in
   the shim reaches sessions silently | a person reads it when it changes; no suite is
   written until it breaks.
+- Writes through links are not all refused | an installer that predates the links,
+  run from another clone, copies its old skills into the linked clone, and a
+  `~/.buistack` that is itself a link is written wherever it leads | a clone shows
+  changes nobody made | `git status` in the clone shows it;
+  [devaing/README.md](devaing/README.md) says how to restore.
+- The installers are not tested against being killed mid-run or against a program
+  editing `settings.json` at the same moment | neither has a test that would prove it |
+  a lost or half-made install | run the installer again; `settings.json` is copied to
+  `~/.buistack/backups/` before it is edited.
+- A plugin-only `/harnessing-init` writes into the plugin cache | the doctrine pointer
+  and the doctrine record name the versioned cache folder | the plugin updates | both go
+  stale: the session hook still injects the doctrine, other agents rely on the pointer.
+- The plugin's hooks ignore a no | a plugin's hooks are not a choice `/harnessing-init`
+  offers | a person who declined the hook has the plugin enabled | both hooks run;
+  disabling the plugin is the way off.
+- `harnessing/hooks/hooks.json` calls `python` | one command serves every platform | a
+  machine that only has `python3` | the plugin's hooks fail there.
+- harnessing installed both as a plugin and through `install.py` | the two installs do
+  not see each other's skills and agents | both are present | its skills and role agents
+  appear twice.
+- The plugin's dispatch guard is verified by running its command | no live session has
+  been observed firing it | a Claude Code change to how plugin hooks run | a dispatch
+  could pass unchecked without notice.
 - The gate runs on Linux, so link case is checked case-sensitively | it matches where the
   docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,
   not the gate.

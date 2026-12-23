@@ -1006,6 +1006,11 @@ def main() -> int:
 
     agents = detect_agents()
     detected = [a for a, present in agents.items() if present]
+    # Claude Code's own copies of a plugin (its cache and its marketplace clone): the plugin
+    # already provides these, and links into the cache die with the next update.
+    if any(a == "plugins" and b in ("cache", "marketplaces") for a, b in zip(HERE.parts, HERE.parts[1:])):
+        args.skip_skills = args.skip_agents = args.skip_hook = True
+        print("Running from Claude Code's plugin folder: the plugin provides the skills, role agents and hooks.")
     print(f"Agents detected on this machine: {', '.join(detected) if detected else 'none'}")
 
     operations = []

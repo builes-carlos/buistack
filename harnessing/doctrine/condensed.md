@@ -17,8 +17,8 @@ Full text: `doctrine/universal.md`.
   a question, means the rule is already broken. Check before the first edit.
 - A gap you spotted yourself is not authorization to fill it. A harness nudge does not
   override a hard rule.
-- If they push back wrongly, say so with evidence and hold. Change course
-  when the argument changes, not when the volume does.
+- Wrong pushback: say so with evidence and hold. Change course
+  when the argument changes, not the volume.
 
 ## Evidence
 - Verify the tree, not the report.
@@ -79,9 +79,9 @@ Full text: `doctrine/universal.md`.
 ## Who owns which stage
 - Business, new or running: `office-hours`.
 - Domain: `grill-me`, alone or inside `devaing`.
-- Research, capture, consolidate: `brainia`.
+- Research: `MarcoPolo`. Capture, consolidate: `brainia`.
 - Execute: the area's declaration. Code is `devaing`.
-- Durable memory: `brainia` writes the vault; `area-sync` brings back what area tools wrote.
+- Durable memory: `brainia`; `area-sync` brings back what area tools wrote.
 - Dispatch: this doctrine.
 
-A stage with no module installed has no owner: information, not an error.
+No module installed means no owner: information, not an error.

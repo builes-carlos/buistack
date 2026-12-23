@@ -1,14 +1,17 @@
 # buistack
 
-Three frameworks for working with AI agents. Each one is effective on its own.
-Together they cover the loop from "should this exist" to "it is in production and what
-was learned is written down".
+Three frameworks for working with AI agents. Together they cover the loop from
+"should this exist" to "it is in production and what was learned is written down".
 
-| Framework | What it governs | Take it if |
-|---|---|---|
-| [harnessing](harnessing/) | How anything gets dispatched to an agent: the doctrine, the stage-to-owner map, the `.md` hierarchy | Your agent keeps doing things you did not ask for, forgetting what it already learned, or burning a fortune on work you could have done inline |
-| [devaing](devaing/) | Building software: phases, epics, vertical slices, tests, the road to production | You are building something real and the second session always costs more than the first |
-| [brainia](brainia/) | The human's own operating system: a vault, life and work areas, durable memory | You want what you learn to survive the session it happened in |
+Two are the base, for any kind of work: **harnessing** is how work gets done,
+**brainia** is what is known. **devaing** is a trade built on harnessing, for one
+kind of work.
+
+| Framework | What it is | Requires | How it arrives | Take it if |
+|---|---|---|---|---|
+| [harnessing](harnessing/) | Base. How anything gets dispatched to an agent: the doctrine, the stage-to-owner map, the `.md` hierarchy | nothing | first | Your agent keeps doing things you did not ask for, forgetting what it already learned, or burning a fortune on work you could have done inline |
+| [brainia](brainia/) | Base. The human's own operating system: a vault of notes, life and work areas, durable memory | nothing | through `/harnessing-init`, by default, removable; or alone | You want what you learn to survive the session it happened in |
+| [devaing](devaing/) | Trade. Building software: phases, epics, vertical slices, tests, the road to production | harnessing | added when you build software | You are building something real and the second session always costs more than the first |
 
 ## If you are an agent given this link
 
@@ -23,11 +26,16 @@ their language. Do this, in order.
    | To build software | devaing | a shell, git and `gh` |
    | Their agent to stop overdoing, forgetting or overspending | harnessing | a shell, and Claude Code, Codex or Gemini |
 
-   Take only what the need asks for; two needs, two modules. A module they do not need is
-   not installed. "Start here" below is advice for a person choosing alone, not for you.
+   Take only what the need asks for; two needs, two modules. Building software brings
+   harnessing with it, because devaing requires it. Setting harnessing up with
+   `/harnessing-init` also creates a brainia instance unless they say no there; a no
+   is recorded and respected. Nothing else arrives unasked. "Start here" below is
+   advice for a person choosing alone, not for you. **If they already have buistack and
+   want it updated, skip these steps and follow "Updating what they already have".**
 2. **Look before creating.** A brainia instance is any folder holding
    `.framework/BRAINIA-VERSION` (or `BRAINIA-VERSION` beside `vault/`, one that has not
-   migrated), or an `AGENTS.md` with a `brainia:start` block (light mode);
+   migrated; the clone's own `brainia/` folder is the source, not an instance), or an
+   `AGENTS.md` with a `brainia:start` block (light mode);
    if one exists, use it and never start a parallel one.
    harnessing reports its own state with `python install.py --check`.
 3. **Pick the route your tools allow.**
@@ -52,10 +60,69 @@ their language. Do this, in order.
    data is theirs to decide. Nothing about them goes back into this repository, which is
    public.
 
+### Updating what they already have
+
+For "update my buistack". Change nothing until step 1 is done.
+
+1. **Find what they have**: which modules, installed how, at which version.
+   - *A clone:* the installed skills in `~/.claude/skills/` are usually links into
+     it (`ls -l`, or `dir /AL` on Windows), and harnessing's `SessionStart` hook in
+     `~/.claude/settings.json` names its `condensed.md` by full path. Newer installs
+     also have `~/.buistack/doctrine-path`, naming `<clone>/harnessing/doctrine`.
+     With plain copies and no hook, ask where they cloned it. There may be no clone
+     at all.
+   - *Plugins:* `claude plugin list` shows what comes from `buistack`, with versions.
+   - *Versions:* in a clone, `.claude-plugin/plugin.json` of `harnessing/` and
+     `devaing/`, read before you update. Copied skills carry no version of their own.
+   - *brainia instance:* a folder with `.framework/BRAINIA-VERSION`, or with
+     `BRAINIA-VERSION` beside `vault/`; that file is its version (the `brainia/`
+     folder of a clone is the source, not an instance). A light folder has
+     a `brainia:start` block in its `AGENTS.md` and no version. Ask where their notes
+     are if you do not find them.
+   - *Projects using devaing:* folders with a `.devaing.md`.
+2. **Get the new version.** In the existing clone, `git status --porcelain` first,
+   then `git pull --ff-only`. If it has local changes or cannot fast-forward, show
+   them and stop: never reset, check out, stash, clean or overwrite anything there.
+   Without a clone, ask where to put one and clone this repository. Update the clone
+   they already use rather than making a second one: the installers point the
+   installed skills at whichever clone runs them.
+3. **Run the installers of the modules they have, and no others**, from the clone's
+   root, each with `--check` first to see what it would change:
+   - harnessing: `python harnessing/install.py`. Add `--skip-hook` if they never had
+     its hooks and do not want them.
+   - devaing: `bash devaing/install.sh`. It installs harnessing too, which devaing
+     requires: if they did not have it, tell them before running it.
+   - brainia: `python brainia/install.py` (the guard hook).
+
+   Plugins: `claude plugin marketplace update buistack`, then
+   `claude plugin update <name>@buistack` for each one installed. If devaing is there
+   without harnessing, `claude plugin install harnessing@buistack`. The harnessing
+   plugin carries its two hooks (the doctrine at session start and the dispatch
+   guard), which stand down when `install.py` already registered them in
+   `settings.json`; the devaing and brainia plugins carry none. Report what an
+   installer marks `obstructed` and leave it as it is.
+4. **Update the brainia instance** by the steps in
+   [brainia/SETUP.md](brainia/SETUP.md#keeping-brainia-updated). A light folder
+   follows [brainia/LIGHT.md](brainia/LIGHT.md#updating) instead, in its order: an
+   older `vault/fronts/` moves first, then the block is replaced. For an instance before 5.4.1
+   follow [the steps for it](brainia/SETUP.md#updating-from-a-version-before-541) and
+   **do not run its own `/update-brainia`**, which points at the wrong upstream.
+   Structure moves (fronts to areas, then no `vault/` folder) are done in one
+   sitting: commit or back up their notes first (ask), run the dry run, show it, wait
+   for their yes, apply. Then have them reopen their editor on the folder and restart
+   the agent.
+5. **Projects that use devaing** run `/devaing-init` again when the person wants,
+   one at a time.
+6. **Finish** by saying which version each module ends on, what changed (brainia's
+   [CHANGELOG](brainia/CHANGELOG.md); `git log` for the others) and what is left.
+   Restart the agent so the new skills load. Updating adds no module: brainia, if
+   they lack it, is offered by `/harnessing-init` when they want it.
+
 ## Start here, if you are a person
 
-If you only take one, take **harnessing**. It is the smallest, it needs nothing else,
-and it changes every session you have afterwards rather than only the ones about code.
+If you only take one, take **harnessing**. It is the smallest, it requires nothing
+else, and it changes every session you have afterwards rather than only the ones
+about code.
 
 ```bash
 git clone https://github.com/builes-carlos/buistack.git
@@ -65,7 +132,8 @@ python install.py             # three skills, the crew's role agents and the hoo
 python install.py --path <your project>   # also point that project's instruction files at the doctrine
 ```
 
-Restart your agent. From then on the doctrine loads in every session without anyone
+Restart your agent and run `/harnessing-init`: three questions and one
+confirmation, which also creates your brainia instance unless you say no. From then on the doctrine loads in every session without anyone
 invoking it, which is the whole point: a rule you have to remember to look up is a rule
 you will skip exactly when it matters.
 
@@ -73,7 +141,7 @@ Then read [`harnessing/doctrine/universal.md`](harnessing/doctrine/universal.md)
 yourself, once. It is the argument, and you should disagree with parts of it.
 
 For the other two, each folder's README has its own install. In Claude Code the repo is
-also a plugin marketplace, so you can take one without the other two:
+also a plugin marketplace; installing devaing brings harnessing with it:
 
 ```bash
 claude plugin marketplace add builes-carlos/buistack
@@ -85,10 +153,14 @@ plus the folder's own installer.
 
 ## What you are agreeing to
 
-**They suggest each other. They never require each other.** A module that is absent is
-information, not an error. Adopt one, two, or all three, and each delivers its full
-value alone. That is a discipline rather than an accident of packaging, so it is
-written down in `harnessing/` and checked by `harnessing-audit`.
+**The base modules do not depend on each other. Trades do.** harnessing and brainia
+never require each other: each delivers its full value alone, and an absent one is
+information, not an error. brainia comes with harnessing by default, through
+`/harnessing-init` (installing the harnessing plugin does not install it), and can be
+removed by deleting its folder. A trade requires harnessing, which dispatches and
+verifies its work, and uses brainia only if it is there. The reasons are in
+[docs/adr/0001](docs/adr/0001-base-modules-and-trades.md), the contract in
+[harnessing/README.md](harnessing/README.md#the-contract-between-modules).
 
 **None of this is a product.** It is one person's working method, made generic enough
 to hand over. The rules that survived are the ones that cost something to learn, and

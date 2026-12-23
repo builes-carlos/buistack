@@ -156,7 +156,7 @@ An epic keeps its name: the row, the milestone, the issues and the branch find e
 
 **Prototype changes:**
 
-**Availability check (suggestion with fallback, not a requirement):** a `prototype` skill is listed among this session's available skills, or `$HOME/.claude/skills/prototype/SKILL.md` exists on disk.
+**Is `prototype` installed?** It runs under harnessing's third-party rule ("Third-party skills" in its `README.md`, in the folder above the one `~/.buistack/doctrine-path` names, or in the plugin's folder).
 
 If available, invoke `prototype` for the affected screens only. Do not touch screens from previous phases or unrelated screens.
 

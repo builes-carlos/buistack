@@ -99,6 +99,9 @@ the directory that holds it, the doctrine pointer:
 python <path to the buistack clone>/harnessing/install.py --check
 ```
 
+Run from Claude Code's plugin folder, `install.py` reports no skills, role agents or
+hooks, because the plugin provides them: none of that is missing.
+
 For each hook it opens the absolute paths in the registered command, which is
 how the installer writes them. In a command edited by hand, with a relative
 path, a variable or a Git Bash path, it cannot judge them and says `ok`: there,
@@ -121,7 +124,8 @@ turns up to the layer that reaches before closing the audit.
 
 Walk `harnessing/README.md`'s stage-to-owner map. For each stage, confirm
 exactly one owner is installed and active for it, given which modules are
-present on this machine. Flag a stage with zero owners (a gap: something in
+present on this machine. A trade installed without harnessing is a hit; brainia
+absent is not. Flag a stage with zero owners (a gap: something in
 the loop nobody currently handles) and a stage with two owners (a
 collision: two skills both trying to run at the same point, which is how a
 stage ends up run twice or run inconsistently depending on which skill fires
@@ -174,6 +178,30 @@ Placement and folder naming are C5. This is the inside of the folder.
 [Why: an instance still carried `COG-VERSION` and `cog-update.sh` long after
 the framework it belonged to had finished renaming itself.]
 
+### C13: What the installers keep, and brainia's answer
+
+`~/.buistack/` is described in harnessing's `README.md`, "What it keeps on your
+machine". Flag a `doctrine-path` or an `instance-path` naming a folder that does
+not exist. In the instance's `modules.md`, flag a `brainia:` line naming a folder
+that holds no vault, and a `brainia: declined` while a brainia instance is present.
+`install.lock` as a file is normal. Report how much `backups/` holds and delete
+none of it: those are the person's earlier copies.
+
+### C14: Walk test
+
+Can an agent that has never seen the project find its way? Do not answer this
+yourself after reading the project: launch a new `MarcoPolo`, with no other context,
+and give it the path of the project's entry file (`AGENTS.md`) and this: "Open this
+file. Say what project this is, what its current state is, and where you would go to
+do its next step, reading at most two more files. `CONTEXT.md` beside it holds the
+project's truth and state, ending in 'How to resume'. Name the files you read."
+
+It fails when the agent
+cannot answer one of the three, needs a third file, has to guess or search, or gives
+an answer that the files on disk contradict. Report the question that failed and the
+files read. A project with sensitive sources is walked through its notes, never by
+opening those sources.
+
 ## Out of scope, and deliberately
 
 **Contradictions inside one file.** Two passages of the same document
@@ -198,6 +226,8 @@ C9  Duplicated skills     <N hits, or clean>
 C10 Stale installed copy  <N hits, or clean>
 C11 Dropped but present   <N hits, or clean>
 C12 Predecessor name      <N hits, or clean>
+C13 Machine state         <N hits, or clean>
+C14 Walk test             <pass | fail: which question>
 
 <for each hit: file path(s), one line describing what is wrong>
 ```

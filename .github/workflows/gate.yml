@@ -78,29 +78,9 @@ jobs:
         # they are still read by a person against install-contract.md.
         run: python scripts/check_install_contract.py
 
-      - name: Manifests parse and every plugin source resolves
-        run: |
-          python - <<'EOF'
-          import json, sys, pathlib
-          bad = []
-          for p in [".claude-plugin/marketplace.json",
-                    "harnessing/.claude-plugin/plugin.json",
-                    "devaing/.claude-plugin/plugin.json",
-                    "brainia/.claude-plugin/plugin.json",
-                    "brainia/marketplace-entry.json"]:
-              try:
-                  json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
-              except Exception as e:
-                  bad.append(f"{p}: {e}")
-          m = json.loads(pathlib.Path(".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
-          for plugin in m["plugins"]:
-              src = plugin["source"].lstrip("./")
-              if not pathlib.Path(src).is_dir():
-                  bad.append(f"marketplace names {plugin['name']} at {src}, which is not a directory")
-          if bad:
-              print("\n".join(bad)); sys.exit(1)
-          print(f"manifests OK: {len(m['plugins'])} plugins, every source resolves")
-          EOF
+      - name: Plugin manifests load and every plugin source resolves
+        # `claude plugin validate` needs the Claude CLI, which this runner does not have.
+        run: python scripts/check_manifests.py
 
       - name: brainia manifests, docs and area packs validate
         # brainia ships one native surface (Claude Code) and AGENTS.md as the common one.

@@ -36,4 +36,4 @@ python scripts/context_weight.py [project ...]
 
 - Doctrine files, and the total words announced by installed skills, have caps enforced in CI (`.github/workflows/gate.yml` at the repo root). Adding words to doctrine or to a skill description is a decision about what it costs every session.
 - Roles in `agents/` carry their model tier in the definition; the dispatch guard denies a dispatch that leaves the model to inheritance. Change tiers in the definition, not in a prompt.
-- Modules suggest each other and never require each other: detect on disk, never fail a run because another module is absent.
+- harnessing and brainia never require each other; a trade requires harnessing. Every optional module is detected on disk, and its absence never fails a run. The contract is in `README.md`.

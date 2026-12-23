@@ -1,6 +1,6 @@
 # 0001. harnessing and brainia are the base, devaing and gotomia are trades
 
-- **Status:** accepted, built in part. devaing requires harnessing since devaing 2.0.0. Not built: brainia installed by default with harnessing, and the texts that still promise every module works alone.
+- **Status:** accepted, built for the three modules that exist. devaing requires harnessing since devaing 2.0.0; `/harnessing-init` sets up brainia by default and records a no; the connection to brainia is defined in harnessing's `structure/README.md`. brainia comes through `/harnessing-init`: installing the harnessing plugin does not install it. Not built: gotomia.
 - **Date:** 2026-12-23
 
 ## Context

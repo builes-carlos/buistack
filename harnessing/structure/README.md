@@ -31,6 +31,9 @@ household budget) uses `templates/project-nocode/`: an `AGENTS.md` and a
 `CONTEXT.md` with what the project is, its sources as pointers, constraints,
 current state, a short "How to resume" and what is never stored, and no commands, architecture or phase
 backlog. Both use `templates/project/CLAUDE.md` as the shell. The no-code
+Its `STEPS.md` is
+optional, for work that repeats as a sequence: what each step reads, does and
+writes, and the check that ends it. The no-code
 variant also fits a folder shared with an assistant that has no git and no
 `CLAUDE.local.md`: it is plain files, and third parties' sensitive data stays
 in its source, never written into them. `templates/task-skill.md` is the
@@ -113,6 +116,61 @@ is scaffolding at the time.
   disambiguating, and the framework name is what a stranger reading the
   listing needs to recognize before anything else.
 
+## The person's notes
+
+brainia keeps what a person knows as plain files. Every skill that reads or writes
+them, in any module, follows this section and carries no detection of its own.
+
+**Finding the vault.** `<vault>` is the folder that holds the notes. Take the first
+of these that answers, and confirm on disk that the folder exists:
+
+1. The line the personal root layer carries (see "How a session finds the vault").
+2. The `brainia:` line of `modules.md` in the harnessing instance, when it names a
+   path. The instance is the folder `~/.buistack/instance-path` names; without that
+   file, look for `harnessing-*/profile.md` while walking up.
+3. Walk up from the working folder, looking in each folder and its siblings:
+
+| What is there | What it is | `<vault>` |
+|---|---|---|
+| `.framework/BRAINIA-VERSION`, no `vault/` | a brainia instance | that folder |
+| `vault/` with `BRAINIA-VERSION` beside it | an instance that has not migrated | `vault/` |
+| `vault/map.md`, with neither `.framework/` nor `BRAINIA-VERSION` beside `vault/` | a light folder | `vault/` |
+
+The `brainia/` folder of a buistack clone (the folder above it holds
+`.claude-plugin/marketplace.json`) fits the second row and is not a vault: it is the
+framework's source. Skip it.
+
+A layout that fits none of these rows (`.framework/` beside `vault/`, notes both at
+the root and in `vault/`, more than one brain, no `projects/`) is unclear: ask the
+person, never guess and never treat it as absent. In an instance that has not
+migrated, say so before writing and offer the update first (`/update-brainia` there;
+before brainia 5.4.1, the steps in brainia's `SETUP.md`).
+
+**What to read when work starts.** Only what the work needs: `map.md`, to find the
+project's row by working folder or name; then that project's hub in
+`projects/<slug>/` and its `todo.md`; `areas/<area>/` when the question is about a
+life domain. Ask the person only what these do not answer. Nothing from the vault is
+copied into a committed file unless the project's collaborators may read it.
+
+**Where each thing is written.**
+
+| What | Where |
+|---|---|
+| A project's private knowledge | `<vault>/projects/<slug>/`, the slug from `map.md` |
+| Pending work of a project | `todo.md` in that folder |
+| A loose topic of a life domain | `<vault>/areas/<area>/` |
+| What spans several projects | `<vault>/cross/` |
+| A person, organization or client | one note each, in `areas/people/` or `cross/entities/`, proposed before it is written |
+| Anything that fits none of the above | `<vault>/inbox/` |
+
+The shape of each note, sources and aliases included, is the vault's own: its
+`AGENTS.md` and templates.
+
+**Without brainia** work goes on and nothing fails: the project's private knowledge
+stays in the project, out of git, and an `office-hours` verdict goes to the harnessing
+instance, both as the next two sections say. The only skill that installs brainia is
+`harnessing-init`, inside its confirmation.
+
 ## Where a project's private knowledge lives
 
 A project produces four kinds of material beyond its method. They split by who
@@ -141,12 +199,9 @@ reads them, not by how polished they are:
   instruction file that loads on its own, this tier is a known gap.
 - **The project's private knowledge** (partners and ownership, the internal
   position toward a client, each person's role in it, the state of the
-  business, research, decisions and why) depends on whether a vault exists. The
-  vault, `<vault>` below, is the brainia instance folder itself (the one holding
-  `.framework/`); in a light folder, or an instance that has not migrated, it is
-  `vault/`:
-  - **If a vault is installed** (brainia present) **and its `projects/`
-    exists on disk** (look, never assume): it goes to `<vault>/projects/<slug>/`,
+  business, research, decisions and why) depends on whether a vault exists
+  (`<vault>`, found as "The person's notes" says):
+  - **If a vault is installed** and its `projects/` exists on disk: it goes to `<vault>/projects/<slug>/`,
     where the slug is the project's row in the vault's `map.md`. The vault is
     versioned, readable by no third party, and survives the project folder
     being renamed, cloned elsewhere or shared, which a gitignored file does
@@ -173,8 +228,9 @@ the line itself: in
 and the committed files are read by collaborators; in `AGENTS.md` if it is not.
 An agent that stops reading at the repo root and does not load
 `CLAUDE.local.md` has no place that is both loaded and uncommitted; that is the
-same known gap as above. The user writes the root line once, by hand or
-from a session opened at the container root. A project with no row in
+same known gap as above. `harnessing-init` writes the root line when it creates
+the file; otherwise the user writes it once, by hand or from a session opened at
+the container root. A project with no row in
 `map.md` gets one from a session opened in the vault, since that is where the
 vault is written from.
 
@@ -191,23 +247,20 @@ diagnoses a business that is already running, and that business is a project. It
 lands in the vault or in `reviews/`, so a "not yet" verdict always has a home
 instead of evaporating with the conversation that produced it:
 
-- **If a vault is installed** (brainia present) **and `<vault>/projects/`
-  exists on disk** (look, never assume): if the idea is of a project already
+- **If a vault is installed** and `<vault>/projects/` exists on disk: if the idea is of a project already
   listed in the vault's `map.md`, the verdict goes to `<vault>/projects/<slug>/`.
   A running business that has no row yet is a project: the skill proposes the row
   and the folder, and writes there once the person confirms. An idea that is not a
   project yet goes to `<vault>/inbox/` and moves to
-  `projects/<slug>/` the day the project exists. When the layout is unclear (no
-  `projects/`, notes both at the root and in `vault/`, more than one brain, an
-  instance updated and not migrated), the skill asks instead of guessing.
+  `projects/<slug>/` the day the project exists. When the layout is unclear (see
+  "The person's notes"), the skill asks instead of guessing.
 - **If no vault is installed**, the verdict goes to
   `<harnessing instance>/reviews/office-hours-<date>-<slug>.md`, inside
   the `harnessing-<user>` instance the machine has. The verdict file is named
   `office-hours-<date>-<slug>.md` in every location. A business with third parties'
   sensitive data (patients, clients) is recorded in aggregate or by alias, in the
-  vault and in `reviews/` alike. This keeps harnessing
-  usable standalone: a module that only fires when another module happens
-  to be present would break the suggest-never-require contract.
+  vault and in `reviews/` alike. brainia is optional to
+  harnessing, so a verdict has a home without it.
 
 ## Frontier with the modules that scaffold
 
@@ -221,7 +274,7 @@ An area's delegation has one place too. **If brainia is installed, its area pack
 delegates execution to, `none` when it delegates to nobody), and the area layer file
 built from `templates/area.md` is not written, or is reduced to a line that points at
 the pack. **If brainia is not installed, `templates/area.md` is the declaration**, in the
-area's own folder. Detect brainia on disk, the way `harnessing-init` does, and look for the pack inside the
+area's own folder. Detect brainia as "The person's notes" says and look for the pack inside the
 instance: `.framework/areas/<id>.md`, or `areas/<id>.md` in one that has not migrated (in
 a migrated one, `areas/` holds the person's notes, not packs). Never assume it,
 and never write the same delegation in both places. An area with neither a pack nor a

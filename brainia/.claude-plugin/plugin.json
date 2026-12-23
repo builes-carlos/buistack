@@ -1,7 +1,7 @@
 {
   "name": "brainia",
   "displayName": "Brainia",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "description": "Self-evolving second brain with 9 core AI agent skills, a people-updater agent, and people CRM. Runs on Claude Code; any other agent that reads markdown can follow AGENTS.md.",
   "author": {
     "name": "buistack",
@@ -14,10 +14,7 @@
     }
   ],
   "homepage": "https://github.com/builes-carlos/buistack/tree/main/brainia",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/builes-carlos/buistack"
-  },
+  "repository": "https://github.com/builes-carlos/buistack",
   "license": "MIT",
   "keywords": [
     "second-brain",
@@ -43,51 +40,15 @@
     "claude-code"
   ],
   "skills": [
-    {
-      "name": "onboarding",
-      "path": ".claude/skills/onboarding/SKILL.md",
-      "description": "Personalize Brainia for your workflow - creates your profile, interests and integrations files, and interviews you into a project (run this first!)"
-    },
-    {
-      "name": "braindump",
-      "path": ".claude/skills/braindump/SKILL.md",
-      "description": "Quick capture of raw thoughts with intelligent domain classification"
-    },
-    {
-      "name": "weekly-checkin",
-      "path": ".claude/skills/weekly-checkin/SKILL.md",
-      "description": "Cross-domain pattern analysis and strategic reflection for weekly review"
-    },
-    {
-      "name": "knowledge-consolidation",
-      "path": ".claude/skills/knowledge-consolidation/SKILL.md",
-      "description": "Build frameworks from scattered insights across all braindumps and notes"
-    },
-    {
-      "name": "url-dump",
-      "path": ".claude/skills/url-dump/SKILL.md",
-      "description": "Quick capture URLs with automatic content extraction, insights, and categorization into knowledge booklets"
-    },
-    {
-      "name": "meeting-transcript",
-      "path": ".claude/skills/meeting-transcript/SKILL.md",
-      "description": "Process meeting recordings into structured decisions, action items, and team dynamics"
-    },
-    {
-      "name": "update-brainia",
-      "path": ".claude/skills/update-brainia/SKILL.md",
-      "description": "Check for and apply upstream brainia framework updates without touching personal content"
-    },
-    {
-      "name": "area-sync",
-      "path": ".claude/skills/area-sync/SKILL.md",
-      "description": "Report, read-only, which projects have the artifacts an active area declares in reads_back, and promote durable findings to cross/"
-    },
-    {
-      "name": "scout",
-      "path": ".claude/skills/scout/SKILL.md",
-      "description": "Triage a URL or tool against existing vault coverage and recommend save or skip"
-    }
+    "./.claude/skills/onboarding",
+    "./.claude/skills/braindump",
+    "./.claude/skills/weekly-checkin",
+    "./.claude/skills/knowledge-consolidation",
+    "./.claude/skills/url-dump",
+    "./.claude/skills/meeting-transcript",
+    "./.claude/skills/update-brainia",
+    "./.claude/skills/area-sync",
+    "./.claude/skills/scout"
   ],
   "metadata": {
     "pluginRoot": ".",

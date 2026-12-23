@@ -190,10 +190,11 @@ if not commands:
     fail(f"{commands_md.as_posix()} is missing")
 bad = 0
 for entry in declared:
-    name = entry.get("name", "?") if isinstance(entry, dict) else str(entry)
-    path = entry.get("path", "") if isinstance(entry, dict) else ""
-    if not path or not (ROOT / path).is_file():
-        fail(f"manifest skill {name}: path {path or '(none)'} does not exist")
+    # A plugin manifest names a skill by its folder, relative to the plugin root.
+    path = entry if isinstance(entry, str) else ""
+    name = pathlib.PurePosixPath(path).name or str(entry)
+    if not path.startswith("./") or not (ROOT / path / "SKILL.md").is_file():
+        fail(f"manifest skill {name}: {path or entry!r} is not a ./ folder holding a SKILL.md")
         bad += 1
     if f"`/{name}`" not in commands:
         fail(f"manifest skill {name} is not documented as `/{name}` in docs/commands.md")

@@ -19,13 +19,26 @@ work.
 ## Matt Pocock's skills
 
 **Kept:** atomic issues, isolated worktrees, an ADR written after implementing rather
-than before, vertical slices. devaing also invokes five of these skills when they are
-present, and falls back to an inline prompt when they are not. That makes them
-suggestions, not requirements, and `devaing/STRATEGY.md` lists them.
+than before, vertical slices. devaing also uses five of these skills, under
+harnessing's third-party rule (`README.md`, "Third-party skills"), and
+`devaing/STRATEGY.md` lists where.
 
 **Dropped:** `to-prd` and `to-issues`, because `devaing-phase-def` already generates
 issues from a defined phase. `tdd`, because it duplicates the three test layers, each
 with a different owner.
+
+## Interpretable Context Methodology (RinDig/icm-architect, MIT)
+
+Inspiration, not source: no code or text from it is used, and nothing is installed.
+
+**Kept as ideas:** a walk test, where an agent with no memory of a project has to find
+its way from the entry file (`harnessing-audit`); a verifier's verdict left on disk
+(`agents/testarossa.md`); and, for work that runs as steps, a contract per step, with
+what is new in a run read apart from what every run reads, and reference material kept
+apart from output (`structure/templates/project-nocode/STEPS.md`).
+
+**Dropped:** using it directly, and its file names and layout, which mean other things
+than this stack's layer contract.
 
 ## gstack (Garry Tan, MIT)
 

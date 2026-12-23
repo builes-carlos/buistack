@@ -204,6 +204,54 @@ class HookRepair(InstallerTest):
         self.assertTrue(self.hook.is_file())
 
 
+class SomebodyElsesHooks(InstallerTest):
+    """A handler that only shares a file name with ours belongs to the person."""
+
+    def handlers(self, event):
+        data = json.loads(self.settings.read_text(encoding="utf-8"))
+        return [h["command"] for b in data["hooks"][event] for h in b["hooks"]]
+
+    def theirs(self, name, script_text="print('mine')\n"):
+        path = self.work / "othertool" / "scripts" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(script_text)
+        return path.as_posix()
+
+    def test_hooks_that_only_name_our_scripts_survive_both_installs(self):
+        guard, capture = self.theirs(HOOK_NAME), self.theirs("session_capture.py")
+        pre = [f'python "{guard}"', f'python "gone/{HOOK_NAME}" --strict',
+               f"bash wrap.sh {HOOK_NAME}"]
+        start = [f'python "{capture}" --hook', 'python "gone/session_capture.py" --hook',
+                 'python "gone/scripts/session_capture.py"']
+        block = lambda cmds: [{"hooks": [{"type": "command", "command": c} for c in cmds]}]
+        self.settings.write_text(json.dumps({"hooks": {"PreToolUse": block(pre),
+                                                       "SessionStart": block(start)}}))
+        inst = self.work / "inst"
+        for _ in range(2):
+            r = self.run_install("--instance", str(inst), "--session-capture")
+            self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.handlers("PreToolUse")[:-1], pre)
+        self.assertEqual(self.handlers("PreToolUse")[-1], f'"{PY}" "{self.hook.as_posix()}"')
+        self.assertEqual(self.handlers("SessionStart")[:-1], start)
+        self.assertIn("--hook", self.handlers("SessionStart")[-1])
+        self.assertIn(inst.resolve().as_posix(), self.handlers("SessionStart")[-1])
+
+    def test_shipped_capture_script_carries_the_ownership_marker(self):
+        m = re.search(r'^CAPTURE_OWNERSHIP_MARKER = b"(.*)"$',
+                      INSTALL.read_text(encoding="utf-8"), re.M)
+        self.assertIn(m.group(1).encode(), (BRAINIA / "scripts" / "session_capture.py").read_bytes())
+
+
+class LegacyCodePage(InstallerTest):
+    def test_a_path_the_code_page_cannot_print_does_not_stop_the_install(self):
+        inst = self.work / "\u65e5\u672c"
+        self.env["PYTHONIOENCODING"] = "cp1252"
+        self.env.pop("PYTHONUTF8", None)
+        r = self.run_install("--instance", str(inst))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("[written", self.line(r, "instance"))
+
+
 class CheckWritesNothing(InstallerTest):
     def test_check_with_everything_missing_writes_nothing(self):
         inst = self.work / "container" / "brainia-x"

@@ -32,9 +32,9 @@ Before creating the issue, investigate the codebase to find the probable cause:
 - Determine what a correct fix would look like
 - Identify how to verify the fix works
 
-If the root cause is not obvious after reading the code (ambiguous stack trace, intermittent behavior, multiple possible causes), run a diagnosis before proceeding. This is a suggestion with a fallback, not a requirement.
+If the root cause is not obvious after reading the code (ambiguous stack trace, intermittent behavior, multiple possible causes), run a diagnosis before proceeding.
 
-**Availability check:** a `diagnose` skill is listed among this session's available skills, or `$HOME/.claude/skills/diagnose/SKILL.md` exists on disk.
+**Is `diagnose` installed?** It runs under harnessing's third-party rule ("Third-party skills" in its `README.md`, in the folder above the one `~/.buistack/doctrine-path` names, or in the plugin's folder).
 
 - **present:** invoke `diagnose` and tell it to stop at the confirmed cause: reproduce → minimise → hypothesise → instrument, without its fix and regression-test steps.
 - **absent:** run the same loop yourself instead of guessing. Build a fast, deterministic reproduction first (failing test, curl script, or CLI invocation against a fixture): do not skip straight from "read the code" to "propose a fix". Generate 3-5 falsifiable hypotheses and rank them. Instrument only the boundary that distinguishes the top ones, one variable at a time. Tell the user once: "diagnose not installed — running the loop inline."

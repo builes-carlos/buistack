@@ -169,16 +169,12 @@ because a "not yet" idea may never become a project. Decide where by looking at 
 disk, never by assuming. The file name is `office-hours-<date>-<slug>.md`, in every
 location below.
 
-First find the vault, the folder that holds the person's notes. Walk up from the
-business's working folder, looking in each folder and its siblings:
-
-- A folder with `.framework/BRAINIA-VERSION` and no `vault/` is a brainia instance, and
-  the vault is that folder itself.
-- A folder with `vault/` and no `.framework/` is a brainia vault when `BRAINIA-VERSION`
-  sits beside `vault/` (an instance) or `vault/map.md` exists (a light folder). The vault
-  is `vault/`. An instance that also has `scripts/migrate_layout.py` has not migrated:
-  say so, and ask whether to migrate first (`/update-brainia` there) or write to
-  `reviews/`.
+First find the vault, the folder that holds the person's notes, as harnessing's
+`structure/README.md`, "The person's notes", says; do not detect it any other way.
+That file is in the folder above the one `~/.buistack/doctrine-path` names; when
+that does not exist, in the highest version under `~/.claude/plugins/cache/*/harnessing/`, or
+two folders above this skill's folder. If it cannot be read, ask the person where
+the verdict goes.
 
 Then place the verdict:
 
@@ -188,13 +184,13 @@ Then place the verdict:
   only after the person confirms. For an idea that is not a project, or if the person
   declines, write it to `<vault>/inbox/`; it moves to `projects/<slug>/` once the project
   exists. If the slug is already in `map.md`, write straight to its folder.
-- Something that looks like a brain and fits none of this (no `projects/`, both a root
-  and a `vault/` set of notes, `.framework/` beside `vault/`, more than one brain): ask the person where the verdict
-  goes. Never fall back to `reviews/` without saying so.
-- No brainia: write to `reviews/` inside the harnessing instance, the
-  `harnessing-<user>` folder that harnessing-init created (the path is in the harnessing
-  block of the instruction files; see `harnessing/structure/README.md`). Create
-  `reviews/` if it is missing. With no harnessing instance either (only the plugin is
-  installed), write it to `reviews/` in the current working folder and say so.
+- A layout that section calls unclear: ask the person where the verdict goes. Never
+  fall back to `reviews/` without saying so.
+- An instance that has not migrated: say so, and ask whether to update it first or
+  write to `reviews/`.
+- No vault: write to `reviews/` inside the harnessing instance, the
+  `harnessing-<user>` folder that harnessing-init created (`~/.buistack/instance-path`
+  names it; without that file, look for `harnessing-*/profile.md` while walking up). Create `reviews/` if it is missing. With no harnessing instance either,
+  write it to `reviews/` in the current working folder and say so.
 
 Never fail or ask for brainia because it is absent. The verdict always has a home.

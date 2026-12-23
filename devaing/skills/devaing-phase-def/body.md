@@ -236,11 +236,11 @@ Before invoking grill-me, read:
 - `CONTEXT.md ## Architecture` — current system shape
 - Closed issues from the previous phase (to know what was actually built, not just planned)
 
-**Availability check (suggestion with fallback, not a requirement):** a `grill-me` skill is listed among this session's available skills, or `$HOME/.claude/skills/grill-me/SKILL.md` exists on disk. Store as `<grillme-status>`.
+**Is `grill-me` installed?** It runs under harnessing's third-party rule ("Third-party skills" in its `README.md`, in the folder above the one `~/.buistack/doctrine-path` names, or in the plugin's folder). Store as `<grillme-status>`.
 
 If `<grillme-status>` is present, invoke `grill-me` with a hypothesis-rich prompt that deepens the phase intent. Do NOT ask the user to describe the phase from scratch. If `<phase-intent>` was vague, lead with your own hypotheses.
 
-If `<grillme-status>` is absent, run the same interview yourself: one question at a time, lead with your own hypotheses when `<phase-intent>` was vague instead of asking the user to repeat it, and propose a recommended answer alongside each question. Use the same prompt content below to drive it. Tell the user once: "grill-me not installed — running the interview inline."
+If `<grillme-status>` is absent, run the same interview yourself, by that section's own text, leading with your own hypotheses when `<phase-intent>` was vague instead of asking the user to repeat it. Use the same prompt content below to drive it. Tell the user once: "grill-me not installed — running the interview inline."
 
 Prompt:
 
@@ -328,7 +328,7 @@ Read `.devaing.md` for `prototyper:`. Default to `Claude` if not set. Store as `
 
 ### If `<prototyper>` is Claude
 
-**Availability check (suggestion with fallback, not a requirement):** a `prototype` skill is listed among this session's available skills, or `$HOME/.claude/skills/prototype/SKILL.md` exists on disk. Store as `<prototype-status>`.
+**Is `prototype` installed?** Same third-party rule as `grill-me` above. Store as `<prototype-status>`.
 
 **Phase 1:** for each epic with UI, ask:
 

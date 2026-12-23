@@ -219,7 +219,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 
 ## Prerequisites
 
-**harnessing**, installed by `install.sh` from the same clone; it needs Python 3. Without it `/devaing-work` stops before dispatching anything.
+**harnessing**, installed by `install.sh` from the same clone; it needs Python 3. Without it `/devaing-work` stops before dispatching anything. As a plugin, devaing brings harnessing with it. brainia is not required: with a vault, `/devaing-init` reads what your notes already say and asks only the rest.
 
 **1. Claude Code**
 
@@ -245,7 +245,7 @@ gh auth login
 
 **3. Optional review plugin `compound-engineering`** (recommended)
 
-Provides `ce-adversarial-reviewer` and `ce-data-integrity-guardian`, used by devaing-work for review passes. devaing-work runs without it — review falls back to an inline adversarial prompt.
+Provides `ce-adversarial-reviewer` and `ce-data-integrity-guardian`, used by devaing-work for review passes. devaing-work runs without it: the same review is done by a new `Testarossa`.
 
 ```bash
 claude plugin install compound-engineering

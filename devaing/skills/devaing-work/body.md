@@ -319,7 +319,7 @@ Report findings as HIGH / MEDIUM / LOW:
 For each finding: one-line description + concrete failure scenario."
 ```
 
-**Review plugin (a suggestion with a fallback, never a requirement).** In Claude Code, check live at each of the two review sites of this step, rather than trusting a flag from `devaing-init`: `claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent`.
+**Review plugin,** under harnessing's third-party rule (`$DOCTRINE/../README.md`, "Third-party skills"). In Claude Code, check live at each of the two review sites of this step, rather than trusting a flag from `devaing-init`: `claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent`.
 
 - **present:** launch the site's `compound-engineering` agent type with the site's prompt. It verifies, so name on the call the model `Testarossa` runs on.
 - **absent:** launch a new `Testarossa` with the same prompt. Tell the user once per run: "compound-engineering not installed, running the review inline."
@@ -607,7 +607,7 @@ git commit -m "docs: Phase <phase-num> complete"
 git push
 ```
 
-**Architecture review (suggestion with fallback, not a requirement):** ask before the closing message below.
+**Architecture review:** ask before the closing message below.
 
 ```
 Phase "<phase-name>" complete. Look for architecture drift before shipping? (y/n)
@@ -615,7 +615,7 @@ Phase "<phase-name>" complete. Look for architecture drift before shipping? (y/n
 
 If no: skip silently, continue to Output.
 
-If yes, check availability: an `improve-codebase-architecture` skill listed among this session's available skills, or `$HOME/.claude/skills/improve-codebase-architecture/SKILL.md` on disk.
+If yes, check whether `improve-codebase-architecture` is installed, by the same third-party rule.
 
 - **present:** invoke `improve-codebase-architecture`.
 - **absent:** run the review yourself. Read `CONTEXT.md`'s domain glossary and any ADRs in the parts of the code this phase touched, then look across the phase's epics for shallow modules (interface nearly as complex as the implementation) and tightly-coupled pieces. Apply the deletion test to anything suspect: would removing it concentrate complexity elsewhere, or just move it? Present any real candidate (files, problem, proposed change, benefit) and let the user pick before touching code. Tell the user once: "improve-codebase-architecture not installed — running the review inline."

@@ -182,9 +182,9 @@ Ship tags (`ship/*`) are the deploy markers. The diff from the last ship tag tel
 
 The ceremony scales to scope: only code changed = one confirmation. Schema migrations or seeds involved = ordered checklist with DB snapshot first.
 
-## Dependencies (suggestion with fallback, never required)
+## Dependencies
 
-Eight third-party skills are suggested at specific steps, none of them modified. Each is checked live at its point of use: if present, devaing invokes it; if absent, the same step runs an inline fallback and says so. Absence is information, never an error, and never blocks a step. Stack-wide sourcing and attribution live in harnessing, the umbrella this framework implements.
+devaing requires harnessing. It can also use eight third-party skills at specific steps, none of them modified, under harnessing's third-party rule ([harnessing/README.md](../harnessing/README.md#third-party-skills)). Each step carries its own fallback. Stack-wide sourcing and attribution live in harnessing.
 
 | Skill | Kind | Used at |
 |-------|-------|---------|

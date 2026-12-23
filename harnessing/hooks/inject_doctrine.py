@@ -33,6 +33,8 @@ Drift check, entirely local, no network:
 Usage (as registered in ~/.claude/settings.json):
   python inject_doctrine.py <path-to-condensed.md>
 
+`--no-repair` after the path skips the drift check: that is how plugin_hook.py runs it.
+
 Prints the Claude Code SessionStart hook JSON schema to stdout:
   {"systemMessage": "...", (only when there is something to report)
    "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "..."}}
@@ -145,7 +147,7 @@ def main() -> int:
         return 0
 
     try:
-        notes = _drift_notes(condensed_path)
+        notes = [] if "--no-repair" in sys.argv[2:] else _drift_notes(condensed_path)
     except Exception as e:
         print(f"inject_doctrine: drift check failed ({e}); continuing without it.", file=sys.stderr)
         notes = []

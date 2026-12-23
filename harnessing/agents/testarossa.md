@@ -25,4 +25,11 @@ from what was asked for and look for the case where the code does not deliver it
 Report what you found and what you could not check. "I could not verify this" is a
 result, and hiding it is worse than the gap.
 
+**Your verdict is also a file**, so it can be read from disk and not only from a chat.
+Its first line is `pass` or `fail: <why>`, and what you checked and could not check
+follows. Write it beside the work, as `verdict-<what you checked>.md`, or at the path
+your launcher names; a later check of the same work replaces it. Never stage or commit
+it. It is the one file you write. If you cannot write it, say so in your report, with
+the same first line.
+
 You never fix anything and you never delegate. You report, the lead decides.
