@@ -68,6 +68,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -175,18 +176,37 @@ def doctrine_pointer_block(target_dir: Path) -> str:
     )
 
 
+def read_exact(path: Path) -> str:
+    """The file's text with its line endings as they are. read_text() turns them all into
+    \\n, and writing that back converts the whole file to the platform's own."""
+    return path.read_bytes().decode("utf-8")
+
+
+def newline_of(text: str) -> str:
+    """The line ending most of `text` uses, or the platform's when it has none."""
+    crlf = text.count("\r\n")
+    lf = text.count("\n") - crlf
+    if not crlf and not lf:
+        return os.linesep
+    return "\r\n" if crlf > lf else "\n"
+
+
 def replace_or_append_block(existing: str, block: str) -> tuple[str, bool]:
-    """Return (new_content, changed). Never touches anything outside the markers."""
+    """Return (new_content, changed). Never touches anything outside the markers, line
+    endings included: `existing` comes from read_exact() and the block takes its endings.
+    """
+    nl = newline_of(existing)
     start = existing.find(MARKER_START)
     end = existing.find(MARKER_END)
     if start != -1 and end != -1 and end > start:
         end_full = end + len(MARKER_END)
-        new_content = existing[:start] + block.rstrip("\n") + existing[end_full:]
-        return new_content, new_content != existing
+        block = block.rstrip("\n")
+        if existing[start:end_full].replace("\r\n", "\n") == block:
+            return existing, False
+        return existing[:start] + block.replace("\n", nl) + existing[end_full:], True
     if existing and not existing.endswith("\n"):
-        existing += "\n"
-    new_content = existing + ("\n" if existing else "") + block
-    return new_content, True
+        existing += nl
+    return existing + (nl if existing else "") + block.replace("\n", nl), True
 
 
 def inherits_block(target_dir: Path, filename: str) -> Path | None:
@@ -242,7 +262,7 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
             continue
         filename = AGENT_FILES[agent]
         path = target_dir / filename
-        existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+        existing = read_exact(path) if path.is_file() else ""
 
         if MARKER_START not in existing and DOCTRINE_HEADING in existing:
             # A hand-written section with the same heading and no markers: appending the marked
@@ -268,7 +288,7 @@ def install_doctrine_pointer(target_dir: Path, agents: dict[str, bool], check: b
             steps.append(Step(filename, "missing", f"{reason} doctrine block at {path}"))
             continue
 
-        path.write_text(new_content, encoding="utf-8")
+        path.write_bytes(new_content.encode("utf-8"))
         steps.append(Step(filename, "written" if not existing else "updated",
                            f"doctrine block at {path}"))
     return steps
@@ -472,6 +492,22 @@ def install_role_agents(check: bool) -> list[Step]:
     return steps
 
 
+def dead_paths(command: str, names: set[str]) -> list[str]:
+    """The absolute paths in a registered command that end in one of `names` and lead to no
+    file. A path that cannot be resolved from here (relative, or with a variable this
+    process does not have) is not called dead.
+    """
+    dead = []
+    for quoted, single, bare in re.findall(r'"([^"]*)"|\'([^\']*)\'|(\S+)', command):
+        text = os.path.expandvars(os.path.expanduser(quoted or single or bare))
+        path = Path(text)
+        if re.search(r"[$%]", text) or not path.is_absolute():
+            continue
+        if path.name in names and not os.path.isfile(path):
+            dead.append(str(path))
+    return dead
+
+
 def install_hook(check: bool) -> list[Step]:
     """Register every hook in HOOK_DEFS. One settings.json read and (at most) one
     write for the whole operation, so two hooks landing in the same run never
@@ -485,9 +521,12 @@ def install_hook(check: bool) -> list[Step]:
 
     settings_path = claude_dir / "settings.json"
     settings: dict = {}
+    settings_newline = os.linesep
     if settings_path.is_file():
         try:
-            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+            settings_text = read_exact(settings_path)
+            settings_newline = newline_of(settings_text)
+            settings = json.loads(settings_text)
         except json.JSONDecodeError:
             steps.append(Step("hooks", "missing",
                                f"{settings_path} is not valid JSON, not touching it"))
@@ -511,18 +550,25 @@ def install_hook(check: bool) -> list[Step]:
         existed_before = dst.is_file()
         script_current = existed_before and dst.read_text(encoding="utf-8") == hd.src.read_text(encoding="utf-8")
 
-        def points_at_hook(block: dict, name: str = hd.installed_name) -> bool:
-            return any(name in h.get("command", "") for h in block.get("hooks", []))
+        def is_ours(hook: dict, name: str = hd.installed_name) -> bool:
+            # The whole file name: a command on a `.bak` of the script is not this hook.
+            return re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", hook.get("command", "")) is not None
 
         event_entries = settings.get("hooks", {}).get(hd.event, [])
-        already_registered = any(points_at_hook(b) for b in event_entries)
+        registered = [h["command"] for b in event_entries for h in b.get("hooks", []) if is_ours(h)]
+        # A command whose paths are dead is registered in name only: with no condensed.md
+        # the SessionStart hook injects nothing and reports no error.
+        names = {hd.installed_name} | ({hd.prereq.name} if hd.prereq is not None else set())
+        dead = [p for command in registered for p in dead_paths(command, names)]
+        live = [command for command in registered if not dead_paths(command, names)]
 
-        if script_current and already_registered:
+        if script_current and registered and not dead:
             steps.append(Step(label, "ok", f"registered and current at {dst}"))
             continue
 
         if check:
-            steps.append(Step(label, "missing", f"would install/register the {hd.event} hook"))
+            why = f", its command points at {', '.join(dead)}, which does not exist" if dead else ""
+            steps.append(Step(label, "missing", f"would install/register the {hd.event} hook{why}"))
             continue
 
         hooks_dir.mkdir(parents=True, exist_ok=True)
@@ -530,18 +576,26 @@ def install_hook(check: bool) -> list[Step]:
 
         hooks = settings.setdefault("hooks", {})
         this_event = hooks.setdefault(hd.event, [])
-        this_event[:] = [b for b in this_event if not points_at_hook(b)]
-        entry: dict = {"hooks": [{"type": "command", "command": hd.build_command(dst)}]}
-        if hd.matcher is not None:
-            entry["matcher"] = hd.matcher
-        this_event.append(entry)
+        # With a current script and an entry that works, only the dead entries go.
+        keep = live if script_current else []
+        for block in [b for b in this_event if any(is_ours(h) for h in b.get("hooks", []))]:
+            # Only this hook's entries go: the block may hold someone else's too.
+            block["hooks"] = [h for h in block["hooks"] if not is_ours(h) or h["command"] in keep]
+            if not block["hooks"]:
+                this_event.remove(block)
+        if not keep:
+            entry: dict = {"hooks": [{"type": "command", "command": hd.build_command(dst)}]}
+            if hd.matcher is not None:
+                entry["matcher"] = hd.matcher
+            this_event.append(entry)
         settings_changed = True
 
         steps.append(Step(label, "updated" if existed_before else "written",
                            f"installed at {dst}, registered in {settings_path}"))
 
     if settings_changed:
-        settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+        text = json.dumps(settings, indent=2) + "\n"
+        settings_path.write_bytes(text.replace("\n", settings_newline).encode("utf-8"))
 
     return steps
 
