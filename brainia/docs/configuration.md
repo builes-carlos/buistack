@@ -100,4 +100,4 @@ Brainia follows these principles:
 - **Configuration as knowledge:** Preferences stored as editable notes
 - **Self-evolving:** Patterns and frameworks grow over time
 - **Low friction:** Quick capture, systematic organization
-- **Task format:** All tasks include emoji due dates, which Obsidian Tasks can query if you use it
+- **Task format:** Plain `- [ ]` checkboxes; tasks a skill generates add an emoji due date, which Obsidian Tasks can query if you use it

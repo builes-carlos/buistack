@@ -62,7 +62,7 @@ the questions, to the verdict, and to every file this skill writes, the vault an
 Ask one question: what do you offer or run, and which stage is it at?
 
 1. Idea: nothing built, or nobody using it.
-2. Has users or clients: people use it or pay nothing yet.
+2. Has users or clients: people use it but pay nothing yet.
 3. Has paying customers: a running business.
 
 If it is plainly a hobby, a learning project or open source and not a business, say

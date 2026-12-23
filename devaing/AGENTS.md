@@ -20,13 +20,13 @@ Checks SKILL.md frontmatter: required fields `name` and `description`, allowed f
 
 ### Skill format
 
-Every skill is a folder under `skills/` with a `SKILL.md` holding `name` and `description` frontmatter, and a `body.md` holding the portable body. The description is the only part a runtime evaluates when deciding whether to trigger the skill; the body is read after the decision.
+Every skill is a folder under `skills/` with a `SKILL.md` holding `name` and `description` frontmatter, and a `body.md` holding the portable body (`devaing-init` is the exception: its body is in `SKILL.md`). The description is the only part a runtime evaluates when deciding whether to trigger the skill; the body is read after the decision.
 
 ### Skills in this repo (the devaing framework)
 
 | Skill | Responsibility |
 |-------|----------------|
-| `devaing-director` | Project state dashboard, health audit (CHECKPOINTS C1-C5), next step recommendation, thin orchestrator (invokes target skill on y/n) |
+| `devaing-director` | Project state dashboard, health audit (CHECKPOINTS), next step recommendation, thin orchestrator (invokes target skill on y/n) |
 | `devaing-init` | Bootstrap: repo, GitHub Project, CI, AGENTS.md, CONTEXT.md, CHECKPOINTS.md, `.devaing/skills/` portable layer, Phase 1 via devaing-phase-def |
 | `devaing-phase-def` | Full phase definition loop: discovery, epics, prototype, review, issue generation. Does not exit until issues are created. Blocks devaing-phase-revise while open. |
 | `devaing-work` | Implement issues on epic branches via sub-agent. Self-verify (tests + AC) and adversarial review (automatic, on the last issue of the epic) before closing. Auto-merge epic into its phase branch when milestone closes (devaing-ship merges the phase branch to main). |
@@ -49,7 +49,7 @@ Both grill-me calls receive `<granularity>` and calibrate question depth accordi
 ### What lives where
 
 - `STRATEGY.md` — framework design, decision rationale, flows. Authoritative source. `STRATEGY.html` is a periodic human-facing snapshot, never auto-generated.
-- `skills/<name>/SKILL.md` — thin adapter (5-10 lines). Claude Code reads this and delegates to `.devaing/skills/<name>.md` in the project, or falls back to `skills/<name>/body.md`.
+- `skills/<name>/SKILL.md` — thin adapter (5-10 lines). Claude Code runs the `body.md` installed next to it; a project's `.devaing/skills/` copies are for the other runtimes.
 - `skills/<name>/body.md` — portable skill body. No frontmatter. `devaing-init` copies these to `.devaing/skills/` in each project so other LLMs (Codex, Aider, Cursor) can follow the same flow. Diverges from SKILL.md only in sub-agent invocation style.
 - `scripts/` — validation checks, runnable as `python -m scripts.<name>` from the devaing folder.
 - `scripts/__init__.py` — empty, makes `scripts/` a package.

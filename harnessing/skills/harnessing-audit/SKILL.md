@@ -10,21 +10,15 @@ single software repo, a vault, or the whole personal-root container: the
 checks below are about where things live and whether the install is real,
 not about what a codebase does.
 
-Auditing code artifacts against software doctrine (spec claims without a
-citation, acceptance criteria without EARS, a feature doc out of sync with
-its code) is devaing's job, inside `devaing-director`'s health audit. This
-skill does not duplicate that.
+Auditing code artifacts against software doctrine is devaing's job, not this
+skill's. Its optional CI gate checks that docs change along with the code,
+that links resolve and, when the project configures it, that acceptance
+criteria are in EARS.
 
 ## Why this exists
 
-harnessing's own construction found every one of the checks below by hand,
-before this skill existed: doctrine that contradicted the module it was
-supposed to govern, a rule written three times across three files, a skill
-duplicated between a plugin and a global install, a stale copy of a doc that
-had already been superseded, and a rule that had to clarify in its own text
-which of its two copies wins. Structure drifts again the moment nobody is
-watching for it, so the value of finding it once only survives if the check
-lives in a skill instead of in a memory of the session that found it.
+Structure drifts again the moment nobody watches it, so each check below runs
+from this skill instead of from someone's memory.
 
 ## Checks
 
@@ -105,7 +99,7 @@ script or a missing doctrine file is worse than no hook: it looks installed
 and silently injects nothing.
 
 ```bash
-python <this clone>/install.py --check
+python <path to the buistack clone>/harnessing/install.py --check
 ```
 
 Cross-check its output against what this step found by hand; a mismatch
@@ -117,11 +111,12 @@ from the other.
 Look for signs that something durable (a gotcha, a decision, a recurring
 trap) exists only in an agent's own auto-memory or in a session transcript,
 never written to a versioned `.md` at the layer that reaches or synced to
-the vault. This is hard to check directly (auto-memory is not on disk in a
-form this skill can read across agents), so check the proxy: ask the user
-whether anything they consider "settled" only lives in a conversation they
-remember, and if so, write it to the layer that reaches before closing the
-audit.
+the vault. Claude Code's auto-memory is plain markdown: read `MEMORY.md` and
+the topic files next to it in `~/.claude/projects/<project>/memory/`, and
+report each durable fact that has no versioned copy. For transcripts, and for
+an agent whose memory this skill cannot read, ask the user whether anything
+they consider "settled" only lives in a conversation they remember. Write what
+turns up to the layer that reaches before closing the audit.
 
 ### C8: Stage ownership
 
@@ -200,6 +195,10 @@ C5  Instance placement    <N hits, or clean>
 C6  Hook registration     <ok | broken: reason>
 C7  Durable-in-ephemeral  <N flagged, or clean>
 C8  Stage ownership       <N gaps, N collisions, or clean>
+C9  Duplicated skills     <N hits, or clean>
+C10 Stale installed copy  <N hits, or clean>
+C11 Dropped but present   <N hits, or clean>
+C12 Predecessor name      <N hits, or clean>
 
 <for each hit: file path(s), one line describing what is wrong>
 ```

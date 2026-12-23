@@ -1,15 +1,15 @@
 ## Sub-agent invocation
 
 Steps that say "Spawn a sub-agent" or "invoke Agent":
-- **Claude Code**: use the `Agent` tool (no `isolation` parameter — work in current directory).
-- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model claude-sonnet-4-6`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here.
+- **Claude Code**: use the `Agent` tool (no `isolation` parameter — work in current directory) and pass `model: sonnet` on every call. Without it the sub-agent can run on the lead's model, and harnessing's dispatch guard, where installed, refuses the call.
+- **Other environments (Codex, Aider, Cursor, etc.)**: read `subagent_cli:` from `.devaing.md`. Default: `claude -p --model sonnet`. Build the prompt and pipe it: `IMPLEMENTATION_REPORT=$(echo "$PROMPT" | $SUBAGENT_CLI)`. A pipe cannot keep an agent alive: every call is a new invocation, so the implementer reuse in Step 2 does not apply here.
 
 For adversarial review and the data integrity check, Claude Code can additionally use `subagent_type=compound-engineering:ce-adversarial-reviewer` / `ce-data-integrity-guardian` — but only when that plugin is actually present. This is a suggestion with a fallback, never a requirement: check live before each use, do not assume it's there just because the session is Claude Code.
 
 **Availability check:** `claude plugin list 2>/dev/null | grep -q "compound-engineering" && echo present || echo absent`. Do this check independently at each of the two sites below (Step 3) rather than trusting a flag from `devaing-init` — the plugin can be installed or removed after init ran.
 
-- **present:** spawn Agent with the matching `subagent_type`, passing the prompt built at that site.
-- **absent:** spawn a plain Agent (no `subagent_type`) with that same prompt text as its instructions — the identical inline prompt other environments pipe through `subagent_cli`. Tell the user once per run: "compound-engineering not installed — running the review inline."
+- **present:** spawn Agent with the matching `subagent_type` and `model: sonnet`, passing the prompt built at that site.
+- **absent:** spawn a plain Agent (no `subagent_type`, `model: sonnet`) with that same prompt text as its instructions — the identical inline prompt other environments pipe through `subagent_cli`. Tell the user once per run: "compound-engineering not installed — running the review inline."
 
 # devaing-work
 
@@ -169,7 +169,7 @@ Read DESIGN.md if it exists at the project root.
 
 Build a **filtered** CONTEXT for the sub-agent: include only `## Project`, `## Domain glossary`, `## Architecture`, `## Key constraints`. Exclude `## Phases`, `## Next phase backlog`, and any compressed milestone history (reduces tokens, focuses the agent).
 
-Spawn an Agent (no `isolation` parameter — work in current directory on the active epic branch) with this prompt, unless this epic's implementer is already alive (see Implementer reuse above):
+Spawn an Agent (`model: sonnet`, no `isolation` parameter — work in current directory on the active epic branch) with this prompt, unless this epic's implementer is already alive (see Implementer reuse above):
 
 > You are implementing GitHub issue #<N> for the project "<name>".
 >
@@ -196,6 +196,7 @@ Spawn an Agent (no `isolation` parameter — work in current directory on the ac
 >   When you do write tests: test behavior, not implementation. 1 happy path + 1 critical edge case. Same commit as the feature.
 > - Run existing tests after implementing (`npm test`, `pytest`, etc.) to confirm nothing broke.
 > - Stage and commit all changes: `git commit -m "feat: <short description> (closes #<N>)"`. Do not commit .env files or secrets.
+> - If you add an environment variable, add its name, never its value, to `.env.example` in the same commit.
 > - Do not wait more than about five minutes without a tool call: after an idle gap that long your next turn reloads your whole context. Run a slow command in the background and check on it every three to four minutes, not more often.
 > - Report back, as a final report that carries your decisions (you may be replaced and the report is what your successor starts from): what you built, every non-obvious decision and why, anything knowingly left incomplete.
 
@@ -289,7 +290,7 @@ For each finding: one-line description + concrete failure scenario."
 
 **Other environments:**
 ```bash
-SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model claude-sonnet-4-6")
+SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model sonnet")
 INTEGRITY_REPORT=$(echo "$INTEGRITY_PROMPT" | $SUBAGENT_CLI)
 ```
 
@@ -363,7 +364,7 @@ For each finding: one-line description + the specific failure scenario."
 
 **Other environments:**
 ```bash
-SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model claude-sonnet-4-6")
+SUBAGENT_CLI=$(grep "^subagent_cli:" .devaing.md | sed 's/subagent_cli: *//' 2>/dev/null || echo "claude -p --model sonnet")
 ADVERSARIAL_REPORT=$(echo "$ADVERSARIAL_PROMPT" | $SUBAGENT_CLI)
 ```
 

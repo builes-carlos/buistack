@@ -57,9 +57,9 @@ extra infrastructure around it.
 ## GSD
 
 **Kept:** the context rot model. Quality peaks in the first 30% of a context window,
-rushes past 50%, and hallucinates past 70%. That model is baked into the progressive
-mode, into the context budget warning, and into the rule that a closed slice gets a
-fresh session. Zero code, zero installation.
+rushes past 50%, and hallucinates past 70%. That model is baked into the context figures
+in `doctrine/` and into the rule that a closed slice gets a fresh session. Zero code,
+zero installation.
 
 **Dropped:** autonomous next-step detection, and keeping REQUIREMENTS, STATE and
 ROADMAP as separate files. One living document per project holds all three, because
@@ -122,12 +122,10 @@ send specific failures back and limit retries). Hard limits as backstops and not
 criteria, which is how Faber's roughly 150 turns are framed (the post: keep hard limits as
 backstops).
 
-**Open:** effort as the first lever when output is shallow (the post: try higher effort
-before adding instructions). Nothing here sets or advises effort per role yet. A Claude
-Code agent definition accepts an optional `effort` field
-(https://code.claude.com/docs/en/sub-agents.md); which level suits each role is still to
-be measured. Tracked as P26 in
-`re-engineering.md`.
+**Kept:** effort as a lever (the post: try higher effort before adding instructions), tied to
+the change and not to the role. No agent definition sets `effort`; the lead names `low` on a
+call only for a small, fully specified change that touches no data, permissions or payments,
+and never for a review (`doctrine/universal.md`). Decided as D15 in `re-engineering.md`.
 
 **Dropped:** removing the fixed crew roles (the post advises against fixed sub-agent roles
 that mirror an org chart, and reports that a single agent using skills often beat a

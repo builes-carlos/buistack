@@ -43,10 +43,11 @@ def size(path: Path) -> int:
 def memory_file(project: Path) -> Path | None:
     """The auto-memory for this project, if one exists.
 
-    It is indexed by the literal path the session was opened in, so the slug is
-    derived the same way and then matched case-insensitively: the same project
-    reached through a lowercase drive letter gets a folder of its own, and a
-    renamed folder orphans its memory with no warning.
+    Claude Code indexes it by the path of the git repository, or of the folder
+    outside git. The slug here comes from `project` as given, so pass the root of
+    the repository: a subfolder finds nothing. It is matched case-insensitively,
+    because the same project reached through a lowercase drive letter gets a
+    folder of its own, and a renamed folder orphans its memory with no warning.
     """
     slug = str(project)
     for old, new in ((":", "-"), ("\\", "-"), ("/", "-"), ("_", "-")):

@@ -17,6 +17,7 @@ From what you read, determine:
 - `<project-name>`: first sentence from `CONTEXT.md ## Project`
 - `<prototyper>`: from `.devaing.md`. Default: Claude
 - `<active-phase>`: the row in `## Phases` with status `In Progress`, if any
+- `<waiting-phase>`: a row other than `Pre-devaing` with status `Complete` that still has something to ship. devaing-ship archives the row when it ships the phase, so a row that is still there is waiting, unless the newest `ship/*` tag already contains all of `origin/main` and, if that branch still exists, of the phase's `origin/phase-<N>` (run `git fetch origin --tags` first). devaing-ship leaves such a row behind when it adopts an existing production and deploys nothing else
 - `<has-ux-conventions>`: does `CONTEXT.md` contain `## UX conventions`?
 
 Run:
@@ -29,12 +30,12 @@ Classify into one of these states:
 
 | State ID | Condition |
 |----------|-----------|
-| `not-initialized` | CONTEXT.md missing or `## Phases` has no data rows |
-| `no-active-phase` | All phases are Complete or no phases exist |
-| `setup-interrupted` | Phase In Progress + no UX conventions + no open issues |
-| `prototype-pending` | Phase In Progress + UX conventions exist + no open issues |
+| `not-initialized` | `CONTEXT.md` or `.devaing.md` missing |
+| `no-active-phase` | No phase In Progress and no `<waiting-phase>`: `## Phases` is missing or empty, or its rows are archived, `Pre-devaing` or already shipped |
+| `setup-interrupted` | Phase In Progress + no UX conventions + no issues in its epics yet |
+| `prototype-pending` | Phase In Progress + UX conventions exist + no issues in its epics yet |
 | `implementing` | Phase In Progress + open issues exist |
-| `phase-complete` | Phase In Progress + all issues closed |
+| `phase-complete` | Phase In Progress + it has issues and all are closed, or no phase In Progress and there is a `<waiting-phase>` |
 
 ## Step 2 — Health audit
 
@@ -63,7 +64,7 @@ count=$(grep -c "In Progress" CONTEXT.md 2>/dev/null || echo 0)
 ```
 
 ```bash
-gh milestone list --state closed --json title --jq '.[].title' 2>/dev/null | while read m; do
+gh api "repos/{owner}/{repo}/milestones?state=closed&per_page=100" --jq '.[].title' 2>/dev/null | while read m; do
   open=$(gh issue list --milestone "$m" --state open --json number --jq 'length' 2>/dev/null)
   [ "${open:-0}" -gt 0 ] && \
     echo "C2: Milestone '$m' is closed but has $open open issue(s) → close or reassign them"
@@ -87,7 +88,7 @@ git rev-parse --verify prod >/dev/null 2>&1 || \
 **C5 — Documentation coherence**
 ```bash
 if grep -q "In Progress" CONTEXT.md 2>/dev/null; then
-  open_milestones=$(gh milestone list --state open --json title --jq 'length' 2>/dev/null || echo 0)
+  open_milestones=$(gh api "repos/{owner}/{repo}/milestones?state=open&per_page=100" --jq 'length' 2>/dev/null || echo 0)
   [ "${open_milestones:-0}" -eq 0 ] && \
     echo "C5: phase is In Progress but no open milestones found → run /devaing-phase-def or check CONTEXT.md ## Phases"
 fi
@@ -161,11 +162,11 @@ Next step:
 
 ### no-active-phase
 
-List closed phases (from CONTEXT.md), then:
+List the phases already shipped (headings of `CONTEXT_ARCHIVE.md`), if any, then:
 
 ```
-Closed phases:
-  Phase 1 "MVP" — Complete
+Shipped phases:
+  Phase 1 "MVP" — shipped <YYYY-MM-DD>
   ...
 
 Status: No active phase.
@@ -260,10 +261,10 @@ Phase <N>: "<phase-name>" — All tasks complete ✓
 Recommended:
 
   /devaing-ship              Deploy to prod
-  /devaing-phase-def         Start Phase <N+1>
 
 Also available:
 
+  /devaing-phase-revise      Add something before shipping
   /devaing-bug "..."         Report something found during QA
 ```
 
@@ -283,7 +284,7 @@ Wait for response.
 - **y**: invoke the recommended skill using the `Skill` tool.
   - `implementing` → `Skill(skill="devaing-work", args="#<N>")` where `#<N>` is the first unblocked task.
   - `setup-interrupted` or `prototype-pending` → `Skill(skill="devaing-phase-def")`
-  - `phase-complete` → `Skill(skill="devaing-ship")`
+  - `phase-complete` → `Skill(skill="devaing-ship")`. If the phase still says `In Progress`, check out `phase-<N>` first: `main` gets the final Status only when that branch is merged. If it says `In Progress` there too, do not ship and do not change it: devaing-work never closed the phase, so an epic may still be outside `phase-<N>`. Say so, list the epic branches it lacks (`git branch -r --no-merged origin/phase-<N> --list 'origin/epic/*'`), and stop.
   - `no-active-phase` → `Skill(skill="devaing-phase-def")`
   - `not-initialized` → `Skill(skill="devaing-init")`
 

@@ -61,7 +61,7 @@ grep -q "^prototyper:" .devaing.md 2>/dev/null && echo "valid" || echo "invalid"
 | `.devaing.md` valid | Phases table has rows | Code present | Action |
 |---|---|---|---|
 | Yes | Yes | — | **Step C** — already initialized |
-| Yes | No | — | **Step C2** — init complete, no phases yet |
+| Yes | No | — | **Step C2** — init complete, no live phase |
 | Invalid/absent | — | Yes | **Step D-RE** — existing project (vibe-coded or first run) |
 | Invalid/absent | — | No | **Step D** — greenfield |
 
@@ -111,7 +111,7 @@ git push
 (Omit the workflow/gate files from `git add` if the answer to Step 6b was `n` — only `.devaing.md` changed in that case.)
 
 2. Run `gh issue list --state open --json number,title,milestone --jq '.[] | "#\(.number) [\(.milestone.title)] \(.title)"'` to get open issues grouped by milestone.
-3. Output the message below. Do not continue past this point.
+3. If a phase is `In Progress`, output the message below. If none is, output the message of Step C2 instead. Do not continue past this point.
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
@@ -140,18 +140,18 @@ Other commands:
   /devaing-help             Framework overview and command reference
 ```
 
-**Step C2 — Init complete, no phases yet.** CONTEXT.md is populated, `.devaing.md` is valid, but no phases defined. Init completed normally in a prior session — phase definition was never run. Do not assume interruption.
+**Step C2 — Init complete, no live phase.** CONTEXT.md is populated and `.devaing.md` is valid, but `## Phases` has no live row: no phase has been defined yet, or every phase shipped and was archived. Do not assume interruption.
 
-Resolve the project name. Output, then stop:
+Resolve the project name. If Step C sent you here and a phase other than `Pre-devaing` is `Complete`, it is built and may still have to ship: list `/devaing-ship` first. Output, then stop:
 
 ```
 ╔══════════════════════════════════════════════════════════════╗
-║  <name> — ready, no phases defined yet                      ║
+║  <name> — ready, no phase in progress                       ║
 ╚══════════════════════════════════════════════════════════════╝
 
 Project is initialized. What do you want to do next?
 
-  /devaing-phase-def      Define Phase 1 (epics, prototype, tasks)
+  /devaing-phase-def      Define the next phase (epics, prototype, tasks)
   /devaing-ship           Set up and deploy to prod
   /devaing-director       Project state and health audit
 ```
@@ -498,15 +498,14 @@ A few things the code can't tell me:
 
 Wait for response. Store as `<re-validation>`. Store Q4 answers separately as `<re-antipatterns>`.
 
-Output immediately — do not skip, do not continue to the next step without doing this:
+Then output:
 
 ```
 ---
 Technical scan complete.
 
-Next: business context interview. This is a separate required step,
-always runs, covers different ground (why this was built, decisions
-made, what's deferred, where it's going). Not a continuation of above.
+Next: a business context interview. It covers different ground: why this
+was built, the decisions made, what's deferred and where it's going.
 ---
 ```
 
@@ -652,7 +651,7 @@ All subsequent steps run from inside `<name>/`.
 git branch --show-current
 ```
 
-Store as `<branch>`. Default to `master` if empty.
+Store as `<branch>`. Default to `main` if empty.
 
 ## Step 3 — AGENTS.md
 
@@ -681,7 +680,7 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 ### Execution
 
-Full workflow spec: `.devaing.md` (readable by any agent or runtime).
+Full workflow: `.devaing/skills/` (readable by any agent or runtime; `.devaing/AGENTS.md` maps each command to its file). Project config: `.devaing.md`.
 
 Each issue is implemented in an isolated worktree. Never implement multiple issues in the same working tree simultaneously.
 
@@ -697,7 +696,7 @@ Claude Code: `/devaing-work #N`
 Before opening a PR, run a code review in a fresh context (not the implementation context).
 
 <if `<ce-plugin-status>` is present:>
-Claude Code: `/ce-code-review` or `/ultrareview`
+Claude Code: `/ce-code-review`, or the built-in `/code-review`. Its cloud version, `/code-review ultra`, can use paid credits, so only the person starts it.
 <if `<ce-plugin-status>` is absent:>
 compound-engineering is not installed here. Review the diff yourself in a fresh context against four lenses: correctness (logic errors, edge cases, error handling), test coverage (gaps, weak assertions, missing edge cases), maintainability (coupling, dead code, naming), and this file's own conventions. Flag anything uncertain instead of merging past it. `claude plugin install compound-engineering` re-enables `/ce-code-review` later.
 
@@ -1063,55 +1062,12 @@ tracking: GitHub
 granularity: <granularity>
 prototyper: <prototyper>
 project: <project-number>
-subagent_cli: claude -p --model claude-sonnet-4-6
+subagent_cli: claude -p --model sonnet
 enforcement: <gate|off>
 
-Runtime-agnostic spec. For Claude Code, use the `/devaing-*` skills directly.
+Runtime-agnostic config. For Claude Code, use the `/devaing-*` skills directly. Any other runtime follows `.devaing/skills/<name>.md`; `.devaing/AGENTS.md` maps each command to its file.
 
-`enforcement: gate` means `.github/workflows/devaing-gate.yml` is installed and checks CONTEXT.md sync, migration numbering, and documentation lint on every push/PR — see `.devaing/gate/*.py`. `enforcement: off` means those stay instruction only (the skill steps below still write CONTEXT.md, but nothing outside a skill session catches a change that skips them).
-
-## devaing-work — Implement a slice
-
-Takes a GitHub issue (`#N`) or milestone name and implements the next vertical slice end-to-end.
-
-1. **Mid-flight check**: look for an existing branch matching this milestone with unmerged commits. If found, offer to resume instead of starting over.
-2. **Resolve the issue**: read what to build, acceptance criteria, and blockers. If given a milestone name, determine the next slice from CONTEXT.md and closed issues, then create the issue.
-3. **Context budget**: if this session has already processed prior slices, recommend a fresh session.
-4. **Implement**: if UI issue, implement the visual layer first (replace the matching prototype screen if one exists, leave others as mocks). Then backend + tests.
-5. **Update CONTEXT.md**: after merge, add new domain terms, architecture changes, known limitations.
-6. **Close the issue** with a reference to the PR.
-
-## devaing-bug — Report and fix a bug
-
-1. Capture: what happened, what was expected, how to reproduce.
-2. Create the issue with reproduction steps and expected behavior.
-3. Assign to the milestone of the affected epic.
-4. If the fix is straightforward, implement immediately in an isolated worktree and open a PR.
-5. If the bug reveals an undocumented constraint, add it to `CONTEXT.md ## Known limitations`.
-
-## devaing-init — Initialize a project (one-time setup)
-
-1. Creates or clones the GitHub repo.
-2. Sets up AGENTS.md, .devaing.md, docs/agents/, CI, triage labels.
-3. For existing projects: scans the codebase, validates with you, and writes CONTEXT.md from reality.
-4. For new projects: creates a blank CONTEXT.md structure for devaing-phase-def to populate.
-5. Kicks off Phase 1 by calling /devaing-phase-def.
-
-## devaing-phase-def — Kick off a phase
-
-1. Verifies previous phase is closed (no open issues).
-2. Asks phase name and granularity.
-3. Validates context — brief summary + "anything to correct?" No discovery (that's /devaing-init).
-4. For Phase 2+: also asks "anything changed since last phase that affects scope?" One question only.
-5. Defines epics for this phase, annotates next-phase backlog.
-6. Builds or extends the prototype (living skeleton — never deleted).
-7. Generates all issues calibrated to granularity.
-
-## devaing-phase-revise — Adjust the current phase
-
-1. Verifies a phase is open.
-2. Adjusts scope (add/remove/modify issues), prototype, or business logic.
-3. Updates CONTEXT.md and commits.
+`enforcement: gate` means `.github/workflows/devaing-gate.yml` is installed and checks CONTEXT.md sync, migration numbering, and documentation lint on every push/PR — see `.devaing/gate/*.py`. `enforcement: off` means those stay instruction only (the skill steps still write CONTEXT.md, but nothing outside a skill session catches a change that skips them).
 ```
 
 ## Step 7b-portable — Portable skills layer
@@ -1157,7 +1113,7 @@ read and execute the corresponding file in `.devaing/skills/`.
 
 Each skill file is self-contained markdown with bash commands. Follow it literally.
 
-Sub-agent CLI: see `.devaing.md` field `subagent_cli`. Default: `claude -p --model claude-sonnet-4-6`.
+Sub-agent CLI: see `.devaing.md` field `subagent_cli`. Default: `claude -p --model sonnet`.
 For Codex: `codex exec`, for Aider: `aider --message`.
 EOF
 ```
@@ -1191,7 +1147,7 @@ Otherwise write it:
 
 ## C4 — Branch coherence
 - [ ] prod branch exists (created by devaing-init, only updated by devaing-ship)
-- [ ] No direct work commits on master outside merges from epic/* or hotfix/*
+- [ ] No direct work commits on main outside merges from epic/* or hotfix/*
 
 ## C5 — Documentation coherence
 - [ ] If a phase is In Progress, at least one GitHub milestone is open
@@ -1239,7 +1195,7 @@ If exit non-zero: stop with the error output and "Fix typecheck errors before co
 If all checks pass: continue to the next step without prompting the user.
 
 
-## Step 7d — Seeds infrastructure
+## Step 7e — Seeds infrastructure
 
 Skip if `<re_flow>` is false (greenfield — stack not known until phase-def runs; seeds will be set up when the first epic with reference data is implemented).
 
@@ -1332,7 +1288,7 @@ Which project-specific operations will you repeat most? (select any, or skip)
   f) other: ___
 ```
 
-For each selected: create `.claude/skills/<name>/SKILL.md` pre-filled with the project's stack and conventions from CONTEXT.md and CLAUDE.md. Use 3–5 steps maximum. Bake in project-specific details: branch names, DB connection pattern, deploy URL, anti-patterns from `## Tactical anti-patterns`.
+For each selected: create `.claude/skills/<name>/SKILL.md` pre-filled with the project's stack and conventions from CONTEXT.md and CLAUDE.md. Use 3–5 steps maximum. Bake in project-specific details: branch names, DB connection pattern, deploy URL, traps from `docs/agents/conventions-and-gotchas.md`.
 
 ```yaml
 ---
@@ -1371,7 +1327,7 @@ git diff --cached --quiet && echo "nothing to commit" || \
 git commit -m "chore: devaing project setup
 
 - AGENTS.md: devaing workflow, execution and review conventions
-- .devaing.md: runtime-agnostic skill spec (portable to any agent)
+- .devaing.md: project config, read by every runtime
 - docs/agents/: issue-tracker, triage-labels, domain, conventions-and-gotchas
 - .github/workflows/ci.yml: CI pipeline
 - CONTEXT.md: populated from codebase scan"
@@ -1386,7 +1342,7 @@ git push -u origin prod
 git checkout <branch>
 ```
 
-This branch is only ever updated by `devaing-ship`. `devaing-work` merges to `<branch>` and never touches `prod`.
+This branch is only ever updated by `devaing-ship`. `devaing-work` merges epics into `phase-<n>` and Direct work into `<branch>`, and never touches `prod`.
 
 ## Final report
 
@@ -1425,7 +1381,8 @@ grep -q "In Progress" CONTEXT.md && echo "phase_open" || echo "no_open_phase"
 | Phase 1 "Pre-devaing / Complete" only | true | Existing project setup complete — Step 8c (show options, stop) |
 | Phase `In Progress`, 0 issues | — | Phase kicked off but nothing built — show available skills |
 | Phase `In Progress`, N issues open | — | Active phase — show available skills, skip `/devaing-phase-def` call |
-| All phases `Complete` (Phase 2+) | — | Show that `/devaing-phase-def` is available for a new phase |
+| A phase `Complete`, row still in the table (not "Pre-devaing") | — | Built, not shipped — show `/devaing-ship`, or `/devaing-phase-revise` to add something first |
+| Every phase archived | — | Show that `/devaing-phase-def` is available for a new phase |
 
 If a phase is already `In Progress`, output one line noting state and skip to Closing.
 
@@ -1457,4 +1414,4 @@ Pass `<granularity>` from Step 0 so devaing-phase-def skips the granularity sub-
 
 ## Closing (re-run with incomplete setup)
 
-Only reached from Step 8b when `.devaing.md` is missing but CONTEXT.md already has a phase in progress (setup was interrupted mid-run). Output the same re-run message from the Opening section, then stop.
+Only reached from Step 8b when `.devaing.md` is missing but CONTEXT.md already has a phase in progress (setup was interrupted mid-run). Output the same message as Step C, then stop.

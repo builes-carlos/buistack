@@ -49,7 +49,7 @@ Updated after every operation: devaing-work, devaing-bug, devaing-phase-revise. 
 To prevent context rot from accumulated slice-by-slice notes, devaing-work edits CONTEXT.md surgically (it rewrites the affected sentence, it never appends), keeps feature implementation detail in `docs/features/<slug>.md`, and at epic close removes the Known limitations the epic resolved. Sub-agents only get a filtered CONTEXT.md. Shipped phase rows are archived by devaing-ship. Nothing compresses CONTEXT.md automatically.
 
 ### Known limitations section in CONTEXT.md
-Distinct from ADRs (decisions made) and key constraints (non-negotiable limits). Captures problems we are aware of and consciously not fixing yet: what the problem is, why it's deferred, what would trigger the fix, and operational guidance for the current state. devaing-work prompts for this at close alongside the ADR question.
+Distinct from ADRs (decisions made) and key constraints (non-negotiable limits). Captures problems we are aware of and consciously not fixing yet: what the problem is, why it's deferred, what would trigger the fix, and operational guidance for the current state. devaing-work records these at issue close, from the implementer's report and the review findings.
 
 ### Epic branches + ownership lock
 One branch per milestone (`epic/<slug>`). One person per epic — the first developer to claim an issue in the milestone becomes the owner. Lock is implemented via GitHub issue assignment: devaing-work assigns the issue at claim time and checks existing assignees before starting. If another user owns the epic, the developer is redirected to an available epic.
@@ -63,7 +63,7 @@ A session that dies mid-slice loses nothing structural: the epic branch and the 
 ### Enforcement gate (optional)
 Instruction is not enforcement: a rule in AGENTS.md, or a documentation step inside a skill, only fires when that skill actually runs. Any change that bypasses it — an ad-hoc fix, a collaborator not using devaing, a different agent entirely — feeds nothing back into CONTEXT.md, and nothing downstream notices. The epic-ownership lock above has the same shape: it's a check inside devaing-work, advisory only, easy to race if two people run the skill at the same moment.
 
-The gate is the one layer that doesn't depend on a skill running at all: `.github/workflows/devaing-gate.yml`, installed by init only if the user opts in (`enforcement: gate` in `.devaing.md`, default off). It runs in CI with no agent session present and checks two things, stdlib-only, no framework dependency: (1) domain code changed past a line floor without CONTEXT.md/AGENTS.md/docs/** also changing in the same range — an explicit `[skip-docs-check]` marker in a commit message opts out; (2) a numbered migration file (`migrations/NNN_*.sql`) collides with one already on the target branch under a different name — the actual failure mode observed once two people numbered migrations from their own local checkouts without seeing each other's branch. If confirmed a second time, init also marks the gate as a required status check via branch protection — asked separately from installing the workflow, since blocking merges repo-wide is a bigger commitment than adding a check that merely reports.
+The gate is the one layer that doesn't depend on a skill running at all: `.github/workflows/devaing-gate.yml`, installed by init only if the user opts in (`enforcement: gate` in `.devaing.md`, default off). It runs in CI with no agent session present and checks three things, stdlib-only, no framework dependency: (1) domain code changed past a line floor without CONTEXT.md/AGENTS.md/docs/** also changing in the same range — an explicit `[skip-docs-check]` marker in a commit message opts out; (2) a numbered migration file (`migrations/NNN_*.sql`) collides with one already on the target branch under a different name — the actual failure mode observed once two people numbered migrations from their own local checkouts without seeing each other's branch; (3) documentation lint: relative links and cited headings that do not resolve and, when the project configures it, acceptance criteria that are not in EARS. If confirmed a second time, init also marks the gate as a required status check via branch protection — asked separately from installing the workflow, since blocking merges repo-wide is a bigger commitment than adding a check that merely reports.
 
 Off by default because most devaing projects are solo, where the skill runs every time and the gate adds process for no benefit. Exists for the moment a second committer (human or agent) starts landing changes outside the skill.
 
@@ -133,7 +133,7 @@ Two rules enforced by devaing-work to prevent drift in the living sections:
 - `## Known limitations`: items are added after each issue close or adversarial review finding. At epic close, devaing-work reviews the list and asks whether any items were resolved by the epic. Resolved items are removed. This prevents the section from becoming a cemetery of past problems.
 
 ### Director pattern (thin orchestrator)
-devaing-director replaces devaing-status with two additional responsibilities: health auditing and step execution.
+devaing-director reports project state, audits health and executes the next step.
 
 **What it adds over a plain status command:**
 1. Runs CHECKPOINTS mechanically on every invocation and surfaces violations.
@@ -146,7 +146,7 @@ devaing-director replaces devaing-status with two additional responsibilities: h
 - Other LLMs: `cat .devaing/skills/work.md | $SUBAGENT_CLI`
 
 ### Health audit via CHECKPOINTS.md
-`CHECKPOINTS.md` is written by devaing-init at the project root and committed to git. It defines 5 objective health categories (C1-C5) that any judge — human or agent — can evaluate mechanically.
+`CHECKPOINTS.md` is written by devaing-init at the project root and committed to git. It defines the objective health categories that any judge — human or agent — can evaluate mechanically.
 
 devaing-director runs these checks on every invocation using gh CLI and git commands. Violations surface as warnings (`⚠ C3: 2 open issue(s) have no milestone`) alongside the normal status report. All clear surfaces as one line (`Health: ✓ all checks OK`).
 
@@ -154,10 +154,10 @@ The file is human-readable for manual auditing when returning to a project after
 
 ### Portability: thin adapter + body.md
 Each skill is split into two files:
-- `SKILL.md` — thin adapter (5-10 lines): reads `.devaing/skills/<name>.md` from the project, falls back to `body.md` in the same directory.
+- `SKILL.md` — thin adapter (5-10 lines): runs `body.md` in the same directory.
 - `body.md` — portable body: full flow, no frontmatter, sub-agent invocation described tool-agnostically.
 
-`devaing-init` copies the body.md files from the plugin dir to `.devaing/skills/` in each project, and writes `.devaing/AGENTS.md` so Codex, Aider, and Cursor can follow the same workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model claude-sonnet-4-6`) lets the user swap models or tools for sub-agent invocations without touching the skill files.
+`devaing-init` copies the body.md files from the plugin dir to `.devaing/skills/` in each project, and writes `.devaing/AGENTS.md` so Codex, Aider, and Cursor can follow the same workflow. The `subagent_cli:` field in `.devaing.md` (default: `claude -p --model sonnet`) lets the user swap models or tools for sub-agent invocations without touching the skill files.
 
 ### Production deployment strategy
 
@@ -214,7 +214,6 @@ STRATEGY.html is a generated companion for human consumption. It is a periodic s
   → triage labels, CI workflow, AGENTS.md, .devaing.md
   → .devaing/skills/ created + body.md files copied (portable layer)
   → .devaing/AGENTS.md written (Codex/Aider/Cursor instructions)
-  → seeds infrastructure scaffold (_seed_migrations table, seeds runner)
   → /devaing-phase-def called for Phase 1 (upgrade → phase intent → grill-me on phase scope → downgrade → epics → prototype → issues)
 ```
 
@@ -242,7 +241,6 @@ STRATEGY.html is a generated companion for human consumption. It is a periodic s
   → detect setup state (interrupted / review-in-progress / active / new)
   → if new: verify previous phase closed, ask phase name
   → validate context: brief summary + "anything to correct?"
-      Phase 2+: also "anything changed since last phase that affects scope?"
   → update CONTEXT.md if corrections given
   → define and approve epic list              ← human validation
   → create GitHub milestones
@@ -260,7 +258,7 @@ STRATEGY.html is a generated companion for human consumption. It is a periodic s
 ```
 /devaing-director
   → read CONTEXT.md + .devaing.md + GitHub issues
-  → run health audit: 5 checkpoint categories (C1-C5)
+  → run health audit: the categories in CHECKPOINTS.md
   → output: phase, per-epic progress, health warnings, next unblocked task
   → offer to execute next step [y/n] — invokes target skill via Skill tool on y
 ```

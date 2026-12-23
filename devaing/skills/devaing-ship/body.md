@@ -17,7 +17,7 @@ Read `CONTEXT.md` and `.devaing.md`. Extract:
 - Project name from `## Project`
 - Current phase from `## Phases`: the live row (not an archived comment) with the highest phase number, if there is one. Store as `<phase-num>` the phase number, and note its Status. A project with no `## Phases` section, or whose rows are all archived, has no current phase: that is normal (Direct work), not an error. Set `<phase-num>` = `none`.
 - `prod_url:` line from `.devaing.md` if present → store as `<prod-url>`
-- `prod_db_url:` line from `.devaing.md` if present → store as `<prod-db-url>`
+- `<prod-db-url>` is not kept anywhere: it carries the database password. The first step that needs it and does not have it asks the person to paste it. Store as `<prod-db-url>` for this run only. If `.devaing.md` still has a `prod_db_url:` line from an earlier version, tell the person to delete it, and to change the password if the file was ever pushed: it stays in the git history.
 
 Store stack as `<stack>`, deploy target as `<deploy-target>` (infer from `## Architecture` in CONTEXT.md if not explicit).
 
@@ -219,11 +219,7 @@ Adopting existing prod. I'll establish a baseline without running any migrations
 Paste the prod DATABASE_URL (needed to mark seeds as already executed):
 ```
 
-Wait. Store as `<prod-db-url>`. Save to `.devaing.md`:
-
-```bash
-echo "prod_db_url: <prod-db-url>" >> .devaing.md
-```
+Wait. Store as `<prod-db-url>` for this run only. Do not write it to `.devaing.md` or to any other file in the repository: it carries the database password, and `.devaing.md` is committed.
 
 **Create _seed_migrations table if absent:**
 
@@ -367,7 +363,7 @@ Deploy triggered? (y/n)
 ```
 
 For other deploy targets: push to whatever branch your deploy target monitors,
-or trigger a manual deploy. Adapt based on `<deploy-target>` from `.devaing.md`.
+or trigger a manual deploy. Adapt based on `<deploy-target>` (Step 0).
 
 Wait for confirmation that deploy completed.
 

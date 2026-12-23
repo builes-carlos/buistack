@@ -37,4 +37,4 @@ Body sections: raw thoughts; analysis (themes, ideas, questions, decisions); ins
 
 ## Close
 
-Confirm the path written, give a two-line summary, and suggest at most one or two next steps, for example looking for patterns across braindumps, `/weekly-checkin`, or `/knowledge-consolidation`. In a light vault those commands may not exist; suggest only what the instance has.
+Confirm the path written, say briefly what the note captured, and suggest a next step when one is useful, for example looking for patterns across braindumps, `/weekly-checkin`, or `/knowledge-consolidation`. In a light vault those commands may not exist; suggest only what the instance has.

@@ -44,4 +44,4 @@ For each participant with new, evidenced observations, hand them to the `people-
 
 ## Close
 
-Confirm the path written, give a two-line summary, and suggest at most one or two next steps.
+Confirm the path written, say briefly what the meeting settled and what is still open, and suggest a next step when one is useful.
