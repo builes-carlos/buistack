@@ -173,7 +173,8 @@ information, not an error. brainia comes with harnessing by default, through
 `/harnessing-init` (installing the harnessing plugin does not install it), and can be
 removed by deleting its folder. A trade requires harnessing, which dispatches and
 verifies its work, and uses brainia only if it is there. The reasons are in
-[docs/adr/0001](docs/adr/0001-base-modules-and-trades.md), the contract in
+[docs/adr/0001](docs/adr/0001-base-modules-and-trades.md) and
+[0002](docs/adr/0002-frozen-and-projects-with-steps.md), the contract in
 [harnessing/README.md](harnessing/README.md#the-contract-between-modules).
 
 **None of this is a product.** It is one person's working method, made generic enough
