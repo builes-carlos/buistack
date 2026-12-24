@@ -1,6 +1,6 @@
 # 0001. harnessing and brainia are the base, devaing and gotomia are trades
 
-- **Status:** accepted, built for the three modules that exist. devaing requires harnessing since devaing 2.0.0; `/harnessing-init` sets up brainia by default and records a no; the connection to brainia is defined in harnessing's `structure/README.md`. brainia comes through `/harnessing-init`: installing the harnessing plugin does not install it. Not built: gotomia.
+- **Status:** accepted, built for the three modules that exist. devaing requires harnessing since devaing 2.0.0; `/harnessing-init` sets up brainia by default and records a no; the connection to brainia is defined in harnessing's `structure/README.md`. brainia comes through `/harnessing-init`: installing the harnessing plugin does not install it. Replaced in part by [0002](0002-frozen-and-projects-with-steps.md): gotomia is not built as a module, and the diagram below is superseded by the one there.
 - **Date:** 2026-12-23
 
 ## Context
