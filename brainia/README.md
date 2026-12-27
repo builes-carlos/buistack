@@ -14,7 +14,7 @@ Knowledge is `.md` and lives only in the vault, which in an instance is its root
 
 | Command | Use it to |
 |---|---|
-| `/onboarding` | Set up your profile, detect your areas and interview a first project. Run it first. |
+| `/onboarding` | Set up your profile, detect your areas, interview a first project and sort notes you already have. Run it first. |
 | `/braindump` | Capture raw thoughts and have them routed. |
 | `/weekly-checkin` | Review the week across domains. |
 | `/knowledge-consolidation` | Turn scattered notes into frameworks and patterns. |
