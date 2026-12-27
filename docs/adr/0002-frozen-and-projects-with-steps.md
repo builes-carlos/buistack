@@ -1,6 +1,6 @@
 # 0002. The product is frozen, and work that runs as steps is a project, not a module
 
-- **Status:** accepted, in force. Replaces [0001](0001-base-modules-and-trades.md) in what it says about a go-to-market module; the rest of 0001 stands.
+- **Status:** accepted, in force. Replaces [0001](0001-base-modules-and-trades.md) in what it says about a go-to-market module; the rest of 0001 stands. One exception to the freeze is recorded in [0003](0003-onboarding-sorts-existing-notes.md).
 - **Date:** 2026-12-23
 
 ## Context

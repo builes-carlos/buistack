@@ -3,6 +3,15 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [8.2.0] - 2026-12-27
+
+### Onboarding sorts notes that already exist
+
+- **`/onboarding`** has a way in for a person whose notes are older than brainia. Until now the installer refused a folder with files in it, the updater never touched notes, and onboarding with a profile in place changed only what it was asked to. It now lists by name what is out of place inside the instance and in the working folders beside it, proposes where each thing goes, and copies only what the person approves. Exports are never opened. Nothing outside the instance is moved: it gives the command.
+- An instance whose profile has no `active_areas` or `assistant_name` is offered them, without rewriting the rest.
+- No new command and no script. A light vault still uses only the project interview.
+- **Update**: run `/update-brainia`, then `/onboarding`. The update itself changes none of your notes.
+
 ## [8.1.0] - 2026-12-23
 
 ### The plugin manifest loads, and the installer only replaces hooks it wrote
