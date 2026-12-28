@@ -219,22 +219,10 @@ the fix commit plus one hand-made wrong edit, and that a correct paraphrase stil
 | T2 `STRATEGY.html` says 2 human validations | `04348c4` | `0211eb9` | `STRATEGY.md`'s list is unchanged, and every count `STRATEGY.html` states equals it |
 | T3 devaing-work Step 3 checks the report | `50ba599` | `e176e67` | no sentence of the step lets the report or the sub-agent settle a criterion (a mention survives only as a direct negation, "only says where to look", "reported as unchecked", a reference to what the sub-agent changed, or calling the report a claim, never evidence), criteria are checked against the diff, the changed code or what the sub-agent changed, one sentence says a criterion that cannot be settled is unchecked or unconfirmed, and `doc_lint` passes |
 
-## Cost estimate
+## Cost
 
-Price assumption (Sonnet 5.5 list price in the claude-api skill's model table): $2 per MTok
-input, $10 per MTok output, $0.10 per MTok cache reads. Cache writes are not in that table; I
-assume 1.25 times the input price, $2.50. Per run, with an assumed 15 to 30 turns on a growing
-context of a few dozen thousand tokens:
-
-| Part | Tokens (assumed) | Cost |
-|---|---|---|
-| cache reads | 0.4 to 1.5 M | $0.04 to $0.15 |
-| uncached input and cache writes | 60 to 150 k | $0.15 to $0.38 |
-| output | 8 to 25 k | $0.08 to $0.25 |
-
-That is about $0.3 to $0.8 per run, so **about $1.5 to $5 for the pilot of 6 runs**. The token
-counts are guesses and are what the pilot replaces. The hard ceiling is 6 x $3 = $18 from
-`--max-budget-usd`. A larger model costs proportionally more.
+The estimate and its basis are under "The estimate", below. The pilot's hard ceiling is
+6 x $3 = $18, from `--max-budget-usd`.
 
 What `total_cost_usd` means: it is the client's estimate, tokens times list price. On a plan
 login nothing is charged per run: the runs consume plan usage, and the figure is the unit to
@@ -337,9 +325,8 @@ this basis line. Eval 2's own grid is then:
 |---|---|---|---|
 | 2 tasks x 2 variants x 1 repeat (4 runs) | 0.78 USD | 1.56 USD | 12.00 USD |
 
-Prices are list price: on a plan login nothing is charged per run but plan usage is consumed, and
-with `ANTHROPIC_API_KEY` it is a real charge. One repeat per cell does not measure noise, so a
-result from this grid is a first reading, not a verdict.
+Prices are list price (see `total_cost_usd` above). One repeat per cell does not measure noise, so
+a result from this grid is a first reading, not a verdict.
 
 Known limits: the checkers read text (patterns plus the trusted linters), so they can reject a
 correct fix worded in a way they do not expect, as T3's did; read the diff of a failed run before
@@ -361,8 +348,8 @@ and seconds, and whether the trusted checker passes; plus what the lead itself p
 the row fields). **What it does not measure:** agent reuse (D14), which needs a way to continue an agent that a
 one-prompt headless run has not; quality beyond what the checkers read (read the kept diffs, `--keep`); the
 effective effort a dispatched agent ran at, which this harness cannot observe (compare the crew model's output and thinking tokens in
-`model_usage` across settings for evidence); and any verdict, with the repeats the budget allows. The decision rule and the results belong
-in `re-engineering.md`, not here.
+`model_usage` across settings for evidence); and any verdict, with the repeats the budget allows. The decision rule and the full results
+are in `re-engineering.md`.
 
 ### The crew-effort axis
 
@@ -508,32 +495,22 @@ into the results file. Delete the run directory when done.
 The basis is eval 2's four real runs (above), per task and variant, so the estimate follows the task and the
 variant, not a size guess. `LP`, the probe, has no lead run of its own and takes the pilot's T2 (0.041 USD
 `main`, 0.042 `none`); a task with no entry takes the mean of eval 2's four. On top, all assumptions and none
-measured (no run has dispatched anything yet):
+measured:
 
 - `--delegate` doubles the run: the dispatched agents each start with a cold context.
 - A crew-effort setting multiplies the run by the factor of the highest level in it: `low` and `medium` 1.0,
-  `high` 1.2, `xhigh` 1.5, `max` 2.0 (more thinking, more output). It is applied to the whole run although the
-  lead is not affected, and `low` is credited with no saving, so the total stays an upper bound.
-- `--model opus` for the lead is priced at 3 times Sonnet, applied to the whole run although `faber` and
-  `testarossa` run on their definitions' own model (Sonnet): again an upper bound. The price table is not in
-  this repository; 3 is a guess that errs high.
-- High is twice expected.
+  `high` 1.2, `xhigh` 1.5, `max` 2.0. It is applied to the whole run, and `low` is credited with no saving, so
+  the total stays an upper bound.
+- `--model opus` for the lead is priced at 3 times Sonnet, applied to the whole run: again an upper bound.
 
 `--dry-run` prints each run's estimate, the total, the hard ceiling (runs x per-run cap), then how many runs
 `--max-total-usd` lets launch (in whole blocks), a `WARNING` if that is fewer than the grid has, and last the
 basis and these assumptions next to the numbers.
 
-**The reserve is the per-run cap, not the estimate.** Before a run the harness holds back what that run could
-still spend. The only bound on that is `--max-budget-usd` (the client enforces it, up to one turn of
-overshoot), so that is the reserve. Reserving the high estimate instead (the earlier rule, `max(high, cap)`)
-holds back money a run cannot spend whenever the estimate is above the cap, and stops runs for nothing;
-reserving `min(high, cap)` is right above the cap but, below it, makes a prediction the bound of the total: with
-estimates rebased on four runs and a guessed delegation factor, a run that cost more than twice its estimate
-would push the total past N, which is supposed to be hard. The price of the cap-only rule is that
-`--max-total-usd` buys fewer runs than the estimates alone would suggest, and the dry run says when that is the
-limit ("the reserve, not the estimate, is what limits the count") and what `--max-budget-usd` would launch
-them all: lowering it is the owner's choice, and a run that then costs more than the cap is cut by it
-(`budget` status, never a pass).
+**The reserve is the per-run cap, not the estimate** (see eval 2's "Run it"), so `--max-total-usd` buys fewer
+runs than the estimates alone would suggest. The dry run says when that is the limit ("the reserve, not the
+estimate, is what limits the count") and what `--max-budget-usd` would launch them all: lowering it is the
+owner's choice, and a run that then costs more than the cap is cut by it (`budget` status, never a pass).
 
 ### Keeping the runs
 

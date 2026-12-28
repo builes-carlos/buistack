@@ -4,7 +4,7 @@ type: entity-index
 
 # Entities
 
-One row per person, organization or client that appears in more than one note. Before creating a note for one, look here by name **and** by alias: the same entity under another spelling is one note, not two. Add the row when you create the note, which in light mode is proposed first and written on the person's yes.
+One row per person, organization or client that appears in more than one note. Before creating a note for one, look here by name **and** by alias: the same entity under another spelling is one note, not two. A new note is proposed first and written on the person's yes; add its row then.
 
 Each entity has one canonical note with `type` (`person`, `organization` or `client`) and `aliases` (other spellings of its name or alias) in its frontmatter. People live in `areas/people/`, organizations and clients in `cross/entities/`, even when only one project uses them: this rule wins over the project folder, and the project's notes link to the entity note. Other notes do not repeat it.
 

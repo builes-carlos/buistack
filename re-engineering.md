@@ -4,88 +4,27 @@ El objetivo es que brainia se use, pero el trabajo toca los tres módulos y la r
 entrada para agentes, la doctrina de harnessing frente a devaing (P23, cerrada por D14) y el gate. Por eso
 vive en la raíz y no dentro de `brainia/`.
 
-Documento vivo. Recoge cómo se va a rehacer brainia para que se use, y se alimenta
-entre sesiones. Cada sesión lee esto primero, actualiza lo que cambió y deja su entrada
-en el registro del final. Lo que no esté escrito aquí no se da por decidido.
+Es el registro de cómo se rehizo brainia: qué se decidió, qué se encontró y por qué. El producto
+está congelado desde el 23 de diciembre de 2026 (D42), así que solo recibe una fila nueva cuando se
+aprueba una excepción. Por dónde seguir lo dice `CONTEXT.md`, en "How to resume"; la versión
+vigente, `brainia/BRAINIA-VERSION`. El registro de sesiones menciona una sección "Cómo retomar", que
+estuvo aquí hasta entonces.
 
-Estado: **decisiones D1 a D36 tomadas; la sesión 1 implementó el recorte de contexto (paso 9, D12) y la raíz como catálogo para agentes (paso 1, D1 y D5); la etapa 1 de la sesión 2 implementó D18, D20, D22, D27 y D29 y parte de D23, D24 y D28, la etapa 2 el modo ligero de brainia (D17, D19, D21, D23, D24, D25 y D26) la etapa 3 el resto de D28 y D30 a D33 (brainia 6.0.0) y la etapa 4 D34 y D35 (`office-hours` en sala limpia con modo de diagnóstico, paquetes de rol retirados; brainia 6.1.0). La sesión 3 corrió la eval 2, que no pudo medir la delegación, e implementó D14 por decisión del dueño (devaing 1.3.0). La sesión 4 corrió la eval 3 y cerró D15: los roles no llevan `effort` y `low` solo se pide por encargo (ver D15 y el registro).** La versión vigente y lo último que cambió se leen en `brainia/BRAINIA-VERSION` y en `git log origin/main`; el registro del final cuenta cómo se llegó hasta aquí (ver "Cómo retomar").
+## Lo que quedó abierto
 
-### Sesión 5, continuación: de fronts a areas (D39)
-
-- **Construido en la rama `brainia/areas`** por Faber, con el renombre en un script repetible, porque `main` avanzó cuatro veces durante el trabajo (PR #40, #41, #42 y #44) y se rehízo encima.
-- **Testarossa actualizó y migró una copia de una instancia real en 6.2.2:** ningún archivo perdido, 52 reescritos, todos los enlaces del vault resuelven y la segunda ejecución no cambia nada. La migración tarda de 2 a 4 s. Encontró que el guard permitía recrear `vault/fronts/` después de migrar y que el script callaba sobre archivos de fuera de las notas que nombran la ruta vieja.
-- **La revisión independiente encontró nueve fallos, uno que borraba notas:** con `areas` enlazada a `fronts`, el script tomaba el mismo archivo por dos copias iguales y borraba la única. También vaciaba carpetas ajenas a través de junctions de Windows, se trababa con una nota de solo lectura y tardaba minutos con imágenes incrustadas. Los dieciséis puntos de las dos revisiones se corrigieron en una ronda.
-- **Lección:** la prueba sobre datos reales pasó entera y el fallo que borraba notas seguía ahí. Un script que mueve o borra archivos de una persona necesita las dos: datos reales y alguien que busque romperlo.
-- **Límites.** Quien renombró la carpeta a mano recibe la lista de referencias, no su corrección. El script no edita lo que está fuera de la instancia. Python 3.8 no se ha ejecutado, y los archivos en la nube sin descargar solo se probaron con un simulacro.
-
-### Sesión 5, continuación: una instancia sin carpeta `vault/` (D41)
-
-- **Construido en dos mitades a la vez,** código y texto, cada una en su copia de trabajo, y unidas al final.
-- **Dos revisiones independientes antes de fusionar,** una sobre la copia de una instancia real y otra buscando romperlo. La segunda encontró que retomar una mudanza interrumpida borraba un archivo de la persona cuando su carpeta se llamaba como una del framework salvo por las mayúsculas: en Windows son la misma carpeta y el script las comparaba como distintas. Cada hallazgo quedó como prueba.
-- **Sin probar al cerrar la construcción:** Linux y macOS, Python 3.8 en ejecución, una sesión real de Claude Code después de volver a registrar los hooks, y una actualización interactiva rechazada a medias.
-### Dirección de los módulos, conversada el 23 de diciembre de 2026 (D40)
-
-- **Bases y oficios:** decidido, en [docs/adr/0001](docs/adr/0001-base-modules-and-trades.md). Construido: devaing exige harnessing y se instala con enlaces, brainia llega por defecto con `/harnessing-init`, y la forma de encontrar las notas está escrita una sola vez en harnessing.
-- **devaing, por adelgazar.** El objetivo es que sea un complemento de harnessing para construir productos de software, liviano. Peso de las instrucciones medido ese día: `devaing-work` 6.518 palabras, `devaing-init` 8.134, frente a 798 de la doctrina condensada. Quitar lo que repetía de harnessing (devaing 2.0.0) bajó `devaing-work` unas 400 palabras: el peso está en sus propios pasos. El gasto total de una tarea no está medido. Con el producto congelado (D42) no se adelgaza. Idea que quedó sin decidir: que el riesgo decida el peso, que fases, épicas e issues sean opcionales y que queden dos comandos.
-
-## Cómo retomar
-
-Para la próxima sesión, sea en la nube o en un Claude Code local:
-
-- **Rama:** partir de `main` actualizado y abrir una rama propia para el trabajo nuevo.
-  La versión vigente de brainia se lee en `brainia/BRAINIA-VERSION` y lo que cambió, con
-  `git log origin/main`; este documento no repite ninguna de las dos. Al terminar, la
-  revisión adversarial la hace una sesión aparte, sobre el diff de esa rama contra `main`.
-- **Paso pendiente:** las decisiones están cerradas (D1 a D36), las etapas 1 a 4 de la sesión 2 están
-  hechas y la sesión 3 corrió la eval 2 e implementó D14 (devaing 1.3.0). Lo que queda abierto:
-  el efecto de D14, que el arnés no puede medir porque una ejecución de un solo prompt no continúa
-  un agente, y `medium` en código, que la eval 3 no probó. D15 está cerrada (sesión 4). Cómo correr el arnés (credenciales, pasos de
-  Windows y de Linux o macOS, `--verify-checkers` y `--dry-run` antes de gastar) está en
-  `harnessing/evals/doctrine/README.md`; el dueño autorizó hasta 20 USD para la eval 2 y las
-  mediciones de D14 y D15, y van gastados 12,88 (eval 2, 0,78; eval 3, 12,10). Cada cambio, con el proceso de siempre: Faber
-  construye, Testarossa y un revisor nuevo revisan todo el repo, el gate entero en local, PR y
-  fusión. Límites conocidos del modo ligero, sin resolver: sin hook, la frontera de escritura y la
-  de datos sensibles son instrucción; pasar de ligero a completo es manual; un asistente real sobre
-  el vault ligero no se ha probado, solo el instalador y los textos; una instancia en 5.6.0 o
-  antes necesita dos ejecuciones del actualizador para recibir lo nuevo (lo dicen `SETUP.md` y la
-  skill `update-brainia`).
-- **Tope de palabras de las skills:** lo que anuncian las skills instaladas tiene un tope
-  de 1000 palabras en el gate, y estaba en 952 al medirlo en el commit `a325ea8`; con la etapa 2 el gate imprimía 980 y con la etapa 3, que retiró diez skills y seis agentes, imprimía 807 y con la etapa 4 imprime 814, 186 palabras de margen. El número
-  vigente lo da el paso del gate que imprime "announced total" (el bloque en línea de
-  `gate.yml` sobre la huella de contexto); cualquier descripción de skill nueva o más larga
-  debe liberar palabras antes.
-- **Antes de dar algo por hecho,** correr todo lo que corre el gate
-  (`.github/workflows/gate.yml`), para que una sesión nueva no dependa de recordar cuál
-  falta. Desde la raíz: `python3 devaing/scripts/gate/doc_lint.py`,
-  `python3 -m unittest discover -s devaing/scripts/gate -p "test_*.py"` (pruebas de doc_lint),
-  `python3 scripts/check_install_contract.py` y `python3 harnessing/install.py --help`.
-  Desde `harnessing/hooks/`: `python3 test_guard_agent_dispatch.py` (pruebas del guardia de
-  despacho, del hook de inyección y del instalador, con un HOME y un proyecto temporales: no
-  dejan cambios en el árbol, y pasan sin agentes instalados). Desde `harnessing/evals/doctrine/`:
-  `python3 -m unittest test_checks test_run` (la eval de la doctrina; necesitan el historial
-  completo de git, no un clon superficial). Con `git fetch origin main` antes,
-  `python3 scripts/check_plugin_version_bump.py origin/main` (si cambia un archivo de
-  `harnessing/` o de `devaing/`, sube la versión de su `plugin.json`).
-  Desde `devaing/`: `CI=true python3 scripts/check_integrity.py` (con `CI` no llama al
-  `claude plugin list` real), `python3 -m unittest scripts.test_quick_validate`,
-  `for s in skills/*/; do python3 -m scripts.quick_validate "$s"; done` (el validador de
-  frontmatter sobre cada skill) y, tras `python3 -m pip install pyyaml`, otra vez
-  `python3 -m unittest scripts.test_quick_validate` (con y sin PyYAML). Desde `brainia/`:
-  `bash scripts/validate-agent-surface.sh` (manifiestos, documentos y paquetes de frentes),
-  `python3 scripts/check_framework_files.py` (la lista del actualizador contra lo que git rastrea),
-  `python3 -m unittest discover -s hooks` y, con `git fetch origin main` antes,
-  `python3 scripts/check_version_bump.py origin/main`. Este último exige subir
-  `BRAINIA-VERSION` si cambió un archivo que el actualizador distribuye; compara contra el
-  árbol de trabajo, así que conviene correrlo antes de commitear. Faltan los bloques de
-  Python en línea de `gate.yml` (manifiestos, huella de contexto, binarios y marcas de
-  orden de bytes): se corren extrayendo cada bloque, el texto entre `python - <<'EOF'` y
-  `EOF`, a un archivo y ejecutándolo desde la raíz. La lista de arriba debe seguir igual a
-  la de `gate.yml`: si un paso se añade o se quita allí, se cambia aquí.
-- **Lo que no viaja:** la instancia de la Prueba 1 vivía en una carpeta temporal de la
-  sesión en la nube y ya no existe. Los hallazgos marcados como "reportado por agente" no
-  se han comprobado a mano.
-- **Privacidad:** el caso real se mantiene anónimo en este repositorio público. Ningún
-  nombre, lugar ni dato suyo entra aquí.
+- **Sin medir:** el efecto de D14, porque una ejecución de un solo prompt no continúa un agente, y
+  `medium` en código, que la eval 3 no probó. El dueño autorizó hasta 20 USD para la eval 2 y las
+  mediciones de D14 y D15, y se gastaron 12,88. Cómo correr el arnés está en
+  `harnessing/evals/doctrine/README.md`.
+- **Límites del modo ligero de brainia:** sin hook, la frontera de escritura y la de datos
+  sensibles son instrucción; pasar de ligero a completo es manual; no se ha probado con un
+  asistente real, solo el instalador y los textos.
+- **Una instancia en 5.6.0 o antes** necesita dos ejecuciones del actualizador para recibir lo
+  nuevo.
+- **Lo que no viaja:** la instancia de la Prueba 1 vivía en una carpeta temporal y ya no existe. Los
+  hallazgos marcados como "reportado por agente" no se han comprobado a mano.
+- **Privacidad:** el caso real se mantiene anónimo en este repositorio público. Ningún nombre,
+  lugar ni dato suyo entra aquí.
 
 ## Por qué
 
@@ -1220,3 +1159,21 @@ después de la primera implementación. Qué se hizo:
 - **Sin probar:** un arranque real de sesión disparando el hook (el comando registrado se corrió a mano), Python 3.8 en ejecución, las tareas programadas y el lado del agente que destila.
 - **Primer uso con datos reales, corregido en 6.2.1:** 57 transcripts en la ventana, 35 archivados, 22 fuera de proyectos registrados (18 abiertas en una carpeta por encima de una registrada: se cuentan y se siguen saltando), ningún fallo y ningún repo cambió su `git status`. No salía ninguna nota de actividad (el mapa escribía la ruta del vault relativa al vault) ni conteo de commits en carpetas con varios repos. Con la corrección, contra una copia del vault: 7 notas, 63 de 64 líneas con conteo y el hook al día en 1 s aproximadamente.
 - **Abierto al cerrar esta sesión:** renombrar "fronts" a "areas" (hecho después, D39), que el cerebro sea el vault sin carpeta intermedia (encargado por el dueño, siguiente a D39), instalar el framework de forma global y los pasos de captura en devaing (sin decidir).
+
+### Sesión 5, continuación: de fronts a areas (D39)
+
+- **Construido en la rama `brainia/areas`** por Faber, con el renombre en un script repetible, porque `main` avanzó cuatro veces durante el trabajo (PR #40, #41, #42 y #44) y se rehízo encima.
+- **Testarossa actualizó y migró una copia de una instancia real en 6.2.2:** ningún archivo perdido, 52 reescritos, todos los enlaces del vault resuelven y la segunda ejecución no cambia nada. La migración tarda de 2 a 4 s. Encontró que el guard permitía recrear `vault/fronts/` después de migrar y que el script callaba sobre archivos de fuera de las notas que nombran la ruta vieja.
+- **La revisión independiente encontró nueve fallos, uno que borraba notas:** con `areas` enlazada a `fronts`, el script tomaba el mismo archivo por dos copias iguales y borraba la única. También vaciaba carpetas ajenas a través de junctions de Windows, se trababa con una nota de solo lectura y tardaba minutos con imágenes incrustadas. Los dieciséis puntos de las dos revisiones se corrigieron en una ronda.
+- **Lección:** la prueba sobre datos reales pasó entera y el fallo que borraba notas seguía ahí. Un script que mueve o borra archivos de una persona necesita las dos: datos reales y alguien que busque romperlo.
+- **Límites.** Quien renombró la carpeta a mano recibe la lista de referencias, no su corrección. El script no edita lo que está fuera de la instancia. Python 3.8 no se ha ejecutado, y los archivos en la nube sin descargar solo se probaron con un simulacro.
+
+### Sesión 5, continuación: una instancia sin carpeta `vault/` (D41)
+
+- **Construido en dos mitades a la vez,** código y texto, cada una en su copia de trabajo, y unidas al final.
+- **Dos revisiones independientes antes de fusionar,** una sobre la copia de una instancia real y otra buscando romperlo. La segunda encontró que retomar una mudanza interrumpida borraba un archivo de la persona cuando su carpeta se llamaba como una del framework salvo por las mayúsculas: en Windows son la misma carpeta y el script las comparaba como distintas. Cada hallazgo quedó como prueba.
+- **Sin probar al cerrar la construcción:** Linux y macOS, Python 3.8 en ejecución, una sesión real de Claude Code después de volver a registrar los hooks, y una actualización interactiva rechazada a medias.
+### Dirección de los módulos, conversada el 23 de diciembre de 2026 (D40)
+
+- **Bases y oficios:** decidido, en [docs/adr/0001](docs/adr/0001-base-modules-and-trades.md). Construido: devaing exige harnessing y se instala con enlaces, brainia llega por defecto con `/harnessing-init`, y la forma de encontrar las notas está escrita una sola vez en harnessing.
+- **devaing, por adelgazar.** El objetivo es que sea un complemento de harnessing para construir productos de software, liviano. Peso de las instrucciones medido ese día: `devaing-work` 6.518 palabras, `devaing-init` 8.134, frente a 798 de la doctrina condensada. Quitar lo que repetía de harnessing (devaing 2.0.0) bajó `devaing-work` unas 400 palabras: el peso está en sus propios pasos. El gasto total de una tarea no está medido. Con el producto congelado (D42) no se adelgaza. Idea que quedó sin decidir: que el riesgo decida el peso, que fases, épicas e issues sean opcionales y que queden dos comandos.

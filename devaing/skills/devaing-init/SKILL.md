@@ -834,10 +834,6 @@ After all contradiction issues are created, output:
 These are marked needs-triage. Review them during phase definition or address them with /devaing-bug.
 ```
 
-## Step 5 — Review plugin
-
-Already detected in Step 0c as `<ce-plugin-status>`, and already applied to the AGENTS.md written in Step 3. Nothing to do here beyond carrying the result into the final report — `devaing-work` re-checks live when it needs `ce-adversarial-reviewer` or `ce-data-integrity-guardian`, rather than trusting a flag from init time.
-
 ## Step 6 — CI workflow
 
 Skip if `.github/workflows/ci.yml` already exists.
@@ -897,8 +893,6 @@ jobs:
 
 ## Step 6b — devaing gate (optional)
 
-Instruction (a rule in AGENTS.md, a step inside a skill) is not enforcement — it's skipped the moment a change doesn't go through the skill that carries it. The gate is the backstop: it runs in CI, with no agent session present, and catches drift regardless of how the change landed.
-
 Always ask, never enable silently — the follow-up step touches branch protection, a repo-wide setting:
 
 ```
@@ -956,8 +950,6 @@ jobs:
       - name: Documentation lint
         run: python3 .devaing/gate/doc_lint.py
 ```
-
-The documentation lint always checks that every relative link and its `#anchor` resolves, and that a quoted section bound to a markdown document (`the "X" section of README.md`) is a heading of it, with no configuration required. A project that wants the parent-link, lane-trace, or EARS rules adds `.devaing/gate/doc_lint.json`. The script's own docstring carries the schema.
 
 4. Ask a **second, separate** confirmation before touching branch protection (installing the workflow and making `main` un-mergeable without it passing are different blast radii):
 

@@ -164,7 +164,8 @@ which gate was the one that mattered.
 **Code and the document that governs it stay in sync in the same task**, in both
 directions.
 
-**`Faber` updates the feature area document in its own commit.** The lead owns the spec. Method
+**The lead updates the feature area document when the issue closes**, in the commit that
+updates the project's documents, from what `Faber` reports. The lead owns the spec. Method
 rules are written only by the lead and a change is approved by the person.
 
 **The top-level document drifts in silence.** When a cross-cutting fact changes, search
@@ -204,9 +205,12 @@ marker survived before committing.
 
 **Commit and push only when the person asks.** If the current branch is the deploy
 branch, branch first. A push to production triggers a deploy and never happens without
-an explicit order. Invoking `devaing-work` is that ask for the branches it works on: its
-implementer commits there, and the skill pushes and merges `epic/*`, `phase-*` and
-`hotfix/*` as its steps say. It never covers a push to production.
+an explicit order. Invoking a devaing skill is that ask for what its own steps commit,
+push and merge: `devaing-work` on `epic/*`, `phase-*` and `hotfix/*`; `devaing-init` for the
+project's setup, its first `prod` branch included; `devaing-phase-def`,
+`devaing-phase-revise` and `devaing-bug` for the project's documents and the phase branch;
+`devaing-ship` for the merge to `main`, the tags and the records of a release. None of them
+covers a deploy to production: `devaing-ship` asks for that one when it gets there.
 
 **The commit message is written by the agent and captures the structural reason for the
 change**, not the list of files touched. The file list is already in the diff.

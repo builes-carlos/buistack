@@ -3,6 +3,20 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [8.4.0] - 2026-12-27
+
+### A person gets a note only with your yes
+
+- **`people-updater`** proposes a new people note when someone appears in more than one note, and creates it only when you agree. A full instance used to create one at the first mention, while a light vault asked. Updating a note that exists works as before.
+
+### Documentation
+
+- A diagram of the first run, in `docs/first-run.md`.
+- The notes for upgrading an older instance have their own page, `docs/upgrading.md`.
+- Corrections: the vault-write hook enforces only once registered, going from light to full removes the light block, and other stale statements. Repeated text is cut.
+- `TO-DO.md` is retired: it was the author's old list, not yours. The update removes it unless you edited it.
+- **Update**: run `/update-brainia`. Your own `areas/people/README.md` and `entities.md` are not touched, so an older copy may still describe the previous rule; the agent follows the new one.
+
 ## [8.3.0] - 2026-12-27
 
 ### A person who brings only the link

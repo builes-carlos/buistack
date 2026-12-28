@@ -20,6 +20,14 @@ working folder of a project listed in vault/map.md it writes:
      none, `?` until a run with time left computes it), the stamp
      of the day's last turn (`last`) and the paths of every archive with turns on that day,
      relative to the container. No interpretation and no summary. The hub is never touched.
+     The count comes from `git log`, one call per repo, a commit seen in two places counted
+     once. A working folder that is not a repo of its own counts the repos nested in it, three
+     levels down at most, vendored and build folders and linked worktrees (`.git` is a file
+     there) skipped; inside a parent repo only the commits touching the folder count. It is
+     recomputed on every run for the most recent 7 activity days, so a commit made after the
+     day's last turn is still counted; out of time, a known count is kept. The file is rebuilt
+     from the archives on every run that touches the project, and when it is missing or holds
+     a `?`, so a re-run adds no duplicate.
      A row of map.md with no vault folder gets archives and nothing in the vault; the plain
      (not --hook) summary says how many rows that is.
 
@@ -36,6 +44,7 @@ Sources: Claude Code transcripts, <config>/projects/*/*.jsonl, <config> being
 CLAUDE_CONFIG_DIR or ~/.claude. Codex is not supported: where it was checked, its sessions
 (<codex home>/sessions/YYYY/MM/DD/) were .jsonl.zst files, which the standard library cannot
 decompress before Python 3.14, and no plain .jsonl existed to verify a reader against.
+Sessions of any other agent are not covered either.
 
 Incremental: a state file (.framework/tmp/session-capture.json in the instance, which every instance
 already ignores) remembers each transcript's size, mtime and archive, so a run only parses
@@ -43,16 +52,20 @@ what changed. It is not trusted blindly: a deleted archive or activity.md is reb
 pending commit count is filled, and the fingerprint of map.md includes whether each working
 folder exists, so a folder created later gets its earlier sessions. It is saved as the run goes, and
 one transcript that raises an error is recorded as failed and skipped until it changes.
+A change in map.md reprocesses everything.
 Only transcripts modified in the last 30 days are looked at (Claude Code deletes
-older ones by default). Deleting the state file is safe: the next run reprocesses and
+older ones by default); the archives outlive the transcripts. Deleting the state file is safe: the next run reprocesses and
 rewrites identical files.
 
 Idempotent and safe to run concurrently: every file is rewritten whole through a temp file
 and an atomic replace, and only when its bytes would change.
 
 Triggers: a Claude Code SessionStart hook (`--hook`: prints nothing, never fails, always
-exits 0, stops after a time budget and leaves the rest to the next run) and an OS scheduled
-task running the same script, which also catches what an earlier run missed.
+exits 0, stops after a budget of about ten seconds, checked while it reads and renders a
+transcript, before each `git log` and between transcripts, and leaves the rest to the next
+run; it prints nothing because hook output becomes context and costs tokens) and an OS scheduled
+task running the same script, which also catches what an earlier run missed. SessionEnd is
+not used: it is unreliable.
 
 Pure standard library, Python 3.8+. Works on Windows and POSIX.
 

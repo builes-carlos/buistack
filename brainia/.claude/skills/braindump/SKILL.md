@@ -35,7 +35,7 @@ Body sections: raw thoughts; analysis (themes, ideas, questions, decisions); ins
 
 - Flag sensitive content (health, money, third parties) about the person with a privacy level and never quote it into instruction files; a third party's sensitive details are not recorded at all. Clients and patients appear by alias only; a real name never enters the vault, not even in the file name. Store no sensitive data about third parties.
 - Look people and organizations up in `entities.md` by name or alias before treating them as new, and link to the canonical note rather than creating another. Propose any new entity note and wait for a yes.
-- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to propose an update to their people note. In a light vault there is no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
+- When a person is mentioned repeatedly or with new facts, hand the observation to the `people-updater` agent (`.claude/agents/people-updater.md`) to update their people note. Someone with no note gets one only when they appear in more than one note and the person says yes. In a light vault there may be no agent to run: write the proposed update in your reply, and apply it only after the person confirms.
 
 ## Close
 

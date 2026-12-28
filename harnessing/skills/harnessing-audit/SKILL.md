@@ -125,11 +125,11 @@ turns up to the layer that reaches before closing the audit.
 Walk `harnessing/README.md`'s stage-to-owner map. For each stage, confirm
 exactly one owner is installed and active for it, given which modules are
 present on this machine. A trade installed without harnessing is a hit; brainia
-absent is not. Flag a stage with zero owners (a gap: something in
-the loop nobody currently handles) and a stage with two owners (a
-collision: two skills both trying to run at the same point, which is how a
-stage ends up run twice or run inconsistently depending on which skill fires
-first).
+absent is not. A stage whose owning module is not installed is exempt: report it
+as information, not a hit. Flag a stage with zero owners (a gap: something in
+the loop nobody currently handles) and a stage with two owners (a collision: two
+skills both trying to run at the same point, which is how a stage ends up run
+twice or run inconsistently depending on which skill fires first).
 
 ### C9: Duplicated skills
 

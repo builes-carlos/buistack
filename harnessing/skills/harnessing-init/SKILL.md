@@ -196,13 +196,16 @@ else. Do not ask, do not recommend, and do not assume one.
 Offer the default as a plain enter. Store the confirmed path as
 `<instance_path>`.
 
-## Step 5: Question 3: the SessionStart hook
+## Step 5: Question 3: the two hooks
 
 ```
-Register a Claude Code SessionStart hook that injects the condensed
-doctrine into every session on this machine, regardless of which project
-is open? This writes to ~/.claude/settings.json (merged, nothing else in
-that file is touched). (y/n, default y)
+Register two Claude Code hooks for every session on this machine,
+whichever project is open? One loads the condensed working rules when a
+session starts. The other checks each launch of another agent: it refuses
+one with no model set, and asks you before a second agent of the same
+role. This copies two scripts into ~/.claude/hooks/ and writes to
+~/.claude/settings.json (merged, nothing else in that file is touched).
+(y/n, default y)
 ```
 
 Running from the harnessing plugin, skip this question: the plugin already registers
@@ -274,13 +277,8 @@ brainia: declined (YYYY-MM-DD)
 not set up sync.
 
 How the instance gets stored is the user's decision and the framework has no opinion
-about it. Some will version it, some will drop it in a synced drive, some will leave it
-as a plain folder. Every one of those is correct, and each one carries a different
-tradeoff about history and about who else can read it.
-
-Creating a remote in particular is a state change with its own blast radius, a new repo
-under the user's account, and it needs an explicit go rather than an inference from
-"they ran init."
+about it. Creating a remote in particular needs its own explicit go: "they ran init"
+is not one.
 
 Report that the folder is scaffolded, say what is in it, and say that storage is theirs
 to choose. The same holds for a brainia folder: it needs `git init` and a first
@@ -318,7 +316,7 @@ devaing: <present, not touched | not found>
 brainia: <created at <path>; open your agent there and run /onboarding
           | found at <path>, not touched | declined, recorded | not installed: <commands>>
 Session capture: <off, not asked for | left as it was>
-SessionStart hook: registered / skipped (no y) / skipped (no ~/.claude) / provided by the plugin
+Hooks (session start and agent launch): registered / skipped (no y) / skipped (no ~/.claude) / provided by the plugin
 
 Instance folder is local only. How it is stored is yours to choose.
 ```

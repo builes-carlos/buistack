@@ -28,9 +28,9 @@ Where each command writes and where its procedure lives: [docs/commands.md](docs
 
 ## Full and light mode
 
-**Full** puts the framework, in `.framework/` and `.claude/`, into an instance you own, with the skills, the area packs, the mentor charter and a write-boundary hook for Claude Code. **Light** is for a person with a folder and an assistant, with or without a shell: it creates only the vault skeleton, the templates and an `AGENTS.md` block in your folder, and copies no framework. The vault is the same in both: a light folder keeps it in `vault/`, an instance at its root. Setup for each: [SETUP.md](SETUP.md); the by-hand light route: [LIGHT.md](LIGHT.md).
+**Full** puts the framework, in `.framework/` and `.claude/`, into an instance you own, with the skills, the area packs, the mentor charter and a write-boundary hook for Claude Code, which works once registered. **Light** is for a person with a folder and an assistant, with or without a shell: it creates only the vault skeleton, the templates and an `AGENTS.md` block in your folder, and copies no framework. The vault is the same in both: a light folder keeps it in `vault/`, an instance at its root. Setup for each: [SETUP.md](SETUP.md); the by-hand light route: [LIGHT.md](LIGHT.md).
 
-Going from light to full adds machinery and moves no notes. Install the full instance, copy what is inside your light `vault/` to the instance root (and your `06-templates/` into `templates/`), keep your folder's `AGENTS.md` for the container if you want it, and run `/onboarding`, which writes the profile and detects areas without touching existing notes.
+Going from light to full adds machinery: [the steps](SETUP.md#from-light-to-full).
 
 ## Nothing said in a project is lost
 
@@ -46,11 +46,11 @@ Third parties' sensitive data (health, money or identity records of clients or p
 
 ## Keeping brainia Updated
 
-From the instance, run `/update-brainia`, or `bash .framework/brainia-update.sh --check` to see what changed, `--dry-run` to list the files, and `--force` to apply. Your notes, `templates/` and `.gitignore` are never overwritten. An instance made before 5.4.1 needs the steps in [SETUP.md](SETUP.md#updating-from-a-version-before-541) first. Details are in [SETUP.md](SETUP.md).
+From the instance, run `/update-brainia`. Your notes are never overwritten. The shell commands and the notes for older versions are in [SETUP.md](SETUP.md#keeping-brainia-updated).
 
 ## With harnessing and devaing
 
-harnessing and brainia are the base of buistack and neither requires the other. Setting harnessing up creates a brainia instance by default (`/harnessing-init`, unless you say no), and brainia also installs alone, as above. With harnessing, its doctrine governs how work is dispatched and a wide sweep can be delegated to its agents; otherwise the skills do the work inline. devaing, a trade that requires harnessing and not brainia, takes software building: the Code area hands it over, brainia reads each project's `CONTEXT.md` and `CHECKPOINTS.md` live, and devaing reads what your notes already say before it asks you. See the [buistack README](https://github.com/builes-carlos/buistack#readme).
+harnessing and brainia are the base of buistack and neither requires the other. Setting harnessing up creates a brainia instance by default (`/harnessing-init`, unless you say no), and brainia also installs alone, as above. With harnessing, its doctrine governs how work is dispatched; otherwise the skills do the work inline. See the [buistack README](https://github.com/builes-carlos/buistack#readme).
 
 ## Agents
 
@@ -58,4 +58,4 @@ Claude Code loads the skills natively. Any other agent reads `AGENTS.md` and [do
 
 ## Credits and license
 
-Brainia began as a fork of [COG](https://github.com/huytieu/COG-second-brain) by Huy Tieu, released under the MIT license; the original copyright notice is kept in [LICENSE](LICENSE), and the framework has since been rewritten around areas, projects and light mode. gstack and gbrain are acknowledged only as inspiration; no code or text is taken from them. MIT, see [LICENSE](LICENSE). History is in [CHANGELOG.md](CHANGELOG.md).
+Brainia began as a fork of [COG](https://github.com/huytieu/COG-second-brain) by Huy Tieu, released under the MIT license; the original copyright notice is kept in [LICENSE](LICENSE). gstack and gbrain are acknowledged only as inspiration; no code or text is taken from them. MIT, see [LICENSE](LICENSE). History is in [CHANGELOG.md](CHANGELOG.md).

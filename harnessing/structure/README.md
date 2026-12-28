@@ -18,7 +18,7 @@ that work is code or not.
 |---|---|---|---|
 | Personal root | More than one area is in play, or a vault is installed | A pointer to the areas, and to the vault when one is installed, nothing else | Method: that already lives in harnessing |
 | Area | A domain of life or work is managed apart from the others | Which module it delegates execution to, and how to detect that module. With brainia installed this is declared once, in its area pack `.framework/areas/<id>.md` (field `methodology`), and the area's own folder carries no copy of it (see "Frontier with the modules that scaffold") | Rules that belong to one specific project |
-| Workspace | Several projects share a machine | Machine and environment: caches, the automation browser, per-repo accounts, worktrees | Doctrine, and anything that would not travel to another machine |
+| Workspace | Several projects share a machine | Machine and environment: caches, the automation browser, per-repo accounts, worktrees | Doctrine, and leftovers that no longer hold (a login no longer used, a path from a replaced laptop) |
 | Project | Always | `CONTEXT.md` (domain, architecture, technical decisions, live constraints, and a short "How to resume" overwritten as the work happens, never a log), `AGENTS.md` (commands, where things live, the few project gotchas most tasks need; the rest go to `docs/agents/conventions-and-gotchas.md`, read on demand), `CLAUDE.md` as a shell that points at `AGENTS.md`, `CLAUDE.local.md` for what the agent needs loaded and cannot be committed, `docs/features/<feature>.md` | Method, any gotcha that would bite in any project on the same stack, and the project's private knowledge when a vault is installed (see "Where a project's private knowledge lives") |
 
 Templates for each layer live in `templates/`: `templates/root-personal.md`,
@@ -44,11 +44,7 @@ These are the rules that break in practice, which is exactly why they are
 worth stating rather than assuming.
 
 - **A layer is chosen by where it reaches, never by where it is convenient to
-  write.** This is the root rule. Every drift this framework has had to
-  correct in its own construction was a case of violating it: a rule that
-  belongs to the whole stack written into one module because that module
-  already had an installer, a check that belongs to one repo written into
-  the umbrella because the umbrella had a lint step running.
+  write.** This is the root rule.
 - **A layer never repeats the one above it.** A `CLAUDE.md` that copies out
   the method is guaranteed to drift: it is a shell and a pointer, nothing
   more. A passage duplicated across two layers will eventually contradict
@@ -61,9 +57,6 @@ worth stating rather than assuming.
   and the obvious approach is wrong.
 
 ## The loading mechanics
-
-This is verifiable, and as of this writing it is not published anywhere else
-in the stack.
 
 - **`CLAUDE.md` loads from the current directory and every parent directory
   above it.** A rule placed at the workspace layer reaches every project under
@@ -87,8 +80,9 @@ in the stack.
   above, does not find it, and renaming the folder a memory is indexed under
   orphans it silently, with no warning from the tool. This is the reason
   almost nothing durable can live only in auto-memory: it has to be written to
-  a versioned `.md` at the layer that reaches, or to the vault through
-  `area-sync`, or it is gone the moment a folder moves.
+  a versioned `.md` at the layer that reaches, or to the vault by brainia's
+  capture skills, or it is gone the moment a folder moves. `area-sync` does not
+  do it: it only mines the project files an area pack declares.
 
 ## Where instances live
 
@@ -143,7 +137,7 @@ A layout that fits none of these rows (`.framework/` beside `vault/`, notes both
 the root and in `vault/`, more than one brain, no `projects/`) is unclear: ask the
 person, never guess and never treat it as absent. In an instance that has not
 migrated, say so before writing and offer the update first (`/update-brainia` there;
-before brainia 5.4.1, the steps in brainia's `SETUP.md`).
+before brainia 5.4.1, the steps in brainia's `docs/upgrading.md`).
 
 **What to read when work starts.** Only what the work needs: `map.md`, to find the
 project's row by working folder or name; then that project's hub in
@@ -168,7 +162,8 @@ The shape of each note, sources and aliases included, is the vault's own: its
 **Without brainia** work goes on and nothing fails: the project's private knowledge
 stays in the project, out of git, and an `office-hours` verdict goes to the harnessing
 instance, both as the next two sections say. The only skill that installs brainia is
-`harnessing-init`, inside its confirmation.
+`harnessing-init`, inside its confirmation; the buistack root README's "Starting"
+route installs both (ADR 0004).
 
 ## Where a project's private knowledge lives
 

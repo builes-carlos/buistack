@@ -26,22 +26,23 @@ each usable alone, and devaing is a trade that requires harnessing. What each on
   the stage-to-owner map, the layer contract, and the
   [install contract](harnessing/install-contract.md) every module's installer follows.
 - **devaing** owns building software, from discovery to production.
-- **brainia** owns the human's vault. Durable knowledge from any session gets back to it
-  through its `area-sync` skill.
+- **brainia** owns the human's vault. What a session learns gets there through its
+  capture skills; `area-sync` brings back only what a project's files already declare.
 - Each module carries its own `.claude-plugin/plugin.json`; the root
   `.claude-plugin/marketplace.json` lists all three by folder.
 - The root holds only what spans modules: the gate, `scripts/` for checks that run
   against more than one module (install contract conformance, and the plugin version check
   that makes harnessing's and devaing's `plugin.json` version rise when anything in their
   folder changes), and
-  [re-engineering.md](re-engineering.md), the living design document (in Spanish) for
-  the rework that touches all three. It is read on demand, never loaded as
-  instructions, and its "Cómo retomar" section says where the next session starts. A check about one module
-  lives inside that module.
+  [re-engineering.md](re-engineering.md), the design log (in Spanish) of the rework that
+  touched all three: what was decided, what was found and why. It is read on demand, never
+  loaded as instructions. A check about one module lives inside that module.
+- `docs/updating.md` is the procedure an agent follows to update what a person already has.
 - `docs/adr/` holds the decisions about how the modules relate, one numbered file each. Its
   status line says whether the decision is built. An accepted one is not rewritten: a later
   one replaces it and says so.
-- Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root:
+- Each module has its own `AGENTS.md` for commands and gotchas, except brainia's, which is the one its
+  instances load: whoever works on brainia itself reads `brainia/CONTRIBUTING.md`. There is none at the root:
   the root `README.md` is the entry for a person and for an agent given only the link
   (its section "If you are an agent given this link" routes by need and by what the
   agent's tools allow, and takes someone who brings only the link through brainia's first
@@ -59,8 +60,8 @@ each usable alone, and devaing is a trade that requires harnessing. What each on
 - **Context has a published budget.** Word caps on the doctrine files and on the total
   of skill names and descriptions across all modules are enforced by the gate. A word
   added to any module's skill description spends the shared budget.
-- **Versions are per module**, with prefixed tags (`harnessing-v…`, `devaing-v…`,
-  `brainia-v…`). A change to one module never bumps another.
+- **Versions are per module**, in `brainia/BRAINIA-VERSION` and in the `plugin.json` of
+  harnessing and devaing. A change to one module never bumps another.
 - **brainia derives from COG** and keeps its original copyright notice; the rest is MIT.
 
 ## Known limitations
@@ -106,3 +107,13 @@ each usable alone, and devaing is a trade that requires harnessing. What each on
 - The gate runs on Linux, so link case is checked case-sensitively | it matches where the
   docs are served from | n/a | a link that resolves on Windows and fails in CI is wrong,
   not the gate.
+
+## How to resume
+
+- Where the work happens: a branch of its own from an updated `main`, then a pull request;
+  the gate decides whether it merges.
+- State: the product is frozen ([docs/adr/0002](docs/adr/0002-frozen-and-projects-with-steps.md)).
+  What breaks is fixed. Anything else is an exception with its own ADR.
+- Next step: nothing is half done.
+- Check before calling it done: every step of
+  [.github/workflows/gate.yml](.github/workflows/gate.yml), run from the folder it names.

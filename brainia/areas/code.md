@@ -35,24 +35,17 @@ self-contained units of work.
   git clone https://github.com/builes-carlos/buistack.git
   cd buistack/devaing && bash install.sh
   ```
-  `install.sh` copies each `skills/devaing-*/` folder into `~/.claude/skills/`, so devaing
+  `install.sh` installs harnessing too and links each `skills/devaing-*/` folder into
+  `~/.claude/skills/` (it copies them only without Python 3 or harnessing beside it), so devaing
   installs itself machine-wide and is not vendored into any brain.
 - **Detection:** presence of `devaing-*` directories in `~/.claude/skills/`.
 - **Local convenience only:** if the buistack clone happens to live inside this area,
   devaing is at `<clone>/devaing` and can be used from there. That path is not part of
   the contract and its absence means nothing is wrong.
 
-### Entry points, in order
+### Entry point
 
-1. `/devaing-director` — start here. Project state, health audit (CHECKPOINTS), and a
-   next-step recommendation.
-2. `/devaing-init` — bootstrap a new devaing project.
-3. `/devaing-phase-def` — define a phase: discovery, epics, prototype, issue generation.
-4. `/devaing-work` — implement issues on epic branches.
-5. `/devaing-phase-revise` — adjust scope mid-phase.
-6. `/devaing-ship` — deploy to prod.
-7. `/devaing-bug` — turn a bug report into a structured issue.
-8. `/devaing-help` — framework reference.
+`/devaing-director`: start here. It reports the project's state and recommends the next step.
 
 ### NON-OWNERSHIP — read this before touching a code project
 
@@ -63,24 +56,19 @@ Brainia action is to point at the devaing entry point above, not to attempt the 
 
 ## reads_back: CONTEXT.md and CHECKPOINTS.md
 
-devaing already maintains, per project, `CONTEXT.md` (domain glossary, architecture, key
-constraints, known limitations, phases table) and `CHECKPOINTS.md` (objective health criteria).
-Brainia reads these two artifacts live, in the project's folder, at the moment a question needs
-them. It does not copy them into the vault and writes no state note: devaing does the building
-and keeps its own living truth, and that truth has one home. `area-sync` only reports which
-projects have these files and how old they are.
+devaing maintains `CONTEXT.md` and `CHECKPOINTS.md` in each project. Brainia reads them live,
+in the project's folder, when a question needs them; it never copies them into the vault and
+writes no state note. `area-sync` only reports which projects have these files and how old they
+are.
 
 ## mines_durable: AGENTS.md and REFERENCE.md
 
-CONTEXT.md and CHECKPOINTS.md say where a project stands. They are not where gotchas, stack
-traps, and litigated decisions end up in practice. Those get written to whatever machine-local
-`AGENTS.md` or `REFERENCE.md` the working session had open at the time, at any level of `Code/`:
-the workspace root (`Code/AGENTS.md`, `Code/REFERENCE.md`), or a single project's own. None of
-that is state, so `area-sync` never reports it as state. It mines these
-files on a separate pass for durable findings and promotes the ones that outgrow a single
-project to `cross/`; a project-level finding stays in its own file. See `area-sync`'s
-Durable Knowledge process. The sibling root itself becomes a unit for this pass even though it
-holds no `CONTEXT.md` and is invisible to the state report.
+Gotchas, stack traps and litigated decisions land in `AGENTS.md` or `REFERENCE.md`, at any
+level of `Code/`: the workspace root (`Code/AGENTS.md`, `Code/REFERENCE.md`) or a project's own.
+`area-sync` never reports them as state: it mines them for durable findings and promotes the ones
+that outgrow a single project to `cross/`; a project-level finding stays in its own file (see
+`area-sync`'s Durable Knowledge process). The sibling root itself is a unit for this pass even
+though it holds no `CONTEXT.md`.
 
 ## Profiles
 

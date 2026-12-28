@@ -22,10 +22,10 @@ Each entry ends with `[Source: [note](path) | YYYY-MM-DD | confidence: high|medi
 
 ## How much to write
 
-- One mention: a stub (name, role, one line of context).
+- A new note: a stub (name, role, one line of context).
 - Three or more mentions across sources: add snapshot, working style and strengths.
 - A direct meeting, or eight or more mentions: a full profile.
 
 ## Creating and updating
 
-Look the name and its aliases up in `entities.md` first, so one person stays one note. Then copy the people profile template (`templates/`, or `06-templates/` in a light folder), or let the `people-updater` agent do it: it folds observations from meeting transcripts, braindumps and other captured notes into profiles, append only and with citations. In a light vault it only proposes new notes and waits for your yes.
+A person gets a note when they appear in more than one of yours and you say yes; until then, the note that mentions them is enough. Look the name and its aliases up in `entities.md` first, so one person stays one note. Then copy the people profile template (`templates/`, or `06-templates/` in a light folder), or let the `people-updater` agent do it: it folds observations from meeting transcripts, braindumps and other captured notes into profiles, append only and with citations. It proposes new notes and never creates one without your yes.
