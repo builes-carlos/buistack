@@ -1,8 +1,13 @@
 # buistack
 
-**New here?** Paste `https://github.com/builes-carlos/buistack` into an agent that works with the
-files on your computer (Claude Code, Codex, Gemini) and answer what it asks. It asks
-before it creates, installs or moves anything.
+**New here?** Paste this, in your own language if you like, into an agent that works with the
+files on your computer (Claude Code, Codex, Gemini), and answer what it asks:
+
+```
+I want to start. Follow the instructions for agents in the README: https://github.com/builes-carlos/buistack
+```
+
+It asks before it creates, installs or moves anything.
 
 Three frameworks for working with AI agents. Together they cover the loop from
 "should this exist" to "it is in production and what was learned is written down".
@@ -20,60 +25,32 @@ kind of work.
 ## If you are an agent given this link
 
 Someone handed you this repository so you would set something up for them. Answer in
-their language. **If the link is all they gave you, or they only say they want to start,
-go to "When the link is all they gave you" below.** Otherwise do this, in order.
+their language, and go by what they said:
 
-1. **Find the need**, from what they said or with one question, and pick the module by it:
+- **They want to start, or the link is all they gave you:** hold the conversation in
+  "Starting", right below. This is the usual case.
+- **They named what they need, or a module:** "When they know what they want".
+- **They already have buistack and want it updated:** "Updating what they already have".
 
-   | They want | Module | What you need |
-   |---|---|---|
-   | To organize their work or life and keep what they learn | brainia | a shell, or only a folder (light mode, step 3) |
-   | To build software | devaing | a shell, git and `gh` |
-   | Their agent to stop overdoing, forgetting or overspending | harnessing | a shell, and Claude Code, Codex or Gemini |
+If your tool returns summaries of web pages, read the file itself instead: these steps do
+not survive a summary
+(`curl -s https://raw.githubusercontent.com/builes-carlos/buistack/main/README.md`).
 
-   Take only what the need asks for; two needs, two modules. Building software brings
-   harnessing with it, because devaing requires it. Setting harnessing up with
-   `/harnessing-init` also creates a brainia instance unless they say no there; a no
-   is recorded and respected. Nothing else arrives unasked. "Start here" below is
-   advice for a person choosing alone, not for you. **If they already have buistack and
-   want it updated, skip these steps and follow "Updating what they already have".**
-2. **Look before creating.** A brainia instance is any folder holding
-   `.framework/BRAINIA-VERSION` (or `BRAINIA-VERSION` beside `vault/`, one that has not
-   migrated; the clone's own `brainia/` folder is the source, not an instance), or an
-   `AGENTS.md` with a `brainia:start` block (light mode);
-   if one exists, use it and never start a parallel one.
-   harnessing reports its own state with `python install.py --check`.
-3. **Pick the route your tools allow.**
-   - *With a shell and a filesystem:* clone this repository and run the module's
-     installer from its README (in Claude Code, the plugin marketplace works too).
-     Installers take effect after the agent restarts: tell the person, and continue in
-     the new session with the module's setup skill, `/harnessing-init`, `/devaing-init`,
-     or `/onboarding` inside a brainia instance. For brainia, a person who only wants the
-     vault can run `python brainia/install.py --instance <folder> --light` instead: no
-     mentor, no framework copy, then follow `brainia/LIGHT.md` from step 4 (the line for their
-     assistant's instructions, then the interview).
-   - *With only a connector to a folder (a Drive, for instance):* nothing installs. Read
-     [brainia/LIGHT.md](brainia/LIGHT.md) and follow it: it builds brainia's light vault by
-     hand in the folder they gave you (`AGENTS.md`, `vault/`, `06-templates/`), says what to do
-     if the connector cannot write (give the person the text to paste), gives the one line
-     they add to their assistant's instructions, and ends with an interview that lands their
-     first project. Do not copy brainia's full `vault/` or invent a tree of your own.
-4. **Keep to these** whatever the route: ask before installing anything or writing
-   outside a folder they named. Never put third parties' sensitive data (patients',
-   clients') in an instruction or note file. A client's or patient's real name never
-   enters a note, a file name or a path either: use an alias. The person's own
-   data is theirs to decide. Nothing about them goes back into this repository, which is
-   public.
+**Keep to these** whatever the route: ask before installing anything or writing outside
+a folder they named. Never put third parties' sensitive data (patients', clients') in an
+instruction or note file. A client's or patient's real name never enters a note, a file
+name or a path either: use an alias. The person's own data is theirs to decide. Nothing
+about them goes back into this repository, which is public.
 
-### When the link is all they gave you
+### Starting
 
 They do not know what buistack is and do not need to. Do not summarise this page and do
 not ask which module they want: start the conversation. It suits any work or life, with
 software in it or not.
 
 1. **Look first**, only at `~/.buistack/instance-path` and at the folder you are about to
-   propose. An instance, as step 2 above describes it, means they already started: they
-   need `/onboarding` there, or the update below. A `first-conversation.md` is a
+   propose. An instance (a folder holding `.framework/BRAINIA-VERSION`) means they
+   already started: they need `/onboarding` there, or the update below. A `first-conversation.md` is a
    conversation that stopped halfway: go on from it. The same holds for any folder they name.
 2. **Say in two sentences what will happen:** you will ask about their life and work, and
    leave their notes and each of their projects ready for an agent to pick up. Nothing is
@@ -105,6 +82,43 @@ software in it or not.
 6. **If git or Python 3.8 is missing**, say so and let them choose: install it, or the
    light vault of [brainia/LIGHT.md](brainia/LIGHT.md), which has no coaching charter and
    lands one project at a time.
+
+### When they know what they want
+
+1. **Find the need**, from what they said or with one question, and pick the module by it:
+
+   | They want | Module | What you need |
+   |---|---|---|
+   | To organize their work or life and keep what they learn | brainia | a shell, or only a folder (light mode, step 3) |
+   | To build software | devaing | a shell, git and `gh` |
+   | Their agent to stop overdoing, forgetting or overspending | harnessing | a shell, and Claude Code, Codex or Gemini |
+
+   Take only what the need asks for; two needs, two modules. Building software brings
+   harnessing with it, because devaing requires it. Setting harnessing up with
+   `/harnessing-init` also creates a brainia instance unless they say no there; a no
+   is recorded and respected. Nothing else arrives unasked. "Start here" below is
+   advice for a person choosing alone, not for you.
+2. **Look before creating.** A brainia instance is any folder holding
+   `.framework/BRAINIA-VERSION` (or `BRAINIA-VERSION` beside `vault/`, one that has not
+   migrated; the clone's own `brainia/` folder is the source, not an instance), or an
+   `AGENTS.md` with a `brainia:start` block (light mode);
+   if one exists, use it and never start a parallel one.
+   harnessing reports its own state with `python install.py --check`.
+3. **Pick the route your tools allow.**
+   - *With a shell and a filesystem:* clone this repository and run the module's
+     installer from its README (in Claude Code, the plugin marketplace works too).
+     Installers take effect after the agent restarts: tell the person, and continue in
+     the new session with the module's setup skill, `/harnessing-init`, `/devaing-init`,
+     or `/onboarding` inside a brainia instance. For brainia, a person who only wants the
+     vault can run `python brainia/install.py --instance <folder> --light` instead: no
+     mentor, no framework copy, then follow `brainia/LIGHT.md` from step 4 (the line for their
+     assistant's instructions, then the interview).
+   - *With only a connector to a folder (a Drive, for instance):* nothing installs. Read
+     [brainia/LIGHT.md](brainia/LIGHT.md) and follow it: it builds brainia's light vault by
+     hand in the folder they gave you (`AGENTS.md`, `vault/`, `06-templates/`), says what to do
+     if the connector cannot write (give the person the text to paste), gives the one line
+     they add to their assistant's instructions, and ends with an interview that lands their
+     first project. Do not copy brainia's full `vault/` or invent a tree of your own.
 
 ### Updating what they already have
 
@@ -180,7 +194,7 @@ For "update my buistack". Change nothing until step 1 is done.
 
 ## Start here, if you are a person
 
-The short way is at the top of this page: give your agent the link. What follows is for
+The short way is at the top of this page: a sentence to paste into your agent. What follows is for
 installing a module by hand.
 
 If you only take one, take **harnessing**. It is the smallest, it requires nothing
