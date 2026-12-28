@@ -13,7 +13,7 @@ This table carries no state. A project's technical state is read from the `CONTE
 |---|---|---|---|
 
 - **Slug:** the short id, kebab-case. It is also the folder name under `projects/`.
-- **Working folders:** where the project's code and sources live, relative to the container root. A project can have more than one. Write `none` if it has none. If a folder name carries a client's or patient's name, write its parent folder or the alias instead.
+- **Working folders:** where the project's code and sources live, relative to the container root, or the full path when it is outside it. A project can have more than one. Write `none` if it has none. If a folder name carries a client's or patient's name, write its parent folder or the alias instead.
 - **Relationship:** `own`, `cofounded`, `contract` or `archived`. An archived project keeps its folder and its row, so links to it keep working.
 - **Vault path:** `projects/<slug>/`, relative to the vault (the folder holding this file), or `no vault` until the project has a note. Do not create empty folders for projects without one.
 

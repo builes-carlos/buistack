@@ -55,7 +55,9 @@ The container is the instance's parent folder; pass `--container <dir>` (and `--
 
 ## First run
 
-Open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your areas from the sibling folders, records your integrations and interviews a first project, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
+The short way is to give your agent the link to buistack and answer what it asks: it proposes a folder, asks about your areas, what you want coaching on and where your material is, shows one plan, and installs brainia when you agree. After that, the first session you open in each project interviews you about it.
+
+Installed by hand, open your agent in the instance and run `/onboarding`. It asks for your name and what to call the assistant, detects your areas from the sibling folders (or asks for them when there are none), records your integrations, and offers to review your projects, one question at a time. In a light vault the interview is the whole first run. Then try `/braindump`.
 
 If you already keep notes, in the instance or in another folder, `/onboarding` also sorts them: it lists what it found, proposes where each thing goes and copies only what you approve. It never moves anything outside the instance; for that it gives you the command.
 

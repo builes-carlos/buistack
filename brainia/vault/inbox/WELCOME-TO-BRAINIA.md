@@ -10,7 +10,7 @@ This vault is your second brain: you capture into it, it consolidates what you c
 ## First steps
 
 1. Run `/onboarding`. It creates your profile files in `me/` (`MY-PROFILE.md`, `MY-INTEGRATIONS.md`, and `MY-INTERESTS.md` if you name interests) and sets up your first project.
-2. Optional mentor: read and edit the [mentor charter](../me/BRAINIA-MENTOR-CHARTER.md), then open one thread per session. The mentor stays off until you do this.
+2. Optional mentor: read and edit the [mentor charter](../me/BRAINIA-MENTOR-CHARTER.md), then open one thread per session. The mentor stays off until the charter says what you want from it.
    - [Direction](../me/mentorship/direction.md): which commitments to keep, pause or end.
    - [Career](../me/mentorship/career.md): where you are heading.
    - [Finances](../me/mentorship/finances.md): income, allocation, runway.
