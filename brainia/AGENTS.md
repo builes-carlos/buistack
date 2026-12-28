@@ -27,7 +27,7 @@ If `vault/` sits beside `BRAINIA-VERSION`, notes are still in it: before writing
 
 ## Write boundary
 
-A session opened in a brainia instance writes only inside it, never in its hidden root entries (`.framework/`, `.claude/`, `.git/`...) or root agent instruction files. On Claude Code the hook `.framework/hooks/guard-vault-writes.py` enforces it for Edit and Write; Bash and other agents are bound by this paragraph alone.
+A session opened in a brainia instance writes only inside it, never in its hidden root entries (`.framework/`, `.claude/`, `.git/`...) or root agent instruction files. On Claude Code the hook `.framework/hooks/guard-vault-writes.py`, once registered, enforces it for Edit and Write; Bash and other agents are bound by this paragraph alone.
 
 ## Brain-first
 
@@ -43,7 +43,7 @@ Only a folder? `.framework/LIGHT.md`.
 
 ## Delegation
 
-Delegation follows harnessing doctrine when it is installed (an instruction file carries its `<!-- harnessing:start -->` block, or its doctrine was injected at session start): a worker writes to the session scratchpad and returns a path, and the lead does every vault write. Otherwise work is done inline.
+Delegation follows harnessing doctrine when it is installed (an instruction file carries its `<!-- harnessing:start -->` block, or its doctrine was injected at session start): a worker writes to the session scratchpad and returns a path, and the lead does every vault write. With the write hook registered, the scratchpad is denied too: work inline. Without harnessing, work is done inline.
 
 ## Integrations
 

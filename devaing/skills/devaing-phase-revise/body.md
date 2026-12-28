@@ -201,7 +201,7 @@ gh api repos/{owner}/{repo}/milestones --method POST \
 
 Add a new milestone to the Epics column of the phase's row, as in Scope changes: the row is committed and pushed before the first issue exists.
 
-Generate vertical slices in natural implementation order (foundations first, features on top — the issue number captures the order). Publish each as a GitHub issue with `ready-for-agent` label, using the same `## What to build / ## Acceptance criteria / ## Part of epic` body format as other issues. The number is the only record of the order: no dependency section in the body, no REST API dependency registration.
+Generate vertical slices in natural implementation order (foundations first, features on top — the issue number captures the order). Publish each as a GitHub issue with `ready-for-agent` label, using the `## What to build / ## Acceptance criteria / ## Part of epic` body format. The number is the only record of the order: no dependency section in the body, no REST API dependency registration.
 
 If `<last-ship-tag>` is set and is not 'none' (i.e., at least one actual ship tag exists), add a note at the top of each issue body: `> Not in prod as of <last-ship-tag>.`
 

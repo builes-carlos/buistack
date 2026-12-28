@@ -42,7 +42,7 @@ Never record a third party's health, family or other sensitive details, in the n
 
 ## People
 
-For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which proposes updates to the canonical people note in `areas/people/`. In a light vault it only proposes: show each proposed change to the person and write it only on their confirmation. If the agent is not available there, write the proposal in your reply instead.
+For each participant with new, evidenced observations, hand them to the `people-updater` agent (`.claude/agents/people-updater.md`), which updates the canonical people note in `areas/people/`. For someone with no note who appears in more than one, it returns a proposal: show it to the person, and send it back to be created only on their yes. In a light vault, show the changes to an existing note too and wait for a yes. If the agent is not available there, write the proposal in your reply instead.
 
 ## Close
 

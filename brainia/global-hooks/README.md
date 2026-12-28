@@ -32,12 +32,3 @@ already at the install path that is not this guard is reported as obstructed and
 registered. Without `~/.claude` there is nothing to install into. Safe to re-run.
 
 `.framework/global-hooks/install.py` only forwards to `.framework/install.py`, so older commands keep working.
-
-## Test
-
-`.framework/hooks/test_guard_bulk_extraction.py` covers the denial, the silences and the malformed input;
-`.framework/hooks/test_install.py` covers installing and registering. Run both from the `brainia/` folder of a clone:
-
-    HOME=$(mktemp -d) python3 -m unittest discover -s hooks
-
-The empty `HOME` keeps the tests away from a real `~/.claude`.

@@ -9,9 +9,8 @@ once filled in.
 What this file holds: machine and environment facts that would bite in any
 project on this machine, and only those.
 What it never holds: doctrine (that is harnessing's job, loaded separately),
-or anything specific to one machine that would not travel if the workspace
-moved to a different machine (a login the workspace holder no longer uses,
-a path that only existed on a laptop that got replaced).
+or leftovers that no longer hold (a login the workspace holder no longer
+uses, a path that only existed on a laptop that got replaced).
 -->
 
 # Workspace: <name>

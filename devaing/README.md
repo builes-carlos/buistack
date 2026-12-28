@@ -89,7 +89,7 @@ Per issue:
 4. Sub-agent commits to `epic/<slug>`, reports back
 5. Self-verification: runs test suite, checks each acceptance criterion against the diff, not the report (confirmed, not covered or unchecked). Fix loops share a cap of two fix rounds per issue in total, then the person decides (fix by hand, known limitation, revert)
 6. If the diff touches migrations or seeds: `ce-data-integrity-guardian` reviews first
-7. Adversarial review: runs automatically, without asking, when the issue being closed is the last open one in the epic; skipped otherwise. Reviews the full epic diff (`origin/phase-<n>...epic/<slug>` (three-dot, after a fetch)), constructs failure scenarios
+7. Adversarial review: runs automatically, without asking, when the issue being closed is the last open one in the epic; skipped otherwise. Reviews the full epic diff (`origin/phase-<n>...epic/<slug>` (three-dot, after a fetch)), constructs failure scenarios. A HIGH finding is fixed or reverted, never documented away; lesser ones can go to Known limitations
 8. Updates CONTEXT.md, closes issue
 9. If last issue in epic: auto-merges `epic/<slug>` into `phase-<n>` (not main), deletes branch. An epic that ran out of issues another way (a revision, a session that ended early) is reviewed and merged by the next `/devaing-work`. `phase-<n>` reaches main only when `/devaing-ship` merges it
 10. If every epic of the phase has issues, none is open, and no epic branch is left to merge: sets its Status to Complete in CONTEXT.md. QA on `phase-<n>`; `/devaing-ship` merges it to main
@@ -116,20 +116,7 @@ Shows: project state, health audit (CHECKPOINTS), next task, recommended command
 
 ## Phase lifecycle
 
-Three skills move phase state: `devaing-phase-def` opens a phase, `devaing-work` marks it `Complete` (or `In Progress` again, when one of its epics gets a new issue), `devaing-ship` archives it. The other five operate within it.
-
-The state is read from the phase's own branch, `phase-<n>`: `main` keeps saying `In Progress` until the phase ships. The epics in the phase's row are its scope, and only their issues count.
-
-| State | Triggered by | `/devaing-phase-def` | `/devaing-phase-revise` |
-|-------|-------------|----------------------|-------------------------|
-| No active phase | `devaing-init` (first time) or `devaing-ship` (phase archived) | ✓ starts new phase | ✗ no active phase |
-| setup-interrupted | `devaing-phase-def` interrupted before prototype | ✓ resumes at prototype step | ✗ no issues yet |
-| prototype-pending | `devaing-phase-def` complete, prototype awaiting approval | ✓ resumes review loop | ✗ no issues yet |
-| implementing | `devaing-phase-def` generates issues and closes | ✗ definition closed | ✓ opens |
-| phase-closing | the last open issue is gone but an epic is not merged into the phase yet (`devaing-work` finishes it) | ✗ | ✓ opens |
-| phase-complete | `devaing-work` closes the phase | ✗ until it ships | ✓ add something before ship (after ship it is archived and additions go Direct or a new phase) |
-
-`/devaing-phase-def` is available while no issues exist. Once it has generated the issues of every epic it closes, and `/devaing-phase-revise` opens. They overlap in one case: an epic of the phase has no issues, because a session ended halfway. Then `/devaing-phase-def` generates them, or `/devaing-phase-revise` takes the epic out.
+`devaing-phase-def` opens a phase and stays available until every epic has its issues, `devaing-phase-revise` adjusts it once it has issues and until it ships, `devaing-work` marks it `Complete` (or `In Progress` again, when one of its epics gets a new issue) and `devaing-ship` archives it. The state is read from the phase's own branch, `phase-<n>`, and only the issues of the epics in the phase's row count.
 
 ---
 
@@ -137,32 +124,13 @@ The state is read from the phase's own branch, `phase-<n>`: `main` keeps saying 
 
 ### Epic branches + ownership lock
 
-Each GitHub milestone maps to a `epic/<slug>` branch. The first developer to claim an issue in the milestone becomes the owner — enforced via GitHub issue assignment. One person per epic eliminates merge conflicts within the epic while parallel work happens across epics (Dev A on `epic/auth`, Dev B on `epic/billing`).
+Each GitHub milestone maps to a `epic/<slug>` branch. The first developer to claim an issue in the milestone becomes the owner, through GitHub issue assignment. The lock is advisory: `/devaing-work` warns anyone else and offers other epics, and they can still take it. One person per epic keeps merge conflicts out of the epic while parallel work happens across epics (Dev A on `epic/auth`, Dev B on `epic/billing`).
 
 Branch lifecycle: created lazily on first issue claim. Auto-merged into the phase branch `phase-<n>` when the last issue closes (main only receives the phase later, at `/devaing-ship`). Deleted after merge.
 
-### Self-verification + adversarial review
-
-After each sub-agent commit, devaing-work:
-
-1. Detects and runs the project's test suite (`npm test` / `pytest` / `cargo test`)
-2. Checks each `- [ ]` acceptance criterion from the issue against the diff, not against the sub-agent's report
-3. On the last issue in an epic: runs `ce-adversarial-reviewer` on the full epic diff — it constructs failure scenarios rather than pattern-matching against known issues. A HIGH finding cannot be documented away: fix now (the epic's implementer) or revert; MEDIUM/LOW findings can go to Known limitations. Every fix loop (tests, acceptance criteria, adversarial findings) shares one cap: two fix rounds per issue in total; after that the person decides (for tests and criteria: fix by hand, document or revert; for a HIGH finding: fix by hand or revert). Revert resets to the commit before the issue's first commit.
-
-For diffs touching migration or seed files: `ce-data-integrity-guardian` runs before adversarial review — checks migration safety, data constraints, transaction boundaries.
-
 ### Health audit via CHECKPOINTS
 
-`CHECKPOINTS.md` is committed to the project root by `devaing-init`. Six categories evaluated mechanically by `/devaing-director` on every run:
-
-- **C1 — Setup integrity:** CONTEXT.md, .devaing.md, AGENTS.md and the CLAUDE.md that imports it, .devaing/skills/ present and up to date
-- **C2 — Phase coherence:** at most one phase In Progress; no closed milestone with open issues
-- **C3 — Epic coherence:** no orphan issues (open issues without a milestone)
-- **C4 — Branch coherence:** prod branch exists; no rogue work commits on main
-- **C5 — Documentation coherence:** active phase has at least one open milestone; CONTEXT_ARCHIVE.md exists once a phase has shipped
-- **C6 — Context size:** CONTEXT.md is under 200 lines
-
-All clear = one line. Violations = `⚠` warnings before the status report.
+`devaing-init` commits `CHECKPOINTS.md` to the project root. `/devaing-director` runs eight checks on every run: the six categories in that file (C1 to C6) and two quality checks (C7, critical patterns in AGENTS.md; C8, operational skills).
 
 ### Prototype as living skeleton
 
@@ -180,7 +148,7 @@ devaing-ship is the only path to prod. It derives everything from git state:
 
 ### Multi-LLM portability
 
-devaing-init copies all skill execution bodies to `.devaing/skills/` in your project and writes `.devaing/AGENTS.md` with a routing table. Every later run overwrites the copies with the installed version, so run it again after updating devaing:
+Setting devaing up needs Claude Code: the installer links the skills for Claude Code only, and `/devaing-init` is not among the copies it writes into a project. On a project already initialized, Codex, Aider, Cursor or any agent that can read files can follow the rest of the workflow from the copies in `.devaing/skills/`, with `.devaing/AGENTS.md` as the routing table:
 
 ```
 .devaing/skills/work.md
@@ -190,7 +158,7 @@ devaing-init copies all skill execution bodies to `.devaing/skills/` in your pro
 ...
 ```
 
-Codex, Aider, Cursor, or any agent that can read files can drive the full devaing workflow. The `subagent_cli:` field in `.devaing.md` is the command they launch an agent with; [dispatch.md](../harnessing/doctrine/dispatch.md) has the default and the permissions it needs.
+Every later `/devaing-init` overwrites the copies with the installed version, so run it again after updating devaing. The `subagent_cli:` field in `.devaing.md` is the command those agents launch an agent with; [dispatch.md](../harnessing/doctrine/dispatch.md) has the default and the permissions it needs.
 
 ---
 
@@ -212,7 +180,7 @@ Codex, Aider, Cursor, or any agent that can read files can drive the full devain
 | `.github/workflows/ci.yml` | CI pipeline created by init based on detected stack |
 | `.github/workflows/devaing-gate.yml` (optional) | Docs-sync + migration-collision + documentation-lint checks — installed only if you opt in during init (`enforcement: gate`) |
 | `.devaing/gate/*.py` (optional) | Stdlib checker scripts the gate workflow runs; copied in only when the gate is enabled |
-| `.devaing/gate/doc_lint.json` (you write it) | Turns on the documentation lint's parent-link, lane-trace and EARS rules; init never writes it, and without it the lint only checks that every relative link, and its `#anchor`, resolves, and that a quoted section name cited in prose and grammatically bound to a markdown document (`the "X" section of README.md`) is a heading of that document |
+| `.devaing/gate/doc_lint.json` (you write it) | Turns on the documentation lint's parent-link, lane-trace and EARS rules; what the lint checks without it is in the docstring of [doc_lint.py](scripts/gate/doc_lint.py) |
 | `CONTEXT_ARCHIVE.md` | Shipped phases moved here by devaing-ship (keeps CONTEXT.md lean across many phases) |
 
 ---
@@ -270,35 +238,19 @@ bash install.sh
 
 Restart Claude Code. The eight `/devaing-*` skills load immediately.
 
-**What the script does:**
+With Python 3 and the sibling `harnessing/`, the script has harnessing's installer install harnessing and link each `skills/devaing-*/` folder into `~/.claude/skills/`, so a `git pull` updates the installed skills. Where no link can be made it copies and says so: run it again after each update. `bash install.sh --check` reports the state and writes nothing. One install runs at a time, and a run that was cut short is finished by running it again. No project is touched: to point a project at the doctrine, run `python harnessing/install.py --path <project>` from the clone root.
 
-- With Python 3 and the sibling `harnessing/`, hands the whole job to harnessing's installer: it installs harnessing and links each `skills/devaing-*/` folder into `~/.claude/skills/` (a symlink on Linux and macOS, a directory junction on Windows, no admin needed). A `git pull` updates the installed skills. Where neither link works it copies and says so; run it again after each update.
-- Replaces only what it can recognize as devaing's by content (`shipped.sha256` lists every version published). A copy you edited is saved under `~/.buistack/backups/` first, and the output names the folder. Anything else at a skill's path is reported as obstructed and left alone: move it away and run again. A `~/.claude/skills` that leads into a buistack source folder is refused.
-- No project is touched. For another runtime, or to point a project at the doctrine, run `python harnessing/install.py --path <project>` from the clone root.
-
-`bash install.sh --check` reports the same, writes nothing and exits non-zero while anything is missing or stale. One install runs at a time, and a run that was cut short is finished by running it again. Without the sibling `harnessing/` or without Python 3, the script copies devaing's skills, names what to run and exits non-zero.
+A copy you edited is saved under `~/.buistack/backups/` before it is replaced, and the output names the folder. What the installer cannot recognize as devaing's is left alone and reported as obstructed. A `~/.claude/skills` that leads into a buistack source folder is refused.
 
 A linked skill is the clone's own file, so whatever writes to the installed path writes into the clone. An installer from before links, run from another clone, copies its old skills straight through them and reports success. `git status` in the linked clone shows it, and `git checkout -- devaing/skills` restores the files.
 
-**The links point into this clone.** Moving or deleting it leaves them dangling and the commands disappear. Run `bash install.sh` from the clone's new place (clone again if it is gone): dangling devaing links are relinked. Running it from another clone moves the links there, and nothing in the old clone changes. A link to anywhere else is reported as obstructed.
-
-SKILL.md is the thin adapter Claude Code loads; it runs the body.md beside it. A project's `.devaing/skills/` copies are real files, written by `devaing-init` for the other runtimes.
+**The links point into this clone.** Moving or deleting it leaves them dangling and the commands disappear. Run `bash install.sh` from the clone's new place (clone again if it is gone). Running it from another clone moves the links there.
 
 ---
 
 ## Design decisions
 
-**No PRDs.** PRDs are expensive intermediaries nobody reads. Issues with acceptance criteria are the spec. ADRs capture non-obvious decisions after implementation, when the actual tradeoffs are known — not before, when they are speculation.
-
-**Milestones are epics.** GitHub milestones group issues by epic. You navigate by milestone, not by flat issue list. Flat lists do not scale past 20 issues.
-
-**Phases scope what gets built.** Each phase runs a full discovery cycle before generating issues. Future phases are defined when their phase starts, not upfront. Speculative backlogs rot before they are worked.
-
-**Human validation at the right moments only.** Five gates in the full flow, as `STRATEGY.md` lists them: product discovery in init, phase discovery in phase-def, the backlog cross-reference from Phase 2 on, the epic list approval, and the prototype review loop. A scope change mid-phase is validated through `/devaing-phase-revise`. Everything else the agent executes without asking.
-
-**Adversarial review, not pattern-matching.** The code reviewer constructs failure scenarios — what would break this, what edge case was missed — rather than checking against a known list of anti-patterns. It reviews the full epic diff at close, not just the last commit.
-
-**Known limitations are first-class.** CONTEXT.md has a `## Known limitations` section — distinct from ADRs and constraints. Problems we know about and are not fixing yet: what the problem is, why it is deferred, what would trigger the fix. devaing-work records these at issue close, from the implementer's report and the review findings.
+Why there are no PRDs, why milestones are epics, why phases are discovered one at a time and the rest of the rationale are in [STRATEGY.md](STRATEGY.md#key-design-decisions).
 
 ---
 
@@ -308,17 +260,3 @@ SKILL.md is the thin adapter Claude Code loads; it runs the body.md beside it. A
 - Not a way to skip thinking (the discovery interview is mandatory and expensive — that is the investment)
 - Not Jira (Jira is for human communication, outside the framework)
 - Not vibe coding with structure added on top (the structure is intentional and non-negotiable)
-
----
-
-## Development toolkit
-
-The `scripts/` directory holds the checks devaing runs on its own skills.
-
-### Validate a skill
-
-Checks frontmatter: required fields, allowed fields, kebab-case name, max 64-char name, max 1024-char description.
-
-```bash
-python -m scripts.quick_validate skills/<skill-name>
-```

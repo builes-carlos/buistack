@@ -29,5 +29,5 @@ Each project's private knowledge lives in `<path to the vault>/projects/<slug>/`
 (the vault is the brainia instance folder, or `vault/` in a light folder);
 the slug is the project's row in `<path to the vault>/map.md`.
 
-See `<path to harnessing instance>/` for the machine-wide doctrine pointer
-and hook registration, and each area's own file for what it owns.
+See `<path to harnessing instance>/` for the profile (`profile.md`) and
+`modules.md`, and each area's own file for what it owns.

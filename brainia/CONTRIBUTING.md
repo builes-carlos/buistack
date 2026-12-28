@@ -20,7 +20,7 @@ names the installed paths.
   (`areas/_profile-template.md`); none ships today.
 - Always-loaded rules in `AGENTS.md` and `CLAUDE.md`; on-demand reading in `docs/`.
 - Scripts in `scripts/` (`area.py`, `migrate_areas.py`, `migrate_layout.py`, `validate-agent-surface.sh`, `check_framework_files.py`,
-  `check_version_bump.py`), the installer `install.py`, the updater `brainia-update.sh`, and the
+  `check_version_bump.py`, `layout.py`, `fileops.py`, `session_capture.py`), the installer `install.py`, the updater `brainia-update.sh`, and the
   hooks in `hooks/` (the vault-write guard) and `global-hooks/` (see its README).
 - Tests in `hooks/test_*.py`.
 

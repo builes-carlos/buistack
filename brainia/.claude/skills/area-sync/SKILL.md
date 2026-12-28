@@ -58,13 +58,13 @@ Most areas hold several units of work (the software area holds one per project),
 
 So: search the sibling folder recursively to a **bounded depth of 3**, skipping vendored and build directories (`node_modules`, `.git`, `dist`, `build`, `.next`, `target`, `venv`, `__pycache__`). Any directory holding at least one declared artifact is a unit.
 
-**Skip linked git worktrees.** A parallel-work worktree carries a full copy of the artifacts, so a naive scan turns one project into a dozen units that all describe the same thing and vanish the moment the worktree is removed. In one real container, 8 of 18 resolved units were per-issue worktrees of a single project.
+**Skip linked git worktrees.** A parallel-work worktree carries a full copy of the artifacts, so a naive scan turns one project into a dozen units that all describe the same thing and vanish the moment the worktree is removed.
 
 The detection is exact and cheap: in a **linked worktree** `.git` is a *file* whose first bytes are `gitdir:`, while in a **primary checkout** `.git` is a *directory*. Skip the former, keep the latter. Do not try to guess from the folder name; naming conventions for worktree parents vary per person and per machine.
 
 If a unit's only copy of the artifacts lives in a worktree and the primary checkout has none, report it as a unit with a note saying so rather than dropping it silently.
 
-**Flag unversioned units instead of trusting them.** Worktree detection catches live worktrees but not dead ones. In the same real container, one unit had no `.git` at all: an abandoned copy of another project's tree, left behind days earlier when a worktree was removed without its directory. By inspection it is indistinguishable from a real project, and including it duplicates the real one and reports a project that no longer exists.
+**Flag unversioned units instead of trusting them.** Worktree detection catches live worktrees but not dead ones: a directory left behind by a removed worktree has no `.git`, looks like a real project, and would report one that no longer exists.
 
 So record per unit whether it is a git repository, and for an area whose work is normally versioned, **list unversioned units separately and include them only if the user confirms**. Do not skip them automatically: a legitimate project may simply not use git. Do not delete anything either; a stray directory is the user's to resolve, and it may sit in a folder you have no authority over.
 
@@ -86,7 +86,7 @@ A missing artifact is information, not an error: that unit has not been set up w
 
 ### 4. Summarize for the human
 
-Report per area and per unit: present, old, missing. Lead with the old and the missing, because those are where a live read would mislead. If Part B also ran, fold its summary (step 8 below) into the same report rather than issuing two separate ones. The human asked for one sync, not two.
+Report per area and per unit: present, old, missing. Lead with the old and the missing, because those are where a live read would mislead. Claim only what an artifact says, never filling a missing or old one by inference. If an area's artifacts are stale, the fix is to run its methodology (devaing for software), not to do the area's work here. If Part B also ran, fold its summary (step 7 below) into the same report rather than issuing two separate ones. The human asked for one sync, not two.
 
 ## Part B: Durable Knowledge
 
@@ -143,38 +143,9 @@ Each note opens with light frontmatter (`type: durable-findings`, `scope: stack|
 
 Confidence is `high` when quoted, `medium` when inferred, `low` when the source is ambiguous. A promoted finding keeps every origin's provenance line and gains the promotion date; it never loses where it came from.
 
-### 7. What this pass never does
-
-- **It never edits or deletes the source.** Mining is read-and-cite, exactly like the state report: `AGENTS.md`/`REFERENCE.md` stay exactly what they already are.
-- **It never promotes past Project on its own judgment.** See step 4.
-- **It never writes a doctrine.** A Universal finding is only a proposal, marked pending approval.
-- **It never feeds a state note.** A mined artifact does not describe "current state," even for a unit that also has `CONTEXT.md`, and no state note exists.
-
-### 8. Summarize for the human
+### 7. Summarize for the human
 
 Report per area: candidates extracted, candidates dropped by the filter (and which leg), findings left at Project level, promotions written at each level, promotions updated in place, and every pending promotion awaiting confirmation. Lead with pending promotions: those are the ones that need the user's decision before this pass is actually done.
-
-## What this skill does NOT do
-
-- **It does not do the area's work.** It reads what the area's methodology already wrote. If the software area's artifacts are stale, the fix is to run devaing, not to have Brainia infer project state.
-- **It does not write outside `cross/`.** Part A writes nothing, and Part B writes promotions there and nowhere else.
-- **It does not touch the sibling folder.** Read-only, always. This includes `mines_durable` artifacts, which are mined, never edited.
-- **It does not invent state.** If an artifact does not say it, the report does not claim it.
-- **It does not save every candidate it finds.** A candidate that fails the admission filter is dropped, not stored "just in case."
-- **It does not decide a promotion above Project by itself.** It proposes; the user confirms.
-
-## Success criteria
-
-Sync is successful when:
-1. Every active area with a non-empty `reads_back` or `mines_durable` was visited
-2. Every promotion carries a source citation with a real date per factual claim
-3. No source artifact was copied or moved into the vault, and Part A wrote nothing
-4. Old and missing artifacts were reported rather than filled in with inference
-5. Nothing was written outside `cross/`
-6. The sibling folders are byte-for-byte unchanged
-7. Every durable finding kept passed all three admission-filter legs
-8. No finding was promoted past Project scope without the user's confirmation
-9. No finding exists at more than one level after the run. Promotion left no second copy
 
 ## Error Handling
 

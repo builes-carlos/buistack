@@ -9,7 +9,7 @@ under [Unreleased] at 5.3.0), so it is a check now, not a rule to remember.
 
 "Shipped" means every tracked file under brainia/, because install.py copies the whole
 folder to a new instance: the framework files brainia-update.sh delivers (FRAMEWORK_FILES)
-and the starters (the vault skeleton, 06-templates, .gitignore, TO-DO.md, ...) that only
+and the starters (the vault skeleton, 06-templates, .gitignore, ...) that only
 reach new instances. check_framework_files.py classifies every one of them. The set is the
 union of the tree at the base commit and in the working tree, so deleting or moving a file
 does not hide a change to it. Untracked local state (.env, settings.local.json) is never

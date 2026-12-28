@@ -437,7 +437,6 @@ class Reviewed(Instance):
                          (BRAINIA / "scripts" / "area.py").read_bytes())
 
     def test_a_root_file_that_is_a_framework_name_in_other_capitals_is_the_persons(self):
-        (self.inst / "TO-DO.md").unlink()  # theirs took its place
         put(self.inst, "to-do.md", "TOKEN-own-todo\n")
         self.apply()
         self.assertEqual(self.read("to-do.md"), "TOKEN-own-todo\n")
