@@ -44,7 +44,8 @@ each usable alone, and devaing is a trade that requires harnessing. What each on
 - Each module has its own `AGENTS.md` for commands and gotchas. There is none at the root:
   the root `README.md` is the entry for a person and for an agent given only the link
   (its section "If you are an agent given this link" routes by need and by what the
-  agent's tools allow), so no session working inside a module pays for it.
+  agent's tools allow, and takes someone who brings only the link through brainia's first
+  conversation), so no session working inside a module pays for it.
 
 ## Key constraints
 

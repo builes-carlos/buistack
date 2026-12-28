@@ -35,7 +35,7 @@ Brainia personalizes by **area**, never by job title. Area packs live in `.frame
 
 #### How area resolution works
 
-1. During onboarding, the sibling folders next to `Brain/` are matched against `area_id` and `aliases` in each area pack's YAML frontmatter.
+1. During onboarding, a new person with no sibling folders is asked for their areas, and each one they name becomes a sibling folder. From then on, the sibling folders next to `Brain/` are matched against `area_id` and `aliases` in each area pack's YAML frontmatter.
 2. The detected set is stored as `active_areas` in `me/MY-PROFILE.md` frontmatter.
 3. When suggesting skills or workflows, order recommendations by the user's active areas. Never surface an area the user does not have.
 

@@ -1,5 +1,9 @@
 # buistack
 
+**New here?** Paste `https://github.com/builes-carlos/buistack` into an agent that works with the
+files on your computer (Claude Code, Codex, Gemini) and answer what it asks. It asks
+before it creates, installs or moves anything.
+
 Three frameworks for working with AI agents. Together they cover the loop from
 "should this exist" to "it is in production and what was learned is written down".
 
@@ -16,7 +20,8 @@ kind of work.
 ## If you are an agent given this link
 
 Someone handed you this repository so you would set something up for them. Answer in
-their language. Do this, in order.
+their language. **If the link is all they gave you, or they only say they want to start,
+go to "When the link is all they gave you" below.** Otherwise do this, in order.
 
 1. **Find the need**, from what they said or with one question, and pick the module by it:
 
@@ -59,6 +64,47 @@ their language. Do this, in order.
    enters a note, a file name or a path either: use an alias. The person's own
    data is theirs to decide. Nothing about them goes back into this repository, which is
    public.
+
+### When the link is all they gave you
+
+They do not know what buistack is and do not need to. Do not summarise this page and do
+not ask which module they want: start the conversation. It suits any work or life, with
+software in it or not.
+
+1. **Look first**, only at `~/.buistack/instance-path` and at the folder you are about to
+   propose. An instance, as step 2 above describes it, means they already started: they
+   need `/onboarding` there, or the update below. A `first-conversation.md` is a
+   conversation that stopped halfway: go on from it. The same holds for any folder they name.
+2. **Say in two sentences what will happen:** you will ask about their life and work, and
+   leave their notes and each of their projects ready for an agent to pick up. Nothing is
+   installed or moved until they agree to a plan.
+3. **Hold the conversation** in "First conversation" of
+   [brainia's onboarding](brainia/.claude/skills/onboarding/SKILL.md). Read it whole from
+   here, before cloning anything
+   (`https://raw.githubusercontent.com/builes-carlos/buistack/main/brainia/.claude/skills/onboarding/SKILL.md`).
+4. **Its one confirmation names what you will install**, in plain words: a copy of this
+   repository and two folders beside their areas, `brainia-<name>` with the notes and
+   `harnessing-<name>` with how they want agents to work; in their agent's own
+   configuration, a few skills, five role agents and three hooks (one loads the working
+   rules in every session, one checks how work is handed to other agents, one stops a raw
+   chat export from being read whole); and `~/.buistack`, a small folder that remembers
+   where all this is.
+5. **On their yes, install**, in this order:
+   - Clone this repository into `<container>/.buistack`. The name is hidden so that it is
+     not taken for an area, and the folder has to stay, because the skills link to it.
+   - `python <container>/.buistack/brainia/install.py --instance "<container>/brainia-<name>"`
+   - harnessing, by Step 6 of its
+     [setup skill](harnessing/skills/harnessing-init/SKILL.md), asking none of its
+     questions: how they want to be spoken to and what needs their permission is its
+     Question 1, the layer is the container, the instance is
+     `<container>/harnessing-<name>`, the hook was in the confirmation, and the vault is
+     the one you just created.
+   - Go back to the onboarding text for the rest. No restart is needed until the end.
+
+   devaing is not installed here: the starter of a software project offers it.
+6. **If git or Python 3.8 is missing**, say so and let them choose: install it, or the
+   light vault of [brainia/LIGHT.md](brainia/LIGHT.md), which has no coaching charter and
+   lands one project at a time.
 
 ### Updating what they already have
 
@@ -133,6 +179,9 @@ For "update my buistack". Change nothing until step 1 is done.
    want it.
 
 ## Start here, if you are a person
+
+The short way is at the top of this page: give your agent the link. What follows is for
+installing a module by hand.
 
 If you only take one, take **harnessing**. It is the smallest, it requires nothing
 else, and it changes every session you have afterwards rather than only the ones

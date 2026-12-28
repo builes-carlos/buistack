@@ -3,6 +3,17 @@
 All notable changes are documented in this file. Entries from `4.0.0` on are **Brainia**; entries at
 `3.5.0` and below are the upstream **COG** releases this fork is built on, kept verbatim as history.
 
+## [8.3.0] - 2026-12-27
+
+### A person who brings only the link
+
+- **`/onboarding`** has a first conversation for someone new. It used to read the areas from the folders beside the brain, and a new person has none. Now it asks: a folder for the notes, their areas, what they want coaching on, and where each area's material is. The answers fill the profile and the mentor charter, which until now arrived blank and nothing asked about. How the person wants to be spoken to and what is never done without asking also go where every session under the container reads them.
+- **It reviews projects**, software or not. One table says what each one is and what would be done with it, and nothing changes before a yes. Ask for it at any time with "review my projects".
+- **Each active project gets a starter** in its `CONTEXT.md`, or in its hub when it has no folder: the first session opened there interviews the person in depth before proposing anything, and then replaces the starter with the next step.
+- `map.md` says that a working folder outside the container is written as its full path. The scripts already read it that way.
+- No new command and no script. A light vault still uses only the project interview.
+- **Update**: run `/update-brainia`. It changes none of your notes, and an existing profile is not asked again.
+
 ## [8.2.0] - 2026-12-27
 
 ### Onboarding sorts notes that already exist
